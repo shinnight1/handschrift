@@ -17,6 +17,13 @@ const DEFAULT_SETTINGS = {
   format: 'a4', paper: 'lined', ink: 'blau', size: 3.2, lines: 9, letters: 0.18, words: 0.9, natural: 0.5, pen: 0.35, seed: 1, hand: 'own',
 };
 
+// Bereiche der Regler in der App (app/index.html). Werte von außen (Link, Speicher) werden
+// darauf geklemmt: size 100000 aus einem manipulierten Link legte sonst den Satz lahm.
+const RANGES = { size: [2, 6], lines: [6, 14], letters: [0, 0.6], words: [0.4, 2], natural: [0, 1], pen: [0.15, 0.9] };
+
+// Nur eigene Schlüssel: FORMATS['constructor'] o. ä. wäre sonst eine geerbte Funktion.
+const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
+
 // Nur bekannte Einstellungen mit passendem Typ übernehmen (aus Speicher oder Link).
 function cleanSettings(s) {
   const out = {};
@@ -24,10 +31,12 @@ function cleanSettings(s) {
     const v = s?.[k];
     if (typeof v === typeof def && (typeof def !== 'number' || Number.isFinite(v))) out[k] = v;
   }
-  if (!INKS[out.ink] && !isCustomInk(out.ink)) delete out.ink;
+  for (const [k, [lo, hi]] of Object.entries(RANGES)) if (k in out) out[k] = Math.min(hi, Math.max(lo, out[k]));
+  if ('seed' in out) out.seed = Math.round(out.seed);
   if (typeof out.ink === 'string') out.ink = out.ink.toLowerCase();
-  if (!FORMATS[out.format] || !PAGE_FORMATS[out.format]) delete out.format;
-  if (!PAPERS[out.paper]) delete out.paper;
+  if (!has(INKS, out.ink) && !isCustomInk(out.ink)) delete out.ink;
+  if (!has(FORMATS, out.format) || !has(PAGE_FORMATS, out.format)) delete out.format;
+  if (!has(PAPERS, out.paper)) delete out.paper;
   if (out.hand !== 'own' && !presetById(out.hand)) delete out.hand;
   return out;
 }
@@ -60,7 +69,7 @@ function pickSettings(input = {}) {
     const raw = input[key];
     if (raw === undefined || raw === null || String(raw).trim() === '') continue;
     let v = String(raw).trim().toLowerCase();
-    v = ALIASES[key][v] ?? v;
+    if (has(ALIASES[key], v)) v = ALIASES[key][v];
     if (key === 'ink' && /^[0-9a-f]{6}$/.test(v)) v = `#${v}`;
     const clean = cleanSettings({ [key]: v });
     if (key in clean) settings[key] = clean[key];
@@ -70,7 +79,15 @@ function pickSettings(input = {}) {
 }
 
 // Zeilenabstand: bei liniertem Papier der Linienabstand, sonst der eingestellte.
-const lineSpacing = (settings) => RULINGS[settings.paper] ?? settings.lines;
+const lineSpacing = (settings) => (has(RULINGS, settings.paper) ? RULINGS[settings.paper] : settings.lines);
+
+// Schriftgröße beim Wechsel des Zeilenabstands: wächst oder schrumpft im selben Verhältnis mit,
+// wie man auf schmal liniertem Papier kleiner schreibt. Für App, Text-Link und agent/.
+function sizeForSpacing(size, fromSpacing, toSpacing) {
+  if (!(fromSpacing > 0) || !(toSpacing > 0) || fromSpacing === toSpacing) return size;
+  const [lo, hi] = RANGES.size;
+  return Math.round(Math.max(lo, Math.min(hi, (size * toSpacing) / fromSpacing)) * 10) / 10;
+}
 
 // Satz-Optionen; fertige Handschriften setzen nach ihren Vorschüben (presets.js).
 function layoutOptions(settings, preset, overrides = {}) {
@@ -97,4 +114,4 @@ function fileBase(text, name) {
   return words ? `${name} - ${words}` : name;
 }
 
-export { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, layoutOptions, fileBase };
+export { DEFAULT_SETTINGS, RANGES, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, fileBase };

@@ -7,8 +7,12 @@
 import { CELL_CHARS, isCustomChar } from './charset.js';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js';
 import { tr } from './i18n.js';
+import { cleanStrokes } from './profile.js';
 
 const Q = 10000; // Koordinaten in Zehntausendsteln, so genau wie gespeichert
+// Ein Link mit allen Zusatz-Durchgängen entpackt zu wenigen hundert KB. Mehr ist kaputt oder
+// eine „Deflate-Bombe“ (wenige KB, die zu Hunderten MB aufgehen).
+const MAX_UNPACKED = 8 * 1024 * 1024;
 const canCompress = typeof CompressionStream === 'function';
 
 // "dx,dy dx,dy|…" — ganze Zahlen, je Punkt der Abstand zum vorigen.
@@ -53,7 +57,7 @@ function unpackCells(text) {
     const i = part.indexOf(':');
     const k = Number(part.slice(0, i));
     if (!Number.isInteger(k) || k < 0 || k >= CELL_CHARS.length) continue;
-    const strokes = unpackStrokes(part.slice(i + 1));
+    const strokes = cleanStrokes(unpackStrokes(part.slice(i + 1)));
     if (strokes.length) cells[k] = strokes;
   }
   return cells;
@@ -68,7 +72,7 @@ function unpackCustom(data) {
   const custom = {};
   if (!data || typeof data !== 'object') return custom;
   for (const [c, text] of Object.entries(data)) {
-    const strokes = isCustomChar(c) ? unpackStrokes(text) : [];
+    const strokes = isCustomChar(c) ? cleanStrokes(unpackStrokes(text)) : [];
     if (strokes.length) custom[c] = strokes;
   }
   return custom;
@@ -87,6 +91,24 @@ function fromBase64Url(s) {
 
 async function pipe(bytes, stream) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
+// Entpackt höchstens MAX_UNPACKED Bytes und bricht dann ab, statt alles in den Speicher zu holen.
+async function inflate(bytes) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_UNPACKED) { reader.cancel().catch(() => {}); throw new Error('zu groß'); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
 }
 
 /**
@@ -111,7 +133,8 @@ async function readHandoff(hash) {
   let data;
   try {
     let bytes = fromBase64Url(m[2]);
-    if (m[1] === '1') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+    if (m[1] === '1') bytes = await inflate(bytes);
+    if (bytes.length > MAX_UNPACKED) throw new Error('zu groß');
     data = JSON.parse(fromUtf8(bytes));
   } catch {
     throw new Error(tr('Der Link ist beschädigt. Am besten neu erzeugen und ganz kopieren.'));

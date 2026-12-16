@@ -73,6 +73,8 @@ const EN = {
   'Leeren': 'Clear',
   'Zurückholen': 'Restore',
   'Fehlt: {chars}': 'Missing: {chars}',
+  'Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.': 'Text taken from the link. The handwriting on this device stays.',
+  'Ohne Akzent: {chars}': 'Without accent: {chars}',
   'Fehlende Zeichen jetzt schreiben': 'Write the missing characters now',
   'Dieses Zeichen lässt sich nicht schreiben': "This character can't be written",
   'Hier schreiben, dann zurück zum Setzen': 'Write it here, then go back to Compose',

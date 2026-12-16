@@ -4,6 +4,12 @@
 
 import { PdfDoc, MM } from './pdf.js';
 import { writeGoodNotes } from './goodnotes/writer.js';
+import { simplify } from './geometry.js';
+
+// Der Satz verdichtet Striche auf 0,5-pt-Schritte (für GoodNotes' Glättung). Im PDF liegen die
+// meisten dieser Punkte auf einer Geraden: 0,02 pt (7 µm, weit unter der Strichbreite) Toleranz
+// macht die Datei etwa fünfmal kleiner, ohne sichtbaren Unterschied.
+const PDF_TOLERANCE = 0.02;
 
 const INKS = {
   schwarz: { label: 'Schwarz', rgb: [0.1, 0.1, 0.12] },
@@ -17,7 +23,7 @@ const isCustomInk = (ink) => typeof ink === 'string' && /^#[0-9a-f]{6}$/i.test(i
 
 // Farbe als [r, g, b] von 0 bis 1, wie PDF und GoodNotes sie wollen.
 function inkRgb(ink) {
-  if (INKS[ink]) return INKS[ink].rgb;
+  if (typeof ink === 'string' && Object.hasOwn(INKS, ink)) return INKS[ink].rgb;
   if (isCustomInk(ink)) return [1, 3, 5].map((i) => parseInt(ink.slice(i, i + 2), 16) / 255);
   return INKS.schwarz.rgb;
 }
@@ -106,7 +112,7 @@ function pagesToPdf(pages, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) 
     let width = null;
     for (const st of page.strokes) {
       if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
-      p.polyline(st.points);
+      p.polyline(simplify(st.points, PDF_TOLERANCE));
     }
   }
   return doc.toBytes();

@@ -11,7 +11,7 @@ import { fromBase64 } from './goodnotes/bytes.js';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js';
 import { handoffLink, readHandoff } from './handoff.js';
 import { readTextLink } from './textlink.js';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js';
 import { layoutSheet, splitAnswers } from './worksheet.js';
 import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js';
 import { createCloud } from './cloud.js';
@@ -557,13 +557,15 @@ function setInk(ink) {
   scheduleCompose();
 }
 
+// Zahlen in der Schreibweise der Seite: „3,2 mm“ auf Deutsch, „3.2 mm“ auf Englisch.
+const dec = (v, digits) => v.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const RANGE_FORMAT = {
-  size: (v) => `${v.toFixed(1)} mm`,
-  lines: (v) => `${/0$/.test(v.toFixed(2)) ? v.toFixed(1) : v.toFixed(2)} mm`,
+  size: (v) => `${dec(v, 1)} mm`,
+  lines: (v) => `${dec(v, /0$/.test(v.toFixed(2)) ? 1 : 2)} mm`,
   letters: (v) => `${Math.round(v * 100)} %`,
   words: (v) => `${Math.round(v * 100)} %`,
   natural: (v) => `${Math.round(v * 100)} %`,
-  pen: (v) => `${v.toFixed(2)} mm`,
+  pen: (v) => `${dec(v, 2)} mm`,
 };
 
 // Wert neben dem Regler und silberne Füllung der Spur bis zum Griff.
@@ -611,7 +613,7 @@ function readControls() {
   // schmal liniertem Papier auch kleiner schreibt.
   const spacing = lineSpacing(settings);
   if (settings.paper !== before.paper && spacing !== before.spacing) {
-    settings.size = Math.round(Math.max(2, Math.min(6, (settings.size * spacing) / before.spacing)) * 10) / 10;
+    settings.size = sizeForSpacing(settings.size, before.spacing, spacing);
     $('size').value = settings.size;
   }
   syncLines();
@@ -640,7 +642,7 @@ function compose() {
     // Felder ohne Linien nehmen den eigenen Zeilenabstand, nicht den des Papiers
     const res = sheet ? layoutSheet(sheet.pages, editor.fields, table, layoutOptions(preset, { lineSpacingMm: settings.lines })) : null;
     editor.setResults(res?.fields ?? new Map());
-    currentLayout = res && { pages: res.pages, missing: res.missing, sheet: true };
+    currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
   } else {
     currentLayout = layoutText($('text').value, table, layoutOptions(preset));
   }
@@ -648,9 +650,15 @@ function compose() {
   renderSheet();
 
   // Fehlende Zeichen lassen sich nur in der eigenen Handschrift nachschreiben.
+  // Akzente, die nur als Grundbuchstabe dastehen (é als e), ebenfalls zeigen: sonst stehen
+  // Namen ohne Hinweis falsch da, obwohl man é als eigenes Zeichen nachschreiben kann.
   const missing = currentLayout?.missing ?? [];
-  $('missing').hidden = missing.length === 0;
-  $('missing-chars').textContent = missing.length ? tr('Fehlt: {chars}', { chars: missing.join(' ') }) : '';
+  const approx = currentLayout?.approx ?? [];
+  $('missing').hidden = missing.length + approx.length === 0;
+  $('missing-chars').textContent = [
+    missing.length ? tr('Fehlt: {chars}', { chars: missing.join(' ') }) : '',
+    approx.length ? tr('Ohne Akzent: {chars}', { chars: approx.join(' ') }) : '',
+  ].filter(Boolean).join(' · ');
   $('missing').classList.toggle('is-static', Boolean(preset));
   $('missing').title = preset ? tr('Diese Handschrift hat das Zeichen nicht') : tr('Fehlende Zeichen jetzt schreiben');
   updateGoodNotesNote();
@@ -753,14 +761,16 @@ async function exportPdf() {
 
 // Kurz nach jeder Änderung: Mitnehmen-Link erneuern und, solange "Setzen"
 // offen ist, die .goodnotes-Dateien vorbereiten. Beim Schreiben bleibt das
-// aus, sonst ruckelt der Stift.
+// aus, sonst ruckelt der Stift. Vorbereitet wird nur auf Touch-Geräten: Dort muss das
+// Teilen-Menü direkt nach dem Tippen aufgehen; am PC baut der Klick die Dateien, statt bei
+// langen Texten nach jeder Tipp-Pause sekundenlang zu blockieren.
 let outputTimer = null;
 let outputToken = 0;
 function scheduleOutput() {
   clearTimeout(outputTimer);
   outputTimer = setTimeout(async () => {
     if (!currentLayout) return;
-    if (!$('view-setzen').hidden) prepared = buildGoodNotes();
+    if (!$('view-setzen').hidden && isTouch()) prepared = buildGoodNotes();
     const token = ++outputToken;
     try {
       const link = await currentShareLink();
@@ -771,11 +781,16 @@ function scheduleOutput() {
   }, 300);
 }
 
+// Lange Texte erst setzen, wenn kurz nicht getippt wird: Jeder Satz rechnet alle Seiten neu,
+// und auf älteren iPads hakt sonst jeder Tastendruck.
+let textTimer = null;
 $('text').addEventListener('input', () => {
   writeJson(TEXT_KEY, $('text').value);
   clearedText = null; // Wer schon Neues tippt oder einfügt, soll es nicht überschrieben bekommen
   updateTextClear();
-  scheduleCompose();
+  clearTimeout(textTimer);
+  if ($('text').value.length > 3000) textTimer = setTimeout(scheduleCompose, 150);
+  else scheduleCompose();
 });
 
 // Text auf einen Tipp leeren, etwa bevor man den nächsten einfügt. Danach holt derselbe
@@ -817,7 +832,7 @@ $('page-next').addEventListener('click', () => { sheetPage = Math.min((currentLa
 $('missing').addEventListener('click', () => {
   if (presetById(settings.hand)) { toast(tr('Diese Handschrift hat das Zeichen nicht')); return; }
   const targets = [];
-  for (const char of currentLayout?.missing ?? []) {
+  for (const char of [...(currentLayout?.missing ?? []), ...(currentLayout?.approx ?? [])]) {
     if (CELL_CHARS.includes(char)) {
       const i = CELL_CHARS.indexOf(char);
       shownOptional.add(i); // auch ein freiwilliges Kästchen (Umlaut auf Englisch) bekommt Platz
@@ -1002,8 +1017,12 @@ async function receiveHandoff() {
   try {
     const data = await readHandoff(hash);
     if (!data) throw new Error(tr('Der Link ist unvollständig. Am besten neu erzeugen und ganz kopieren.'));
-    const had = filledCount(store.profile) > 0;
-    replaceProfile({ ...createProfile(), cells: data.cells, custom: data.custom }, had ? tr('Bisherige Handschrift ersetzt') : null);
+    // Ein Link ohne Kästchen (leer, neuere Version, nur Text) lässt die Handschrift stehen.
+    const strokes = Object.keys(data.cells).length + Object.keys(data.custom).length > 0;
+    const profileBefore = store.profile;
+    const had = filledCount(profileBefore) > 0;
+    const textBefore = $('text').value;
+    if (strokes) replaceProfile({ ...createProfile(), cells: data.cells, custom: data.custom }, null);
     Object.assign(settings, cleanSettings(data.settings));
     writeJson(SETTINGS_KEY, settings);
     $('text').value = data.text;
@@ -1013,7 +1032,21 @@ async function receiveHandoff() {
     if (settings.hand !== 'own') needFonts();
     showView();
     updateProgress();
-    showResult('ok', tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) }));
+    showResult('ok', strokes
+      ? tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) })
+      : tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'));
+    // Ein Rückgängig für beides: bisherige Handschrift und bisherigen Text
+    const oldText = textBefore.trim() && textBefore !== data.text && textBefore !== EXAMPLE_TEXT ? textBefore : null;
+    const oldProfile = strokes && had ? profileBefore : null;
+    if (oldText !== null || oldProfile) {
+      toast(oldProfile ? tr('Bisherige Handschrift ersetzt') : tr('Text aus dem Link übernommen'), {
+        label: tr('Rückgängig'),
+        run: () => {
+          if (oldProfile) replaceProfile(oldProfile, tr('Zurückgeholt'));
+          if (oldText !== null) { setText(oldText); updateTextClear(); }
+        },
+      });
+    }
   } catch (e) {
     showView();
     showResult('error', e?.message || tr('Der Link ließ sich nicht lesen.'));
@@ -1029,7 +1062,11 @@ function receiveTextLink() {
   // Text aus Adresszeile und Verlauf nehmen, wie beim Mitnehmen-Link.
   history.replaceState(null, '', `${location.pathname}#${HASH.setzen}`);
   const before = $('text').value;
+  const spacingBefore = lineSpacing(settings);
   Object.assign(settings, link.settings);
+  // Papier aus dem Link mit anderem Linienabstand: Schrift mitnehmen, sonst überlappen auf
+  // schmal liniertem Papier die Zeilen (wie beim Antippen des Papiers in readControls)
+  settings.size = sizeForSpacing(settings.size, spacingBefore, lineSpacing(settings));
   writeJson(SETTINGS_KEY, settings);
   if (mode !== 'text') setMode('text'); // der Text soll zu sehen sein
   setText(link.text);

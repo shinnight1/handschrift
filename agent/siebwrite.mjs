@@ -8,11 +8,12 @@
 // Nur Node.js ab Version 18, keine Pakete, kein Netz. Anleitung für Agenten: agent/SKILL.md,
 // für Menschen: siebwrite.de/ki/. Texte für Agenten auf Englisch, die verstehen das überall.
 
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat, access } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, extname } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { makeHandwriting, UsageError, HANDS, CHOICES } from './make.mjs';
@@ -45,11 +46,13 @@ Options:
   --name "…"                file name without extension
   --seed 1                  another number gives other letter variants
   --lang de                 de or en: file names and link language
+  --max-pages 30            stop if the text needs more .goodnotes files than this
   --link                    only print a siebwrite.de link that opens the text in the app
   --json                    print the result as JSON
 
-GoodNotes gets one .goodnotes file per page. Characters the handwriting does not have
-are left out and listed as "missing".`;
+GoodNotes gets one .goodnotes file per page. Existing files are never overwritten: a
+second run gets " (2)" etc. Characters the handwriting does not have are left out and
+listed as "missing".`;
 
 const expandHome = (p) => (typeof p === 'string' && /^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
 
@@ -57,7 +60,7 @@ async function readProfile(path) {
   const file = resolve(expandHome(path));
   let text;
   try {
-    text = await readFile(file, 'utf8');
+    text = decodeText(await readFile(file));
   } catch {
     throw new UsageError(`Cannot read the handwriting file ${file}.`);
   }
@@ -68,16 +71,50 @@ async function readProfile(path) {
   }
 }
 
+// Textdateien von Windows: UTF-8 mit BOM, UTF-16 oder ANSI (Windows-1252). Ohne das würden
+// aus ü und ß Ersatzzeichen, die dann als „fehlend“ gemeldet werden.
+function decodeText(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+const exists = (path) => access(path).then(() => true, () => false);
+
+// Freie Namen für den ganzen Lauf: nie überschreiben, und die Seiten eines Laufs tragen alle
+// denselben Zusatz (2), (3) …, damit sie nicht mit älteren gemischt werden.
+async function freeNames(dir, names) {
+  for (let n = 1; n < 1000; n++) {
+    const candidates = n === 1 ? names : names.map((name) => {
+      const ext = extname(name);
+      return `${name.slice(0, name.length - ext.length)} (${n})${ext}`;
+    });
+    const taken = await Promise.all(candidates.map((c) => exists(join(dir, c))));
+    if (!taken.some(Boolean)) return candidates;
+  }
+  throw new UsageError(`Too many files with this name in ${dir}. Use another name.`);
+}
+
 // Erzeugen und speichern; Pfade absolut, damit Agenten sie weiterreichen können.
 async function create(options, outDir) {
   const result = await makeHandwriting(options);
   const dir = resolve(expandHome(outDir));
-  await mkdir(dir, { recursive: true });
   const paths = [];
-  for (const f of result.files) {
-    const path = join(dir, f.name);
-    await writeFile(path, f.bytes);
-    paths.push(path);
+  try {
+    await mkdir(dir, { recursive: true });
+    const names = await freeNames(dir, result.files.map((f) => f.name));
+    for (const [i, f] of result.files.entries()) {
+      const path = join(dir, names[i]);
+      await writeFile(path, f.bytes, { flag: 'wx' });
+      paths.push(path);
+    }
+  } catch (e) {
+    if (e instanceof UsageError || !e?.code) throw e;
+    throw new UsageError(`Cannot save into ${dir} (${e.code}). Check that the folder exists and is writable, and that the name is not too long.`);
   }
   return { ...result, files: paths };
 }
@@ -89,6 +126,7 @@ function summary(r, output) {
     ...r.files,
   ];
   if (r.missing.length) lines.push(`Left out, not in this handwriting: ${r.missing.join(' ')}`);
+  if (r.approx?.length) lines.push(`Written without accent, not in this handwriting: ${r.approx.join(' ')} (the user can add them in the app)`);
   if (output !== 'pdf') {
     lines.push('Into GoodNotes: on a Mac open the file with GoodNotes; on iPad or iPhone tap the file, then the share button, then GoodNotes.');
   }
@@ -114,6 +152,7 @@ async function cli(argv) {
       name: { type: 'string' },
       seed: { type: 'string' },
       lang: { type: 'string' },
+      'max-pages': { type: 'string' },
       link: { type: 'boolean' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -128,10 +167,10 @@ async function cli(argv) {
     if (v['text-file'] === '-') {
       const chunks = [];
       for await (const c of process.stdin) chunks.push(c);
-      text = Buffer.concat(chunks).toString('utf8');
+      text = decodeText(Buffer.concat(chunks));
     } else {
       try {
-        text = await readFile(resolve(expandHome(v['text-file'])), 'utf8');
+        text = decodeText(await readFile(resolve(expandHome(v['text-file']))));
       } catch {
         throw new UsageError(`Cannot read the text file ${v['text-file']}.`);
       }
@@ -150,7 +189,7 @@ async function cli(argv) {
 
   const output = v.pdf ? 'pdf' : 'goodnotes';
   const profile = v.profile ? await readProfile(v.profile) : undefined;
-  const r = await create({ ...v, text, profile, output }, v.out ?? '.');
+  const r = await create({ ...v, text, profile, output, maxPages: v['max-pages'] }, v.out ?? '.');
   if (v.json) console.log(JSON.stringify({ ok: true, ...r }, null, 2));
   else console.log(summary(r, output));
 }
@@ -191,10 +230,11 @@ const TOOLS = [
         name: { type: 'string', description: 'File name without extension. Default: from the first words of the text.' },
         seed: { type: 'number', description: 'Another number gives other letter variants.' },
         lang: { type: 'string', enum: ['de', 'en'], description: 'Language of the file names. Default: de.' },
+        max_pages: { type: 'number', description: 'Refuse texts that need more .goodnotes files (one per page) than this. Default 30. Use output pdf for long texts.' },
       },
       required: ['text'],
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'handwriting_link',
@@ -236,7 +276,7 @@ async function callTool(name, args = {}) {
     const output = args.output ?? 'goodnotes';
     const profilePath = args.profile_path ?? (args.hand === undefined || args.hand === 'own' ? process.env.SIEBWRITE_PROFILE : undefined);
     const profile = profilePath ? await readProfile(profilePath) : undefined;
-    const r = await create({ ...args, profile, output }, args.out_dir ?? await defaultOutDir());
+    const r = await create({ ...args, profile, output, maxPages: args.max_pages }, args.out_dir ?? await defaultOutDir());
     return summary(r, output);
   }
   throw Object.assign(new Error(`Unknown tool: ${name}`), { rpc: -32602 });
@@ -307,7 +347,17 @@ async function serveMcp() {
 
 // ---------- Start ----------
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Als Programm gestartet (nicht importiert)? Über echte Pfade vergleichen: npm link und
+// macOS (/tmp → /private/tmp) starten über Symlinks, import.meta.url zeigt aber auf das Ziel.
+function isMain() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (process.argv[1] && isMain()) {
   const args = process.argv.slice(2);
   try {
     if (args[0] === 'mcp') await serveMcp();

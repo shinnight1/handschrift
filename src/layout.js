@@ -8,6 +8,7 @@ import { MM } from './pdf.js';
 import { measureXHeight } from './profile.js';
 import { densify } from './geometry.js';
 import { rng } from './random.js';
+import { isCustomChar } from './charset.js';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.
@@ -43,6 +44,19 @@ const SUBSTITUTES = {
   '…': '...', 'ß': 'ss', 'ẞ': 'SS', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ä': 'ae', 'ö': 'oe', 'ü': 'ue',
   '×': 'x', ' ': ' ',
 };
+
+// Kopierter Text (PDF, Webseite, Word, Chatbot) bringt unsichtbare oder zerlegte Zeichen mit:
+// „u“ + Trema statt „ü“, geschützte und schmale Leerzeichen, Zeilentrenner, Null-Breite-Zeichen,
+// weiche Trennstriche, BOM, Emoji-Varianten. Ohne Aufräumen fehlen Umlaut-Punkte, Wörter
+// kleben zusammen und „Fehlt“ zeigt Zeichen, die man nicht sieht.
+function cleanText(text) {
+  return String(text).normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u2028\u2029\u0085\v\f]/g, '\n')
+    .replace(/\t/g, '    ')
+    .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+    .replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff\ufe0e\ufe0f]/g, '');
+}
 
 // Liefert eine Folge von {variants, scale} für ein Zeichen, oder null.
 function resolve(char, table, depth = 0) {
@@ -98,6 +112,7 @@ function typesetter(table, o) {
   const indent = (i, room) => Math.min(n * 2.5 * xhPt, 0.08 * room) * starts(i);
 
   const missing = new Set();
+  const approx = new Set(); // ohne Akzent gesetzt (é als e): lässt sich als eigenes Zeichen nachschreiben
   const lastVariant = new Map();
   const dense = new Map();
   const denseStrokes = (v) => {
@@ -108,6 +123,7 @@ function typesetter(table, o) {
   function instance(char) {
     const seq = resolve(char, table);
     if (!seq) { missing.add(char); return []; }
+    if (!table.has(char) && !SUBSTITUTES[char] && char.normalize('NFD') !== char && isCustomChar(char)) approx.add(char);
     return seq.map(({ variants, scale }) => {
       const last = lastVariant.get(variants);
       const pool = variants.length > 1 ? variants.filter((v) => v !== last) : variants;
@@ -131,7 +147,7 @@ function typesetter(table, o) {
   // widthFor(i): Breite, die Zeile i zur Verfügung hat.
   function breakLines(text, widthFor) {
     const lines = [];
-    for (const paragraph of text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n')) {
+    for (const paragraph of cleanText(text).split('\n')) {
       const words = paragraph.split(/ +/).filter(Boolean).map((w) => [...w].flatMap(instance)).filter((g) => g.length);
       let line = [];
       let used = 0;
@@ -197,7 +213,7 @@ function typesetter(table, o) {
     }
   }
 
-  return { breakLines, placeLine, indent, missing, xhPt };
+  return { breakLines, placeLine, indent, missing, approx, xhPt };
 }
 
 /**
@@ -232,7 +248,7 @@ function layoutText(text, table, options = {}) {
   });
   if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [] });
 
-  return { pages, missing: [...t.missing], lineHeight: lineH, top, linesPerPage };
+  return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage };
 }
 
 const median = (values) => {
@@ -316,10 +332,10 @@ function layoutBox(text, table, box, options = {}) {
       const middle = box.y + (box.h - (ASCENT + DESCENT) * xh * MM) / 2 + ASCENT * xh * MM;
       const baseline = (i) => (single ? Math.max(geo.first, middle) : geo.baseline(i));
       lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)), baseline(i)));
-      return { strokes, missing: [...t.missing], overflow: !fits, xHeightMm: xh, lines: lines.length };
+      return { strokes, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
     }
     xh = Math.max(minXh, xh * 0.9);
   }
 }
 
-export { FORMATS, DEFAULTS, ASCENT, DESCENT, layoutText, layoutBox };
+export { FORMATS, DEFAULTS, ASCENT, DESCENT, cleanText, layoutText, layoutBox };

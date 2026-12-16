@@ -1,7 +1,7 @@
 // Speichert das Profil im Browser (localStorage). Zwischen Geräten wandert es
 // als Profildatei (Sichern/Laden) oder als Mitnehmen-Link (handoff.js).
 
-import { createProfile } from './profile.js';
+import { createProfile, cleanStrokes } from './profile.js';
 
 const LOCAL_KEY = 'handschrift.profile.v1';
 
@@ -12,9 +12,9 @@ function encodeStrokes(strokes) {
 
 function decodeStrokes(text) {
   if (!text) return [];
-  return text.split('|').map((s) => s.split(' ').map((p) => p.split(',').map(Number)))
-    .map((s) => s.filter((p) => p.length === 2 && p.every(Number.isFinite)))
-    .filter((s) => s.length);
+  // cleanStrokes heilt auch Daten, die vor den Grenzen gespeichert wurden
+  return cleanStrokes(text.split('|').map((s) => s.split(' ').map((p) => p.split(',').map(Number)))
+    .map((s) => s.filter((p) => p.length === 2)));
 }
 
 function readLocal() {

@@ -82,7 +82,7 @@ test('Agent: .goodnotes wie aus der App, mit Vorschaubild, eine Datei pro Seite'
   assert.equal(r.pages, 1);
   assert.deepEqual(r.missing, []);
   assert.equal(r.files[0].name, 'Handschrift - Liebe Oma vielen.goodnotes');
-  assert.deepEqual(r.settings, { hand: 'cursive', paper: 'lined', ink: 'blau', format: 'a4', seed: 1 });
+  assert.deepEqual(r.settings, { hand: 'cursive', paper: 'lined', ink: 'blau', format: 'a4', seed: 1, size: 3.2 });
   const entries = readStoredZip(r.files[0].bytes);
   for (const name of ['schema.pb', 'index.events.pb', 'index.notes.pb', 'index.attachments.pb', 'document.info.pb', 'thumbnail.jpg']) {
     assert.ok(entries.has(name), name);

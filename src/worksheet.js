@@ -332,12 +332,13 @@ function fieldSeed(id) {
  * @param {{id: string, page: number, x: number, y: number, w: number, h: number, text: string}[]} fields
  * @param {Map} table  aus glyphTable()
  * @param {object} options  wie layoutBox
- * @returns {{pages: Array, missing: string[], fields: Map<string, {overflow: boolean, xHeightMm: number}>}}
+ * @returns {{pages: Array, missing: string[], approx: string[], fields: Map<string, {overflow: boolean, xHeightMm: number}>}}
  *   pages wie bei layoutText, mit image: {jpeg} für render.js
  */
 function layoutSheet(pages, fields, table, options = {}) {
   const out = pages.map((p) => ({ width: p.width, height: p.height, strokes: [], image: p.jpeg ? { jpeg: p.jpeg } : null }));
   const missing = new Set();
+  const approx = new Set();
   const results = new Map();
   for (const f of fields) {
     const page = pages[f.page];
@@ -346,9 +347,10 @@ function layoutSheet(pages, fields, table, options = {}) {
     const res = layoutBox(f.text, table, box, { ...options, seed: (options.seed ?? 1) * 7919 + fieldSeed(f.id) });
     out[f.page].strokes.push(...res.strokes);
     for (const c of res.missing) missing.add(c);
+    for (const c of res.approx ?? []) approx.add(c);
     results.set(f.id, { overflow: res.overflow, xHeightMm: res.xHeightMm });
   }
-  return { pages: out, missing: [...missing], fields: results };
+  return { pages: out, missing: [...missing], approx: [...approx], fields: results };
 }
 
 /**

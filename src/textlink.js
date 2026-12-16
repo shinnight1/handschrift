@@ -10,10 +10,12 @@ const SITE = 'https://siebwrite.de/';
 
 const KEYS = new Set(['text', 'hand', 'paper', 'ink', 'format']);
 
-// Prozent-Kodierung lesen wie ein Formular ("+" = Leerzeichen). Kaputte Stellen bleiben
-// stehen, statt den ganzen Text zu verwerfen.
+// Prozent-Kodierung lesen. "+" ist nur dann ein Leerzeichen (Formular-Kodierung), wenn der Wert
+// sonst keine Leerzeichen kennt; Chatbots kodieren Leerzeichen als %20 und lassen "+" stehen,
+// und „2+3=5“ soll nicht als „2 3=5“ ankommen. Kaputte Stellen bleiben stehen, statt den
+// ganzen Text zu verwerfen.
 function decode(s) {
-  const plus = s.replace(/\+/g, ' ');
+  const plus = /%20| /i.test(s) ? s : s.replace(/\+/g, ' ');
   try {
     return decodeURIComponent(plus);
   } catch {

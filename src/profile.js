@@ -11,18 +11,34 @@ function createProfile() {
   return { version: PROFILE_VERSION, app: 'handschrift', created: new Date().toISOString(), cells: {}, custom: {} };
 }
 
+// Grenzen für Striche von außen (Datei, Link, Speicher): Ein Kästchen ist etwa eine Einheit
+// breit, echte Striche bleiben weit darunter. Ohne Grenze legt ein einziger Punkt bei x = 10⁶
+// den Satz lahm (densify macht daraus Millionen Punkte), und das bei jedem Start.
+const MAX_COORD = 10;
+const MAX_POINTS = 2000; // je Strich
+const MAX_STROKES = 60; // je Kästchen
+
 function cleanStrokes(strokes) {
   if (!Array.isArray(strokes)) return [];
   return strokes
     .filter((s) => Array.isArray(s))
-    .map((s) => s.filter((p) => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite)).map(([x, y]) => [x, y]))
+    .slice(0, MAX_STROKES)
+    .map((s) => s
+      .filter((p) => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= MAX_COORD && Math.abs(p[1]) <= MAX_COORD)
+      .slice(0, MAX_POINTS)
+      .map(([x, y]) => [x, y]))
     .filter((s) => s.length > 0);
 }
 
 // Prüft eine geladene Profil-Datei und gibt ein sauberes Profil zurück.
 function parseProfile(json) {
-  const data = typeof json === 'string' ? JSON.parse(json) : json;
-  if (!data || data.app !== 'handschrift' || typeof data.cells !== 'object') {
+  let data;
+  try {
+    data = typeof json === 'string' ? JSON.parse(json.replace(/^\uFEFF/, '')) : json;
+  } catch {
+    throw new Error(tr('Das ist keine Handschrift-Profildatei.'));
+  }
+  if (!data || data.app !== 'handschrift' || !data.cells || typeof data.cells !== 'object' || Array.isArray(data.cells)) {
     throw new Error(tr('Das ist keine Handschrift-Profildatei.'));
   }
   if (data.version > PROFILE_VERSION) throw new Error(tr('Die Profildatei ist von einer neueren Version.'));
@@ -101,4 +117,4 @@ function measureXHeight(table) {
   return m ?? GUIDES.baseline - GUIDES.xline;
 }
 
-export { PROFILE_VERSION, createProfile, parseProfile, filledCount, glyphTable, measureXHeight };
+export { PROFILE_VERSION, createProfile, cleanStrokes, parseProfile, filledCount, glyphTable, measureXHeight };

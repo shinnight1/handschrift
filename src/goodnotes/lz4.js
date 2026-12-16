@@ -29,12 +29,21 @@ function emitLastLiterals(w, src, litStart) {
   w.bytes(src.subarray(litStart));
 }
 
+// Eine Hashtabelle für alle Aufrufe: Je Strich eine neue 64-KB-Tabelle anzulegen und zu füllen
+// kostete bei langen Texten Sekunden. Einträge sind Position + off; Einträge früherer Aufrufe
+// liegen unter off und zählen damit als leer.
+const TABLE = new Int32Array(1 << 14);
+let used = 0;
+
 // Gieriger LZ4-Kompressor mit Hashtabelle. Hält die Endregeln des Formats ein:
 // die letzten 5 Bytes sind Literale, kein Match beginnt in den letzten 12 Bytes.
 function lz4CompressBlock(src) {
   const w = new ByteWriter(src.length + 16);
   const n = src.length;
-  const table = new Int32Array(1 << 14).fill(-1);
+  if (used + n + 2 > 0x7fff0000) { TABLE.fill(0); used = 0; }
+  const off = used + 1;
+  used = off + n;
+  const table = TABLE;
   const read32 = (i) => (src[i] | (src[i + 1] << 8) | (src[i + 2] << 16) | (src[i + 3] << 24)) >>> 0;
   const hash = (v) => (Math.imul(v, 2654435761) >>> 18) & 0x3fff;
   let anchor = 0;
@@ -43,8 +52,8 @@ function lz4CompressBlock(src) {
   while (i < n - MF_LIMIT) {
     const v = read32(i);
     const h = hash(v);
-    const ref = table[h];
-    table[h] = i;
+    const ref = table[h] - off;
+    table[h] = i + off;
     if (ref >= 0 && i - ref <= 0xffff && read32(ref) === v) {
       let len = MIN_MATCH;
       while (i + len < matchLimit && src[ref + len] === src[i + len]) len++;

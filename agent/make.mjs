@@ -7,7 +7,7 @@ import { layoutText } from '../src/layout.js';
 import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
 import { pagesToGoodNotes, pagesToPdf, inkRgb } from '../src/render.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
-import { DEFAULT_SETTINGS, pickSettings, layoutOptions, fileBase } from '../src/compose.js';
+import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, fileBase } from '../src/compose.js';
 import { textLink } from '../src/textlink.js';
 import { thumbnailJpeg } from './thumbnail.mjs';
 
@@ -33,10 +33,12 @@ class UsageError extends Error {}
  * @param {number} [o.seed]    andere Zahl, andere Varianten (wie „Mischen“ in der App)
  * @param {string} [o.name]    Dateiname ohne Endung
  * @param {'de'|'en'} [o.lang] Sprache von Dateinamen und Link
- * @returns {Promise<{files: {name: string, bytes: Uint8Array}[], pages: number, missing: string[], settings: object, link: string}>}
+ * @param {number} [o.maxPages] höchstens so viele .goodnotes-Dateien (Standard 30)
+ * @returns {Promise<{files: {name: string, bytes: Uint8Array}[], pages: number, missing: string[], approx: string[], settings: object, link: string}>}  settings.size: x-Höhe in mm
  */
 async function makeHandwriting(o) {
-  const text = String(o.text ?? '').replace(/\r\n?/g, '\n');
+  if (o.text !== undefined && o.text !== null && typeof o.text !== 'string') throw new UsageError('text must be a string.');
+  const text = String(o.text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   if (!text.trim()) throw new UsageError('The text is empty.');
   const output = o.output ?? 'goodnotes';
   if (!['goodnotes', 'pdf'].includes(output)) throw new UsageError(`Unknown output "${output}". Use goodnotes or pdf.`);
@@ -62,15 +64,25 @@ async function makeHandwriting(o) {
   const seed = o.seed === undefined || o.seed === null || o.seed === '' ? DEFAULT_SETTINGS.seed : Math.round(Number(o.seed));
   if (!Number.isFinite(seed)) throw new UsageError('seed must be a number.');
   const settings = { ...DEFAULT_SETTINGS, ...picked, hand, seed };
+  // Wie in der App: auf schmal liniertem Papier schreibt man kleiner, sonst überlappen die Zeilen
+  settings.size = sizeForSpacing(DEFAULT_SETTINGS.size, lineSpacing(DEFAULT_SETTINGS), lineSpacing(settings));
 
   const preset = presetById(hand);
   const table = preset
     ? glyphTable(presetProfile(preset.id, await loadFonts()), { snap: 0 })
     : glyphTable(profile);
   const layout = layoutText(text, table, layoutOptions(settings, preset));
+  // Ein ganzes Buchkapitel würde sonst Dutzende Dateien in den Download-Ordner legen
+  const maxPages = o.maxPages === undefined || o.maxPages === null || o.maxPages === '' ? 30 : Number(o.maxPages);
+  if (!(maxPages >= 1)) throw new UsageError('max_pages must be a number of at least 1.');
+  if (output === 'goodnotes' && layout.pages.length > maxPages) {
+    throw new UsageError(`The text needs ${layout.pages.length} pages, that is ${layout.pages.length} .goodnotes files (more than ${maxPages}). Shorten it, write a PDF instead, or allow more pages (max_pages / --max-pages).`);
+  }
   const ink = inkRgb(settings.ink);
 
-  const base = String(o.name ?? '').trim() || fileBase(text, lang === 'en' ? 'Handwriting' : 'Handschrift');
+  // Eigener Name: ohne Pfadtrenner und Zeichen, die Windows nicht erlaubt; nicht mit Punkt beginnen
+  const own = String(o.name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s-]+|[.\s]+$/g, '').slice(0, 120).trim();
+  const base = own || fileBase(text, lang === 'en' ? 'Handwriting' : 'Handschrift');
   let files;
   if (output === 'pdf') {
     files = [{ name: `${base}.pdf`, bytes: pagesToPdf(layout.pages, { paper: settings.paper, ink, layout }) }];
@@ -85,7 +97,8 @@ async function makeHandwriting(o) {
     files,
     pages: layout.pages.length,
     missing: layout.missing,
-    settings: { hand: h, paper, ink: inkName, format, seed },
+    approx: layout.approx,
+    settings: { hand: h, paper, ink: inkName, format, seed, size: settings.size },
     link: textLink({ text, hand: h, paper, ink: inkName, format, lang }),
   };
 }
