@@ -92,9 +92,35 @@ export async function openSite() {
 
 const pageErrors = new WeakMap();
 
-/** Seite öffnen und warten, bis app.js durchgelaufen ist. Lädt ein Modul nicht, gleich scheitern. */
+// Markiert das Dokument, das gerade offen ist. Steht die Marke nach einem Seitenwechsel noch da,
+// hat der Browser nichts neu geladen: Bei gleicher Adresse bis auf das # wechselt nur der Hash.
+const markDocument = (page) => page.evaluate(() => { window.__oldDocument = true; });
+const sameDocument = (page) => page.evaluate(() => window.__oldDocument === true);
+
+/**
+ * Seite öffnen und warten, bis app.js durchgelaufen ist. Lädt ein Modul nicht, gleich scheitern.
+ * Unterscheidet sich `url` von der offenen Seite nur hinter dem #, lädt der Browser nichts neu;
+ * dann scheitert openApp, statt still die alte Seite zu prüfen. Zum Neuladen: reloadApp().
+ */
 export async function openApp(page, url) {
+  await markDocument(page);
   await page.goto(url);
+  if (await sameDocument(page)) throw new Error(`openApp(${url}) lädt nicht neu, nur das # wechselt: reloadApp() nehmen`);
+  await appReady(page);
+}
+
+/**
+ * Die offene Seite wirklich neu laden (wie der Knopf im Browser) und warten, bis app.js
+ * durchgelaufen ist. Prüft, ob Gespeichertes (localStorage, IndexedDB) einen Neustart übersteht.
+ */
+export async function reloadApp(page) {
+  await markDocument(page);
+  await page.reload();
+  if (await sameDocument(page)) throw new Error('Seite nicht neu geladen');
+  await appReady(page);
+}
+
+async function appReady(page) {
   const ready = page.waitForSelector('html[data-ready]', { state: 'attached', timeout: 15000 });
   ready.catch(() => {}); // scheitert der Test vorher, ist das Warten egal
   const errors = pageErrors.get(page) ?? [];

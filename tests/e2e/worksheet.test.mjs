@@ -3,7 +3,7 @@
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, download, latin1 } from './harness.mjs';
+import { openSite, openApp, reloadApp, download, latin1 } from './harness.mjs';
 import { PdfDoc, MM } from '../../src/pdf.js';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
 
@@ -77,8 +77,10 @@ for (const device of ['desktop', 'ipad']) {
     assert.match(latin1(bg), /\/DCTDecode/, 'GoodNotes-Hintergrund ist das Blatt');
 
     // Nach dem Neuladen ist das Blatt mit Feld und Text noch da (IndexedDB und localStorage)
-    await openApp(page, `${site.url}app/#setzen`);
+    await reloadApp(page);
     await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+    assert.equal(await page.textContent('#sheet-name'), 'Fotosynthese');
+    assert.equal(await page.locator('#sheet-fields li').count(), 1);
     assert.equal(await page.inputValue('#sheet-fields li textarea'), 'Pflanzen machen aus Licht Zucker.');
 
     assert.deepEqual(errors, []);

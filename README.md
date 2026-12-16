@@ -113,7 +113,9 @@ den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
 Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern und Laden, ein Arbeitsblatt aus
-einem im Test erzeugten PDF mit Feld per Tipp, die englische App, den Abgleich mit Google Drive
+einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und Arbeitsblatt nach echtem Neuladen
+(`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#` ändert und der Browser darum nichts
+neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
 Modul mit Version, keins doppelt). Jede Testdatei startet den Server selbst auf einem
 freien Port (`startServer(0)` aus `tools/serve.mjs`) und prüft auf Rechner-, iPad- und Handy-Größe.

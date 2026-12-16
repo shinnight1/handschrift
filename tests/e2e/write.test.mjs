@@ -2,7 +2,7 @@
 // und als GoodNotes und PDF speichern. Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, writeCells, stroke, download, storedCells, latin1, textOf, settle } from './harness.mjs';
+import { openSite, openApp, reloadApp, writeCells, stroke, download, storedCells, latin1, textOf, settle } from './harness.mjs';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
 import { decodeRecords } from '../../src/goodnotes/proto.js';
 import { FIRST_PASS } from '../../src/charset.js';
@@ -33,9 +33,17 @@ test('Alphabet mit der Maus schreiben, setzen, als GoodNotes und PDF speichern',
   assert.equal(await page.isVisible('#tips'), false, 'Anleitung weg, sobald geschrieben wird');
   assert.ok(await page.locator('#to-compose').evaluate((el) => el.classList.contains('btn-primary')));
 
-  // Neu laden: alles noch da
-  await openApp(page, `${site.url}app/#schreiben`);
+  // Neu laden: Die Handschrift kommt aus dem localStorage zurück. Weil alle Zeichen da sind,
+  // öffnet die App gleich „Setzen“.
+  await reloadApp(page);
+  assert.equal(await page.isVisible('#view-setzen'), true, 'nach dem Neuladen gleich Setzen');
+  await page.click('a.step[data-view="schreiben"]');
+  await page.waitForSelector('#view-schreiben:not([hidden])');
   assert.equal(await page.textContent('#pass-label'), 'Varianten, freiwillig');
+  // Ein weiterer Strich kommt dazu, statt die geladenen Kästchen zu ersetzen
+  await stroke(page, page.locator('#grid .cell:not(.filled) canvas').first());
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  await page.waitForFunction((n) => Object.keys(JSON.parse(localStorage.getItem('handschrift.profile.v1')).cells).length === n, FIRST_PASS.length + 1);
 
   // Setzen mit der eigenen Handschrift
   await page.click('#to-compose');
