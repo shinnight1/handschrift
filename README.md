@@ -110,6 +110,25 @@ das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arb
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt), die englische Fassung und
 den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser.
 
+Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
+Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes und PDF (Download
+abgefangen), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern und Laden, ein Arbeitsblatt aus
+einem im Test erzeugten PDF mit Feld per Tipp, die englische App und den Abgleich mit Google Drive
+gegen eine Attrappe (kein Netz, kein Konto). Jede Testdatei startet den Server selbst auf einem
+freien Port (`startServer(0)` aus `tools/serve.mjs`) und prüft auf Rechner-, iPad- und Handy-Größe.
+Sie brauchen Playwright und Node ab 20; Playwright gehört nicht zum Projekt:
+
+```
+npm install --no-save --no-package-lock playwright && npx playwright install chromium
+npm run test:e2e
+```
+
+`node --test` nimmt sie mit, wenn Playwright da ist (dann dauert es etwa 20 s statt 2 s), und
+überspringt sie sonst. `SIEBWRITE_E2E=0` schaltet sie ab, `SIEBWRITE_E2E=1` lässt den Lauf
+scheitern, wenn Playwright fehlt. Hilfen zum Schreiben, für Downloads und kopierte Links stehen in
+`tests/e2e/harness.mjs`; jede Ausnahme auf der Seite und jede eigene Datei, die nicht lädt, lässt
+den Test scheitern.
+
 Für die Google-Anmeldung lokal muss `http://localhost:5190` in der Google Cloud Console beim
 OAuth-Client unter „Autorisierte JavaScript-Quellen“ stehen.
 
@@ -194,6 +213,8 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/cloud.js` | Konto oben rechts (Anmeldeknopf oder Profilbild mit Punkt für den Abgleich), Fenster zum An- und Abmelden, Abgleich nach Änderungen |
 | `src/save.js` | Teilen-Menü oder Download |
 | `src/goodnotes/*` | `.goodnotes`-Writer |
+| `tests/*.test.mjs` | Tests ohne Browser (`node --test`) |
+| `tests/e2e/*.test.mjs`, `tests/e2e/harness.mjs` | Browser-Tests mit Playwright, siehe „Lokal starten und testen“ |
 
 ## Fertige Handschriften
 

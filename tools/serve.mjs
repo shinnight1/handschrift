@@ -1,12 +1,12 @@
 // Kleiner Server zum lokalen Ausprobieren: node tools/serve.mjs [port]
 // ES-Module brauchen http:// statt file://, sonst blockiert der Browser sie.
+// Die Browser-Tests (tests/e2e/) starten ihn mit startServer(0) auf einem freien Port.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const PORT = Number(process.argv[2] ?? process.env.PORT ?? 5190);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -21,20 +21,50 @@ const TYPES = {
   '.wasm': 'application/wasm',
   '.pdf': 'application/pdf',
   '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2',
+  '.zip': 'application/zip',
 };
 
-createServer(async (req, res) => {
-  // Kaputte %-Kodierung beendet sonst den Server (URIError)
-  let path;
-  try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-  const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
-  // Mit Trenner prüfen: sonst ginge auch ein Nachbarordner wie „handschrift-fix“ durch
-  if (file !== ROOT && !file.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep)) { res.writeHead(403).end(); return; }
-  try {
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-    res.end(body);
-  } catch {
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Nicht gefunden');
-  }
-}).listen(PORT, () => console.log(`Handschrift läuft auf http://localhost:${PORT}/`));
+function handler(root) {
+  const inside = root.endsWith(sep) ? root : root + sep;
+  return async (req, res) => {
+    // Kaputte %-Kodierung beendet sonst den Server (URIError)
+    let path;
+    try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
+    const file = normalize(join(root, path.endsWith('/') ? `${path}index.html` : path));
+    // Mit Trenner prüfen: sonst ginge auch ein Nachbarordner wie „handschrift-fix“ durch
+    if (file !== root && !file.startsWith(inside)) { res.writeHead(403).end(); return; }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Nicht gefunden');
+    }
+  };
+}
+
+/**
+ * Startet den Server. Port 0: ein freier, den das System wählt.
+ * @returns {Promise<{server: import('node:http').Server, port: number, url: string, close: () => Promise<void>}>}
+ */
+export function startServer(port = 0, { host, root = ROOT } = {}) {
+  const server = createServer(handler(root));
+  return new Promise((done, fail) => {
+    server.once('error', fail);
+    server.listen(port, host, () => {
+      const actual = server.address().port;
+      done({
+        server,
+        port: actual,
+        url: `http://${host ?? 'localhost'}:${actual}/`,
+        close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()); }),
+      });
+    });
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { url } = await startServer(Number(process.argv[2] ?? process.env.PORT ?? 5190));
+  console.log(`Handschrift läuft auf ${url}`);
+}

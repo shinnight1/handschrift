@@ -5,6 +5,7 @@
   "description": "Eigene Handschrift erfassen und als radierbare .goodnotes-Datei oder PDF ausgeben",
   "scripts": {
     "start": "node tools/serve.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "test:e2e": "node --test tests/e2e/*.test.mjs"
   }
 }

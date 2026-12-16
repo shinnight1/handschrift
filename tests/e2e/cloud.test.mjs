@@ -1,0 +1,171 @@
+// Browser-Test: Abgleich über Google Drive, gegen eine Attrappe von Google. Das Anmeldeskript
+// (accounts.google.com/gsi/client) und die Drive-API beantwortet der Test selbst; es geht
+// keine Anfrage nach draußen. Prüft cloud.js, drive.js und sync.js im Browser: Anmelden und
+// Hochladen, zweites Gerät bekommt die Handschrift, Abgleich nach einem Strich, Fehler.
+// Läuft nur mit Playwright (siehe harness.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openSite, openApp, writeCells, storedCells } from './harness.mjs';
+
+const site = await openSite();
+const TOKEN = 'test-token';
+
+// Google Identity Services, so weit drive.js es braucht: Token sofort, alle Rechte erteilt.
+const GIS = `window.google = { accounts: { oauth2: {
+  initTokenClient(config) {
+    return { requestAccessToken() { setTimeout(() => config.callback({ access_token: '${TOKEN}', expires_in: 3600, scope: config.scope }), 10); } };
+  },
+  hasGrantedAllScopes: () => true,
+  revoke: (token, done) => { window.__revoked = token; done?.(); },
+} } };`;
+
+// Drive-Attrappe: der versteckte App-Ordner mit Dateien {id → Inhalt}. fail: Status für alle Anfragen.
+function fakeDrive() {
+  const drive = { files: new Map(), fail: 0, requests: [] };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PATCH' };
+  drive.install = async (context) => {
+    await context.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript', body: GIS }));
+    await context.route('https://www.googleapis.com/**', async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const reply = (status, body = '', type = 'application/json') => route.fulfill({ status, headers: cors, contentType: type, body: typeof body === 'string' ? body : JSON.stringify(body) });
+      if (req.method() === 'OPTIONS') return reply(204);
+      drive.requests.push(`${req.method()} ${url.pathname}`);
+      if (req.headers().authorization !== `Bearer ${TOKEN}`) return reply(401);
+      if (drive.fail) return reply(drive.fail, { error: { code: drive.fail } });
+      if (url.pathname === '/drive/v3/about') return reply(200, { user: { displayName: 'Testperson', emailAddress: 'test@example.com' } });
+      if (url.pathname === '/drive/v3/files' && url.searchParams.get('spaces') === 'appDataFolder') {
+        return reply(200, { files: [...drive.files.keys()].slice(-1).map((id) => ({ id })) });
+      }
+      let m = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
+      if (m && url.searchParams.get('alt') === 'media') return drive.files.has(m[1]) ? reply(200, drive.files.get(m[1])) : reply(404);
+      m = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
+      if (m && req.method() === 'PATCH') {
+        if (!drive.files.has(m[1])) return reply(404);
+        drive.files.set(m[1], req.postData());
+        return reply(200, { id: m[1] });
+      }
+      if (url.pathname === '/upload/drive/v3/files' && req.method() === 'POST') {
+        // multipart/form-data: erst die Metadaten, dann der Inhalt
+        const boundary = /boundary=(.+)$/.exec(req.headers()['content-type'])[1];
+        const parts = req.postDataBuffer().toString('utf8').split(`--${boundary}`).slice(1, -1)
+          .map((p) => p.slice(p.indexOf('\r\n\r\n') + 4).replace(/\r\n$/, ''));
+        const meta = JSON.parse(parts[0]);
+        if (meta.name !== 'handschrift.json' || meta.parents?.[0] !== 'appDataFolder') return reply(400);
+        const id = `file-${drive.files.size + 1}`;
+        drive.files.set(id, parts[1]);
+        return reply(200, { id });
+      }
+      return reply(400);
+    });
+  };
+  // Kästchen in der Kopie
+  drive.cells = () => {
+    const text = [...drive.files.values()].at(-1);
+    return text ? Object.keys(JSON.parse(text).cells) : [];
+  };
+  return drive;
+}
+
+async function signIn(page) {
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-dialog[open]');
+  await page.waitForSelector('#cloud-connect:not([disabled])');
+  await page.click('#cloud-connect');
+  await page.waitForSelector('#cloud-btn.is-on');
+}
+
+const until = async (check, what) => {
+  for (let i = 0; i < 100; i++) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`nicht eingetreten: ${what}`);
+};
+const buttonState = (page) => page.getAttribute('#cloud-btn', 'data-state');
+
+test('Google Drive: anmelden, hochladen, zweites Gerät bekommt die Handschrift, Abgleich nach Strich', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+
+  // Gerät A: vier Kästchen, anmelden: die Handschrift geht in den App-Ordner
+  const a = await site.newPage('desktop');
+  await drive.install(a.context);
+  await openApp(a.page, `${site.url}app/`);
+  assert.equal(await a.page.isVisible('#cloud-btn'), true, 'Anmeldeknopf da (Client-ID gesetzt)');
+  await writeCells(a.page, 4);
+  await signIn(a.page);
+  await a.page.waitForSelector('#toast:has-text("Angemeldet")');
+  assert.deepEqual(drive.cells(), ['0', '1', '2', '3']);
+  await until(async () => (await buttonState(a.page)) === 'cloud', 'Punkt „Auf allen Geräten“');
+  assert.equal(await a.page.getAttribute('#cloud-btn', 'title'), 'Testperson · Auf allen Geräten');
+
+  // Gerät B (Handy, leer): bekommt sie beim Anmelden
+  const b = await site.newPage('phone');
+  await drive.install(b.context);
+  await openApp(b.page, `${site.url}app/`);
+  await signIn(b.page);
+  await b.page.waitForSelector('#toast:has-text("Handschrift geladen")');
+  assert.deepEqual((await storedCells(b.page)).sort(), ['0', '1', '2', '3']);
+
+  // B schreibt ein Kästchen dazu: 2 s später ist es in Drive
+  await writeCells(b.page, 5, { pointer: 'touch' });
+  await until(() => drive.cells().length === 5, 'fünftes Kästchen hochgeladen');
+  await until(async () => (await buttonState(b.page)) === 'cloud', 'B abgeglichen');
+
+  // A gleicht auf Tipp ab und bekommt es
+  await a.page.click('#cloud-btn');
+  await a.page.waitForSelector('#cloud-sync-now:not([hidden]):not([disabled])');
+  await a.page.click('#cloud-sync-now');
+  await until(async () => (await storedCells(a.page)).length === 5, 'A hat fünf Kästchen');
+
+  // Abmelden: Token zurückgegeben, Knopf wieder zum Anmelden
+  if (!(await a.page.isVisible('#cloud-dialog'))) await a.page.click('#cloud-btn');
+  await a.page.click('#cloud-disconnect');
+  await a.page.waitForSelector('#toast:has-text("Abgemeldet")');
+  assert.equal(await a.page.evaluate(() => window.__revoked), TOKEN);
+  assert.equal(await a.page.locator('#cloud-btn.is-on').count(), 0);
+  assert.equal((await storedCells(a.page)).length, 5, 'Handschrift bleibt auf dem Gerät');
+
+  for (const d of [a, b]) {
+    assert.deepEqual(d.errors, []);
+    await d.context.close();
+  }
+});
+
+test('Google Drive: Fehler zeigen eine passende Meldung, nichts geht verloren', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await until(() => drive.cells().length === 2, 'hochgeladen');
+
+  const syncNow = async () => {
+    if (!(await page.isVisible('#cloud-dialog'))) await page.click('#cloud-btn');
+    await page.waitForSelector('#cloud-sync-now:not([disabled])');
+    await page.click('#cloud-sync-now');
+  };
+
+  // Kein Zugriff (403)
+  drive.fail = 403;
+  await syncNow();
+  await until(async () => (await buttonState(page)) === 'error', 'Fehlerpunkt');
+  assert.equal(await page.textContent('#cloud-state'), 'Kein Zugriff bei Google');
+
+  // Kaputte Kopie in Drive: eigene Meldung statt „nicht erreichbar“
+  drive.fail = 0;
+  drive.files.set([...drive.files.keys()].at(-1), 'kein JSON');
+  await syncNow();
+  await until(async () => (await page.textContent('#cloud-state')) === 'Die Kopie in Google Drive ist nicht lesbar.', 'Meldung zur kaputten Kopie');
+  assert.equal((await storedCells(page)).length, 2, 'Handschrift auf dem Gerät unverändert');
+
+  // Abgelaufenes Token (401): Abgleich wartet auf den nächsten Tipp
+  drive.files.clear();
+  drive.fail = 401;
+  await syncNow();
+  await until(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.google.v1')).token)) === null, 'Token verworfen');
+
+  assert.deepEqual(errors, []);
+  await context.close();
+});
