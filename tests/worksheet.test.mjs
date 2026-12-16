@@ -295,3 +295,25 @@ test('Felder: Lesereihenfolge und Antworten auf einmal verteilen', () => {
   assert.equal(sparse.length, 1, 'Nummer ohne Feld fällt weg');
   assert.deepEqual(splitAnswers('   ', 3), []);
 });
+
+test('Antworten aufteilen: Markdown, Unterpunkte, doppelte Nummern, Aufgabe/Frage', () => {
+  assert.deepEqual(splitAnswers('**1.** Zelle\n**2.** Wand', 2), ['Zelle', 'Wand'], 'fette Nummern aus dem Chatbot');
+  assert.deepEqual(splitAnswers('## Antworten\n1. Zelle\n2. Wand', 2), ['Zelle', 'Wand'], 'Überschrift fällt weg');
+  assert.deepEqual(
+    splitAnswers('1. Zelle\n   - Kern\n   - Wand\n2. Blatt', 2),
+    ['Zelle\n   - Kern\n   - Wand', 'Blatt'],
+    'eingerückte Unterpunkte bleiben bei ihrer Nummer',
+  );
+  assert.deepEqual(splitAnswers('Aufgabe 1: rot\nAufgabe 2: blau', 2), ['rot', 'blau']);
+  assert.deepEqual(splitAnswers('Frage 1\nrot\nFrage 2\nblau', 2), ['rot', 'blau']);
+  assert.deepEqual(splitAnswers('(a) rot\n(b) blau', 2), ['rot', 'blau']);
+  assert.deepEqual(splitAnswers('1. rot\n2. blau\n1. Teil zwei', 2), ['rot', 'blau\n1. Teil zwei'], 'zweite 1 gehört zur Antwort davor');
+  assert.deepEqual(splitAnswers('1. Es wiegt\n1.5 kg', 1), ['1. Es wiegt\n1.5 kg']);
+  assert.deepEqual(splitAnswers('1. Es wiegt\n2. Es hat\n-5 Grad', 2), ['Es wiegt', 'Es hat\n-5 Grad'], 'Zahlen mit Punkt oder Minus sind keine Marken');
+});
+
+test('Felder: nebeneinander nach der Oberkante, nicht nach der Mitte', () => {
+  const left = { id: 'links', page: 0, x: 20 * MM, y: 50 * MM, w: 80 * MM, h: 40 * MM };
+  const right = { id: 'rechts', page: 0, x: 110 * MM, y: 50 * MM, w: 80 * MM, h: 8 * MM };
+  assert.deepEqual(orderFields([right, left]).map((f) => f.id), ['links', 'rechts']);
+});

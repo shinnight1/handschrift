@@ -398,6 +398,7 @@ class SheetEditor {
     this.fields = fields;
     this.page = 0;
     this.selected = null;
+    this.editorFor = null;
     this.results = new Map();
     for (const el of this.boxes.values()) el.remove();
     this.boxes.clear();
@@ -580,7 +581,13 @@ class SheetEditor {
     this.editor.style.top = `${top}px`;
     this.editorText.placeholder = tr('Text für Feld {n}', { n: number.get(f.id) });
     this.editorText.setAttribute('aria-label', tr('Text für Feld {n}', { n: number.get(f.id) }));
-    if (document.activeElement !== this.editorText) this.editorText.value = f.text;
+    // Beim Wechsel zu einem anderen Feld dessen Text zeigen, auch wenn die Eingabe den Fokus
+    // behält (Klick auf ein anderes Feld): sonst überschriebe der nächste Tastendruck es mit dem
+    // Text des vorigen Felds.
+    if (this.editorFor !== f.id || document.activeElement !== this.editorText) {
+      this.editorText.value = f.text;
+      this.editorFor = f.id;
+    }
   }
 
   renderList(order = orderFields(this.fields), number = new Map(order.map((f, i) => [f.id, i + 1]))) {

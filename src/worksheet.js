@@ -313,9 +313,11 @@ function fieldAt(page, x, y) {
 }
 
 // Lesereihenfolge: Seite, dann von oben nach unten; was etwa auf einer Höhe liegt, von links.
+// Nach der Oberkante, nicht der Mitte: Stehen nebeneinander Felder mit verschieden vielen Linien,
+// käme sonst das kürzere rechte vor das linke.
 function orderFields(fields) {
-  const mid = (f) => f.y + f.h / 2;
-  return [...fields].sort((a, b) => a.page - b.page || (Math.abs(mid(a) - mid(b)) > 3 * MM ? mid(a) - mid(b) : a.x - b.x));
+  const top = (f) => f.y;
+  return [...fields].sort((a, b) => a.page - b.page || (Math.abs(top(a) - top(b)) > 3 * MM ? top(a) - top(b) : a.x - b.x));
 }
 
 // Fester Startwert je Feld (aus seiner Id): gleiche Texte in zwei Feldern sehen verschieden
@@ -371,21 +373,36 @@ function splitAnswers(text, count) {
     .trim();
   if (!clean || count < 1) return [];
   if (count === 1) return [clean];
-  // Auch „Aufgabe 1:“, „Frage 2“, „Task 3)“ als eigene Zeile oder vor der Antwort
-  const marks = [...clean.matchAll(/^[ \t]*(?:(?:(\d{1,2})[.):]|([a-z])\)|([-*•–]))[ \t]+|(?:aufgabe|frage|nr\.?|nummer|task|question|exercise)[ \t]*(\d{1,2})[.):]?(?:[ \t]+|(?=\n|$)))/gim)];
+  // Marken: „1.“ „1)“ „1:“, „a)“ „(a)“, Aufzählungszeichen, auch „Aufgabe 1:“, „Frage 2“, „Task 3)“
+  // als eigene Zeile oder vor der Antwort.
+  const all = [...clean.matchAll(/^([ \t]*)(?:(?:(\d{1,2})[.):]|\(?([a-z])\)|([-*•–]))[ \t]+|(?:aufgabe|frage|nr\.?|nummer|task|question|exercise)[ \t]*(\d{1,2})[.):]?(?:[ \t]+|(?=\n|$)))/gim)];
+  // Nur die äußerste Ebene zählt: eingerückte Unterpunkte („   - …“) gehören zur Antwort darüber.
+  const depth = (m) => m[1].replace(/\t/g, '    ').length;
+  const outer = all.filter((m) => depth(m) === Math.min(...all.map(depth)));
+  // Gibt es Nummern, zählen nur sie; Buchstaben und Striche hängen dann an der laufenden Antwort.
+  // Kommt eine Nummer doppelt vor („1. Mai 1990“ oder „2) 3 + 4 = 7“ mitten in einer Antwort),
+  // zählen nur die aufsteigenden. Sonst bestimmt die Nummer das Feld, auch in anderer Reihenfolge.
+  const num = (m) => (m[2] ?? m[5]) !== undefined ? Number(m[2] ?? m[5]) : null;
+  const letter = (m) => (m[3] ? m[3].toLowerCase().charCodeAt(0) - 96 : null);
+  const pick = (key) => {
+    const keyed = outer.filter((m) => key(m) !== null && key(m) >= 1);
+    if (new Set(keyed.map(key)).size === keyed.length) return keyed;
+    return keyed.reduce((out, m) => {
+      if (!out.length || key(m) > key(out[out.length - 1])) out.push(m);
+      return out;
+    }, []);
+  };
+  let marks = pick(num);
+  let key = num;
+  if (marks.length < 2) { marks = pick(letter); key = letter; }
+  if (marks.length < 2) { marks = outer; key = null; }
   if (marks.length >= 2) {
     // Was vor der Liste steht („Hier die Antworten:“), fällt weg.
-    const parts = marks.map((m, i) => ({
-      m,
-      text: clean.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : clean.length).trim(),
-    }));
-    const index = ({ m }) => (m[1] ?? m[4] ? Number(m[1] ?? m[4]) - 1 : m[2] ? m[2].toLowerCase().charCodeAt(0) - 97 : null);
-    const keys = parts.map(index);
-    const numbered = keys.every((k) => k !== null) && new Set(keys).size === keys.length && keys.every((k) => k >= 0);
     const out = [];
-    parts.forEach((p, i) => {
-      const at = numbered ? keys[i] : i;
-      if (at < count) out[at] = p.text;
+    marks.forEach((m, i) => {
+      const text = clean.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : clean.length).trim();
+      const at = key ? key(m) - 1 : i;
+      if (at < count) out[at] = text;
     });
     return out;
   }

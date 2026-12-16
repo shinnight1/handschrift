@@ -863,13 +863,23 @@ const editor = new SheetEditor({
   list: $('sheet-fields'),
   onChange: () => {
     clearTimeout(fieldsTimer);
-    fieldsTimer = setTimeout(() => storeFields(sheet, editor.fields), 400);
+    fieldsTimer = setTimeout(() => { fieldsTimer = null; storeFields(sheet, editor.fields); }, 400);
     updateSheetPanel();
     scheduleCompose();
   },
   onPage: (page) => { sheetPage = page; renderSheet(); },
   onRemove: (field, index) => toast(tr('Feld gelöscht'), { label: tr('Rückgängig'), run: () => editor.restore(field, index) }),
 });
+// Wer gleich nach dem Verschieben die Seite schließt oder die App wechselt,
+// soll das Feld nicht verlieren: den wartenden Speicherauftrag sofort ausführen.
+function flushFields() {
+  if (!fieldsTimer) return;
+  clearTimeout(fieldsTimer);
+  fieldsTimer = null;
+  storeFields(sheet, editor.fields);
+}
+addEventListener('pagehide', flushFields);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushFields(); });
 
 function applyMode() {
   const isSheet = mode === 'sheet';
