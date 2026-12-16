@@ -11,6 +11,7 @@ import { fromBase64 } from './goodnotes/bytes.js';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js';
 import { handoffLink, readHandoff } from './handoff.js';
 import { readTextLink, MAX_LINK_TEXT } from './textlink.js';
+import { fingerprint } from './sync.js';
 import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js';
 import { layoutSheet, splitAnswers, orderFields } from './worksheet.js';
 import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js';
@@ -1106,6 +1107,26 @@ function showResult(state, message) {
   el.hidden = false;
 }
 
+// Frage mit Knöpfen an derselben Stelle; bleibt stehen, bis gewählt ist (anders als eine Meldung).
+function showChoice(message, choices) {
+  const el = $('goodnotes-result');
+  el.dataset.state = 'ask';
+  el.replaceChildren(message);
+  const row = document.createElement('span');
+  row.className = 'gn-choices';
+  for (const { label, run, primary } of choices) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = primary ? 'btn btn-primary' : 'btn';
+    btn.textContent = label;
+    btn.addEventListener('click', run);
+    row.append(btn);
+  }
+  el.append(row);
+  el.hidden = false;
+  requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+}
+
 // Kommt die Seite über einen Mitnehmen-Link (von hier oder aus dem
 // claude.ai-Artifact), Profil, Text und Einstellungen übernehmen.
 const cutNote = () => tr('Der Text im Link war zu lang und endet nach {n} Zeichen.', { n: MAX_LINK_TEXT.toLocaleString(lang) });
@@ -1123,7 +1144,11 @@ async function receiveHandoff() {
     const profileBefore = store.profile;
     const had = filledCount(profileBefore) > 0;
     const textBefore = $('text').value;
-    if (strokes) replaceProfile({ ...createProfile(), cells: data.cells, custom: data.custom }, null);
+    const linked = { ...createProfile(), cells: data.cells, custom: data.custom };
+    // Gibt es hier schon eine andere Handschrift, erst fragen: Ein alter oder fremder Link würde
+    // sie sonst ersetzen, nach 8 s endgültig und mit Google auf allen Geräten.
+    const ask = strokes && had && fingerprint(linked) !== fingerprint(profileBefore);
+    if (strokes && !ask) replaceProfile(linked, null);
     Object.assign(settings, cleanSettings(data.settings));
     writeJson(SETTINGS_KEY, settings);
     $('text').value = data.text;
@@ -1133,13 +1158,28 @@ async function receiveHandoff() {
     if (settings.hand !== 'own') needFonts();
     showView();
     updateProgress();
-    showResult('ok', (strokes
-      ? tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) })
-      : tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'))
-      + (data.cut ? ` ${cutNote()}` : ''));
+    const cut = data.cut ? ` ${cutNote()}` : '';
+    if (ask) {
+      showChoice(tr('Der Link bringt eine Handschrift mit {n} Feldern. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben?',
+        { n: filledCount(linked), m: filledCount(profileBefore) }) + cut, [
+        {
+          label: tr('Die aus dem Link'),
+          primary: true,
+          run: () => {
+            if (!replaceProfile(linked, tr('Bisherige Handschrift ersetzt'))) return; // gerade läuft ein Strich
+            showResult('ok', tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) }));
+          },
+        },
+        { label: tr('Meine behalten'), run: () => showResult('ok', tr('Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.')) },
+      ]);
+    } else {
+      showResult('ok', (strokes
+        ? tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) })
+        : tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.')) + cut);
+    }
     // Ein Rückgängig für beides: bisherige Handschrift und bisherigen Text
     const oldText = textBefore.trim() && textBefore !== data.text && textBefore !== EXAMPLE_TEXT ? textBefore : null;
-    const oldProfile = strokes && had ? profileBefore : null;
+    const oldProfile = strokes && had && !ask ? profileBefore : null;
     if (oldText !== null || oldProfile) {
       toast(oldProfile ? tr('Bisherige Handschrift ersetzt') : tr('Text aus dem Link übernommen'), {
         label: tr('Rückgängig'),
