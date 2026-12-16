@@ -362,17 +362,24 @@ function layoutSheet(pages, fields, table, options = {}) {
  * @returns {(string|undefined)[]}  Index = Feld (in Lesereihenfolge); undefined = Feld bleibt, wie es ist
  */
 function splitAnswers(text, count) {
-  const clean = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  // Markdown aus Chatbots: **fett**, `Code` und Überschriften-Rauten fallen weg, bevor nach
+  // Nummern gesucht wird; sonst wird „**1.**“ nicht erkannt und alles rutscht ein Feld weiter.
+  // „__“ bleibt, das sind meist Lücken im Text.
+  const clean = String(text ?? '').replace(/\r\n?/g, '\n')
+    .replace(/\*\*|`/g, '')
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
+    .trim();
   if (!clean || count < 1) return [];
   if (count === 1) return [clean];
-  const marks = [...clean.matchAll(/^[ \t]*(?:(\d{1,2})[.):]|([a-z])\)|([-*•–]))[ \t]+/gim)];
+  // Auch „Aufgabe 1:“, „Frage 2“, „Task 3)“ als eigene Zeile oder vor der Antwort
+  const marks = [...clean.matchAll(/^[ \t]*(?:(?:(\d{1,2})[.):]|([a-z])\)|([-*•–]))[ \t]+|(?:aufgabe|frage|nr\.?|nummer|task|question|exercise)[ \t]*(\d{1,2})[.):]?(?:[ \t]+|(?=\n|$)))/gim)];
   if (marks.length >= 2) {
     // Was vor der Liste steht („Hier die Antworten:“), fällt weg.
     const parts = marks.map((m, i) => ({
       m,
       text: clean.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : clean.length).trim(),
     }));
-    const index = ({ m }) => (m[1] ? Number(m[1]) - 1 : m[2] ? m[2].toLowerCase().charCodeAt(0) - 97 : null);
+    const index = ({ m }) => (m[1] ?? m[4] ? Number(m[1] ?? m[4]) - 1 : m[2] ? m[2].toLowerCase().charCodeAt(0) - 97 : null);
     const keys = parts.map(index);
     const numbered = keys.every((k) => k !== null) && new Set(keys).size === keys.length && keys.every((k) => k >= 0);
     const out = [];

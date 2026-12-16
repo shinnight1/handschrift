@@ -222,13 +222,22 @@ class DrawingGrid {
     };
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (ignore(e) || this.active || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (ignore(e) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      // Lag die Hand vor dem ersten Stiftstrich auf, ist ihr Strich der aktive: Der Stift gewinnt,
+      // der Handballen-Fleck fällt weg (sonst ginge der Buchstabe verloren und das Kästchen
+      // zählte trotzdem als geschrieben).
+      if (this.active && e.pointerType === 'pen' && this.active.type === 'touch') {
+        const palm = this.active.key;
+        this.active = null;
+        this.paint(palm);
+      }
+      if (this.active) return;
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       // Weiterschreiben im selben Feld hält die Markierung fest, ein neues Feld zieht sie sofort nach
       clearTimeout(this.nextTimer);
       if (!this.hooks.getCell(key)?.length) this.markNext();
-      this.active = { pointerId: e.pointerId, key, points: [toGlyph(e)] };
+      this.active = { pointerId: e.pointerId, type: e.pointerType, key, points: [toGlyph(e)] };
       this.paint(key);
     });
     canvas.addEventListener('pointermove', (e) => {
