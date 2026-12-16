@@ -1,28 +1,28 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=646d0588';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=9de313bd';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=67a42132';
-import { layoutText } from './layout.js?v=cfa05a98';
+import { DrawingGrid } from './draw.js?v=184e0e91';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=5b4ece21';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=2d3963b4';
+import { layoutText } from './layout.js?v=994de66f';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=df8acb88';
-import { handoffLink, readHandoff } from './handoff.js?v=75bc3439';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=16429113';
-import { fingerprint } from './sync.js?v=3d405720';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=0125afbf';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=5cb8bb2c';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a79f0144';
-import { createCloud } from './cloud.js?v=90203344';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=85404336';
+import { handoffLink, readHandoff } from './handoff.js?v=4b4e674c';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=b4a661f5';
+import { fingerprint, changes } from './sync.js?v=c0374b43';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=5f7da921';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=4fec6a5b';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=511d2a2d';
+import { createCloud } from './cloud.js?v=13487504';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=f39189fb';
+import { lang, tr } from './i18n.js?v=23979804';
 import {
-  loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY,
+  loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=9135c6e8';
+} from './backup.js?v=73f830a0';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -52,8 +52,15 @@ const VIEW_OF = { schreiben: 'schreiben', setzen: 'setzen', write: 'schreiben', 
 const OPTIONAL = new Set(lang === 'en' ? [...'äöüßÄÖÜ'] : []);
 const REQUIRED = FIRST_PASS.map((_, i) => i).filter((i) => !OPTIONAL.has(FIRST_PASS[i]));
 
-// Kann der Browser nicht speichern, meldet cloud.js das einmal.
-const store = new ProfileStore({ onStatus: (state) => { cloud.localStatus(state); warnStorage(state); } });
+// Kann der Browser nicht speichern, meldet cloud.js das einmal. Ist der Speicher voll, gibt
+// zuerst cloud.js die Basis für den Abgleich frei, dann noch ein Versuch.
+const store = new ProfileStore({
+  onStatus: (state) => {
+    if (state === 'error' && cloud.dropBase()) { store.save(); return; }
+    cloud.localStatus(state);
+    warnStorage(state);
+  },
+});
 
 // Speichern im Browser schlägt fehl (voll, gesperrt, privates Fenster): Jeder weitere Strich ginge
 // beim Neuladen verloren. Darum nicht nur einmal kurz melden, sondern immer wieder, mit Sichern.
@@ -138,15 +145,84 @@ function replaceProfile(profile, message) {
 const cloud = createCloud({
   getProfile: () => store.profile,
   applyProfile: (profile, action) => {
-    const had = filledCount(store.profile);
-    return replaceProfile(profile, action === 'merge'
-      ? tr('{n} Kästchen von deinen anderen Geräten dazu', { n: filledCount(profile) - had })
-      : had ? tr('Neuer Stand von einem anderen Gerät') : tr('Handschrift geladen'));
+    const n = changes(store.profile, profile);
+    return replaceProfile(profile, !filledCount(store.profile) ? tr('Handschrift geladen')
+      : action === 'choice' ? tr('Handschrift aus Google Drive geladen')
+        : !n.changed && !n.removed ? tr('{n} Kästchen von deinen anderen Geräten dazu', { n: n.added })
+          : tr('Neuer Stand von einem anderen Gerät'));
   },
   toast,
   onChange: () => { updateProgress(); updateBackup(); },
   onSynced: () => updateBackup(),
+  choose: chooseProfile,
+  keep: (theirs) => {
+    const kept = keepPrevious(theirs, store.profile);
+    updatePrevious();
+    return kept;
+  },
+  askSignOut,
 });
+
+// Erster Abgleich mit Google, und hier wie in Drive liegt je eine andere Handschrift (etwa ein
+// geteiltes iPad oder ein altes Handy): nicht still mischen, sondern fragen. Die andere bleibt
+// hier als vorige Handschrift. Esc oder „Später“: Der Abgleich wartet auf die Wahl.
+function chooseProfile({ local, theirs }) {
+  return new Promise((resolve) => {
+    askDialog({
+      title: tr('Welche Handschrift soll bleiben?'),
+      text: [
+        tr('In deinem Google Drive liegt eine Handschrift mit {n} Feldern, auf diesem Gerät eine andere mit {m}.', { n: filledCount(theirs), m: filledCount(local) }),
+        tr('Die andere bleibt auf diesem Gerät als vorige Handschrift. „Vorige Handschrift zurückholen“ bringt sie wieder.'),
+        tr('„Beide zusammenlegen“ nimmt aus Google Drive nur, was hier fehlt.'),
+      ],
+      choices: [
+        { label: tr('Die aus Google Drive'), kind: 'primary', run: () => resolve('remote') },
+        { label: tr('Die von diesem Gerät'), run: () => resolve('local') },
+        { label: tr('Beide zusammenlegen'), run: () => resolve('merge') },
+        { label: tr('Später'), kind: 'text', run: () => resolve(null) },
+      ],
+      onDismiss: () => resolve(null),
+    });
+  });
+}
+
+// Abmelden: Auf einem geteilten Gerät (Schule) soll die Handschrift nicht für die Nächste
+// liegen bleiben. Darum anbieten, sie auch hier zu löschen. Fehlt in Drive noch etwas von hier,
+// erst abgleichen anbieten.
+function askSignOut() {
+  const cells = filledCount(store.profile);
+  const unsynced = cells > 0 && !cloud.current;
+  askDialog({
+    title: tr('Von Google abmelden?'),
+    text: [
+      tr('Deine Handschrift bleibt in Google Drive.'),
+      unsynced ? tr('Die letzten Änderungen sind aber noch nicht dort. Gleiche erst ab, sonst fehlen sie in Google Drive.') : null,
+      cells ? tr('Ist das ein geteiltes Gerät, etwa in der Schule? Dann lösche die Handschrift auch hier. Sonst kann jemand anderes mit ihr schreiben.') : null,
+    ],
+    choices: [
+      unsynced ? { label: tr('Erst abgleichen'), kind: 'primary', run: () => cloud.syncNow() } : null,
+      { label: tr('Abmelden'), kind: unsynced ? undefined : 'primary', run: () => cloud.disconnect() },
+      cells ? { label: tr('Abmelden und hier löschen'), kind: 'danger', run: () => { cloud.disconnect(null); removeHandwriting(); } } : null,
+      { label: tr('Abbrechen'), kind: 'text' },
+    ].filter(Boolean),
+  });
+}
+
+// Handschrift von diesem Gerät nehmen, samt voriger, ohne Rückgängig (sonst läge sie ja noch
+// da). Text, Einstellungen und Arbeitsblatt bleiben; alles löscht „Alle Daten löschen“.
+function removeHandwriting() {
+  store.replaceAll(createProfile());
+  forgetPrevious();
+  grid.undoStack = [];
+  resetSlots();
+  updateProgress();
+  updatePageInfo();
+  updatePrevious();
+  ownChanged();
+  updateBackup();
+  grid.goTo(0);
+  toast(tr('Abgemeldet. Deine Handschrift ist nicht mehr auf diesem Gerät.'));
+}
 
 // Kästchen in Schreibreihenfolge: die feste Liste, dann eigene Zeichen (über „Fehlt“
 // dazugekommen), dann, wenn eingeschaltet, die Zusatz-Durchgänge.
@@ -362,10 +438,23 @@ function dayLabel(time) {
 
 // Frage in einem Fenster (Laden, Löschen, Sichern): Titel, Absätze und Knöpfe
 // ({label, run, kind: 'primary' | 'danger' | 'text'}). Jeder Knopf schließt das Fenster, Esc auch
-// (dann passiert nichts). Leise Knöpfe stehen rechts; bei gefährlichen Wahlen liegt der Fokus dort.
-function askDialog({ title, text, choices }) {
+// (dann passiert nichts außer onDismiss). Leise Knöpfe stehen rechts; bei gefährlichen Wahlen
+// liegt der Fokus dort.
+let askDismiss = null; // onDismiss der offenen Frage
+function dismissAsk() {
+  const run = askDismiss;
+  askDismiss = null;
+  run?.();
+}
+// Zu ohne Wahl (Esc). Ist das Fenster schon wieder offen, gehörte das Ereignis zur vorigen Frage.
+$('ask-dialog').addEventListener('close', () => { if (!$('ask-dialog').open) dismissAsk(); });
+function askDialog({ title, text, choices, onDismiss = null }) {
   const dialog = $('ask-dialog');
-  if (dialog.open) dialog.close();
+  if (dialog.open) {
+    dialog.close();
+    dismissAsk();
+  }
+  askDismiss = onDismiss;
   $('ask-title').textContent = title;
   $('ask-text').replaceChildren(...text.filter(Boolean).map((t) => Object.assign(document.createElement('p'), { textContent: t })));
   const buttons = choices.map(({ label, run, kind }) => {
@@ -373,7 +462,7 @@ function askDialog({ title, text, choices }) {
     btn.type = 'button';
     btn.className = { primary: 'btn btn-primary', danger: 'btn btn-danger', text: 'btn btn-text' }[kind] ?? 'btn';
     btn.textContent = label;
-    btn.addEventListener('click', () => { dialog.close(); run?.(); });
+    btn.addEventListener('click', () => { askDismiss = null; dialog.close(); run?.(); });
     return btn;
   });
   const quiet = buttons.filter((b) => b.classList.contains('btn-text'));

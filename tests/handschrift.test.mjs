@@ -142,9 +142,13 @@ test('Abgleich: beim ersten Anmelden bleibt alles, was schon auf dem Gerät ist'
   assert.equal(first.profile, null);
   assert.deepEqual(deserialize(empty.text).cells, pick(all, [0, 1, 2]));
 
-  // Kopie mit anderem a (0) und zusätzlichem b (1): das a des Geräts bleibt, b kommt dazu.
+  // Kopie mit anderem a (0) und zusätzlichem b (1): zwei verschiedene Handschriften. Erst fragen,
+  // nichts schreiben; „zusammenlegen“: das a des Geräts bleibt, b kommt dazu.
   const remote = fakeRemote(serialize(prof({ 0: other[0], 1: other[1] }, { '*': other[5] })));
-  const res = await syncProfile({ local: prof({ 0: all[0], 4: all[4] }), base: null, remote });
+  const asked = await syncProfile({ local: prof({ 0: all[0], 4: all[4] }), base: null, remote });
+  assert.equal(asked.action, 'ask');
+  assert.equal(remote.writes, 0);
+  const res = await syncProfile({ local: prof({ 0: all[0], 4: all[4] }), base: null, prefer: 'merge', remote });
   assert.equal(res.action, 'merge');
   assert.deepEqual(res.profile.cells, { 0: all[0], 1: other[1], 4: all[4] });
   assert.deepEqual(res.profile.custom, { '*': other[5] });
@@ -157,32 +161,33 @@ test('Abgleich: beim ersten Anmelden bleibt alles, was schon auf dem Gerät ist'
   assert.deepEqual(restore.profile.cells, res.profile.cells);
 });
 
+// Wie eine ältere Fassung der App, die vom letzten Abgleich nur den Fingerabdruck aufhob (basePrint).
 test('Abgleich danach: nur die geänderte Seite zählt', async () => {
   const c = fakeCells(10);
   const start = prof(pick(c, [0, 1, 2]));
   const remote = fakeRemote(serialize(start));
   const base = fingerprint(start);
 
-  const same = await syncProfile({ local: start, base, remote });
+  const same = await syncProfile({ local: start, basePrint: base, remote });
   assert.equal(same.action, 'same');
   assert.equal(remote.writes, 0);
 
   // Hier weitergeschrieben: hochladen.
   const more = prof(pick(c, [0, 1, 2, 3]));
-  const up = await syncProfile({ local: more, base, remote });
+  const up = await syncProfile({ local: more, basePrint: base, remote });
   assert.equal(up.action, 'upload');
   assert.deepEqual(deserialize(remote.text).cells, more.cells);
 
   // Auf dem anderen Gerät gelöscht, hier unverändert: Löschen kommt an.
   const cleared = fakeRemote(serialize(prof({})));
-  const down = await syncProfile({ local: more, base: up.base, remote: cleared });
+  const down = await syncProfile({ local: more, basePrint: up.base, remote: cleared });
   assert.equal(down.action, 'download');
   assert.deepEqual(down.profile.cells, {});
 
-  // Beide geändert: zusammenlegen, dieses Gerät gewinnt.
+  // Beide geändert, Basis unbekannt: zusammenlegen, dieses Gerät gewinnt.
   const theirs = fakeRemote(serialize(prof({ ...pick(c, [0, 1, 2, 3]), 1: c[9], 5: c[5] })));
   const mine = prof({ ...pick(c, [0, 1, 2, 3]), 1: c[8], 6: c[6] });
-  const both = await syncProfile({ local: mine, base: up.base, remote: theirs });
+  const both = await syncProfile({ local: mine, basePrint: up.base, remote: theirs });
   assert.equal(both.action, 'merge');
   assert.deepEqual(both.profile.cells, { ...pick(c, [0, 2, 3, 5, 6]), 1: c[8] });
 });

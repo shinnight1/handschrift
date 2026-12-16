@@ -4,7 +4,7 @@
 // "drive.appdata" sieht nur den eigenen Ordner der App, keine anderen Dateien.
 // Neue Tokens gibt Google nur nach einem Tipp heraus (Anmeldefenster).
 
-import { tr } from './i18n.js?v=f39189fb';
+import { tr } from './i18n.js?v=23979804';
 
 // OAuth-Client-ID aus der Google Cloud Console, Projekt "siebwrite" (öffentlich, kein Geheimnis).
 // Erlaubte Adressen dort: https://siebwrite.de, https://www.siebwrite.de, http://localhost:5190.
@@ -21,11 +21,13 @@ const configured = () => CLIENT_ID !== '';
 
 // Fehler mit Code: 'auth' (Token abgelaufen oder entzogen), 'denied' (Drive-Zugriff
 // nicht erlaubt), 'closed' (Fenster zugemacht), 'blocked' (Fenster blockiert),
-// 'load' (Google nicht erreichbar), 'net' (sonstiger Fehler).
+// 'load' (Google nicht erreichbar), 'conflict' (Datei hat sich seit dem Lesen geändert),
+// 'net' (sonstiger Fehler, mit HTTP-Status, falls es eine Antwort gab).
 class DriveError extends Error {
-  constructor(code, message) {
+  constructor(code, message, status = 0) {
     super(message);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -75,6 +77,9 @@ function prepare() {
   });
 }
 
+// Google geladen: requestToken() kann das Fenster sofort öffnen.
+const ready = () => Boolean(tokenClient);
+
 /**
  * Neues Token. Muss direkt aus einem Tipp heraus laufen (sonst blockiert der
  * Browser das Fenster), also erst nach prepare().
@@ -107,7 +112,7 @@ async function call(token, url, init = {}) {
   }
   if (res.status === 401) throw new DriveError('auth', tr('Anmeldung abgelaufen.'));
   if (res.status === 403) throw new DriveError('denied', tr('Google Drive verweigert den Zugriff.'));
-  if (!res.ok) throw new DriveError('net', tr('Google Drive meldet Fehler {status}.', { status: res.status }));
+  if (!res.ok) throw new DriveError('net', tr('Google Drive meldet Fehler {status}.', { status: res.status }), res.status);
   return res;
 }
 
@@ -122,48 +127,75 @@ async function whoAmI(token) {
 
 /**
  * Die eine Datei im App-Ordner als {read, write} für syncProfile().
+ * Beim Lesen merkt sie sich die Version der Datei (Drive zählt sie bei jeder Änderung hoch).
+ * Vor dem Schreiben sieht sie nach, ob die Version noch dieselbe ist; hat ein anderes Gerät
+ * (oder ein anderer Tab) inzwischen geschrieben, wirft sie code 'conflict', statt dessen Stand
+ * zu überschreiben. Bedingte Uploads (If-Match) kennt die Drive-API v3 nicht; zwischen Prüfen
+ * und Schreiben bleibt deshalb ein Fenster von einer Anfrage.
  * @param {string} token
  * @param {string|null} fileId  bekannte Datei-ID, spart die Suche
  * @param {(id: string|null) => void} onId  neue oder gefundene ID merken (null: keine Datei)
  */
 function appFile(token, fileId, onId) {
   let id = fileId;
+  let version = null; // Version beim letzten read()
+  const conflict = () => new DriveError('conflict', tr('Google Drive hat sich gerade geändert. Gleich noch mal.'));
   const find = async () => {
     const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
     const res = await call(token, `${API}/files?spaces=appDataFolder&q=${q}&orderBy=modifiedTime desc&pageSize=1&fields=files(id)`);
     return (await res.json()).files?.[0]?.id ?? null;
   };
+  const versionOf = async () => String((await (await call(token, `${API}/files/${id}?fields=version`)).json()).version ?? '');
+  // Erst die Version, dann der Inhalt: Ändert sich die Datei dazwischen, ist die Version zu
+  // alt, und das Schreiben danach gibt 'conflict' (neu lesen) statt etwas zu überschreiben.
+  const fetchText = async () => {
+    version = await versionOf();
+    return (await call(token, `${API}/files/${id}?alt=media`)).text();
+  };
   return {
     async read() {
+      version = null;
       id ??= await find();
       if (!id) return null;
       try {
-        return await (await call(token, `${API}/files/${id}?alt=media`)).text();
+        return await fetchText();
       } catch (e) {
         if (e.code !== 'net') throw e;
         // Gemerkte Datei weg (z. B. in Drive gelöscht): neu suchen.
         id = await find();
-        return id ? (await call(token, `${API}/files/${id}?alt=media`)).text() : null;
+        return id ? await fetchText() : null;
       } finally {
         onId(id);
       }
     },
     async write(text) {
       if (id) {
-        await call(token, `${UPLOAD}/files/${id}?uploadType=media`, {
+        if (await versionOf() !== version) throw conflict();
+        const res = await call(token, `${UPLOAD}/files/${id}?uploadType=media&fields=version`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: text,
         });
+        version = String((await res.json()).version ?? '');
         return;
+      }
+      // Beim Lesen gab es keine Datei. Hat inzwischen ein anderes Gerät eine angelegt? Dann
+      // nicht eine zweite daneben legen (die ältere fände keiner mehr), sondern neu lesen.
+      const other = await find();
+      if (other) {
+        id = other;
+        onId(id);
+        throw conflict();
       }
       const meta = { name: FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' };
       const body = new FormData();
       body.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
       body.append('file', new Blob([text], { type: 'application/json' }));
-      const res = await call(token, `${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', body });
-      id = (await res.json()).id;
+      const res = await call(token, `${UPLOAD}/files?uploadType=multipart&fields=id,version`, { method: 'POST', body });
+      const made = await res.json();
+      id = made.id;
+      version = String(made.version ?? '');
       onId(id);
     },
   };
 }
 
-export { configured, prepare, requestToken, revoke, whoAmI, appFile, DriveError };
+export { configured, prepare, ready, requestToken, revoke, whoAmI, appFile, DriveError };

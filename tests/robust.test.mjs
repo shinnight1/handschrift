@@ -251,7 +251,7 @@ test('Agent: zu langer Text bricht mit Hinweis ab statt Node abstürzen zu lasse
 test('Google-Kopie unlesbar oder neuer: eigene Meldung statt „Google nicht erreichbar“', async () => {
   const { deserialize } = await import('../src/sync.js');
   assert.throws(() => deserialize('kein json'), (e) => e.code === 'format' && /nicht lesbar/.test(e.message));
-  assert.throws(() => deserialize('{"app":"handschrift","v":2}'), (e) => e.code === 'format' && /neueren/.test(e.message));
+  assert.throws(() => deserialize('{"app":"handschrift","v":2}'), (e) => e.code === 'newer' && /neueren/.test(e.message));
 });
 
 test('Mitnehmen-Link öffnet sich auch ohne DecompressionStream (iPadOS 15)', async () => {

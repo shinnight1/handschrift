@@ -75,9 +75,38 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   im versteckten App-Ordner des eigenen Google Drive (Zugriff `drive.appdata`, sieht keine anderen
   Dateien). Kein eigener Server: Der Browser holt sich ein Token (gilt etwa eine Stunde) und spricht
   direkt mit der Drive-API. Abgleich 2 s nach jeder Änderung, solange das Token gilt, danach auf
-  einen Tipp. Beim ersten Anmelden bleibt alles auf dem Gerät; aus Drive kommen nur Kästchen dazu,
-  die hier leer sind. Regeln in `src/sync.js`. Ohne Client-ID in `src/drive.js` bleibt der Knopf
-  ausgeblendet.
+  einen Tipp. Ohne gültiges Token fragt die App Drive nicht; am Profilbild steht dann „Zuletzt
+  abgeglichen: heute, 09:05“ statt „Auf allen Geräten“, und beim Öffnen bietet eine Meldung
+  „Abgleichen“ an. Regeln in `src/sync.js`, Google in `src/drive.js`, Ablauf und Anzeige in
+  `src/cloud.js`. Ohne Client-ID in `src/drive.js` bleibt der Knopf ausgeblendet.
+  - **Je Kästchen, in drei Wegen:** Jedes Gerät hebt den Stand des letzten Abgleichs auf
+    (`handschrift.google.base.v1`, gilt nur, solange sein Fingerabdruck zu `base` in
+    `handschrift.google.v1` passt). Ist ein Kästchen hier wie damals, gilt die Fassung aus Drive,
+    auch wenn es dort gelöscht wurde; ist es in Drive wie damals, gilt die von hier. Haben beide es
+    verschieden geändert, gewinnt dieses Gerät, Schreiben aber vor Löschen. So kommen Korrekturen
+    und Löschungen auf allen Geräten an, auch über ein Gerät, das noch den alten Stand hatte. Die
+    Basis ist die Löschmarke; das Format in Drive bleibt `v: 1`, damit alte offene Tabs es weiter
+    lesen. Ältere Fassungen der App hoben nur den Fingerabdruck auf: Passt eine Seite dazu, ist sie
+    die Basis, sonst wird wie früher zusammengelegt (dieses Gerät gewinnt). Ist der Browser-Speicher
+    voll, gibt die App zuerst die Basis frei.
+  - **Versionsprüfung:** `src/drive.js` merkt sich beim Lesen die Version der Datei und sieht direkt
+    vor dem Schreiben nach. Hat inzwischen ein anderes Gerät (oder ein anderer Tab) geschrieben,
+    liest der Abgleich neu und legt neu zusammen, höchstens dreimal, sonst „Google Drive hat sich
+    gerade geändert“. Genauso, wenn ein anderes Gerät die Datei gerade erst angelegt hat. Bedingtes
+    Schreiben (If-Match) kennt die Drive-API v3 nicht; zwischen Prüfen und Schreiben bleibt das
+    Fenster einer Anfrage.
+  - **Erstes Anmelden:** Liegen hier und in Drive zwei verschiedene Handschriften (geteiltes
+    Schul-iPad, altes Handy), fragt die App: die aus Google Drive, die von diesem Gerät oder beide
+    zusammenlegen. Die andere bleibt als vorige Handschrift. Bis zur Wahl wird nichts geschrieben;
+    Esc oder „Später“ lässt sie offen, „Jetzt abgleichen“ fragt wieder. Ist eine Seite leer oder
+    ganz in der anderen enthalten, fragt sie nicht.
+  - **Abmelden** fragt, ob die Handschrift auch von diesem Gerät soll (samt voriger, ohne
+    Rückgängig), für geteilte Geräte. Fehlt in Drive noch etwas von hier, steht „Erst abgleichen“
+    dabei.
+  - **Kopie in Drive kaputt** oder fremd: Die Meldung sagt das, und das Fenster bietet „Kopie in
+    Drive durch diese ersetzen“ an (ersetzt nur, wenn sie dann immer noch unlesbar ist). Stammt sie
+    von einer neueren Siebwrite-Version, gibt es stattdessen „Seite neu laden“; überschrieben wird
+    sie nie.
 - **Mitnehmen:** erzeugt einen Link mit Handschrift, Text und Einstellungen. Auf iPad und Handy
   über das Teilen-Menü, am PC in die Zwischenablage. Auf dem anderen Gerät öffnen, fertig. Die
   Daten stehen komprimiert hinter dem `#`; diesen Teil schickt der Browser nie an den Server, und
@@ -149,7 +178,10 @@ node --test
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz, LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt), die englische Fassung und
-den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser.
+den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser. Den Abgleich
+spielt `tests/sync.test.mjs` mit mehreren Geräten über die echte `src/drive.js` durch; Google bildet
+`tests/fake-google.mjs` nach (Drive-API mit Versionen, Anmeldeskript, mehrere Konten), dieselbe
+Attrappe nehmen die Browser-Tests.
 
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
 Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes und PDF (Download
@@ -162,7 +194,9 @@ Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeit
 im Test erzeugten PDF mit Feld per Tipp, Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
-gegen eine Attrappe (kein Netz, kein Konto) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
+gegen eine Attrappe (kein Netz, kein Konto; Korrektur und Löschen über ein Gerät mit abgelaufenem
+Token, erste Anmeldung mit einer anderen Handschrift, Abmelden auf einem geteilten Gerät, ein
+anderes Gerät schreibt mitten im Abgleich, kaputte und neuere Kopie) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
 Modul mit Version, keins doppelt). Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
@@ -278,9 +312,10 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |
 | `ki/index.html`, `en/ai/index.html` | Seite „Mit KI“: Link-Vorlage für Chatbots, Skill zum Herunterladen, MCP |
-| `src/sync.js` | Abgleich-Regeln: wer gewinnt, was hoch- und was runterkommt |
-| `src/drive.js` | Google-Anmeldung (Token) und die Datei im App-Ordner von Google Drive |
-| `src/cloud.js` | Konto oben rechts (Anmeldeknopf oder Profilbild mit Punkt für den Abgleich), Fenster zum An- und Abmelden, Abgleich nach Änderungen |
+| `src/sync.js` | Abgleich-Regeln: drei Wege je Kästchen, wann gefragt wird, was hoch- und was runterkommt, neu lesen bei Konflikt |
+| `src/drive.js` | Google-Anmeldung (Token) und die Datei im App-Ordner von Google Drive, Versionsprüfung vor dem Schreiben |
+| `src/cloud.js` | Konto oben rechts (Anmeldeknopf oder Profilbild mit Punkt für den Abgleich), Fenster zum An- und Abmelden, Abgleich nach Änderungen, Basis des letzten Abgleichs, ehrlicher Stand ohne Token |
+| `tests/fake-google.mjs` | Attrappe von Google für Node- und Browser-Tests: Drive-API mit Versionen, Anmeldeskript, mehrere Konten |
 | `src/save.js` | Teilen-Menü oder Download |
 | `src/goodnotes/*` | `.goodnotes`-Writer |
 | `tests/*.test.mjs` | Tests ohne Browser (`node --test`) |

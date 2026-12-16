@@ -5,8 +5,8 @@
 // dürfen den Speicher einer Seite von selbst löschen. Und das Gegenteil: „Alle Daten löschen“
 // entfernt alles, was die App im localStorage hat (Schlüssel handschrift.*).
 
-import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=9de313bd';
-import { filledCount } from './profile.js?v=67a42132';
+import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=5b4ece21';
+import { filledCount } from './profile.js?v=2d3963b4';
 
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';
@@ -49,6 +49,11 @@ function keepPrevious(before, next, now = Date.now()) {
     if (prev && !loses(prev.profile, next)) localStorage.removeItem(PREV_KEY);
   } catch { /* Speicher voll: dann bleibt nur das Rückgängig in der Meldung */ }
   return false;
+}
+
+/** Die vorige Handschrift vergessen (Abmelden auf einem geteilten Gerät: nichts bleibt hier). */
+function forgetPrevious() {
+  try { localStorage.removeItem(PREV_KEY); } catch { /* gesperrt: dann liegt auch keine da */ }
 }
 
 /**
@@ -156,7 +161,7 @@ function forgetLocal() {
 }
 
 export {
-  PREV_KEY, BACKUP_KEY, WIPE_KEY, loses, readPrevious, keepPrevious,
+  PREV_KEY, BACKUP_KEY, WIPE_KEY, loses, readPrevious, keepPrevious, forgetPrevious,
   readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   hasLocalData, announceWipe, forgetLocal,
 };
