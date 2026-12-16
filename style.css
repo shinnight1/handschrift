@@ -45,6 +45,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+/* Fokus und Sprungziele nicht unter dem klebenden Kopf bzw. der schwebenden Exportleiste */
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 84px); scroll-padding-bottom: 80px; }
 body {
   margin: 0;
   min-height: 100svh;
@@ -70,6 +72,9 @@ body::before {
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+/* Dateiauswahl: Die Eingabe ist unsichtbar, den Fokus zeigt ihr Knopf (Label) */
+:root:has(#import-profile:focus-visible) label[for="import-profile"],
+:root:has(#sheet-file:focus-visible) label[for="sheet-file"] { outline: 2px solid var(--bright); outline-offset: 2px; }
 
 .app { max-width: 1200px; margin: 0 auto; padding-block: 0 48px; display: grid; gap: 20px; }
 
