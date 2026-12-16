@@ -40,7 +40,8 @@ Options:
   --profile, -p file.json   the user's own handwriting (Handschrift-Profil.json, exported
                             with "Sichern"/"Save" in the app at https://siebwrite.de/app/)
   --paper lined             lined (wide ruled, default), narrow (narrow ruled), grid, blank
-  --ink blau                blau (default), schwarz, dunkelblau, grau, or #rrggbb
+  --ink blau                blau (default), schwarz, dunkelblau, grau, a colour word
+                            (rot/red, grün/green, lila/purple …) or #rrggbb
   --format a4               a4 (default), a5, a3 or standard (GoodNotes' own page size)
   --pdf                     write a PDF instead of .goodnotes files
   --out, -o folder          where to save (default: current folder)
@@ -210,7 +211,7 @@ const HAND_PROP = {
 };
 const STYLE_PROPS = {
   paper: { type: 'string', enum: ['lined', 'narrow', 'grid', 'blank'], description: 'Paper: lined (wide ruled, default), narrow (narrow ruled), grid (squared), blank. Ruled paper sets the line spacing.' },
-  ink: { type: 'string', description: 'blau (blue ballpoint, default), schwarz (black), dunkelblau (ink), grau (pencil), or a colour as #rrggbb.' },
+  ink: { type: 'string', description: 'blau (blue ballpoint, default), schwarz (black), dunkelblau (ink), grau (pencil), a colour word (rot/red, grün/green, lila/purple, orange, pink, braun/brown, türkis/turquoise), or a colour as #rrggbb.' },
   format: { type: 'string', enum: ['a4', 'a5', 'a3', 'standard'], description: "Page size: a4 (default), a5, a3 or standard (GoodNotes' own page size)." },
 };
 const TEXT_PROP = {

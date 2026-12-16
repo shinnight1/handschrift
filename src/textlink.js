@@ -4,7 +4,7 @@
 // steht hinter dem "#": diesen Teil schickt der Browser nie an den Server.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=bfd173f4';
+import { pickSettings } from './compose.js?v=0f5b7179';
 import { stripMarkdown } from './plaintext.js?v=41242924';
 
 const SITE = 'https://siebwrite.de/';
@@ -52,21 +52,29 @@ function linkParts(query) {
 const MAX_LINK_TEXT = 20000;
 const capText = (text) => (text.length > MAX_LINK_TEXT ? { text: text.slice(0, MAX_LINK_TEXT), cut: true } : { text });
 
-// { text, settings, cut, raw } oder null, wenn kein Text drinsteht. Unbrauchbare Werte fallen
-// weg. Markdown aus dem Chat räumt plaintext.js auf; raw ist dann der Text, wie er im Link stand.
+// { text, settings, cut, raw, invalid } oder null, wenn kein Text drinsteht. Markdown aus dem
+// Chat räumt plaintext.js auf; raw ist dann der Text, wie er im Link stand. Unbrauchbare Werte
+// fallen weg und stehen in invalid ({hand: 'Comic'}), damit die App sie melden kann.
 function readTextLink(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.startsWith('#gn')) return null;
   const parts = linkParts(hash.slice(1));
   if (parts.text === undefined) return null;
   const { text, cut } = capText(parts.text.replace(/\r\n?/g, '\n'));
   const md = stripMarkdown(text);
+  const { settings, invalid } = pickSettings(parts);
   return {
     text: md.text,
     ...(md.changed ? { raw: text } : {}),
     ...(cut ? { cut } : {}),
-    settings: pickSettings(parts).settings,
+    settings,
+    ...(invalid.length ? { invalid: Object.fromEntries(invalid.map((k) => [k, parts[k]])) } : {}),
   };
 }
+
+// Satzzeichen am Ende eines Links zählen Chat-Programme nicht zur Adresse (GitHub-Markdown, viele
+// Messenger): „…Weihnachten.“ käme ohne Punkt an. Kodiert bleibt er dran. Andere Satzzeichen
+// kodiert URLSearchParams schon; nur . * _ (und -) lässt es stehen.
+const keepEnd = (query) => query.replace(/[.*_]+$/, (m) => [...m].map((c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).join(''));
 
 /**
  * Link auf die App mit Text und Einstellungen.
@@ -76,7 +84,7 @@ function textLink({ text, lang = 'de', ...choices }, site = SITE) {
   const params = new URLSearchParams({ text: String(text) });
   for (const [k, v] of Object.entries(pickSettings(choices).settings)) params.set(k, v);
   // Leerzeichen als %20 statt "+": so liest jeder den Link richtig, auch von Hand gebaut.
-  return `${site}${lang === 'en' ? 'en/app/' : 'app/'}#${params.toString().replace(/\+/g, '%20')}`;
+  return `${site}${lang === 'en' ? 'en/app/' : 'app/'}#${keepEnd(params.toString().replace(/\+/g, '%20'))}`;
 }
 
 export { readTextLink, textLink, capText, MAX_LINK_TEXT };

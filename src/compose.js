@@ -3,7 +3,7 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=11a0053e';
+import { FORMATS } from './layout.js?v=7deddd91';
 import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { presetById } from './presets.js?v=5f85c8a5';
@@ -41,20 +41,45 @@ function cleanSettings(s) {
   return out;
 }
 
-// Andere Namen, die Menschen und KI-Agenten für dieselben Werte benutzen.
+// Farben, die es nicht als feste gibt, aber jeder beim Namen nennt (etwa Rot zum Korrigieren):
+// als eigene Farbe wie aus dem Farbfeld, in kräftigen Tönen wie von einem Stift.
+const RED = '#c62828';
+const GREEN = '#2e7d32';
+const PURPLE = '#6a1b9a';
+const ORANGE = '#e65100';
+const PINK = '#c2185b';
+const BROWN = '#5d4037';
+const TEAL = '#00838f';
+
+// Andere Namen, die Menschen und KI-Agenten für dieselben Werte benutzen, auch die deutschen
+// Namen der fertigen Handschriften, wie die App sie zeigt. Leerzeichen und _ zählen als -.
 const ALIASES = {
   paper: {
     liniert: 'lined', ruled: 'lined', breit: 'lined', wide: 'lined', 'liniert-breit': 'lined', 'wide-ruled': 'lined', 'ruled-wide': 'lined',
     schmal: 'narrow', eng: 'narrow', 'liniert-schmal': 'narrow', 'narrow-ruled': 'narrow', 'ruled-narrow': 'narrow',
-    kariert: 'grid', squared: 'grid', karo: 'grid', blanko: 'blank', plain: 'blank', leer: 'blank',
+    kariert: 'grid', squared: 'grid', karo: 'grid', kästchen: 'grid', kaestchen: 'grid',
+    blanko: 'blank', plain: 'blank', leer: 'blank', weiß: 'blank', weiss: 'blank', white: 'blank',
   },
   ink: {
     black: 'schwarz', blue: 'blau', ballpoint: 'blau', kuli: 'blau', 'kuli-blau': 'blau',
-    darkblue: 'dunkelblau', navy: 'dunkelblau', ink: 'dunkelblau', tinte: 'dunkelblau',
+    darkblue: 'dunkelblau', 'dark-blue': 'dunkelblau', navy: 'dunkelblau', ink: 'dunkelblau', tinte: 'dunkelblau',
     pencil: 'grau', bleistift: 'grau', gray: 'grau', grey: 'grau',
+    rot: RED, red: RED, korrektur: RED,
+    grün: GREEN, gruen: GREEN, green: GREEN,
+    lila: PURPLE, violett: PURPLE, purple: PURPLE, violet: PURPLE,
+    orange: ORANGE,
+    pink: PINK, rosa: PINK,
+    braun: BROWN, brown: BROWN,
+    türkis: TEAL, tuerkis: TEAL, turquoise: TEAL, petrol: TEAL, teal: TEAL,
   },
   format: { goodnotes: 'standard', 'din-a3': 'a3', 'din-a4': 'a4', 'din-a5': 'a5', dina3: 'a3', dina4: 'a4', dina5: 'a5' },
-  hand: { mine: 'own', meine: 'own', eigene: 'own' },
+  hand: {
+    mine: 'own', meine: 'own', eigene: 'own', my: 'own', 'my-handwriting': 'own', 'own-handwriting': 'own', 'meine-handschrift': 'own', 'eigene-handschrift': 'own',
+    schreibschrift: 'cursive', script: 'cursive', kursiv: 'cursive',
+    feder: 'quill', füller: 'quill', fueller: 'quill', füllfeder: 'quill', fuellfeder: 'quill', fountain: 'quill', 'fountain-pen': 'quill',
+    druckschrift: 'print', druck: 'print', printed: 'print', block: 'print', blockschrift: 'print', 'block-letters': 'print',
+    verspielt: 'playful', fun: 'playful',
+  },
 };
 
 /**
@@ -68,7 +93,8 @@ function pickSettings(input = {}) {
   for (const key of ['hand', 'paper', 'ink', 'format']) {
     const raw = input[key];
     if (raw === undefined || raw === null || String(raw).trim() === '') continue;
-    let v = String(raw).trim().toLowerCase();
+    // „Schreibschrift“, "Liniert breit", din_a4: Anführungszeichen weg, Leerzeichen und _ als -
+    let v = String(raw).trim().replace(/^["'„“”‚‘’«»]+|["'„“”‚‘’«»]+$/g, '').trim().toLowerCase().replace(/[\s_]+/g, '-');
     if (has(ALIASES[key], v)) v = ALIASES[key][v];
     if (key === 'ink' && /^[0-9a-f]{6}$/.test(v)) v = `#${v}`;
     const clean = cleanSettings({ [key]: v });

@@ -18,7 +18,7 @@ const HANDS = ['own', ...PRESETS.map((p) => p.id)];
 const CHOICES = {
   hand: HANDS.join(', '),
   paper: 'lined (wide ruled), narrow (narrow ruled), grid, blank',
-  ink: 'blau (blue ballpoint), schwarz (black), dunkelblau (ink), grau (pencil) or #rrggbb',
+  ink: 'blau (blue ballpoint), schwarz (black), dunkelblau (ink), grau (pencil), a colour word (rot/red, grün/green, lila/purple, orange, pink, braun/brown, türkis/turquoise) or #rrggbb',
   format: 'a4, a5, a3, standard (GoodNotes page size)',
 };
 
@@ -30,7 +30,7 @@ class UsageError extends Error {}
  * @param {object|string} [o.profile]  Inhalt einer Handschrift-Profil.json: die eigene Handschrift
  * @param {string} [o.hand]    'own' oder eine fertige: cursive, elegant, quill, print, playful
  * @param {string} [o.paper]   lined (breit liniert), narrow (schmal liniert), grid, blank
- * @param {string} [o.ink]     blau, schwarz, dunkelblau, grau oder #rrggbb (auch blue, black …)
+ * @param {string} [o.ink]     blau, schwarz, dunkelblau, grau, rot, grün … oder #rrggbb (auch blue, red …)
  * @param {string} [o.format]  a4, a5, a3 oder standard
  * @param {'goodnotes'|'pdf'} [o.output]
  * @param {number} [o.seed]    andere Zahl, andere Varianten (wie „Mischen“ in der App)

@@ -27,7 +27,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters that wer
 | `--hand` | ready-made: `cursive` (default), `elegant`, `quill`, `print`, `playful` |
 | `--profile <file>` | the user's own handwriting, a `Handschrift-Profil.json` |
 | `--paper` | `lined` wide ruled (default), `narrow` narrow ruled, `grid`, `blank` |
-| `--ink` | `blau` blue ballpoint (default), `schwarz` black, `dunkelblau` ink, `grau` pencil, or `#rrggbb` |
+| `--ink` | `blau` blue ballpoint (default), `schwarz` black, `dunkelblau` ink, `grau` pencil, a colour word (`rot`/`red`, `grün`/`green`, `lila`/`purple`, `orange`, `pink`, `braun`, `türkis`), or `#rrggbb` |
 | `--format` | `a4` (default), `a5`, `a3` or `standard` (GoodNotes' own page size) |
 | `--pdf` | a PDF instead of `.goodnotes` files |
 | `--seed <n>` | other letter variants, if the user wants it to look different |
@@ -57,7 +57,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters that wer
 node agent/siebwrite.mjs --text-file /tmp/text.txt --link
 ```
 
-prints `https://siebwrite.de/app/#text=…`. Opening it shows the text in the Siebwrite app, set in the handwriting saved in that browser; one tap on "GoodNotes" imports it. The text sits behind `#` and is never sent to a server. Without Node, build it by hand: `https://siebwrite.de/app/#text=` plus the URL-encoded text (`encodeURIComponent`), optionally `&hand=cursive&paper=lined&ink=blau&format=a4`. English app: `https://siebwrite.de/en/app/#text=…`.
+prints `https://siebwrite.de/app/#text=…`. Opening it shows the text in the Siebwrite app, set in the handwriting saved in that browser; one tap on "GoodNotes" imports it. The text sits behind `#` and is never sent to a server. Without Node, build it by hand: `https://siebwrite.de/app/#text=` plus the URL-encoded text (`encodeURIComponent`, and a final `.` as `%2E`: chat apps cut a trailing full stop off links), optionally `&hand=cursive&paper=lined&ink=blau&format=a4`. German names work too (`hand=schreibschrift`, `ink=rot`); the app says when it does not understand a value. English app: `https://siebwrite.de/en/app/#text=…`.
 
 ## As an MCP server
 

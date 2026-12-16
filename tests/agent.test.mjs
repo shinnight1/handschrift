@@ -60,7 +60,9 @@ test('Text-Link: von Hand gebaut, mit anderen Namen, und was kein Text-Link ist'
   assert.deepEqual(readTextLink('#setzen&text=a&ink=blue&paper=kariert&hand=Print&format=goodnotes').settings,
     { ink: 'blau', paper: 'grid', hand: 'print', format: 'standard' });
   assert.equal(readTextLink('#text=a&ink=c2185b').settings.ink, '#c2185b');
-  assert.deepEqual(readTextLink('#text=a&ink=lila&hand=comic&paper=').settings, {}, 'Unbrauchbares fällt weg');
+  assert.deepEqual(readTextLink('#text=a&ink=glitzer&hand=comic&paper=').settings, {}, 'Unbrauchbares fällt weg');
+  assert.deepEqual(readTextLink('#text=a&ink=glitzer&hand=comic&paper=').invalid, { ink: 'glitzer', hand: 'comic' }, 'und wird gemeldet');
+  assert.equal(readTextLink('#text=a&hand=print').invalid, undefined);
   for (const hash of ['', '#', '#setzen', '#schreiben', '#gn1=abc', '#hand=print', 'text=a']) {
     assert.equal(readTextLink(hash), null, hash);
   }
@@ -69,9 +71,39 @@ test('Text-Link: von Hand gebaut, mit anderen Namen, und was kein Text-Link ist'
 test('Einstellungen: pickSettings meldet Unbrauchbares, cleanSettings wie bisher', () => {
   assert.deepEqual(pickSettings({ hand: 'own', ink: 'BLACK', paper: 'lined' }),
     { settings: { hand: 'own', ink: 'schwarz', paper: 'lined' }, invalid: [] });
-  assert.deepEqual(pickSettings({ ink: 'purple', format: 'letter', paper: ' ' }).invalid, ['ink', 'format']);
+  assert.deepEqual(pickSettings({ ink: 'magenta-glitzer', format: 'letter', paper: ' ' }).invalid, ['ink', 'format']);
   const { size, hand, ...rest } = DEFAULT_SETTINGS;
   assert.deepEqual(cleanSettings({ ...DEFAULT_SETTINGS, size: 'x', hand: 'gibtsnicht', extra: 1 }), rest);
+});
+
+test('Text-Link: deutsche Namen der Handschriften und Farbwörter', () => {
+  const pick = (o) => pickSettings(o).settings;
+  assert.deepEqual(pick({ hand: 'Schreibschrift' }), { hand: 'cursive' });
+  assert.deepEqual(pick({ hand: '„Druckschrift“' }), { hand: 'print' }, 'Anführungszeichen aus dem Chat');
+  assert.deepEqual(pick({ hand: 'Feder' }), { hand: 'quill' });
+  assert.deepEqual(pick({ hand: 'Füller' }), { hand: 'quill' });
+  assert.deepEqual(pick({ hand: 'verspielt' }), { hand: 'playful' });
+  assert.deepEqual(pick({ hand: 'Meine Handschrift' }), { hand: 'own' });
+  assert.deepEqual(pick({ paper: 'Liniert breit', format: 'DIN A5' }), { paper: 'lined', format: 'a5' }, 'Leerzeichen wie -');
+  assert.deepEqual(pick({ paper: 'liniert_schmal' }), { paper: 'narrow' });
+  for (const [word, hex] of [['rot', '#c62828'], ['Red', '#c62828'], ['grün', '#2e7d32'], ['gruen', '#2e7d32'], ['lila', '#6a1b9a'], ['purple', '#6a1b9a'], ['orange', '#e65100'], ['rosa', '#c2185b'], ['braun', '#5d4037'], ['türkis', '#00838f']]) {
+    assert.deepEqual(pick({ ink: word }), { ink: hex }, word);
+  }
+  assert.deepEqual(readTextLink('#text=Korrektur&hand=schreibschrift&ink=rot&paper=kariert').settings, { hand: 'cursive', ink: '#c62828', paper: 'grid' });
+});
+
+test('Text-Link: Punkt am Ende übersteht Chat-Programme, die ihn abschneiden', () => {
+  // GitHub-Markdown (Autolinks) und viele Messenger zählen . , : ; ! ? * _ ~ am Ende nicht zum Link
+  const autolink = (url) => url.replace(/[?!.,:;*_~]+$/, '');
+  for (const text of ['Frohe Weihnachten.', 'Ende_', 'Wirklich?!', 'Stern*', 'Fertig...', 'Hallo']) {
+    for (const choices of [{}, { hand: 'print' }]) {
+      const link = textLink({ text, ...choices });
+      assert.equal(autolink(link), link, `${link} endet nicht mit Satzzeichen`);
+      assert.equal(readTextLink(link.slice(link.indexOf('#'))).text, text);
+    }
+  }
+  assert.equal(textLink({ text: 'Frohe Weihnachten.' }), 'https://siebwrite.de/app/#text=Frohe%20Weihnachten%2E');
+  assert.equal(textLink({ text: 'a.b' }), 'https://siebwrite.de/app/#text=a.b', 'nur am Ende');
 });
 
 // ---------- Erzeugung ohne Browser ----------
@@ -112,7 +144,7 @@ test('Agent: eigene Handschrift aus der Profildatei, fehlende Zeichen werden gem
   await assert.rejects(makeHandwriting({ text: 'x', profile: '{"app":"anders"}' }), /not a Siebwrite handwriting file/);
   await assert.rejects(makeHandwriting({ text: 'x', profile: { app: 'handschrift', version: 1, cells: {} } }), /empty/);
   await assert.rejects(makeHandwriting({ text: '  \n' }), /empty/);
-  await assert.rejects(makeHandwriting({ text: 'x', ink: 'lila', format: 'letter' }), /Unknown ink "lila".*Unknown format "letter"/);
+  await assert.rejects(makeHandwriting({ text: 'x', ink: 'glitzer', format: 'letter' }), /Unknown ink "glitzer".*Unknown format "letter"/);
   await assert.rejects(makeHandwriting({ text: 'x', output: 'docx' }), /goodnotes or pdf/);
 });
 
@@ -141,9 +173,9 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
     const own = JSON.parse(execFileSync(process.execPath, [CLI, '-t', 'Hallo', '-p', join(dir, 'p.json'), '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
     assert.equal(own.settings.hand, 'own');
     assert.match(own.files[0], /\.pdf$/);
-    assert.throws(() => execFileSync(process.execPath, [CLI, '-t', 'x', '--ink', 'lila', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
+    assert.throws(() => execFileSync(process.execPath, [CLI, '-t', 'x', '--ink', 'glitzer', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
       assert.equal(e.status, 1);
-      assert.match(JSON.parse(e.stdout).error, /Unknown ink "lila"/);
+      assert.match(JSON.parse(e.stdout).error, /Unknown ink "glitzer"/);
       return true;
     });
   } finally {
@@ -174,7 +206,7 @@ test('MCP-Server: Handshake, Werkzeuge, Aufrufe und Fehler nach Protokoll', asyn
       call(3, 'handwriting_link', { text: 'Hallo Welt', hand: 'print', lang: 'en' }),
       call(4, 'create_handwriting', { text: 'Hallo Welt', hand: 'elegant', out_dir: dir }),
       call(5, 'create_handwriting', { text: 'Hallo', out_dir: dir }),
-      call(6, 'create_handwriting', { text: 'x', ink: 'lila', out_dir: dir }),
+      call(6, 'create_handwriting', { text: 'x', ink: 'glitzer', out_dir: dir }),
       { jsonrpc: '2.0', id: 7, method: 'ping' },
       { jsonrpc: '2.0', id: 8, method: 'resources/list' },
       call(9, 'gibtsnicht', {}),
@@ -192,7 +224,7 @@ test('MCP-Server: Handshake, Werkzeuge, Aufrufe und Fehler nach Protokoll', asyn
     assert.ok(saved.startsWith(dir) && existsSync(saved), saved);
     assert.match(r[5].result.content[0].text, /handwriting own/, 'SIEBWRITE_PROFILE gilt, wenn keine Handschrift genannt ist');
     assert.equal(r[6].result.isError, true);
-    assert.match(r[6].result.content[0].text, /Unknown ink "lila"/);
+    assert.match(r[6].result.content[0].text, /Unknown ink "glitzer"/);
     assert.deepEqual(r[7].result, {});
     assert.equal(r[8].error.code, -32601);
     assert.equal(r[9].error.code, -32602);

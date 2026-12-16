@@ -205,7 +205,8 @@ spielt `tests/sync.test.mjs` mit mehreren Geräten über die echte `src/drive.js
 Attrappe nehmen die Browser-Tests.
 
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
-Maus, Stift und Finger schreiben, Text-Link, Text aus dem Chat einfügen (Markdown fällt weg,
+Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbwörtern, Unbekanntes
+wird gemeldet), Text aus dem Chat einfügen (Markdown fällt weg,
 Rückgängig holt ihn), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
@@ -280,8 +281,11 @@ eigenen Server:
   öffnet die App mit dem Text, gesetzt in der Handschrift auf diesem Gerät (oder der genannten
   fertigen). Den Link kann jeder Chatbot bauen. Alles steht hinter dem `#`; die App nimmt es nach
   dem Lesen aus der Adresszeile, „Rückgängig“ in der Meldung holt den vorigen Text zurück. Leser und
-  Bauer: `src/textlink.js`; er verzeiht vergessene `&`-Kodierung und Namen wie `blue` oder `kariert`
-  (`src/compose.js`). Markdown im Text räumt er auf wie das Textfeld (`src/plaintext.js`).
+  Bauer: `src/textlink.js`; er verzeiht vergessene `&`-Kodierung und Namen wie `blue`, `kariert`,
+  `schreibschrift` oder Farbwörter wie `rot` und `grün` (`src/compose.js`, als eigene Farbe). Was er
+  nicht kennt, meldet die App („Unbekannt im Link: …“) und lässt die eigene Einstellung. Ein Punkt
+  am Ende des Texts steht kodiert im Link (`%2E`), sonst schneiden Chat-Programme ihn ab. Markdown
+  im Text räumt er auf wie das Textfeld (`src/plaintext.js`).
   Die Startseite leitet `#text=` an die App weiter.
 - **Skill / Kommandozeile:** `agent/siebwrite.mjs` macht ohne Browser dieselben `.goodnotes`-Dateien
   und PDFs wie die App (gemeinsame Einstellungen in `src/compose.js`; das Vorschaubild, das in der App

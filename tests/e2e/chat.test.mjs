@@ -50,3 +50,29 @@ for (const device of ['desktop', 'phone']) {
     await context.close();
   });
 }
+
+test('Text-Link mit deutschen Namen und Farbwort; Unbekanntes wird gemeldet', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/#text=Gut%20gemacht%2E&hand=Schreibschrift&ink=rot&paper=Kariert`);
+  await page.waitForFunction(() => !document.getElementById('save-pdf').disabled);
+  assert.equal(await page.inputValue('#text'), 'Gut gemacht.', 'Punkt am Ende kodiert, kommt an');
+  assert.equal(await page.isChecked('input[name="hand"][value="cursive"]'), true);
+  assert.equal(await page.isChecked('#paper-grid'), true);
+  assert.equal(await page.isChecked('input[name="ink"][value="#c62828"]'), true, 'Rot als eigene Farbe');
+  assert.equal(await page.textContent('#ink-name'), 'Eigene Farbe #C62828');
+
+  // Was die App nicht kennt, sagt sie; die Einstellung bleibt
+  await page.goto(`${site.url}app/#text=Noch%20einmal&hand=Comic&ink=glitzer`);
+  await toast(page, 'Unbekannt im Link');
+  assert.equal(await page.textContent('#toast'),
+    'Text aus dem Link übernommen. Unbekannt im Link: Handschrift „Comic“, Farbe „glitzer“. Es bleibt bei deiner Einstellung.Rückgängig');
+  assert.equal(await page.isChecked('input[name="hand"][value="cursive"]'), true, 'Handschrift bleibt');
+  assert.equal(await page.isChecked('input[name="ink"][value="#c62828"]'), true, 'Farbe bleibt');
+
+  // ?hand= mit deutschem Namen (etwa von der Startseite)
+  await openApp(page, `${site.url}app/?hand=druckschrift#setzen`);
+  assert.equal(await page.isChecked('input[name="hand"][value="print"]'), true);
+
+  assert.deepEqual(errors, []);
+  await context.close();
+});

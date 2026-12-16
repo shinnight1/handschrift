@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=a5a44bc5';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=4637ba21';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d6822813';
-import { layoutText } from './layout.js?v=11a0053e';
+import { DrawingGrid } from './draw.js?v=8f88ad3e';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=22c88868';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d1d88586';
+import { layoutText } from './layout.js?v=7deddd91';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=f74fd86f';
-import { handoffLink, readHandoff } from './handoff.js?v=124ade67';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=5997b269';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=a93eb8b1';
+import { handoffLink, readHandoff } from './handoff.js?v=cb52b289';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=05a3d83d';
 import { stripMarkdown } from './plaintext.js?v=41242924';
-import { fingerprint, changes, contains } from './sync.js?v=178b6314';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=bfd173f4';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=693ca36b';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=d78d763a';
-import { createCloud } from './cloud.js?v=34c63e4b';
+import { fingerprint, changes, contains } from './sync.js?v=e2231423';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=0f5b7179';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=a88c24de';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=b988474b';
+import { createCloud } from './cloud.js?v=005727f5';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=2c9fc6f0';
+import { lang, tr } from './i18n.js?v=a485a2bf';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=f912234c';
+} from './backup.js?v=43557ace';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1654,15 +1654,23 @@ function receiveTextLink() {
   if (settings.hand !== 'own') needFonts();
   showView();
   // Eine Meldung für alles: übernommen (Rückgängig holt den Text von vorher), Markdown entfernt
-  // (gab es vorher keinen Text, holt Rückgängig den Text, wie er im Link stand), zu lang.
+  // (gab es vorher keinen Text, holt Rückgängig den Text, wie er im Link stand), zu lang, und was
+  // der Link wollte, die App aber nicht kennt (hand=Comic): sonst wunderte man sich still.
   const replaced = before.trim() && before !== link.text && before !== EXAMPLE_TEXT;
   const said = [replaced ? tr('Text aus dem Link übernommen') : '', link.raw ? tr('Markdown entfernt') : ''].filter(Boolean).join(', ');
-  const message = [said, link.cut ? cutNote() : ''].filter(Boolean).join('. ');
+  const unknown = Object.entries(link.invalid ?? {}).map(([key, value]) => tr('{name} „{value}“', { name: SETTING_NAMES[key](), value }));
+  const sentences = [
+    said,
+    link.cut ? cutNote() : '',
+    unknown.length ? tr('Unbekannt im Link: {what}. Es bleibt bei deiner Einstellung.', { what: unknown.join(', ') }) : '',
+  ].filter(Boolean);
+  const message = sentences.length > 1 && said ? `${said}. ${sentences.slice(1).join(' ')}` : sentences.join(' ');
   const back = replaced ? before : link.raw;
   if (back !== undefined && said) toast(message, { label: tr('Rückgängig'), run: () => { setText(back); updateTextClear(); } });
   else if (message) toast(message);
   return true;
 }
+const SETTING_NAMES = { hand: () => tr('Handschrift'), paper: () => tr('Papier'), ink: () => tr('Farbe'), format: () => tr('Format') };
 
 // ---------- Ansichten ----------
 
@@ -1703,8 +1711,9 @@ window.addEventListener('resize', () => {
 // ?hand=cursive (z. B. von der Startseite): gleich mit einer fertigen Handschrift setzen.
 const wanted = new URLSearchParams(location.search).get('hand');
 if (wanted) {
-  if (presetById(wanted) || wanted === 'own') {
-    settings.hand = wanted;
+  const hand = pickSettings({ hand: wanted }).settings.hand; // auch „schreibschrift“, „meine“
+  if (hand) {
+    settings.hand = hand;
     writeJson(SETTINGS_KEY, settings);
   }
   // Mit ?text=… räumt receiveTextLink() die Adresse auf, nachdem es den Text gelesen hat.
