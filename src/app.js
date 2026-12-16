@@ -1,28 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=4830854d';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=6117954a';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=98000f73';
-import { layoutText } from './layout.js?v=e2c6ac0b';
+import { DrawingGrid } from './draw.js?v=a5a44bc5';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=4637ba21';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d6822813';
+import { layoutText } from './layout.js?v=11a0053e';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=6f56ccab';
-import { handoffLink, readHandoff } from './handoff.js?v=68d1202e';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=ec0bc754';
-import { fingerprint, changes, contains } from './sync.js?v=a07a1edc';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=bc9d3075';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=2f63a343';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=fb5eb06d';
-import { createCloud } from './cloud.js?v=90dcffff';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=f74fd86f';
+import { handoffLink, readHandoff } from './handoff.js?v=124ade67';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=5997b269';
+import { stripMarkdown } from './plaintext.js?v=41242924';
+import { fingerprint, changes, contains } from './sync.js?v=178b6314';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=bfd173f4';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=693ca36b';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=d78d763a';
+import { createCloud } from './cloud.js?v=34c63e4b';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=255d2118';
+import { lang, tr } from './i18n.js?v=2c9fc6f0';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=1b4c0ac6';
+} from './backup.js?v=f912234c';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1237,6 +1238,33 @@ $('text-clear').addEventListener('click', () => {
   }
   updateTextClear();
 });
+// Einfügen aus dem Chat, ins Textfeld oder in ein Feld des Arbeitsblatts: Markdown fällt gleich
+// weg (plaintext.js), „## Titel“ wird „Titel“, „- Punkt“ wird „– Punkt“. Rückgängig in der Meldung
+// setzt den Text wieder so ein, wie er kam, falls # oder * gewollt waren. „Antworten einfügen“
+// räumt selbst auf (splitAnswers).
+document.addEventListener('paste', (e) => {
+  const area = e.target;
+  if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.readOnly || area.disabled) return;
+  const raw = e.clipboardData?.getData('text/plain');
+  if (!raw) return;
+  const { text, changed } = stripMarkdown(raw);
+  if (!changed) return;
+  e.preventDefault();
+  const start = area.selectionStart;
+  // insertText lässt das Rückgängig des Browsers (Strg+Z) heil; geht das nicht, von Hand
+  if (!document.execCommand('insertText', false, text)) {
+    area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  toast(tr('Markdown entfernt'), {
+    label: tr('Rückgängig'),
+    run: () => {
+      if (!area.isConnected || area.value.slice(start, start + text.length) !== text) { toast(tr('Nichts rückgängig zu machen')); return; }
+      area.setRangeText(raw.replace(/\r\n?/g, '\n'), start, start + text.length, 'end');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+  });
+});
 document.querySelector('.settings').addEventListener('input', () => { readControls(); scheduleCompose(); });
 $('reshuffle').addEventListener('click', () => {
   settings.seed = (settings.seed % 100000) + 1 + Math.floor(Math.random() * 1000);
@@ -1625,9 +1653,14 @@ function receiveTextLink() {
   syncControls();
   if (settings.hand !== 'own') needFonts();
   showView();
-  if (before.trim() && before !== link.text && before !== EXAMPLE_TEXT) {
-    toast(link.cut ? cutNote() : tr('Text aus dem Link übernommen'), { label: tr('Rückgängig'), run: () => { setText(before); updateTextClear(); } });
-  } else if (link.cut) toast(cutNote());
+  // Eine Meldung für alles: übernommen (Rückgängig holt den Text von vorher), Markdown entfernt
+  // (gab es vorher keinen Text, holt Rückgängig den Text, wie er im Link stand), zu lang.
+  const replaced = before.trim() && before !== link.text && before !== EXAMPLE_TEXT;
+  const said = [replaced ? tr('Text aus dem Link übernommen') : '', link.raw ? tr('Markdown entfernt') : ''].filter(Boolean).join(', ');
+  const message = [said, link.cut ? cutNote() : ''].filter(Boolean).join('. ');
+  const back = replaced ? before : link.raw;
+  if (back !== undefined && said) toast(message, { label: tr('Rückgängig'), run: () => { setText(back); updateTextClear(); } });
+  else if (message) toast(message);
   return true;
 }
 

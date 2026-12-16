@@ -9,6 +9,7 @@ import { pagesToGoodNotes, pagesToPdf, inkRgb } from '../src/render.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
 import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, fileBase } from '../src/compose.js';
 import { textLink } from '../src/textlink.js';
+import { stripMarkdown } from '../src/plaintext.js';
 
 const MAX_TEXT = 200000;
 import { thumbnailJpeg } from './thumbnail.mjs';
@@ -36,14 +37,18 @@ class UsageError extends Error {}
  * @param {string} [o.name]    Dateiname ohne Endung
  * @param {'de'|'en'} [o.lang] Sprache von Dateinamen und Link
  * @param {number} [o.maxPages] höchstens so viele .goodnotes-Dateien (Standard 30)
- * @returns {Promise<{files: {name: string, bytes: Uint8Array}[], pages: number, missing: string[], approx: string[], settings: object, link: string}>}  settings.size: x-Höhe in mm
+ * @param {boolean} [o.keepMarkdown] # * usw. wörtlich schreiben statt Markdown aufzuräumen
+ * @returns {Promise<{files: {name: string, bytes: Uint8Array}[], pages: number, missing: string[], approx: string[], markdownRemoved: boolean, settings: object, link: string}>}  settings.size: x-Höhe in mm
  */
 async function makeHandwriting(o) {
   if (o.text !== undefined && o.text !== null && typeof o.text !== 'string') throw new UsageError('text must be a string.');
-  const text = String(o.text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  if (!text.trim()) throw new UsageError('The text is empty.');
+  const given = String(o.text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   // Der Satz braucht einige MB Speicher je KB Text: ab etwa 1 MB stürzt Node ab
-  if (text.length > MAX_TEXT) throw new UsageError(`The text has ${text.length} characters, at most ${MAX_TEXT} fit (about 200 pages). Split it into several calls.`);
+  if (given.length > MAX_TEXT) throw new UsageError(`The text has ${given.length} characters, at most ${MAX_TEXT} fit (about 200 pages). Split it into several calls.`);
+  // Markdown aus dem Chat wie in der App aufräumen (src/plaintext.js), außer es ist gewollt
+  const md = o.keepMarkdown ? { text: given, changed: false } : stripMarkdown(given);
+  const text = md.text;
+  if (!text.trim()) throw new UsageError('The text is empty.');
   const output = o.output ?? 'goodnotes';
   if (!['goodnotes', 'pdf'].includes(output)) throw new UsageError(`Unknown output "${output}". Use goodnotes or pdf.`);
   const lang = o.lang === 'en' ? 'en' : 'de';
@@ -102,6 +107,7 @@ async function makeHandwriting(o) {
     pages: layout.pages.length,
     missing: layout.missing,
     approx: layout.approx,
+    markdownRemoved: md.changed,
     settings: { hand: h, paper, ink: inkName, format, seed, size: settings.size },
     link: textLink({ text, hand: h, paper, ink: inkName, format, lang }),
   };

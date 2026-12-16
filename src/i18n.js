@@ -91,6 +91,7 @@ const EN = {
   'Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.': 'Handwriting received ({n} cells). It replaces the previous one on this device.',
   'Einstellungen aus dem Link übernommen': 'Settings taken from the link',
   'Text aus dem Link übernommen': 'Text taken from the link',
+  'Markdown entfernt': 'Markdown removed',
   'Der Link ließ sich nicht lesen.': 'The link could not be read.',
   'Das ist keine Handschrift-Profildatei.': 'This is not a handwriting profile file.',
   'Die Profildatei ist von einer neueren Version.': 'The profile file is from a newer version.',

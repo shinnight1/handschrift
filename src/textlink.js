@@ -4,7 +4,8 @@
 // steht hinter dem "#": diesen Teil schickt der Browser nie an den Server.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=bc9d3075';
+import { pickSettings } from './compose.js?v=bfd173f4';
+import { stripMarkdown } from './plaintext.js?v=41242924';
 
 const SITE = 'https://siebwrite.de/';
 
@@ -51,12 +52,20 @@ function linkParts(query) {
 const MAX_LINK_TEXT = 20000;
 const capText = (text) => (text.length > MAX_LINK_TEXT ? { text: text.slice(0, MAX_LINK_TEXT), cut: true } : { text });
 
-// { text, settings, cut } oder null, wenn kein Text drinsteht. Unbrauchbare Werte fallen weg.
+// { text, settings, cut, raw } oder null, wenn kein Text drinsteht. Unbrauchbare Werte fallen
+// weg. Markdown aus dem Chat räumt plaintext.js auf; raw ist dann der Text, wie er im Link stand.
 function readTextLink(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.startsWith('#gn')) return null;
   const parts = linkParts(hash.slice(1));
   if (parts.text === undefined) return null;
-  return { ...capText(parts.text.replace(/\r\n?/g, '\n')), settings: pickSettings(parts).settings };
+  const { text, cut } = capText(parts.text.replace(/\r\n?/g, '\n'));
+  const md = stripMarkdown(text);
+  return {
+    text: md.text,
+    ...(md.changed ? { raw: text } : {}),
+    ...(cut ? { cut } : {}),
+    settings: pickSettings(parts).settings,
+  };
 }
 
 /**

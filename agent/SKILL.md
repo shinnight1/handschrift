@@ -32,6 +32,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters that wer
 | `--pdf` | a PDF instead of `.goodnotes` files |
 | `--seed <n>` | other letter variants, if the user wants it to look different |
 | `--lang en` | English file names and link (default `de`) |
+| `--keep-markdown` | write `#` and `*` literally instead of cleaning up Markdown |
 
 ## Whose handwriting
 
@@ -41,7 +42,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters that wer
 
 ## Text that works
 
-- Plain text only. Markdown is drawn literally: no `#` headings, `**bold**`, `*` or `-` bullets, or tables. Use line breaks, an empty line between paragraphs, and numbers like `1.` for lists.
+- Plain text works best: line breaks, an empty line between paragraphs, numbers like `1.` for lists. Markdown from a chat is cleaned up the same way the app does it: `#` headings become plain lines, `**bold**` and `*italic*` lose their stars, `-`/`*`/`•` bullets become `–`, links keep their text, table rows become `cell – cell`. Leading spaces indent the line (nested bullets stay nested). `--keep-markdown` writes `#` and `*` literally.
 - The user's own handwriting has letters (with ä ö ü ß), digits and `. , ! ? : ; - ' " ( ) / & + = % € @`. Anything else (→, •, emoji, many symbols) is left out and reported in `missing`. Rephrase with words or allowed characters, or tell the user.
 - An A4 page holds about 150 words in `cursive` and up to about 280 in `quill`; A5 and the `standard` page about half of that, A3 about twice. `narrow` paper fits more lines. Longer texts become several pages and files.
 

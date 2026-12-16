@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { makeHandwriting, UsageError, HANDS, CHOICES } from './make.mjs';
 import { textLink } from '../src/textlink.js';
 import { pickSettings } from '../src/compose.js';
+import { plainText } from '../src/plaintext.js';
 
 const VERSION = '1.0.0';
 globalThis.crypto ??= webcrypto; // Node 18 hat crypto noch nicht global
@@ -47,12 +48,14 @@ Options:
   --seed 1                  another number gives other letter variants
   --lang de                 de or en: file names and link language
   --max-pages 30            stop if the text needs more .goodnotes files than this
+  --keep-markdown           write # * | literally instead of cleaning up Markdown
   --link                    only print a siebwrite.de link that opens the text in the app
   --json                    print the result as JSON
 
 GoodNotes gets one .goodnotes file per page. Existing files are never overwritten: a
-second run gets " (2)" etc. Characters the handwriting does not have are left out and
-listed as "missing".`;
+second run gets " (2)" etc. Markdown from a chat is cleaned up: headings become plain
+lines, **bold** loses its stars, bullets become "–", indentation stays. Characters the
+handwriting does not have are left out and listed as "missing".`;
 
 const expandHome = (p) => (typeof p === 'string' && /^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
 
@@ -125,6 +128,7 @@ function summary(r, output) {
     `Saved ${r.files.length} ${kind} (${r.pages} page${r.pages > 1 ? 's' : ''}), handwriting ${r.settings.hand}, paper ${r.settings.paper}, ink ${r.settings.ink}, format ${r.settings.format}:`,
     ...r.files,
   ];
+  if (r.markdownRemoved) lines.push('Markdown removed (headings, bold, bullets as "–"). To write # and * literally, set keep_markdown / --keep-markdown.');
   if (r.missing.length) lines.push(`Left out, not in this handwriting: ${r.missing.join(' ')}`);
   if (r.approx?.length) lines.push(`Written without accent, not in this handwriting: ${r.approx.join(' ')} (the user can add them in the app)`);
   if (output !== 'pdf') {
@@ -153,6 +157,7 @@ async function cli(argv) {
       seed: { type: 'string' },
       lang: { type: 'string' },
       'max-pages': { type: 'string' },
+      'keep-markdown': { type: 'boolean' },
       link: { type: 'boolean' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -182,14 +187,14 @@ async function cli(argv) {
   if (v.link) {
     const { invalid } = pickSettings(v);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${v[k]}". Use ${CHOICES[k]}.`).join(' '));
-    const link = textLink({ text, hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, lang: v.lang });
+    const link = textLink({ text: v['keep-markdown'] ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, lang: v.lang });
     console.log(v.json ? JSON.stringify({ ok: true, link }) : link);
     return;
   }
 
   const output = v.pdf ? 'pdf' : 'goodnotes';
   const profile = v.profile ? await readProfile(v.profile) : undefined;
-  const r = await create({ ...v, text, profile, output, maxPages: v['max-pages'] }, v.out ?? '.');
+  const r = await create({ ...v, text, profile, output, maxPages: v['max-pages'], keepMarkdown: v['keep-markdown'] }, v.out ?? '.');
   if (v.json) console.log(JSON.stringify({ ok: true, ...r }, null, 2));
   else console.log(summary(r, output));
 }
@@ -210,8 +215,9 @@ const STYLE_PROPS = {
 };
 const TEXT_PROP = {
   type: 'string',
-  description: 'Plain text to write by hand. Line breaks and blank lines are kept. No Markdown: # * | would be drawn as characters.',
+  description: 'Text to write by hand. Line breaks and blank lines are kept. Markdown is cleaned up: headings become plain lines, **bold** loses its stars, bullets become "–", links keep their text, table rows become "cell – cell", indentation stays.',
 };
+const KEEP_MD_PROP = { type: 'boolean', description: 'Write # * | and other Markdown characters literally instead of cleaning them up. Default: false.' };
 
 const TOOLS = [
   {
@@ -231,6 +237,7 @@ const TOOLS = [
         seed: { type: 'number', description: 'Another number gives other letter variants.' },
         lang: { type: 'string', enum: ['de', 'en'], description: 'Language of the file names. Default: de.' },
         max_pages: { type: 'number', description: 'Refuse texts that need more .goodnotes files (one per page) than this. Default 30. Use output pdf for long texts.' },
+        keep_markdown: KEEP_MD_PROP,
       },
       required: ['text'],
     },
@@ -247,6 +254,7 @@ const TOOLS = [
         hand: { ...HAND_PROP, description: "Ready-made handwriting (cursive, elegant, quill, print, playful) or 'own' for the handwriting saved in the user's browser. Default: whatever the user picked last in the app." },
         ...STYLE_PROPS,
         lang: { type: 'string', enum: ['de', 'en'], description: 'Language of the app page. Default: de.' },
+        keep_markdown: KEEP_MD_PROP,
       },
       required: ['text'],
     },
@@ -254,7 +262,7 @@ const TOOLS = [
   },
 ];
 
-const INSTRUCTIONS = 'Siebwrite turns text into handwriting for GoodNotes. create_handwriting saves erasable .goodnotes files (or a PDF) and returns their paths; give the user plain text without Markdown. handwriting_link returns a siebwrite.de link instead, which opens the text in the user\'s browser with the handwriting saved there.';
+const INSTRUCTIONS = 'Siebwrite turns text into handwriting for GoodNotes. create_handwriting saves erasable .goodnotes files (or a PDF) and returns their paths; Markdown in the text is cleaned up (headings, bold, bullets). handwriting_link returns a siebwrite.de link instead, which opens the text in the user\'s browser with the handwriting saved there.';
 
 async function defaultOutDir() {
   if (process.env.SIEBWRITE_OUT) return process.env.SIEBWRITE_OUT;
@@ -270,13 +278,13 @@ async function callTool(name, args = {}) {
     if (typeof args.text !== 'string' || !args.text.trim()) throw new UsageError('The text is empty.');
     const { invalid } = pickSettings(args);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${args[k]}". Use ${CHOICES[k]}.`).join(' '));
-    return textLink(args);
+    return textLink({ ...args, text: args.keep_markdown ? args.text : plainText(args.text) });
   }
   if (name === 'create_handwriting') {
     const output = args.output ?? 'goodnotes';
     const profilePath = args.profile_path ?? (args.hand === undefined || args.hand === 'own' ? process.env.SIEBWRITE_PROFILE : undefined);
     const profile = profilePath ? await readProfile(profilePath) : undefined;
-    const r = await create({ ...args, profile, output, maxPages: args.max_pages }, args.out_dir ?? await defaultOutDir());
+    const r = await create({ ...args, profile, output, maxPages: args.max_pages, keepMarkdown: args.keep_markdown === true }, args.out_dir ?? await defaultOutDir());
     return summary(r, output);
   }
   throw Object.assign(new Error(`Unknown tool: ${name}`), { rpc: -32602 });

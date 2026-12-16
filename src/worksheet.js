@@ -8,7 +8,8 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=e2c6ac0b';
+import { layoutBox } from './layout.js?v=11a0053e';
+import { plainText } from './plaintext.js?v=41242924';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
 // leer. Bei Fotos ist das Weiß grauer, Schwellen wandern damit mit.
@@ -431,13 +432,10 @@ function layoutSheet(pages, fields, table, options = {}) {
  * @returns {(string|undefined)[]}  Index = Feld (in Lesereihenfolge); undefined = Feld bleibt, wie es ist
  */
 function splitAnswers(text, count) {
-  // Markdown aus Chatbots: **fett**, `Code` und Überschriften-Rauten fallen weg, bevor nach
-  // Nummern gesucht wird; sonst wird „**1.**“ nicht erkannt und alles rutscht ein Feld weiter.
-  // „__“ bleibt, das sind meist Lücken im Text.
-  const clean = String(text ?? '').replace(/\r\n?/g, '\n')
-    .replace(/\*\*|`/g, '')
-    .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
-    .trim();
+  // Markdown aus Chatbots fällt weg, bevor nach Nummern gesucht wird (plaintext.js, wie beim
+  // Textfeld): sonst wird „**1.**“ nicht erkannt und alles rutscht ein Feld weiter. Lücken
+  // („____“) bleiben, Spiegelstriche werden zu „– “.
+  const clean = plainText(text).trim();
   if (!clean || count < 1) return [];
   if (count === 1) return [clean];
   // Marken: „1.“ „1)“ „1:“, „a)“ „(a)“, Aufzählungszeichen, auch „Aufgabe 1:“, „Frage 2“, „Task 3)“

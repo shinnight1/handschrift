@@ -299,10 +299,11 @@ test('Felder: Lesereihenfolge und Antworten auf einmal verteilen', () => {
 test('Antworten aufteilen: Markdown, Unterpunkte, doppelte Nummern, Aufgabe/Frage', () => {
   assert.deepEqual(splitAnswers('**1.** Zelle\n**2.** Wand', 2), ['Zelle', 'Wand'], 'fette Nummern aus dem Chatbot');
   assert.deepEqual(splitAnswers('## Antworten\n1. Zelle\n2. Wand', 2), ['Zelle', 'Wand'], 'Überschrift fällt weg');
+  assert.deepEqual(splitAnswers('1. Die __Zelle__ hat einen [Kern](https://x.de)\n2. Lücke: ____', 2), ['Die Zelle hat einen Kern', 'Lücke: ____'], 'Markdown wie im Textfeld, Lücken bleiben');
   assert.deepEqual(
     splitAnswers('1. Zelle\n   - Kern\n   - Wand\n2. Blatt', 2),
-    ['Zelle\n   - Kern\n   - Wand', 'Blatt'],
-    'eingerückte Unterpunkte bleiben bei ihrer Nummer',
+    ['Zelle\n   – Kern\n   – Wand', 'Blatt'],
+    'eingerückte Unterpunkte bleiben bei ihrer Nummer, mit Gedankenstrich wie im Textfeld',
   );
   assert.deepEqual(splitAnswers('Aufgabe 1: rot\nAufgabe 2: blau', 2), ['rot', 'blau']);
   assert.deepEqual(splitAnswers('Frage 1\nrot\nFrage 2\nblau', 2), ['rot', 'blau']);

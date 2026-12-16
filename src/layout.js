@@ -5,7 +5,7 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=98000f73';
+import { measureXHeight } from './profile.js?v=d6822813';
 import { densify } from './geometry.js?v=0028a34f';
 import { rng } from './random.js?v=313e80d9';
 import { isCustomChar } from './charset.js?v=8188ef8f';
@@ -36,6 +36,10 @@ const DEFAULTS = {
 // eine einzelne lange Ober- oder Unterlänge darf etwas aus dem Feld ragen.
 const ASCENT = 2.0;
 const DESCENT = 0.8;
+
+// Einzug je Leerzeichen am Zeilenanfang, als Anteil der x-Höhe: drei Leerzeichen unter „1. “
+// rücken etwa so weit ein wie „1. “ breit ist.
+const LEAD = 0.6;
 
 const SUBSTITUTES = {
   '“': '"', '”': '"', '„': '"', '‟': '"', '«': '"', '»': '"', '″': '"',
@@ -144,36 +148,41 @@ function typesetter(table, o) {
   const wordWidth = (glyphs) => glyphs.reduce((sum, g, i) => sum + g.width + (i ? glyphs[i - 1].gap : 0), 0);
 
   // Absätze → Zeilen aus Wörtern (greedy Umbruch, überlange Wörter werden geteilt).
-  // widthFor(i): Breite, die Zeile i zur Verfügung hat.
+  // widthFor(i): Breite, die Zeile i zur Verfügung hat. Jede Zeile trägt in lead ihren Einzug.
   function breakLines(text, widthFor) {
     const lines = [];
     for (const paragraph of cleanText(text).split('\n')) {
+      // Leerzeichen am Anfang (ein Tab zählt vier) rücken den ganzen Absatz ein, etwa die
+      // Unterpunkte einer Liste aus dem Chat. Höchstens 40 % der Zeile.
+      const lead = Math.min(paragraph.match(/^ */)[0].length * LEAD * xhPt, 0.4 * widthFor(lines.length));
+      const room = (i) => Math.max(xhPt, widthFor(i) - lead);
+      const push = (l) => { l.lead = lead; lines.push(l); };
       const words = paragraph.split(/ +/).filter(Boolean).map((w) => [...w].flatMap(instance)).filter((g) => g.length);
       let line = [];
       let used = 0;
       const spaceW = () => xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
       for (let word of words) {
         let w = wordWidth(word);
-        while (w > widthFor(lines.length + (line.length ? 1 : 0))) {
-          if (line.length) { lines.push(line); line = []; used = 0; }
-          const maxWidth = widthFor(lines.length);
+        while (w > room(lines.length + (line.length ? 1 : 0))) {
+          if (line.length) { push(line); line = []; used = 0; }
+          const maxWidth = room(lines.length);
           let k = 1;
           while (k < word.length && wordWidth(word.slice(0, k + 1)) <= maxWidth) k++;
-          lines.push([{ glyphs: word.slice(0, k), space: 0 }]);
+          push([{ glyphs: word.slice(0, k), space: 0 }]);
           word = word.slice(k);
           w = wordWidth(word);
         }
         if (!word.length) continue;
         const space = line.length ? spaceW() : 0;
-        if (line.length && used + space + w > widthFor(lines.length)) {
-          lines.push(line);
+        if (line.length && used + space + w > room(lines.length)) {
+          push(line);
           line = [];
           used = 0;
         }
         line.push({ glyphs: word, space: line.length ? space : 0 });
         used += (line.length > 1 ? space : 0) + w;
       }
-      lines.push(line);
+      push(line);
     }
     while (lines.length > 1 && lines[lines.length - 1].length === 0) lines.pop();
     return lines;
@@ -244,7 +253,7 @@ function layoutText(text, table, options = {}) {
     const pageIndex = Math.floor(i / linesPerPage);
     if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [] };
     const baseline = top + ((i % linesPerPage) + 1) * lineH;
-    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth), baseline);
+    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline);
   });
   if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [] });
 
@@ -331,7 +340,7 @@ function layoutBox(text, table, box, options = {}) {
       const single = !rules.length && lines.length === 1 && geo.capacity <= 2;
       const middle = box.y + (box.h - (ASCENT + DESCENT) * xh * MM) / 2 + ASCENT * xh * MM;
       const baseline = (i) => (single ? Math.max(geo.first, middle) : geo.baseline(i));
-      lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)), baseline(i)));
+      lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)) + line.lead, baseline(i)));
       return { strokes, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
     }
     xh = Math.max(minXh, xh * 0.9);

@@ -20,7 +20,11 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    (liniert breit, liniert schmal, kariert, leer), Farbe und Abstände einstellen. Liniertes Papier gibt
    den Zeilenabstand vor (breit 8,7 mm, schmal 6,35 mm; Goodnotes nennt keine Maße, das sind die
    amerikanischen Linierungen, die zu Messungen von Nutzern passen, nicht an Goodnotes nachgemessen);
-   beim Wechsel wächst oder schrumpft die Schrift im selben Verhältnis mit. Das `+` hinter den Farben öffnet das Farbfeld des Browsers für jede andere Farbe
+   beim Wechsel wächst oder schrumpft die Schrift im selben Verhältnis mit. Text aus einem Chatbot
+   kommt meist als Markdown: Beim Einfügen fallen `##`, `**`, Code-Zeichen und Link-Adressen weg,
+   Aufzählungszeichen werden zu „– “, Tabellenzeilen zu „Zelle – Zelle“; Nummern bleiben, und
+   Leerzeichen am Zeilenanfang rücken die Zeile ein (Unterpunkte). „Rückgängig“ in der Meldung setzt
+   den Text so ein, wie er kam. Das `+` hinter den Farben öffnet das Farbfeld des Browsers für jede andere Farbe
    (gespeichert werden die letzten sechs). „Mischen“ würfelt die Varianten neu. Steht oben
    „Fehlt: *“, führt ein Tipp darauf direkt zum Kästchen für das Zeichen. Zeichen, die nicht in
    der Liste sind (z. B. `*`, `#`, `§`), bekommen dabei ein eigenes Kästchen unter „Eigene Zeichen“.
@@ -191,7 +195,8 @@ blockieren.
 node --test
 ```
 
-prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz, LZ4, TPL, die `.goodnotes`-Datei,
+prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
+(Markdown), LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt), die englische Fassung und
 den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser. Den Abgleich
@@ -200,7 +205,8 @@ spielt `tests/sync.test.mjs` mit mehreren Geräten über die echte `src/drive.js
 Attrappe nehmen die Browser-Tests.
 
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
-Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes und PDF (Download
+Maus, Stift und Finger schreiben, Text-Link, Text aus dem Chat einfügen (Markdown fällt weg,
+Rückgängig holt ihn), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
@@ -275,11 +281,13 @@ eigenen Server:
   fertigen). Den Link kann jeder Chatbot bauen. Alles steht hinter dem `#`; die App nimmt es nach
   dem Lesen aus der Adresszeile, „Rückgängig“ in der Meldung holt den vorigen Text zurück. Leser und
   Bauer: `src/textlink.js`; er verzeiht vergessene `&`-Kodierung und Namen wie `blue` oder `kariert`
-  (`src/compose.js`). Die Startseite leitet `#text=` an die App weiter.
+  (`src/compose.js`). Markdown im Text räumt er auf wie das Textfeld (`src/plaintext.js`).
+  Die Startseite leitet `#text=` an die App weiter.
 - **Skill / Kommandozeile:** `agent/siebwrite.mjs` macht ohne Browser dieselben `.goodnotes`-Dateien
   und PDFs wie die App (gemeinsame Einstellungen in `src/compose.js`; das Vorschaubild, das in der App
   ein Canvas malt, rastert `agent/thumbnail.mjs` selbst und speichert es als JPEG). Nur Node.js ab 18,
-  keine Pakete: `node agent/siebwrite.mjs --help`. Anleitung für Agenten: `agent/SKILL.md`.
+  keine Pakete: `node agent/siebwrite.mjs --help`. Anleitung für Agenten: `agent/SKILL.md`. Markdown
+  räumt es auf wie die App; `--keep-markdown` (MCP: `keep_markdown`) schreibt `#` und `*` wörtlich.
 - **MCP-Server:** `node agent/siebwrite.mjs mcp` (stdio) mit den Werkzeugen `create_handwriting`
   und `handwriting_link`. `SIEBWRITE_PROFILE` zeigt auf eine `Handschrift-Profil.json`,
   `SIEBWRITE_OUT` auf den Zielordner (sonst Downloads).
@@ -328,6 +336,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/handoff.js` | Mitnehmen-Link |
 | `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“, zuletzt gesichert und Erinnerung ans Sichern, alle Daten im localStorage löschen |
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
+| `src/plaintext.js` | Text aus Chatbots aufräumen (Markdown, Aufzählungszeichen): beim Einfügen, im Text-Link, auf Arbeitsblättern und in `agent/` dieselben Regeln |
 | `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |
 | `ki/index.html`, `en/ai/index.html` | Seite „Mit KI“: Link-Vorlage für Chatbots, Skill zum Herunterladen, MCP |
