@@ -112,6 +112,7 @@ function createCloud(hooks) {
       save();
     } catch (e) {
       if (e.code === 'auth') { state.token = null; save(); }
+      else if (e.code === 'format') error = e.message;
       else error = e.code === 'denied' ? tr('Kein Zugriff bei Google') : tr('Google nicht erreichbar');
       result = null;
     } finally {

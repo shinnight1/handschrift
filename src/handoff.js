@@ -8,6 +8,7 @@ import { CELL_CHARS, isCustomChar } from './charset.js';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js';
 import { tr } from './i18n.js';
 import { cleanStrokes } from './profile.js';
+import { capText } from './textlink.js';
 
 const Q = 10000; // Koordinaten in Zehntausendsteln, so genau wie gespeichert
 // Ein Link mit allen Zusatz-Durchgängen entpackt zu wenigen hundert KB. Mehr ist kaputt oder
@@ -143,7 +144,7 @@ async function readHandoff(hash) {
   return {
     cells: unpackCells(data.c),
     custom: unpackCustom(data.u),
-    text: typeof data.t === 'string' ? data.t : '',
+    ...capText(typeof data.t === 'string' ? data.t : ''),
     settings: data.s && typeof data.s === 'object' ? data.s : {},
   };
 }

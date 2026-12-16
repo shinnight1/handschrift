@@ -22,10 +22,16 @@ function serialize(profile) {
   return JSON.stringify({ app: 'handschrift', v: 1, cells, custom });
 }
 
-// Liest den Text der Kopie. Wirft bei fremden oder kaputten Dateien.
+// Liest den Text der Kopie. Wirft bei fremden oder kaputten Dateien (code 'format', mit
+// Meldung für die Anzeige: „Google nicht erreichbar“ wäre falsch und hilft niemandem).
 function deserialize(text) {
-  const data = JSON.parse(text);
-  if (data?.app !== 'handschrift' || data.v !== 1) throw new Error(tr('Die Kopie in Google Drive ist nicht lesbar.'));
+  const fail = (message) => Object.assign(new Error(message), { code: 'format' });
+  let data;
+  try { data = JSON.parse(text); } catch { throw fail(tr('Die Kopie in Google Drive ist nicht lesbar.')); }
+  if (data?.app === 'handschrift' && Number(data.v) > 1) {
+    throw fail(tr('Die Kopie in Google Drive ist von einer neueren Siebwrite-Version. Seite neu laden.'));
+  }
+  if (data?.app !== 'handschrift' || data.v !== 1) throw fail(tr('Die Kopie in Google Drive ist nicht lesbar.'));
   const decode = (obj) => Object.fromEntries(Object.entries(obj ?? {}).map(([k, v]) => [k, decodeStrokes(v)]));
   return parseProfile({ app: 'handschrift', version: 1, cells: decode(data.cells), custom: decode(data.custom) });
 }

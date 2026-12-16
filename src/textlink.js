@@ -45,12 +45,18 @@ function linkParts(query) {
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, decode(v)]));
 }
 
-// { text, settings } oder null, wenn kein Text drinsteht. Unbrauchbare Werte fallen weg.
+// Text aus fremden Links (Text- und Mitnehmen-Link) höchstens so lang, etwa 20 Seiten. Der Text wird
+// gespeichert und bei jedem Start neu gesetzt: Ein riesiger Text brächte die App sonst immer
+// wieder zum Absturz (der Satz braucht einige MB Speicher je KB Text).
+const MAX_LINK_TEXT = 20000;
+const capText = (text) => (text.length > MAX_LINK_TEXT ? { text: text.slice(0, MAX_LINK_TEXT), cut: true } : { text });
+
+// { text, settings, cut } oder null, wenn kein Text drinsteht. Unbrauchbare Werte fallen weg.
 function readTextLink(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.startsWith('#gn')) return null;
   const parts = linkParts(hash.slice(1));
   if (parts.text === undefined) return null;
-  return { text: parts.text.replace(/\r\n?/g, '\n'), settings: pickSettings(parts).settings };
+  return { ...capText(parts.text.replace(/\r\n?/g, '\n')), settings: pickSettings(parts).settings };
 }
 
 /**
@@ -64,4 +70,4 @@ function textLink({ text, lang = 'de', ...choices }, site = SITE) {
   return `${site}${lang === 'en' ? 'en/app/' : 'app/'}#${params.toString().replace(/\+/g, '%20')}`;
 }
 
-export { readTextLink, textLink };
+export { readTextLink, textLink, capText, MAX_LINK_TEXT };

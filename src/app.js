@@ -10,7 +10,7 @@ import { PAGE_FORMATS } from './goodnotes/writer.js';
 import { fromBase64 } from './goodnotes/bytes.js';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js';
 import { handoffLink, readHandoff } from './handoff.js';
-import { readTextLink } from './textlink.js';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js';
 import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js';
 import { layoutSheet, splitAnswers, orderFields } from './worksheet.js';
 import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js';
@@ -393,8 +393,18 @@ function needFonts() {
   });
 }
 
+// Im Schritt „Schreiben“ ist der Satz nicht zu sehen: Probe und Satz erst beim Wechsel zum
+// Setzen (showView). Sonst setzt jeder Strich im Hintergrund den ganzen Text neu, und der Stift
+// hakt bei langen Texten. Nur der Mitnehmen-Link wird gleich erneuert.
+let ownStale = false;
 function ownChanged() {
   ownTable = null;
+  if ($('view-setzen').hidden) {
+    ownStale = true;
+    scheduleOutput();
+    return;
+  }
+  ownStale = false;
   renderOwnSample();
   scheduleCompose();
 }
@@ -740,15 +750,25 @@ function updateGoodNotesNote() {
   $('goodnotes-note').textContent = parts.join(' ');
 }
 
+// Vorschaubild für GoodNotes. Nur Beiwerk: Gibt der Browser keine Leinwand mehr her (iOS hat eine
+// Grenze für Canvas-Speicher), geht die Datei ohne Bild raus statt gar nicht.
 function thumbnail(page) {
   const canvas = document.createElement('canvas');
   const pxPerPt = 360 / page.width;
   canvas.width = 360;
   canvas.height = Math.round(page.height * pxPerPt);
-  drawPage(canvas.getContext('2d'), page, pxPerPt, {
-    paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, background: backgroundOf(page),
-  });
-  return fromBase64(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  try {
+    drawPage(ctx, page, pxPerPt, {
+      paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, background: backgroundOf(page),
+    });
+    return fromBase64(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
+  } catch {
+    return null;
+  } finally {
+    canvas.width = 0; // Speicher gleich freigeben (Safari hält ihn sonst lange)
+  }
 }
 
 function buildGoodNotes() {
@@ -783,27 +803,38 @@ function savedToast(message) {
     { label: tr('Zeigen'), run: () => editor.select(over[0].id, { focus: true }) });
 }
 
+// Fehler beim Bauen oder Speichern nicht still schlucken: Sonst tut der Knopf scheinbar nichts.
+// Eigene Fehler (mit code) haben eine verständliche Meldung, alles andere die allgemeine.
+function saveFailed(e) {
+  if (e?.code === 'declined') return;
+  if (!e?.code) console.error(e);
+  toast(e?.code && e.message ? e.message : tr('Speichern fehlgeschlagen'));
+}
+
 async function exportGoodNotes() {
   if (!currentLayout) return;
-  // Vorbereitete Dateien nehmen: das Teilen-Menü muss kurz nach dem Tippen aufgehen.
-  const { files, names } = prepared?.layout === currentLayout ? prepared : buildGoodNotes();
   try {
-    await saveFiles(files.map((bytes, i) => ({ name: names[i], bytes })));
+    // Vorbereitete Dateien nehmen: das Teilen-Menü muss kurz nach dem Tippen aufgehen.
+    const { files, names } = prepared?.layout === currentLayout ? prepared : buildGoodNotes();
+    const how = await saveFiles(files.map((bytes, i) => ({ name: names[i], bytes })));
     $('goodnotes-result').hidden = true;
-    savedToast(files.length > 1 ? tr('{n} Dateien gespeichert', { n: files.length }) : tr('Gespeichert'));
+    // Am PC fragen Chrome und Safari ab der zweiten Datei, ob mehrere Downloads erlaubt sind.
+    if (how === 'downloaded' && files.length > 1) {
+      savedToast(tr('{n} Dateien geladen. Fragt der Browser nach mehreren Downloads: bitte erlauben.', { n: files.length }));
+    } else savedToast(files.length > 1 ? tr('{n} Dateien gespeichert', { n: files.length }) : tr('Gespeichert'));
   } catch (e) {
-    if (e?.code !== 'declined') toast(e?.message ?? tr('Speichern fehlgeschlagen'));
+    saveFailed(e);
   }
 }
 
 async function exportPdf() {
   if (!currentLayout) return;
-  const pdf = pagesToPdf(currentLayout.pages, { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout });
   try {
+    const pdf = pagesToPdf(currentLayout.pages, { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout });
     await saveFile(`${fileBase()}.pdf`, pdf);
     savedToast(tr('PDF gespeichert'));
   } catch (e) {
-    if (e?.code !== 'declined') toast(e?.message ?? tr('Speichern fehlgeschlagen'));
+    saveFailed(e);
   }
 }
 
@@ -820,7 +851,9 @@ function scheduleOutput() {
   // Den Link immer erneuern, auch ohne Satz (Arbeitsblatt-Modus ohne Blatt).
   shareLink = null;
   outputTimer = setTimeout(async () => {
-    if (currentLayout && !$('view-setzen').hidden && isTouch()) prepared = buildGoodNotes();
+    if (currentLayout && !$('view-setzen').hidden && isTouch()) {
+      try { prepared = buildGoodNotes(); } catch { prepared = null; } // der Klick versucht es noch einmal und meldet den Fehler
+    }
     const token = ++outputToken;
     try {
       const link = await currentShareLink();
@@ -1069,6 +1102,8 @@ function showResult(state, message) {
 
 // Kommt die Seite über einen Mitnehmen-Link (von hier oder aus dem
 // claude.ai-Artifact), Profil, Text und Einstellungen übernehmen.
+const cutNote = () => tr('Der Text im Link war zu lang und endet nach {n} Zeichen.', { n: MAX_LINK_TEXT.toLocaleString(lang) });
+
 async function receiveHandoff() {
   const hash = location.hash;
   if (!hash.startsWith('#gn')) return;
@@ -1092,9 +1127,10 @@ async function receiveHandoff() {
     if (settings.hand !== 'own') needFonts();
     showView();
     updateProgress();
-    showResult('ok', strokes
+    showResult('ok', (strokes
       ? tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) })
-      : tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'));
+      : tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'))
+      + (data.cut ? ` ${cutNote()}` : ''));
     // Ein Rückgängig für beides: bisherige Handschrift und bisherigen Text
     const oldText = textBefore.trim() && textBefore !== data.text && textBefore !== EXAMPLE_TEXT ? textBefore : null;
     const oldProfile = strokes && had ? profileBefore : null;
@@ -1136,8 +1172,8 @@ function receiveTextLink() {
   if (settings.hand !== 'own') needFonts();
   showView();
   if (before.trim() && before !== link.text && before !== EXAMPLE_TEXT) {
-    toast(tr('Text aus dem Link übernommen'), { label: tr('Rückgängig'), run: () => { setText(before); updateTextClear(); } });
-  }
+    toast(link.cut ? cutNote() : tr('Text aus dem Link übernommen'), { label: tr('Rückgängig'), run: () => { setText(before); updateTextClear(); } });
+  } else if (link.cut) toast(cutNote());
   return true;
 }
 
@@ -1154,7 +1190,11 @@ function showView() {
     else a.removeAttribute('aria-current');
   }
   if (view === 'schreiben') { layoutGrid(); grid.render(); }
-  else { needFonts(); scheduleCompose(); }
+  else {
+    if (ownStale) { ownStale = false; renderOwnSample(); }
+    needFonts();
+    scheduleCompose();
+  }
 }
 
 window.addEventListener('hashchange', () => {

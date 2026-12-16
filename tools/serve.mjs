@@ -2,7 +2,7 @@
 // ES-Module brauchen http:// statt file://, sonst blockiert der Browser sie.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -24,9 +24,12 @@ const TYPES = {
 };
 
 createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // Kaputte %-Kodierung beendet sonst den Server (URIError)
+  let path;
+  try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
-  if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
+  // Mit Trenner prüfen: sonst ginge auch ein Nachbarordner wie „handschrift-fix“ durch
+  if (file !== ROOT && !file.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep)) { res.writeHead(403).end(); return; }
   try {
     const body = await readFile(file);
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });

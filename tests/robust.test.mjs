@@ -194,3 +194,26 @@ test('Strich über den Kästchenrand: nur der sichtbare Teil wird gespeichert', 
   const wide = clipToRect([[0.2, 0], [3, 0]], 0, -0.7, 1.15, 0.3);
   assert.equal(Math.max(...wide.flat().map(([x]) => x)), 1.15, 'der Buchstabe wird nicht breiter als das Kästchen');
 });
+
+test('Text aus Links ist begrenzt: ein riesiger Text bringt die App nicht bei jedem Start zum Absturz', async () => {
+  const { MAX_LINK_TEXT } = await import('../src/textlink.js');
+  const long = 'a'.repeat(MAX_LINK_TEXT + 500);
+  const viaText = readTextLink(`#text=${long}`);
+  assert.equal(viaText.text.length, MAX_LINK_TEXT);
+  assert.equal(viaText.cut, true);
+  assert.equal(readTextLink('#text=kurz').cut, undefined, 'kurze Texte bleiben unberührt');
+  const link = await handoffLink({ cells: {}, text: long, settings: {} }, 'https://siebwrite.de/app/');
+  const viaHandoff = await readHandoff(new URL(link).hash);
+  assert.equal(viaHandoff.text.length, MAX_LINK_TEXT);
+  assert.equal(viaHandoff.cut, true);
+});
+
+test('Agent: zu langer Text bricht mit Hinweis ab statt Node abstürzen zu lassen', async () => {
+  await assert.rejects(() => makeHandwriting({ text: 'Hallo Welt '.repeat(20000), hand: 'print', output: 'pdf' }), /at most 200000/);
+});
+
+test('Google-Kopie unlesbar oder neuer: eigene Meldung statt „Google nicht erreichbar“', async () => {
+  const { deserialize } = await import('../src/sync.js');
+  assert.throws(() => deserialize('kein json'), (e) => e.code === 'format' && /nicht lesbar/.test(e.message));
+  assert.throws(() => deserialize('{"app":"handschrift","v":2}'), (e) => e.code === 'format' && /neueren/.test(e.message));
+});
