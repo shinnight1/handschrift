@@ -107,7 +107,7 @@ a { color: inherit; }
   z-index: -1;
   inset: 8px max(6px, calc(var(--gutter) - 16px));
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(22, 22, 26, 0.62), rgba(10, 10, 12, 0.5));
+  background: linear-gradient(180deg, rgba(20, 20, 24, 0.86), rgba(10, 10, 12, 0.8));
   -webkit-backdrop-filter: var(--glass-blur);
           backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-drop);
@@ -156,7 +156,7 @@ a { color: inherit; }
 .nav .nav-app:active { scale: 0.95; transition-duration: 0.12s; }
 @media (max-width: 640px) { .nav a:not(.nav-app):not(.nav-lang) { display: none; } }
 /* Sprache wechseln: leise Kürzel, bleibt auch auf dem Handy */
-.nav .nav-lang { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; }
+.nav .nav-lang { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; padding: 16px 12px; margin: -16px -12px; }
 .nav .nav-lang::after { display: none; }
 .link {
   font-size: 14px;
@@ -841,3 +841,6 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(72px, 12
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
+
+/* Wenig Höhe (400 % Zoom, Handy quer): Der klebende Kopf nähme fast die halbe Höhe weg */
+@media (max-height: 520px) { .bar { position: relative; } }

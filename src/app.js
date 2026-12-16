@@ -844,16 +844,22 @@ async function exportPdf() {
 // Teilen-Menü direkt nach dem Tippen aufgehen; am PC baut der Klick die Dateien, statt bei
 // langen Texten nach jeder Tipp-Pause sekundenlang zu blockieren.
 let outputTimer = null;
+let prepareTimer = null;
 let outputToken = 0;
 function scheduleOutput() {
   clearTimeout(outputTimer);
   // Der alte Link gilt nicht mehr; bis der neue bereitliegt, baut „Mitnehmen“ ihn selbst.
   // Den Link immer erneuern, auch ohne Satz (Arbeitsblatt-Modus ohne Blatt).
   shareLink = null;
-  outputTimer = setTimeout(async () => {
-    if (currentLayout && !$('view-setzen').hidden && isTouch()) {
+  // Die Dateien zu bauen blockiert bei mehreren Seiten spürbar (LZ4, ZIP, Vorschaubilder je Seite).
+  // Dann erst nach einer längeren Tipp-Pause, sonst hakt nach jedem Wort die nächste Taste.
+  clearTimeout(prepareTimer);
+  if (currentLayout && !$('view-setzen').hidden && isTouch()) {
+    prepareTimer = setTimeout(() => {
       try { prepared = buildGoodNotes(); } catch { prepared = null; } // der Klick versucht es noch einmal und meldet den Fehler
-    }
+    }, currentLayout.pages.length > 1 ? 1500 : 300);
+  }
+  outputTimer = setTimeout(async () => {
     const token = ++outputToken;
     try {
       const link = await currentShareLink();

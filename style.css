@@ -14,9 +14,9 @@
   --danger: #e5484d;
   --paper-ink: #1e3a9b;
   /* Schreibfelder (werden per JS ins Canvas übernommen) */
-  --guide: rgba(236, 236, 240, 0.16);
+  --guide: rgba(236, 236, 240, 0.3);
   --guide-strong: rgba(236, 236, 240, 0.42);
-  --ghost: rgba(236, 236, 240, 0.08);
+  --ghost: rgba(236, 236, 240, 0.2);
   --ink: #f7f3ea;
   --serif: "Newsreader", Georgia, serif;
   --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
@@ -83,7 +83,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 10px; padding: 7px 7px 7px 20px; border-radius: 26px;
-  background: linear-gradient(180deg, rgba(24, 24, 28, 0.62), rgba(10, 10, 12, 0.5));
+  /* dunkel genug, dass Schritte und EN auch über der weißen Vorschau lesbar bleiben */
+  background: linear-gradient(180deg, rgba(20, 20, 24, 0.86), rgba(10, 10, 12, 0.8));
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-drop);
 }
@@ -93,7 +94,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .top-end { display: flex; align-items: center; gap: 6px; }
 .lang {
   display: inline-grid; place-items: center; min-width: 40px; height: 36px; padding: 0 10px; border-radius: 999px;
-  font: 500 12px/1 var(--mono); letter-spacing: 0.08em; color: var(--muted); text-decoration: none;
+  font: 500 12px/1 var(--mono); letter-spacing: 0.08em; color: var(--text); text-decoration: none;
   transition: background-color .25s, color .25s;
 }
 .lang:hover { color: var(--bright); background-color: rgba(255, 255, 255, 0.06); }
@@ -143,9 +144,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .steps { position: relative; display: flex; gap: 2px; }
 .step {
   position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; border-radius: 999px;
-  color: var(--muted); text-decoration: none; font-weight: 500; transition: color 0.3s, scale 0.5s var(--spring);
+  color: var(--text); text-decoration: none; font-weight: 500; transition: color 0.3s, scale 0.5s var(--spring);
 }
-.step:hover { color: var(--text); }
+.step:hover { color: var(--bright); }
 .step:active { scale: 0.95; transition-duration: 0.12s; }
 .step-n {
   display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
@@ -189,12 +190,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
   transition: width 0.7s var(--ease);
 }
 .bar-fill::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent) no-repeat;
-  background-size: 40% 100%; background-position: -60% 0;
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  transform: translateX(-90%);
   animation: shimmer 3.4s var(--ease) infinite 1s;
 }
-@keyframes shimmer { 0% { background-position: -60% 0; } 45%, 100% { background-position: 160% 0; } }
+@keyframes shimmer { 0% { transform: translateX(-90%); } 45%, 100% { transform: translateX(240%); } }
 .bar-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
 
 /* Erste Hilfe beim Schreiben */
@@ -299,7 +300,7 @@ kbd {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 22px -4px rgba(238, 238, 242, 0.35);
   animation: breathe 2.8s ease-in-out infinite;
 }
-@keyframes breathe { 50% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 10px -6px rgba(238, 238, 242, 0.15); } }
+@keyframes breathe { 50% { opacity: 0.45; } }
 .cell-head { display: flex; align-items: center; gap: 8px; height: 22px; padding-inline: 4px 0; min-width: 0; overflow: hidden; }
 .cell-char { font: 500 17px/1 var(--sans); color: var(--bright); min-width: 0.8em; }
 .cell-num { font: 400 11px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; min-width: 0; }
@@ -335,7 +336,7 @@ html:not([data-ready]) .foot { visibility: hidden; }
 .foot-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-left: auto; }
 /* Impressum und Datenschutz: klein und leise, aber lesbar (das Gesetz verlangt „leicht erkennbar“) */
 .legal-links { display: inline-flex; gap: 12px; font: 400 12px/1 var(--mono); }
-.legal-links a { color: var(--muted); text-decoration: none; transition: color .25s; }
+.legal-links a { color: var(--muted); text-decoration: none; transition: color .25s; padding-block: 16px; margin-block: -16px; }
 .legal-links a:hover { color: var(--bright); text-decoration: underline; text-underline-offset: 3px; }
 
 /* "Weiter mit Google": Knopf von uiverse.io/Yaya12085/sharp-quail-80 (MIT, siehe THIRD_PARTY_NOTICES.md),
@@ -729,3 +730,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
+
+/* Wenig Höhe (400 % Zoom, Handy quer): Der klebende Kopf nähme fast die halbe Höhe weg */
+@media (max-height: 520px) { .top { position: relative; top: 0; } }
