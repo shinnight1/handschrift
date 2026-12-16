@@ -102,6 +102,12 @@ dem Neuladen. Kommen nur Kästchen dazu, wird nichts aufgehoben und nicht gefrag
   IndexedDB `siebwrite` mit dem Arbeitsblatt, dann lädt die Seite neu wie beim ersten Besuch. Die
   Datei in Google Drive bleibt; der Dialog nennt den Weg, sie dort zu löschen. Lesen legt die
   IndexedDB nicht an (`src/sheet.js`), sonst stünde sie nach dem Löschen gleich wieder da.
+  Andere offene Tabs der App laden ebenfalls neu: Zu Beginn setzt der löschende Tab
+  `handschrift.wipe.v1` und entfernt den Schlüssel zuletzt; die anderen sehen das am Ereignis
+  `storage`, speichern ab da nichts mehr und laden danach neu. Sonst schriebe ein zweiter Tab
+  Anmeldung und Text zurück und hielte beim nächsten Abgleich die leere Handschrift für neu, und
+  Drive wäre leer. Dazu übernimmt `src/cloud.js` jede Änderung der Anmeldung aus einem anderen Tab
+  und sieht vor jedem Abgleich und Speichern nach, falls ein schlafender Tab das Ereignis verpasst hat.
 
 **Sichern nicht vergessen:** Browser dürfen den Speicher einer Seite von selbst löschen, bei
 Platzmangel und Safari auch nach 7 Tagen Safari-Nutzung ohne Besuch der Seite. Darum bittet die App

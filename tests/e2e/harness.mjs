@@ -78,6 +78,15 @@ export async function openSite() {
       window.__copied = [];
       if (navigator.clipboard) navigator.clipboard.writeText = async (text) => { window.__copied.push(String(text)); };
     });
+    const page = await newTab(context, errors);
+    return { context, page, errors };
+  }
+
+  /**
+   * Noch ein Tab im selben Browser (gemeinsamer Speicher), etwa für zwei offene Tabs der App.
+   * Fehler landen in `errors` wie beim ersten Tab.
+   */
+  async function newTab(context, errors) {
     const page = await context.newPage();
     // Ausnahmen, Konsolenfehler und eigene Dateien, die nicht laden (etwa ein Modul mit falschem Pfad).
     // „Failed to load resource“ meldet der Browser zu jeder Antwort mit Fehler, auch zu den
@@ -93,10 +102,10 @@ export async function openSite() {
       if (r.url().startsWith(origin) && !why.includes('ERR_ABORTED')) errors.push(`${why} ${r.url()}`);
     });
     pageErrors.set(page, errors);
-    return { context, page, errors };
+    return page;
   }
 
-  return { browser, url: server.url, origin, newPage };
+  return { browser, url: server.url, origin, newPage, newTab };
 }
 
 const pageErrors = new WeakMap();

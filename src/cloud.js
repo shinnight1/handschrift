@@ -12,8 +12,13 @@ const DELAY = 2000; // nach der letzten Änderung, damit nicht jeder Strich hoch
 
 const $ = (id) => document.getElementById(id);
 
-function readState() {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {}; } catch { return {}; }
+// Die Anmeldung, wie sie gerade im localStorage steht: Text, null (keine) oder undefined
+// (Speicher gesperrt).
+function readRaw() {
+  try { return localStorage.getItem(KEY); } catch { return undefined; }
+}
+function parseState(raw) {
+  try { return JSON.parse(raw ?? 'null') ?? {}; } catch { return {}; }
 }
 
 /**
@@ -25,18 +30,45 @@ function readState() {
  * @param {() => void} [hooks.onSynced]  nach jedem Abgleich (auch einem gescheiterten)
  */
 function createCloud(hooks) {
-  let state = readState(); // {on, email, name, photo, token, expires, base, fileId, syncedAt}
+  let seen = readRaw(); // so stand die Anmeldung zuletzt im localStorage (gelesen oder gespeichert)
+  let state = parseState(seen); // {on, email, name, photo, token, expires, base, fileId, syncedAt}
+  let epoch = 0; // zählt hoch, wenn `state` von außen ersetzt wird: laufende Abgleiche gelten nicht mehr
   let local = 'idle'; // Speichern im Browser: 'idle' | 'saved' | 'error'
   let busy = false;
   let again = false;
   let error = null;
   let dirty = false;
   let timer = null;
-  let stopped = false; // nach forget(): nichts mehr speichern, auch kein laufender Abgleich
+  let stopped = false; // nach forget() und stop(): nichts mehr speichern, kein Abgleich mehr
 
-  const save = () => {
-    if (stopped) return;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* egal */ }
+  // Ein anderer Tab hat sich an- oder abgemeldet, abgeglichen oder alle Daten gelöscht: dessen
+  // Stand gilt. Sonst schriebe dieser Tab seine veraltete Anmeldung zurück, und ein Abgleich mit
+  // altem `base` und inzwischen leerem Profil hielte das Leere für neu und leerte Google Drive.
+  // Nachgesehen wird beim Ereignis `storage` und vor jedem Abgleich und Speichern (falls ein
+  // schlafender Tab das Ereignis verpasst hat). true, wenn sich etwas geändert hat.
+  function follow() {
+    const raw = readRaw();
+    if (stopped || raw === undefined || raw === seen) return false;
+    seen = raw;
+    state = parseState(raw);
+    epoch++;
+    clearTimeout(timer);
+    error = null;
+    dirty = Boolean(state.on) && fingerprint(hooks.getProfile()) !== state.base;
+    render();
+    hooks.onChange();
+    return true;
+  }
+
+  // Speichern. Hat ein anderer Tab die Anmeldung inzwischen geändert, gilt dessen Stand (follow).
+  // force: An- und Abmelden auf diesem Tab gehen vor.
+  const save = (force = false) => {
+    if (stopped || (!force && follow())) return;
+    try {
+      const raw = JSON.stringify(state);
+      localStorage.setItem(KEY, raw);
+      seen = raw;
+    } catch { /* egal */ }
   };
   const hasToken = () => Boolean(state.token) && state.expires - 60000 > Date.now();
 
@@ -86,7 +118,7 @@ function createCloud(hooks) {
 
   // Nach jeder Änderung am Profil (Strich, Laden, Löschen, Link).
   function changed() {
-    if (!state.on) return;
+    if (stopped || !state.on) return;
     clearTimeout(timer);
     dirty = true; // bis zum Nachsehen: lieber "gleich" als zu früh "auf allen Geräten"
     render();
@@ -98,25 +130,35 @@ function createCloud(hooks) {
   }
 
   async function sync() {
-    if (busy) { again = true; return; }
+    if (stopped) return null;
+    follow();
+    if (!state.on || !state.token) { render(); return null; }
+    if (busy) { again = true; return null; }
     busy = true;
     error = null;
     render();
     let result = null;
+    const run = epoch;
+    // Während des Abgleichs von einem anderen Tab ersetzt (abgemeldet, alles gelöscht)?
+    const gone = () => { follow(); return stopped || run !== epoch; };
     try {
       const before = hooks.getProfile();
-      const remote = appFile(state.token, state.fileId ?? null, (id) => { state.fileId = id; });
+      const remote = appFile(state.token, state.fileId ?? null, (id) => { if (run === epoch) state.fileId = id; });
       result = await syncProfile({ local: before, base: state.base ?? null, remote });
-      // Hat sich hier während des Abgleichs etwas getan, kommt erst der nächste Durchgang.
-      if (result.profile && (fingerprint(hooks.getProfile()) !== fingerprint(before) || !hooks.applyProfile(result.profile, result.action))) {
+      if (gone()) {
+        result = null; // nichts übernehmen und nichts speichern: der andere Tab hat entschieden
+      } else if (result.profile && (fingerprint(hooks.getProfile()) !== fingerprint(before) || !hooks.applyProfile(result.profile, result.action))) {
+        // Hat sich hier während des Abgleichs etwas getan, kommt erst der nächste Durchgang.
         again = true;
+        save();
       } else {
         state.base = result.base;
         state.syncedAt = Date.now();
+        save();
       }
-      save();
     } catch (e) {
-      if (e.code === 'auth') { state.token = null; save(); }
+      if (gone()) { /* Fehler eines Abgleichs, der nicht mehr gilt */ }
+      else if (e.code === 'auth') { state.token = null; save(); }
       else if (e.code === 'format') error = e.message;
       else error = e.code === 'denied' ? tr('Kein Zugriff bei Google') : tr('Google nicht erreichbar');
       result = null;
@@ -133,6 +175,8 @@ function createCloud(hooks) {
 
   // Abgleich auf Tipp: holt bei Bedarf ein neues Token (Fenster von Google).
   async function syncNow() {
+    follow();
+    if (stopped || !state.on) { renderDialog(); return null; }
     if (!hasToken()) {
       try {
         Object.assign(state, await requestToken(state.email));
@@ -168,6 +212,7 @@ function createCloud(hooks) {
   }
 
   function open() {
+    follow();
     renderDialog();
     $('cloud-dialog').showModal();
     // Mit gültigem Token braucht der Abgleich Google nicht. Sonst das Google-Skript jetzt laden
@@ -193,6 +238,8 @@ function createCloud(hooks) {
     $('cloud-dialog').close();
     // Neues Konto: nichts vom vorigen übernehmen, auch nicht den Stand (base).
     state = { on: true, ...token, base: null, fileId: null };
+    epoch++;
+    save(true);
     try { Object.assign(state, await whoAmI(state.token)); } catch { /* Name ist nur Anzeige */ }
     save();
     hooks.onChange();
@@ -203,7 +250,8 @@ function createCloud(hooks) {
   function disconnect() {
     revoke(state.token);
     state = {};
-    save();
+    epoch++;
+    save(true);
     error = null;
     dirty = false;
     $('cloud-dialog').close();
@@ -221,9 +269,13 @@ function createCloud(hooks) {
   $('cloud-disconnect').addEventListener('click', disconnect);
   $('cloud-close').addEventListener('click', () => $('cloud-dialog').close());
 
-  // Zurück in die App: nachsehen, ob ein anderes Gerät etwas geändert hat.
+  // Zurück in die App: nachsehen, ob ein anderes Gerät etwas geändert hat (und vorher, ob ein
+  // anderer Tab die Anmeldung geändert hat: follow() in sync()).
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.on && hasToken()) sync();
+  });
+  addEventListener('storage', (e) => {
+    if (e.storageArea === localStorage && (e.key === KEY || e.key === null)) follow();
   });
 
   return {
@@ -243,9 +295,17 @@ function createCloud(hooks) {
       const token = hasToken() ? state.token : null;
       stopped = true;
       clearTimeout(timer);
+      epoch++;
       state = {};
       try { localStorage.removeItem(KEY); } catch { /* egal */ }
       if (token) await Promise.race([revoke(token), new Promise((r) => setTimeout(r, 3000))]);
+    },
+    // Ein anderer Tab löscht gerade alle Daten (und meldet dort ab): hier nichts mehr speichern
+    // und nicht mehr abgleichen, bis die Seite neu lädt. Anfassen muss dieser Tab nichts.
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+      epoch++;
     },
     start() {
       render();

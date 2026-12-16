@@ -11,6 +11,9 @@ import { filledCount } from './profile.js?v=209a0b26';
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';
 const BACKUP_KEY = 'handschrift.backup.v1'; // {at, print, reminded}
+// Nur während „Alle Daten löschen“: Andere Tabs der App sehen daran (Ereignis `storage`), dass sie
+// nichts mehr speichern dürfen, und laden neu, sobald der Schlüssel wieder weg ist. {at, google}
+const WIPE_KEY = 'handschrift.wipe.v1';
 
 /** Ginge etwas verloren, wenn `next` an die Stelle von `before` tritt? (Neue Kästchen allein nicht.) */
 function loses(before, next) {
@@ -117,9 +120,17 @@ function localKeys() {
 
 const hasLocalData = () => localKeys().length > 0;
 
-/** Alle Daten der App im localStorage löschen. @returns {number} wie viele Schlüssel es waren */
+/** „Alle Daten löschen“ beginnt: den anderen Tabs Bescheid geben (WIPE_KEY). */
+function announceWipe(google, now = Date.now()) {
+  try { localStorage.setItem(WIPE_KEY, JSON.stringify({ at: now, google: Boolean(google) })); } catch { /* gesperrt: dann speichert auch kein anderer Tab */ }
+}
+
+/**
+ * Alle Daten der App im localStorage löschen, WIPE_KEY zuletzt: Erst dann laden die anderen Tabs
+ * neu und finden nichts mehr. @returns {number} wie viele Schlüssel es waren
+ */
 function forgetLocal() {
-  const keys = localKeys();
+  const keys = localKeys().sort((a, b) => (a === WIPE_KEY) - (b === WIPE_KEY));
   for (const key of keys) {
     try { localStorage.removeItem(key); } catch { /* gesperrter Speicher: dann war auch nichts darin */ }
   }
@@ -127,7 +138,7 @@ function forgetLocal() {
 }
 
 export {
-  PREV_KEY, BACKUP_KEY, loses, readPrevious, keepPrevious,
+  PREV_KEY, BACKUP_KEY, WIPE_KEY, loses, readPrevious, keepPrevious,
   readBackup, noteBackup, noteReminded, backupState, wantsReminder,
-  hasLocalData, forgetLocal,
+  hasLocalData, announceWipe, forgetLocal,
 };

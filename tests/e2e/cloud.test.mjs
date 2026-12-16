@@ -5,7 +5,7 @@
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, writeCells, storedCells } from './harness.mjs';
+import { openSite, openApp, reloadApp, writeCells, storedCells } from './harness.mjs';
 
 const site = await openSite();
 const TOKEN = 'test-token';
@@ -212,6 +212,74 @@ test('Google Drive: „Handschrift löschen“ leert auch Drive, „Alle Daten l
   assert.equal(await page.locator('#cloud-btn.is-on').count(), 0, 'abgemeldet');
   assert.equal(drive.cells().length, 3, 'Kopie in Drive bleibt, wie angekündigt');
   assert.equal((await storedCells(page)).length, 0);
+
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: „Alle Daten löschen“ gilt auch für andere offene Tabs; keiner leert Drive oder meldet wieder an', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page: a, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(a, `${site.url}app/`);
+  await writeCells(a, 3);
+  await signIn(a);
+  await until(() => drive.cells().length === 3, 'hochgeladen');
+  const isOn = (page) => page.evaluate(() => document.getElementById('cloud-btn').classList.contains('is-on'));
+  const appKeys = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('handschrift.')));
+
+  // Tab B: dieselbe App im selben Browser, über den gemeinsamen Speicher angemeldet, mit Text
+  const b = await site.newTab(context, errors);
+  await openApp(b, `${site.url}app/#setzen`);
+  await b.fill('#text', 'Privater Brief');
+  assert.equal(await isOn(b), true);
+  await b.evaluate(() => { window.__before = true; });
+
+  // Tab C hat die Ereignisse zur Anmeldung und zum Löschen verpasst (etwa ein schlafender Tab auf
+  // dem iPad), die zur Handschrift nicht: Er hat noch die alte Anmeldung, aber schon das leere Profil.
+  const c = await site.newTab(context, errors);
+  await c.addInitScript(() => {
+    addEventListener('storage', (e) => {
+      if (e.key === 'handschrift.google.v1' || e.key === 'handschrift.wipe.v1') e.stopImmediatePropagation();
+    }, true);
+  });
+  await openApp(c, `${site.url}app/#schreiben`);
+  assert.equal(await isOn(c), true);
+
+  // A löscht alle Daten
+  await a.bringToFront();
+  await a.click('#clear-all');
+  await Promise.all([a.waitForEvent('load'), a.click('#ask-actions button:has-text("Alle Daten löschen")')]);
+  await a.waitForSelector('html[data-ready]', { state: 'attached' });
+  assert.deepEqual(await appKeys(a), []);
+
+  // B lädt von selbst neu, sagt dasselbe wie A und ist wie beim ersten Besuch
+  await b.waitForFunction(() => !window.__before && document.documentElement.dataset.ready, null, { timeout: 20000 });
+  await b.waitForSelector('#toast:not([hidden]):has-text("In Google Drive liegt die Handschrift noch.")');
+  assert.equal(await isOn(b), false, 'B abgemeldet');
+  await b.click('a.step[data-view="setzen"]');
+  assert.match(await b.inputValue('#text'), /^Liebe Oma/, 'der private Text ist auch in B weg');
+
+  // B und C kommen wieder nach vorn: Abgleich wäre jetzt „nur dieses Gerät hat sich geändert“
+  // (lokal leer, Drive wie beim letzten Abgleich) und leerte Drive. Keiner darf es tun.
+  const requests = drive.requests.length;
+  for (const tab of [b, c]) {
+    await tab.bringToFront();
+    await tab.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  }
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.deepEqual(drive.requests.slice(requests), [], 'keine Anfrage an Drive mehr');
+  assert.equal(drive.cells().length, 3, 'Kopie in Drive bleibt, wie angekündigt');
+  assert.equal(await isOn(c), false, 'C merkt die Abmeldung spätestens beim Abgleich');
+  assert.deepEqual(await appKeys(a), [], 'keine Anmeldung zurückgeschrieben');
+
+  // Nach dem Neuladen ist A abgemeldet; ein neues Anmelden holt die Handschrift aus Drive zurück
+  await reloadApp(a);
+  assert.equal(await isOn(a), false);
+  await signIn(a);
+  await a.waitForSelector('#toast:has-text("Handschrift geladen")');
+  assert.equal(drive.cells().length, 3);
+  assert.equal((await storedCells(a)).length, 3);
 
   assert.deepEqual(errors, []);
   await context.close();

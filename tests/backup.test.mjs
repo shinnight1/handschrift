@@ -20,6 +20,7 @@ globalThis.localStorage = new FakeStorage();
 const {
   loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
+  WIPE_KEY, announceWipe,
 } = await import('../src/backup.js');
 const { createProfile } = await import('../src/profile.js');
 
@@ -84,6 +85,25 @@ test('Alle Daten löschen: alle handschrift.*-Schlüssel, auch künftige, fremde
   assert.equal(hasLocalData(), true);
   assert.equal(forgetLocal(), 7);
   assert.deepEqual([...localStorage.map.keys()], ['fremd.v1']);
+  assert.equal(hasLocalData(), false);
+});
+
+test('Alle Daten löschen: der Hinweis an die anderen Tabs geht als Letztes', () => {
+  localStorage.map.clear();
+  // Zuerst gesetzt: Andere Tabs speichern ab da nichts mehr
+  announceWipe(true, 42);
+  assert.deepEqual(JSON.parse(localStorage.getItem(WIPE_KEY)), { at: 42, google: true });
+  assert.ok(WIPE_KEY.startsWith('handschrift.'), 'zählt zu den Daten der App');
+  for (const k of ['profile.v1', 'google.v1', 'text.v1']) localStorage.setItem(`handschrift.${k}`, '1');
+  // Zuletzt entfernt: Erst dann laden die anderen Tabs neu, und es ist schon alles weg
+  const removed = [];
+  localStorage.removeItem = function removeItem(k) { removed.push(k); this.map.delete(k); };
+  try {
+    assert.equal(forgetLocal(), 4);
+  } finally {
+    delete localStorage.removeItem;
+  }
+  assert.equal(removed.at(-1), WIPE_KEY);
   assert.equal(hasLocalData(), false);
 });
 

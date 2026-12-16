@@ -15,13 +15,14 @@ import { fingerprint } from './sync.js?v=1ca6c536';
 import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=3bf2d541';
 import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=90eb7143';
 import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=259572af';
-import { createCloud } from './cloud.js?v=eb2c6ab9';
+import { createCloud } from './cloud.js?v=0d0c7610';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
 import { lang, tr } from './i18n.js?v=ace15803';
 import {
   loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
-} from './backup.js?v=48f34195';
+  WIPE_KEY, announceWipe,
+} from './backup.js?v=45ca3627';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -278,6 +279,7 @@ $('to-compose').addEventListener('click', () => {
 // Tasten: Strg/Cmd+Z macht rückgängig, Pfeile blättern. Nicht beim Tippen im Textfeld.
 document.addEventListener('keydown', (e) => {
   if ($('view-schreiben').hidden || e.target.closest('input, textarea, [contenteditable]')) return;
+  if (document.querySelector('.app').inert) return; // gerade wird alles gelöscht
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     if (!grid.undo()) toast(tr('Nichts rückgängig zu machen'));
@@ -480,6 +482,12 @@ $('share-profile').addEventListener('click', async () => {
 // übernehmen. Sonst überschriebe der nächste Strich hier alles, was dort dazukam.
 addEventListener('storage', (e) => {
   if (e.storageArea !== localStorage) return;
+  if (e.key === WIPE_KEY) {
+    if (e.newValue !== null) wipedElsewhere(e.newValue);
+    else if (wipedBy) reloadWiped();
+    return;
+  }
+  if (wipedBy) return;
   if (e.key === null || e.key === PREV_KEY) updatePrevious();
   if (e.key === null || e.key === BACKUP_KEY) updateBackup();
   if (e.key !== null && e.key !== PROFILE_KEY) return;
@@ -525,16 +533,39 @@ function askClear() {
 // Alle Daten auf diesem Gerät löschen: Anmeldung bei Google (Zugang zurückgeben), Arbeitsblatt
 // (IndexedDB), alle handschrift.*-Schlüssel. Dann neu laden: So legt nichts, was die Seite noch im
 // Speicher hat, die Daten wieder an. Die Meldung danach kommt über history.state mit.
+// Andere offene Tabs der App erfahren es über WIPE_KEY (backup.js): Sie speichern ab da nichts
+// mehr und laden neu, sobald hier alles weg ist (wipedElsewhere).
 async function wipeEverything() {
   const google = cloud.on;
   document.querySelector('.app').inert = true;
   toast(tr('Lösche …'));
   clearTimeout(fieldsTimer);
   fieldsTimer = null;
+  announceWipe(google);
   await cloud.forget();
   await forgetSheets();
   forgetLocal();
   history.replaceState({ wiped: google ? 'google' : 'local' }, '', `${location.pathname}#${HASH.schreiben}`);
+  location.reload();
+}
+
+// Ein anderer Tab löscht alle Daten: Dieser Tab hat noch Anmeldung, Text und Handschrift im
+// Speicher und schriebe sie sonst zurück; mit Google hielte er beim nächsten Abgleich die leere
+// Handschrift für neu und leerte Google Drive. Darum: nichts mehr speichern, nicht abgleichen,
+// nichts bedienen lassen und neu laden, sobald der andere Tab fertig ist (spätestens nach 15 s).
+let wipedBy = null; // {google}, solange ein anderer Tab löscht
+function wipedElsewhere(raw) {
+  if (wipedBy) return;
+  try { wipedBy = { google: Boolean(JSON.parse(raw)?.google) }; } catch { wipedBy = { google: false }; }
+  cloud.stop();
+  clearTimeout(fieldsTimer);
+  fieldsTimer = null;
+  document.querySelector('.app').inert = true;
+  toast(tr('Lösche …'), null, 15000);
+  setTimeout(reloadWiped, 15000);
+}
+function reloadWiped() {
+  history.replaceState({ wiped: wipedBy.google ? 'google' : 'local' }, '', `${location.pathname}#${HASH.schreiben}`);
   location.reload();
 }
 $('clear-all').addEventListener('click', askClear);
