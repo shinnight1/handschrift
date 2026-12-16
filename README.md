@@ -151,6 +151,15 @@ Inhalt passt (`node tools/version.mjs --check` prüft nur). Neue Seiten und Modu
 Werkzeug selbst. Im ZIP für Agenten (`agent/siebwrite-skill.zip`) fallen die `?v=` weg; Node
 braucht sie nicht, und das ZIP ändert sich so nur mit dem Code.
 
+Bei GitHub prüft `.github/workflows/test.yml` jeden Push und jeden Pull Request: die Versionen
+(`node tools/version.mjs --check`) und `node --test` unter Node 22 und 24, die Browser-Tests in
+Chromium und die Kommandozeile aus dem ZIP unter Node 18, dem kleinsten Node, das die Anleitung für
+Agenten nennt. Die Tests selbst laufen dort nicht: Unter Node 18 fehlen ihnen `crypto` als globales
+Objekt und `CompressionStream('deflate-raw')`. GitHub Pages veröffentlicht `main` trotzdem sofort.
+Damit dort nur Geprüftes ankommt, in den Einstellungen des Repos unter „Rules“ bzw. „Branches“ für
+`main` Pull Requests verlangen und die vier Checks „node --test (Node 22)“, „node --test (Node 24)“,
+„Browser-Tests (Chromium)“ und „Agenten-Paket unter Node 18“ als Pflicht eintragen.
+
 ## KI-Assistenten und Agenten
 
 Erklärt für alle unter `/ki/` (englisch `/en/ai/`), für Crawler in `llms.txt`. Drei Wege, alle ohne
@@ -222,6 +231,8 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/save.js` | Teilen-Menü oder Download |
 | `src/goodnotes/*` | `.goodnotes`-Writer |
 | `tests/*.test.mjs` | Tests ohne Browser (`node --test`) |
+| `.github/workflows/test.yml` | Prüfung bei jedem Push und Pull Request (Tests, Browser-Tests, Agenten-Paket unter Node 18) |
+| `tools/version.mjs` | Cache-Versionen: Inhalts-Hash an jedem Modul und Stylesheet, auch in den Importen |
 | `tests/e2e/*.test.mjs`, `tests/e2e/harness.mjs` | Browser-Tests mit Playwright, siehe „Lokal starten und testen“ |
 
 ## Fertige Handschriften

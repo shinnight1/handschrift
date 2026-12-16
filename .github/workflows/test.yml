@@ -1,0 +1,75 @@
+# Prüft jeden Push und jeden Pull Request: Versionen, Tests ohne Browser, Browser-Tests mit
+# Playwright und das Agenten-Paket unter Node 18. GitHub Pages veröffentlicht main, ohne auf
+# diese Prüfung zu warten: Damit nichts Kaputtes live geht, die Jobs für main als Pflicht-Check
+# eintragen (README, „Lokal starten und testen“).
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: node --test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Versionen passen zum Inhalt (sonst node tools/version.mjs)
+        run: node tools/version.mjs --check
+      - name: Tests ohne Browser
+        run: node --test
+        env:
+          SIEBWRITE_E2E: '0'
+
+  e2e:
+    name: Browser-Tests (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Playwright und Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Browser-Tests
+        run: npm run test:e2e
+        env:
+          SIEBWRITE_E2E: '1'
+
+  agent:
+    name: Agenten-Paket unter Node 18
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 18
+      - name: Kommandozeile aus dem ZIP, wie Agenten sie bekommen
+        run: |
+          mkdir -p "$RUNNER_TEMP/skill" "$RUNNER_TEMP/out"
+          unzip -q agent/siebwrite-skill.zip -d "$RUNNER_TEMP/skill"
+          cd "$RUNNER_TEMP/skill/siebwrite"
+          node agent/siebwrite.mjs -t "Hallo Welt" --json -o "$RUNNER_TEMP/out"
+          node agent/siebwrite.mjs -t "Hallo Welt" --pdf --hand print --json -o "$RUNNER_TEMP/out"
+          test -s "$RUNNER_TEMP/out/Handschrift - Hallo Welt.goodnotes"
+          test -s "$RUNNER_TEMP/out/Handschrift - Hallo Welt.pdf"
