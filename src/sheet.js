@@ -4,7 +4,7 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js';
-import { estimateSkew, detectLines, fieldAt, orderFields } from './worksheet.js';
+import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js';
 import { tr } from './i18n.js';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
@@ -81,7 +81,7 @@ async function canvasToPage(source, width, height, { photo = false } = {}) {
   const scale = Math.min(ANALYSIS_DPI / 72, canvas.width / width);
   const aw = Math.max(1, Math.round(width * scale));
   const ah = Math.max(1, Math.round(height * scale));
-  const { rules, columns } = detectLines(grayOf(canvas, aw, ah), aw, ah, aw / width, { level: photo ? 0.86 : 0.8 });
+  const { rules, columns } = findLines(grayOf(canvas, aw, ah), aw, ah, aw / width, { photo });
   canvas.width = canvas.height = 0;
   return { width, height, jpeg, rules, columns };
 }

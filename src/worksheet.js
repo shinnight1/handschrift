@@ -312,6 +312,17 @@ function fieldAt(page, x, y) {
   return { x: x0, y: y0, w: x1 - x0, h: block[block.length - 1].y + 1.2 * MM - y0, snapped: true };
 }
 
+// Linien einer Seite, wie die App sie sucht. Fotos vertragen nach dem Ausgleich eine höhere Schwelle.
+// Sehr helle Linien (Word „Grau 15 %“, #D9D9D9) liegen bei PDFs über der üblichen Schwelle: Findet der
+// erste Durchlauf kaum etwas, noch einmal heller suchen. Die Prüfung „darüber und darunter hell“
+// hält Text dabei weiter heraus.
+function findLines(gray, width, height, scale, { photo = false } = {}) {
+  const found = detectLines(gray, width, height, scale, { level: photo ? 0.86 : 0.8 });
+  if (photo || found.rules.length >= 3) return found;
+  const light = detectLines(gray, width, height, scale, { level: 0.93 });
+  return light.rules.length > found.rules.length ? light : found;
+}
+
 // Lesereihenfolge: Seite, dann von oben nach unten; was etwa auf einer Höhe liegt, von links.
 // Nach der Oberkante, nicht der Mitte: Stehen nebeneinander Felder mit verschieden vielen Linien,
 // käme sonst das kürzere rechte vor das linke.
@@ -411,4 +422,4 @@ function splitAnswers(text, count) {
   return parts.slice(0, count);
 }
 
-export { estimateSkew, detectLines, rulesInBox, cellAt, fieldAt, orderFields, fieldSeed, layoutSheet, splitAnswers };
+export { estimateSkew, detectLines, findLines, rulesInBox, cellAt, fieldAt, orderFields, fieldSeed, layoutSheet, splitAnswers };

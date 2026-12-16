@@ -317,3 +317,19 @@ test('Felder: nebeneinander nach der Oberkante, nicht nach der Mitte', () => {
   const right = { id: 'rechts', page: 0, x: 110 * MM, y: 50 * MM, w: 80 * MM, h: 8 * MM };
   assert.deepEqual(orderFields([right, left]).map((f) => f.id), ['links', 'rechts']);
 });
+
+test('Arbeitsblatt: sehr helle Linien (Grau 15 %) werden im zweiten Durchlauf gefunden', async () => {
+  const { findLines } = await import('../src/worksheet.js');
+  const scale = 150 / 72;
+  const W = Math.round(595.28 * scale);
+  const H = Math.round(841.89 * scale);
+  const gray = new Uint8Array(W * H).fill(255);
+  const px = (mm) => Math.round(mm * MM * scale);
+  for (const y of [80, 89, 98, 107]) for (let x = px(20); x < px(190); x++) for (let t = 0; t < 2; t++) gray[(px(y) + t) * W + x] = 217;
+  assert.equal(detectLines(gray, W, H, scale).rules.length, 0, 'erster Durchlauf sieht sie nicht');
+  const { rules } = findLines(gray, W, H, scale);
+  assert.equal(rules.length, 4);
+  // ein normales Blatt bleibt beim ersten Durchlauf
+  const { gray: g2, W: w2, H: h2, scale: s2 } = worksheetRaster();
+  assert.deepEqual(findLines(g2, w2, h2, s2), detectLines(g2, w2, h2, s2));
+});
