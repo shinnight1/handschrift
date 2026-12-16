@@ -103,6 +103,19 @@ dem Neuladen. Kommen nur Kästchen dazu, wird nichts aufgehoben und nicht gefrag
   Datei in Google Drive bleibt; der Dialog nennt den Weg, sie dort zu löschen. Lesen legt die
   IndexedDB nicht an (`src/sheet.js`), sonst stünde sie nach dem Löschen gleich wieder da.
 
+**Sichern nicht vergessen:** Browser dürfen den Speicher einer Seite von selbst löschen, bei
+Platzmangel und Safari auch nach 7 Tagen Safari-Nutzung ohne Besuch der Seite. Darum bittet die App
+mit `navigator.storage.persist()` um dauerhaften Speicher, sobald etwas geschrieben ist (einmal je
+Sitzung; Chrome und Safari entscheiden still, Firefox fragt nach). Ob das Safaris 7-Tage-Regel
+aufhebt, ist an einem echten iPad noch nicht geprüft. Deshalb zusätzlich: Im Fuß steht „Zuletzt
+gesichert: nie/heute/Datum“ (Datei oder Google Drive; der Punkt leuchtet, wenn der jetzige Stand
+gesichert ist, und ist rot, solange die fertige Basis nur im Browser liegt). Antippen erklärt es
+und bietet Sichern an. Ist die Basis fertig (oder beim Start schon fertig), erinnert ein Fenster
+einmal ans Sichern als Datei oder mit Google; der Text sagt, ob der Browser dauerhaften Speicher
+zugesagt hat. Nicht mit Google, nicht beim Öffnen eines Links und nicht nach Link oder Laden, weil
+die Handschrift dann schon woanders liegt. Gemerkt in `handschrift.backup.v1`, Regeln in
+`src/backup.js`.
+
 Das Handschrift-Artifact auf claude.ai erzeugt dieselben Links (Format `v1` in `src/handoff.js`).
 Eigene Zeichen stehen im zusätzlichen Feld `u`, die Zusatz-Durchgänge hinter den bisherigen
 Kästchen (ab Index 196). Ältere Leser wie das Artifact übergehen beides.
@@ -133,8 +146,10 @@ Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes 
 abgefangen), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
-und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage
-und beide Arten zu löschen (`data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und
+und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
+beide Arten zu löschen, „Zuletzt gesichert“ und die Erinnerung ans Sichern samt dauerhaftem
+Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem
+im Test erzeugten PDF mit Feld per Tipp, Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
@@ -248,7 +263,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/presets.js`, `src/presets-data.js` | Fertige Handschriften: Daten aus `tools/build-presets.mjs`, Varianten, Profil wie das eigene |
 | `src/i18n.js` | Sprache der Seite und Übersetzungen (`tr()`) |
 | `src/handoff.js` | Mitnehmen-Link |
-| `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“, alle Daten im localStorage löschen |
+| `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“, zuletzt gesichert und Erinnerung ans Sichern, alle Daten im localStorage löschen |
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
 | `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |

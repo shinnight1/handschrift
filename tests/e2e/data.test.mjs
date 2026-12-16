@@ -1,9 +1,12 @@
 // Browser-Test: Daten schützen. Fremde Handschrift aus einem Link nur ansehen, die vorige
-// Handschrift bleibt nach jedem Ersetzen dauerhaft, „Laden“ fragt vorher.
+// Handschrift bleibt nach jedem Ersetzen dauerhaft, „Laden“ fragt vorher, beide Arten zu
+// löschen, dauerhafter Speicher und Erinnerung ans Sichern.
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, reloadApp, writeCells, download, lastCopied, storedCells, textOf, settle } from './harness.mjs';
+import { openSite, openApp, reloadApp, writeCells, stroke, download, lastCopied, storedCells, textOf, settle } from './harness.mjs';
+import { FIRST_PASS } from '../../src/charset.js';
+import { packProfile } from '../../src/store.js';
 
 const site = await openSite();
 const pointerOf = (device) => (device === 'desktop' ? 'mouse' : 'touch');
@@ -241,3 +244,148 @@ for (const device of ['desktop', 'phone']) {
     await context.close();
   });
 }
+
+// Dauerhafter Speicher als Attrappe: Ob Chromium ihn gewährt, hängt an seinen eigenen Regeln.
+// granted: Antwort auf persist(); schon: persisted() von Anfang an. Zählt die Bitten, auch über
+// Neuladen hinweg (sessionStorage).
+async function fakePersist(page, { granted, already = false }) {
+  await page.addInitScript(({ granted, already }) => {
+    const get = () => JSON.parse(sessionStorage.getItem('__persist') ?? 'null') ?? { calls: 0, on: already };
+    const put = (v) => sessionStorage.setItem('__persist', JSON.stringify(v));
+    put(get());
+    navigator.storage.persisted = async () => get().on;
+    navigator.storage.persist = async () => {
+      const v = get();
+      put({ calls: v.calls + 1, on: v.on || granted });
+      return v.on || granted;
+    };
+  }, { granted, already });
+}
+const persistCalls = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('__persist')).calls);
+
+// Handschrift direkt in den Speicher legen (wie von einem früheren Besuch): die ersten n Kästchen.
+async function seedCells(page, n) {
+  const cells = Object.fromEntries(Array.from({ length: n }, (_, i) => [i, [[[0.2, 0.3], [0.5, 0.6], [0.7, 0.4]]]]));
+  const packed = JSON.stringify(packProfile({ cells, custom: {} }));
+  await page.evaluate((v) => localStorage.setItem('handschrift.profile.v1', v), packed);
+  await reloadApp(page);
+}
+const backupText = (page) => page.textContent('#backup-text');
+const backupDot = (page) => page.getAttribute('#backup-text', 'data-state');
+const dialogTexts = (page) => page.$$eval('#ask-text p', (ps) => ps.map((p) => p.textContent));
+const dialogButtons = (page) => page.$$eval('#ask-actions button', (b) => b.map((x) => x.textContent));
+const noDialogFor = async (page, ms) => {
+  await page.waitForTimeout(ms);
+  assert.equal(await page.isVisible('#ask-dialog'), false, 'keine Erinnerung');
+};
+
+for (const device of ['desktop', 'phone']) {
+  test(`Sichern (${device}): dauerhafter Speicher, „Zuletzt gesichert“ im Fuß, Erklärung mit ehrlichem Hinweis`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await fakePersist(page, { granted: false });
+    await openApp(page, `${site.url}app/`);
+    // Ohne Handschrift: nichts zu sichern, keine Bitte um dauerhaften Speicher
+    assert.equal(await page.isHidden('#backup-state'), true);
+    assert.equal(await persistCalls(page), 0);
+
+    // Erste Striche: einmal um dauerhaften Speicher bitten, im Fuß steht „nie“ (noch nicht rot)
+    await writeCells(page, 2, { pointer: pointerOf(device) });
+    await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('__persist')).calls === 1);
+    await page.waitForSelector('#backup-state:not([hidden])');
+    assert.equal(await backupText(page), 'Zuletzt gesichert: nie');
+    assert.equal(await backupDot(page), null);
+    assert.equal(await page.locator('#backup-state').evaluate((el) => el.offsetHeight >= 44), true, 'Tippziel');
+
+    // Antippen erklärt: nur in diesem Browser, Safari löscht nach 7 Tagen, noch nie gesichert
+    await page.click('#backup-state');
+    await page.waitForSelector('#ask-dialog[open]');
+    assert.equal(await page.textContent('#ask-title'), 'Handschrift sichern');
+    const texts = await dialogTexts(page);
+    assert.match(texts[0], /nur in diesem Browser.*Safari etwa tut das, wenn du Siebwrite 7 Tage lang nicht öffnest/);
+    assert.equal(texts[1], 'Du hast sie noch nie gesichert.');
+    const buttons = await dialogButtons(page);
+    assert.equal(buttons[0], 'Als Datei sichern');
+    assert.equal(buttons.at(-1), 'Schließen');
+
+    // Als Datei sichern: Datei mit beiden Kästchen, danach „heute“ und leuchtender Punkt
+    const file = await download(page, '#ask-actions button:has-text("Als Datei sichern")');
+    assert.equal(file.name, 'Handschrift-Profil.json');
+    assert.equal(Object.keys(JSON.parse(new TextDecoder().decode(file.bytes)).cells).length, 2);
+    await toast(page, 'Gesichert');
+    assert.equal(await textOf(page, '#backup-text', 'Zuletzt gesichert: heute'), 'Zuletzt gesichert: heute');
+    assert.equal(await backupDot(page), 'cloud');
+    assert.equal(await page.isVisible('#ask-dialog'), false);
+
+    // Weitergeschrieben: Datum bleibt, Punkt nicht mehr hell, die Erklärung sagt es
+    await writeCells(page, 3, { pointer: pointerOf(device) });
+    await page.waitForFunction(() => !document.getElementById('backup-text').dataset.state);
+    await page.click('#backup-state');
+    await page.waitForSelector('#ask-dialog[open]');
+    assert.equal((await dialogTexts(page))[1], 'Zuletzt gesichert: heute. Seitdem hast du weitergeschrieben.');
+    await page.keyboard.press('Escape');
+
+    // Nach dem Neuladen: Stand bleibt; einmal je Sitzung nachgefragt, der Browser sagte nein
+    await reloadApp(page);
+    assert.equal(await backupText(page), 'Zuletzt gesichert: heute');
+    await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('__persist')).calls === 2);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+test('Erinnerung ans Sichern: einmal, sobald die Basis fertig ist; nicht wieder nach dem Neuladen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('ipad');
+  await fakePersist(page, { granted: true });
+  await openApp(page, `${site.url}app/`);
+  // Alles bis aufs letzte Zeichen der Basis schon da (früherer Besuch): keine Erinnerung
+  await seedCells(page, FIRST_PASS.length - 1);
+  await noDialogFor(page, 2000);
+  assert.equal(await backupText(page), 'Zuletzt gesichert: nie');
+  assert.equal(await persistCalls(page), 1, 'beim Start gebeten, weil schon geschrieben');
+
+  // Das letzte Zeichen: jetzt kommt die Erinnerung. Der Browser hat dauerhaften Speicher zugesagt.
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  await stroke(page, page.locator('#grid .cell:not(.filled) canvas').first(), { pointer: 'touch' });
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.equal(await page.textContent('#ask-title'), 'Alle Zeichen da. Jetzt sichern?');
+  const texts = await dialogTexts(page);
+  assert.match(texts[0], /Er hat zugesagt, sie dauerhaft aufzubewahren\. Löschst du die Browserdaten/);
+  assert.doesNotMatch(texts.join(' '), /noch nie gesichert/);
+  assert.equal((await dialogButtons(page)).at(-1), 'Später');
+  assert.equal(await persistCalls(page), 1, 'schon zugesagt: nicht noch einmal gebeten');
+  await page.click('#ask-actions button:has-text("Später")');
+  // Fertige Basis, nie gesichert: roter Punkt im Fuß
+  await page.waitForSelector('#backup-text[data-state="error"]');
+
+  // Nach dem Neuladen keine zweite Erinnerung; der Fuß bleibt rot
+  await reloadApp(page);
+  await noDialogFor(page, 2000);
+  assert.equal(await backupDot(page), 'error');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Erinnerung beim Start für eine schon fertige Basis, aber nicht, wenn ein Link geöffnet wird', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await fakePersist(page, { granted: false });
+  await openApp(page, `${site.url}app/#text=${encodeURIComponent('Hallo aus dem Chat')}`);
+  await page.evaluate((v) => localStorage.setItem('handschrift.profile.v1', v),
+    JSON.stringify(packProfile({ cells: Object.fromEntries(FIRST_PASS.map((_, i) => [i, [[[0.2, 0.3], [0.6, 0.5]]]])), custom: {} })));
+  // Mit einem Text-Link: keine Erinnerung
+  await openApp(page, `${site.url}app/?text=${encodeURIComponent('Noch ein Text')}`);
+  await noDialogFor(page, 2500);
+
+  // Ohne Link: Erinnerung mit dem Hinweis auf Safari
+  await openApp(page, `${site.url}app/`);
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.equal(await page.textContent('#ask-title'), 'Alle Zeichen da. Jetzt sichern?');
+  assert.match((await dialogTexts(page))[0], /Safari etwa tut das/);
+  // Als Datei sichern zählt; die Erinnerung kommt danach nicht wieder
+  await download(page, '#ask-actions button:has-text("Als Datei sichern")');
+  await page.waitForSelector('#backup-text[data-state="cloud"]');
+  await reloadApp(page);
+  await noDialogFor(page, 2500);
+  assert.equal(await backupText(page), 'Zuletzt gesichert: heute');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

@@ -3,9 +3,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, requestToken, revoke, whoAmI, appFile } from './drive.js?v=630256f2';
-import { syncProfile, fingerprint } from './sync.js?v=13f2288b';
-import { tr } from './i18n.js?v=75871325';
+import { configured, prepare, requestToken, revoke, whoAmI, appFile } from './drive.js?v=c2666ebd';
+import { syncProfile, fingerprint } from './sync.js?v=1ca6c536';
+import { tr } from './i18n.js?v=ace15803';
 
 const KEY = 'handschrift.google.v1';
 const DELAY = 2000; // nach der letzten Änderung, damit nicht jeder Strich hochgeladen wird
@@ -22,6 +22,7 @@ function readState() {
  * @param {(profile: object, action: string) => boolean} hooks.applyProfile  false: gerade nicht (Strich läuft)
  * @param {(message: string) => void} hooks.toast
  * @param {() => void} hooks.onChange  nach An- und Abmelden
+ * @param {() => void} [hooks.onSynced]  nach jedem Abgleich (auch einem gescheiterten)
  */
 function createCloud(hooks) {
   let state = readState(); // {on, email, name, photo, token, expires, base, fileId, syncedAt}
@@ -124,6 +125,7 @@ function createCloud(hooks) {
       dirty = fingerprint(hooks.getProfile()) !== state.base;
       render();
       renderDialog();
+      hooks.onSynced?.();
       if (again) { again = false; changed(); }
     }
     return result;
@@ -227,6 +229,8 @@ function createCloud(hooks) {
   return {
     get available() { return configured(); },
     get on() { return Boolean(state.on); },
+    // Letzter gelungener Abgleich: {at, print} (print wie fingerprint() in sync.js), sonst null
+    get synced() { return state.on && state.syncedAt ? { at: state.syncedAt, print: state.base ?? null } : null; },
     open,
     changed,
     // Ergebnis vom Speichern im Browser (store.js); die Warnung zeigt app.js

@@ -1,5 +1,6 @@
 // Daten schützen (src/backup.js), ohne Browser: Wann geht beim Ersetzen etwas verloren, und
-// bleibt dann die vorige Handschrift liegen? localStorage bildet eine Map nach.
+// bleibt dann die vorige Handschrift liegen? Wann gilt sie als gesichert, und wann erinnert die
+// App ans Sichern? localStorage bildet eine Map nach.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -16,7 +17,10 @@ class FakeStorage {
 }
 globalThis.localStorage = new FakeStorage();
 
-const { loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY } = await import('../src/backup.js');
+const {
+  loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY,
+  BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
+} = await import('../src/backup.js');
 const { createProfile } = await import('../src/profile.js');
 
 const stroke = (x) => [[[x, 0.1], [x + 0.1, 0.4]]];
@@ -81,4 +85,49 @@ test('Alle Daten löschen: alle handschrift.*-Schlüssel, auch künftige, fremde
   assert.equal(forgetLocal(), 7);
   assert.deepEqual([...localStorage.map.keys()], ['fremd.v1']);
   assert.equal(hasLocalData(), false);
+});
+
+test('Zuletzt gesichert: Datei und Google Drive zählen, der jüngere Zeitpunkt gilt', () => {
+  localStorage.map.clear();
+  assert.deepEqual(readBackup(), { at: null, print: null, reminded: null }, 'nie gesichert');
+  const never = backupState({ file: readBackup(), cloud: null, print: 'abc', basisDone: false });
+  assert.deepEqual(never, { at: null, current: false, state: '' }, 'unfertige Basis: kein Alarm');
+  assert.equal(backupState({ file: readBackup(), cloud: null, print: 'abc', basisDone: true }).state, 'error', 'fertige Basis nur hier: rot');
+
+  assert.equal(noteBackup('abc', 5000), true);
+  assert.deepEqual(readBackup(), { at: 5000, print: 'abc', reminded: 5000 }, 'Sichern erledigt auch die Erinnerung');
+  assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'abc', basisDone: true }), { at: 5000, current: true, state: 'cloud' });
+  // Danach weitergeschrieben: Zeitpunkt bleibt, aber nicht mehr aktuell und nicht rot
+  assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'xyz', basisDone: true }), { at: 5000, current: false, state: '' });
+  // Google Drive später und mit dem jetzigen Stand
+  assert.deepEqual(backupState({ file: readBackup(), cloud: { at: 9000, print: 'xyz' }, print: 'xyz', basisDone: true }), { at: 9000, current: true, state: 'cloud' });
+  // Google ohne gelungenen Abgleich zählt nicht
+  assert.deepEqual(backupState({ file: { at: null, print: null }, cloud: { at: null, print: 'xyz' }, print: 'xyz', basisDone: true }), { at: null, current: false, state: 'error' });
+  // Ein zweites Sichern behält den Zeitpunkt der ersten Erinnerung
+  noteBackup('xyz', 7000);
+  assert.deepEqual(readBackup(), { at: 7000, print: 'xyz', reminded: 5000 });
+});
+
+test('Erinnerung ans Sichern: einmal, nur mit fertiger Basis, nicht mit Google, nicht schon gesichert', () => {
+  localStorage.map.clear();
+  const ask = (o) => wantsReminder({ basisDone: true, cloudOn: false, file: readBackup(), print: 'abc', ...o });
+  assert.equal(ask(), true);
+  assert.equal(ask({ basisDone: false }), false, 'Basis noch nicht fertig');
+  assert.equal(ask({ cloudOn: true }), false, 'mit Google angemeldet');
+  noteReminded(100);
+  assert.equal(ask(), false, 'schon erinnert');
+  localStorage.map.clear();
+  localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: 1, print: 'abc' }));
+  assert.equal(ask(), false, 'genau dieser Stand ist gesichert');
+  assert.equal(ask({ print: 'neu' }), true, 'älterer Stand gesichert, noch nicht erinnert');
+  // Kaputter Eintrag oder voller Speicher: wie nie gesichert, kein Fehler
+  localStorage.setItem(BACKUP_KEY, '{kaputt');
+  assert.deepEqual(readBackup(), { at: null, print: null, reminded: null });
+  localStorage.full = true;
+  assert.equal(noteReminded(), false);
+  localStorage.full = false;
+  // „Alle Daten löschen“ nimmt den Eintrag mit
+  noteBackup('abc');
+  forgetLocal();
+  assert.equal(localStorage.getItem(BACKUP_KEY), null);
 });

@@ -32,6 +32,11 @@ test('Alphabet mit der Maus schreiben, setzen, als GoodNotes und PDF speichern',
   assert.equal(await page.textContent('#phase-hint'), 'Alle Zeichen da. Varianten sind freiwillig.');
   assert.equal(await page.isVisible('#tips'), false, 'Anleitung weg, sobald geschrieben wird');
   assert.ok(await page.locator('#to-compose').evaluate((el) => el.classList.contains('btn-primary')));
+  // Basis fertig: einmal ans Sichern erinnern
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.equal(await page.textContent('#ask-title'), 'Alle Zeichen da. Jetzt sichern?');
+  await page.click('#ask-actions button:has-text("Später")');
+  assert.equal(await page.textContent('#backup-text'), 'Zuletzt gesichert: nie');
 
   // Neu laden: Die Handschrift kommt aus dem localStorage zurück. Weil alle Zeichen da sind,
   // öffnet die App gleich „Setzen“.

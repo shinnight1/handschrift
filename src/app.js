@@ -1,24 +1,27 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=5a600bc3';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=96e3a5b3';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ae47d24e';
-import { layoutText } from './layout.js?v=2af8ff54';
+import { DrawingGrid } from './draw.js?v=bb5c3466';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=e3972a91';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=209a0b26';
+import { layoutText } from './layout.js?v=1d35fcd9';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=cb595bb3';
-import { handoffLink, readHandoff } from './handoff.js?v=e835b686';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=6e72c2cc';
-import { fingerprint } from './sync.js?v=13f2288b';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=893c7949';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=1f95152f';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=3cf44e0c';
-import { createCloud } from './cloud.js?v=13a84659';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=b5595da3';
+import { handoffLink, readHandoff } from './handoff.js?v=f5280d62';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=3f141155';
+import { fingerprint } from './sync.js?v=1ca6c536';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=3bf2d541';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=90eb7143';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=259572af';
+import { createCloud } from './cloud.js?v=eb2c6ab9';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=75871325';
-import { loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY } from './backup.js?v=bfd0d881';
+import { lang, tr } from './i18n.js?v=ace15803';
+import {
+  loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY,
+  BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
+} from './backup.js?v=48f34195';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -124,6 +127,8 @@ function replaceProfile(profile, message) {
   updatePageInfo();
   ownChanged();
   cloud.changed();
+  askPersist();
+  updateBackup();
   const undo = filledCount(before) ? { label: tr('Rückgängig'), run: () => replaceProfile(before, tr('Zurückgeholt')) } : null;
   if (message) toast(message, undo);
   return true;
@@ -138,7 +143,8 @@ const cloud = createCloud({
       : had ? tr('Neuer Stand von einem anderen Gerät') : tr('Handschrift geladen'));
   },
   toast,
-  onChange: () => updateProgress(),
+  onChange: () => { updateProgress(); updateBackup(); },
+  onSynced: () => updateBackup(),
 });
 
 // Kästchen in Schreibreihenfolge: die feste Liste, dann eigene Zeichen (über „Fehlt“
@@ -183,6 +189,7 @@ function layoutGrid() {
 // Zwei Phasen: erst jedes Zeichen einmal (Basis), dann freiwillige Varianten.
 // Eigene Zeichen zählen nicht mit, die Zusatz-Durchgänge nur, wenn eingeschaltet.
 const basisCount = () => REQUIRED.filter((i) => store.getCell(i)).length;
+let basisReady = false; // Stand beim letzten updateProgress(): jedes Zeichen einmal da
 
 function updateProgress() {
   const fixed = grid.slots.filter((s) => typeof s.key === 'number');
@@ -191,6 +198,7 @@ function updateProgress() {
   const basisTotal = REQUIRED.length;
   const basis = basisCount();
   const basisDone = basis === basisTotal;
+  basisReady = basisDone;
   const extraDone = n - fixed.filter((s) => s.key < FIRST_PASS.length && store.getCell(s.key)).length;
   $('pass-label').textContent = basisDone ? tr('Varianten, freiwillig') : tr('Basis');
   $('count').textContent = basisDone ? extraDone : basis;
@@ -236,7 +244,17 @@ function updateTips(filled) {
 $('tips-close').addEventListener('click', () => { writeJson(TIPS_KEY, 'closed'); updateTips(0); });
 
 $('grid').addEventListener('pagechange', updatePageInfo);
-$('grid').addEventListener('change', () => { updateProgress(); updatePageInfo(); ownChanged(); cloud.changed(); });
+$('grid').addEventListener('change', () => {
+  const wasReady = basisReady;
+  updateProgress();
+  updatePageInfo();
+  ownChanged();
+  cloud.changed();
+  askPersist();
+  laterBackup();
+  // Gerade das letzte Zeichen der Basis geschrieben: jetzt lohnt sich Sichern.
+  if (basisReady && !wasReady) remindBackup();
+});
 $('grid').addEventListener('pendetected', () => { $('pen-chip').hidden = false; });
 $('prev').addEventListener('click', () => grid.goTo(grid.page - 1));
 $('next').addEventListener('click', () => grid.goTo(grid.page + 1));
@@ -271,8 +289,11 @@ document.addEventListener('keydown', (e) => {
 
 $('export-profile').addEventListener('click', async () => {
   const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom });
+  const print = fingerprint(store.profile);
   try {
     await saveFile(`${tr('Handschrift-Profil')}.json`, new TextEncoder().encode(json));
+    noteBackup(print);
+    updateBackup();
     toast(tr('Gesichert'));
   } catch (e) {
     if (e?.code !== 'declined') toast(e?.message ?? tr('Sichern fehlgeschlagen'));
@@ -291,8 +312,11 @@ $('import-profile').addEventListener('change', async (e) => {
     toast(err.message || tr('Datei nicht lesbar'));
     return;
   }
+  // Die Handschrift liegt ja schon als Datei: keine Erinnerung ans Sichern mehr.
   const load = () => {
-    if (replaceProfile(profile, tr('{n} Felder geladen', { n: filledCount(profile) }))) grid.goToFirstEmpty();
+    if (!replaceProfile(profile, tr('{n} Felder geladen', { n: filledCount(profile) }))) return;
+    noteReminded();
+    grid.goToFirstEmpty();
   };
   const mine = filledCount(store.profile);
   if (!mine || !loses(store.profile, profile)) { load(); return; }
@@ -353,6 +377,86 @@ function askDialog({ title, text, choices }) {
   if (choices.some((c) => c.kind === 'danger')) quiet[0]?.focus();
 }
 
+// Dauerhafter Speicher: Sonst darf der Browser den Speicher der Seite von selbst löschen, bei
+// Platzmangel und Safari auch nach 7 Tagen ohne Besuch. Ob die Bitte davor schützt, entscheidet
+// der Browser: Chrome und Safari still, Firefox fragt nach. Einmal je Sitzung, sobald etwas
+// geschrieben ist (beim Start, nach einem Strich oder Laden).
+let persisted = null; // true, false oder null (unbekannt; ohne navigator.storage)
+let persistAsked = false;
+function askPersist() {
+  if (persisted !== false || persistAsked || !navigator.storage?.persist || !filledCount(store.profile)) return;
+  persistAsked = true;
+  navigator.storage.persist().then((v) => { persisted = Boolean(v); }, () => {});
+}
+
+// Zuletzt gesichert (im Fuß): als Datei oder per Google Drive (backup.js). Der Punkt leuchtet,
+// wenn der jetzige Stand gesichert ist, und ist rot, solange die fertige Basis nur hier liegt.
+const currentBackup = () => backupState({
+  file: readBackup(), cloud: cloud.synced, print: fingerprint(store.profile), basisDone: basisReady,
+});
+let backupTimer = null;
+function updateBackup() {
+  clearTimeout(backupTimer);
+  backupTimer = null;
+  const btn = $('backup-state');
+  btn.hidden = !filledCount(store.profile);
+  if (btn.hidden) return;
+  const { at, state } = currentBackup();
+  const text = $('backup-text');
+  text.textContent = tr('Zuletzt gesichert: {when}', { when: at ? dayLabel(at) : tr('nie') });
+  if (state) text.dataset.state = state;
+  else delete text.dataset.state;
+}
+// Nach Strichen: nicht bei jedem neu rechnen
+function laterBackup() {
+  backupTimer ??= setTimeout(updateBackup, 1000);
+}
+
+// Sichern erklären und anbieten; auto: die einmalige Erinnerung (remindBackup).
+function askBackup(auto = false) {
+  const { at, current } = currentBackup();
+  const google = cloud.available && !cloud.on;
+  const where = cloud.on
+    ? tr('Du bist mit Google angemeldet. Jede Änderung landet nach ein paar Sekunden auch in deinem Google Drive.')
+    : persisted
+      ? tr('Deine Handschrift liegt nur in diesem Browser. Er hat zugesagt, sie dauerhaft aufzubewahren. Löschst du die Browserdaten oder verlierst du das Gerät, ist sie trotzdem weg.')
+      : tr('Deine Handschrift liegt nur in diesem Browser. Der darf sie von selbst löschen. Safari etwa tut das, wenn du Siebwrite 7 Tage lang nicht öffnest.');
+  const when = at
+    ? [tr('Zuletzt gesichert: {when}.', { when: dayLabel(at) }), current ? '' : tr('Seitdem hast du weitergeschrieben.')].join(' ').trim()
+    : auto ? null : tr('Du hast sie noch nie gesichert.');
+  askDialog({
+    title: auto ? tr('Alle Zeichen da. Jetzt sichern?') : tr('Handschrift sichern'),
+    text: [
+      where,
+      when,
+      tr('Sichere sie als Datei. Mit „Laden“ holst du sie jederzeit zurück, auch auf einem anderen Gerät.'),
+      google ? tr('Oder melde dich mit Google an. Dann liegt sie auch in deinem Google Drive und kommt auf jedes Gerät, auf dem du dich anmeldest.') : null,
+    ],
+    choices: [
+      { label: tr('Als Datei sichern'), kind: 'primary', run: () => $('export-profile').click() },
+      google ? { label: tr('Mit Google anmelden'), run: () => cloud.open() } : null,
+      { label: auto ? tr('Später') : tr('Schließen'), kind: 'text' },
+    ].filter(Boolean),
+  });
+}
+$('backup-state').addEventListener('click', () => askBackup());
+
+// Einmal ans Sichern erinnern: wenn die Basis fertig wird, und beim Start, falls das bei
+// jemandem schon vorher geschah. Nicht mitten im Strich, nicht über einer anderen Frage und
+// nicht, solange fremde Handschrift zu sehen ist.
+let remindTimer = null;
+function remindBackup(delay = 700) {
+  clearTimeout(remindTimer);
+  remindTimer = setTimeout(() => {
+    if (grid.active) { remindBackup(); return; }
+    const asking = $('goodnotes-result').dataset.state === 'ask' && !$('goodnotes-result').hidden;
+    if (guest || asking || document.querySelector('dialog[open]')) return;
+    if (!wantsReminder({ basisDone: basisReady, cloudOn: cloud.on, file: readBackup(), print: fingerprint(store.profile) })) return;
+    noteReminded();
+    askBackup(true);
+  }, delay);
+}
+
 // Mitnehmen: Link mit Handschrift, Text und Einstellungen für ein anderes Gerät.
 // Der Link liegt schon bereit (scheduleOutput), damit Teilen-Menü bzw.
 // Zwischenablage noch als Folge des Tippens gelten.
@@ -377,6 +481,7 @@ $('share-profile').addEventListener('click', async () => {
 addEventListener('storage', (e) => {
   if (e.storageArea !== localStorage) return;
   if (e.key === null || e.key === PREV_KEY) updatePrevious();
+  if (e.key === null || e.key === BACKUP_KEY) updateBackup();
   if (e.key !== null && e.key !== PROFILE_KEY) return;
   store.reload();
   grid.undoStack = [];
@@ -384,6 +489,7 @@ addEventListener('storage', (e) => {
   updateProgress();
   updatePageInfo();
   ownChanged();
+  updateBackup();
 });
 
 function currentShareLink() {
@@ -1254,6 +1360,7 @@ function takeLink(data, linked, how, cut = '') {
   const textBefore = $('text').value;
   const swap = how === 'replace' && fingerprint(linked) !== fingerprint(profileBefore);
   if (swap && !replaceProfile(linked, null)) return; // gerade läuft ein Strich: die Frage bleibt stehen
+  if (swap) noteReminded(); // die Handschrift liegt schon auf dem Gerät, von dem der Link kommt
   Object.assign(settings, cleanSettings(data.settings));
   writeJson(SETTINGS_KEY, settings);
   setText(data.text);
@@ -1416,10 +1523,16 @@ showView();
 updateProgress();
 updatePageInfo();
 updatePrevious();
+updateBackup();
 cloud.start();
+const handedOver = location.hash.startsWith('#gn');
 receiveHandoff();
-receiveTextLink();
+const textLinked = receiveTextLink();
 if (settings.hand !== 'own') needFonts();
+// Dauerhafter Speicher: erst nachsehen, dann (falls schon geschrieben) bitten.
+navigator.storage?.persisted?.().then((v) => { persisted = Boolean(v); askPersist(); }, () => {});
+// Wer mit einem Link kommt, will etwas Bestimmtes; die Erinnerung wartet bis zum nächsten Mal.
+if (!handedOver && !textLinked) remindBackup(1500);
 // Gerade alles gelöscht (wipeEverything): sagen, was passiert ist und was noch woanders liegt.
 if (history.state?.wiped) {
   toast(history.state.wiped === 'google'

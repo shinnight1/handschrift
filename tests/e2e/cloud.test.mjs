@@ -111,6 +111,14 @@ test('Google Drive: anmelden, hochladen, zweites Gerät bekommt die Handschrift,
   await writeCells(b.page, 5, { pointer: 'touch' });
   await until(() => drive.cells().length === 5, 'fünftes Kästchen hochgeladen');
   await until(async () => (await buttonState(b.page)) === 'cloud', 'B abgeglichen');
+  // Im Fuß: per Google gesichert, mit dem jetzigen Stand; die Erklärung nennt Google Drive
+  await b.page.waitForSelector('#backup-text[data-state="cloud"]');
+  assert.equal(await b.page.textContent('#backup-text'), 'Zuletzt gesichert: heute');
+  await b.page.click('#backup-state');
+  await b.page.waitForSelector('#ask-dialog[open]');
+  assert.match(await b.page.textContent('#ask-text'), /Du bist mit Google angemeldet\. Jede Änderung landet nach ein paar Sekunden auch in deinem Google Drive\./);
+  assert.equal(await b.page.locator('#ask-actions button:has-text("Mit Google anmelden")').count(), 0);
+  await b.page.keyboard.press('Escape');
 
   // A gleicht auf Tipp ab und bekommt es
   await a.page.click('#cloud-btn');
