@@ -217,3 +217,27 @@ test('Google-Kopie unlesbar oder neuer: eigene Meldung statt „Google nicht err
   assert.throws(() => deserialize('kein json'), (e) => e.code === 'format' && /nicht lesbar/.test(e.message));
   assert.throws(() => deserialize('{"app":"handschrift","v":2}'), (e) => e.code === 'format' && /neueren/.test(e.message));
 });
+
+test('Mitnehmen-Link öffnet sich auch ohne DecompressionStream (iPadOS 15)', async () => {
+  const { inflateRaw } = await import('../src/inflate.js');
+  const zlib = await import('node:zlib');
+  const text = 'Liebe Oma, danke für das Paket! '.repeat(200);
+  for (const opts of [{ level: 0 }, { level: 9 }, { strategy: zlib.constants.Z_FIXED }]) {
+    const out = inflateRaw(new Uint8Array(zlib.deflateRawSync(Buffer.from(text), opts)));
+    assert.equal(Buffer.from(out).toString(), text);
+  }
+  assert.throws(() => inflateRaw(new Uint8Array(zlib.deflateRawSync(Buffer.alloc(50000, 65))), 1000), /zu groß/);
+  // ganzer Weg: Link mit Kompression bauen, ohne DecompressionStream lesen
+  const st = [[[0.2, -0.1], [0.5, -0.4]]];
+  const link = await handoffLink({ cells: { 0: st, 5: st }, text, settings: {} }, 'https://siebwrite.de/app/');
+  assert.match(link, /#gn1=/);
+  const saved = globalThis.DecompressionStream;
+  globalThis.DecompressionStream = undefined;
+  try {
+    const data = await readHandoff(new URL(link).hash);
+    assert.equal(data.text, text);
+    assert.deepEqual(Object.keys(data.cells), ['0', '5']);
+  } finally {
+    globalThis.DecompressionStream = saved;
+  }
+});

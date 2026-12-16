@@ -61,7 +61,6 @@ const EN = {
   'Der Link ist unvollständig. Am besten neu erzeugen und ganz kopieren.': 'The link is incomplete. Make a new one and copy all of it.',
   'Der Link ist beschädigt. Am besten neu erzeugen und ganz kopieren.': 'The link is damaged. Make a new one and copy all of it.',
   'Dieser Link ist von einer anderen Version.': 'This link is from a different version.',
-  'Dieser Browser kann den Link nicht entpacken. Ein aktueller Browser hilft.': "This browser can't open the link. An up-to-date one can.",
   'Bisherige Handschrift ersetzt': 'Previous handwriting replaced',
   'Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.': 'Handwriting received ({n} cells). It replaces the previous one on this device.',
   'Text aus dem Link übernommen': 'Text taken from the link',

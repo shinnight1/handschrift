@@ -9,6 +9,7 @@ import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js';
 import { tr } from './i18n.js';
 import { cleanStrokes } from './profile.js';
 import { capText } from './textlink.js';
+import { inflateRaw } from './inflate.js';
 
 const Q = 10000; // Koordinaten in Zehntausendsteln, so genau wie gespeichert
 // Ein Link mit allen Zusatz-Durchgängen entpackt zu wenigen hundert KB. Mehr ist kaputt oder
@@ -95,7 +96,9 @@ async function pipe(bytes, stream) {
 }
 
 // Entpackt höchstens MAX_UNPACKED Bytes und bricht dann ab, statt alles in den Speicher zu holen.
+// Ohne DecompressionStream (Safari vor 16.4, iPadOS 15) entpackt inflate.js.
 async function inflate(bytes) {
+  if (typeof DecompressionStream !== 'function') return inflateRaw(bytes, MAX_UNPACKED);
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
   const parts = [];
   let size = 0;
@@ -128,9 +131,6 @@ async function handoffLink({ cells, custom, text, settings }, base = new URL('./
 async function readHandoff(hash) {
   const m = /^#gn([01])=([A-Za-z0-9_-]+)$/.exec(hash);
   if (!m) return null;
-  if (m[1] === '1' && typeof DecompressionStream !== 'function') {
-    throw new Error(tr('Dieser Browser kann den Link nicht entpacken. Ein aktueller Browser hilft.'));
-  }
   let data;
   try {
     let bytes = fromBase64Url(m[2]);
