@@ -4,7 +4,8 @@
 //   und kein Text bleibt durchsichtig, weil ein Einblenden nie startet.
 // - Nach 5 Sekunden bewegt sich nichts mehr von selbst: keine laufende Animation, kein
 //   requestAnimationFrame, und was die Seite zeichnet (DOM, Inline-Stile, Pixel jedes Canvas) ist
-//   1,5 s später noch genau gleich. Mit reduzierter Bewegung steht die Seite schon nach 2 s still.
+//   1,5 s später noch genau gleich. Mit reduzierter Bewegung steht die Seite schon 1 s nach dem
+//   Aufbau still.
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,13 +79,19 @@ for (const device of ['desktop', 'phone']) {
 }
 
 // Zählt jeden Aufruf von requestAnimationFrame, bevor die Seite ihre Skripte startet, und merkt
-// sich, wann der erste und der letzte Rückruf lief.
+// sich je Datei (sky.js, sheet.js …), wann ihr erster und ihr letzter Rückruf lief. Je Datei, weil
+// jede Bewegung ihre eigenen 5 s hat: Der Himmel startet erst, wenn die Schriften da sind.
 const countFrames = () => {
-  const f = window.__frames = { n: 0, first: null, last: null };
+  const f = window.__frames = { n: 0, by: {} };
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (cb) => {
     f.n++;
-    return raf((t) => { f.first ??= performance.now(); f.last = performance.now(); cb(t); });
+    const from = new Error().stack.match(/\/(?:landing|src)\/[\w-]+\.js/)?.[0] ?? 'Seite';
+    return raf((t) => {
+      const span = f.by[from] ??= { first: performance.now(), last: 0 };
+      span.last = performance.now();
+      cb(t);
+    });
   };
 };
 
@@ -97,42 +104,46 @@ const picture = (page) => page.evaluate(async () => {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 });
 
-// Öffnet eine Seite, wartet, bis `after` ms seit dem Seitenstart vergangen sind, und schaut 1,5 s zu.
+// Öffnet eine Seite, wartet, bis sie aufgebaut ist (kein Netz mehr, Schriften da), dann noch
+// `after` ms, und schaut 1,5 s zu. Der Aufbau dauert unter Last länger (alle Testdateien laufen
+// gleichzeitig); die Bewegung beginnt erst danach, also zählen die 5 s ab dort.
 async function watch(device, path, { reducedMotion, after }) {
   const { page, errors, context } = await site.newPage(device, { reducedMotion });
   await context.addInitScript(countFrames);
-  await page.goto(`${site.url}${path}`, { waitUntil: 'load' });
-  await page.waitForFunction((ms) => performance.now() >= ms, after, { polling: 100, timeout: after + 10_000 });
+  await page.goto(`${site.url}${path}`, { waitUntil: 'networkidle' });
+  const built = await page.evaluate(async () => { await document.fonts.ready; return performance.now(); });
+  await page.waitForFunction((ms) => performance.now() >= ms, built + after, { polling: 100, timeout: after + 10_000 });
   const anims = await page.evaluate(() => document.getAnimations()
     .filter((a) => a.playState === 'running')
     .map((a) => `${a.animationName ?? a.transitionProperty} an ${a.effect?.target?.id || a.effect?.target?.className || a.effect?.target?.tagName}`));
-  const frames = await page.evaluate(() => ({ ...window.__frames }));
+  const frames = await page.evaluate(() => structuredClone(window.__frames));
   const before = await picture(page);
   await page.waitForTimeout(1500);
   const later = await picture(page);
   const framesLater = await page.evaluate(() => window.__frames.n);
   await context.close();
-  const span = frames.first === null ? 0 : Math.round(frames.last - frames.first);
-  return { path, anims, span, newFrames: framesLater - frames.n, same: before === later, errors };
+  // Längste Bewegung einer Datei, vom ersten bis zum letzten Bild
+  const [file, span] = Object.entries(frames.by).map(([k, v]) => [k, Math.round(v.last - v.first)]).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return { path, anims, span, file, newFrames: framesLater - frames.n, same: before === later, errors };
 }
 
 for (const device of ['desktop', 'phone']) {
   test(`Nach 5 s bewegt sich nichts mehr, mit reduzierter Bewegung schon vorher nicht (${device})`, { skip: site.skip, timeout: 60_000 }, async () => {
     const paths = ['', 'en/', 'app/', 'goodnotes-text-in-handschrift/', 'ki/', '404.html'];
     // Alle Seiten gleichzeitig: Die Grenzen hängen an der Uhr, nicht an der Zahl der Bilder.
-    // Ohne Einstellung zuschauen, wenn alles vorbei sein muss (7 s ab Seitenstart, Spielraum für
-    // langsame Rechner), und nachrechnen, dass die Bewegung höchstens 5 s dauerte (plus ein paar
-    // Bilder Spielraum). Mit reduzierter Bewegung schon nach 2 s.
+    // Ohne Einstellung 5,5 s nach dem Aufbau zuschauen und nachrechnen, dass jede Bewegung
+    // höchstens 5 s dauerte (plus 400 ms für das letzte Bild unter Last). Mit reduzierter Bewegung
+    // schon 1 s nach dem Aufbau, und was dabei ein paar Bilder braucht, ist in 1 s fertig.
     const results = await Promise.all([
-      ...paths.map((p) => watch(device, p, { reducedMotion: 'no-preference', after: 7000 })),
-      ...paths.map((p) => watch(device, p, { reducedMotion: 'reduce', after: 2000 })),
+      ...paths.map((p) => watch(device, p, { reducedMotion: 'no-preference', after: 5500 })),
+      ...paths.map((p) => watch(device, p, { reducedMotion: 'reduce', after: 1000 })),
     ]);
     for (const [i, r] of results.entries()) {
       const label = `/${r.path} (${i < paths.length ? 'ohne Einstellung' : 'reduzierte Bewegung'})`;
       assert.deepEqual(r.anims, [], `${label}: Animation läuft`);
       assert.equal(r.newFrames, 0, `${label}: requestAnimationFrame läuft weiter`);
       assert.ok(r.same, `${label}: das Bild ändert sich noch`);
-      assert.ok(r.span <= (i < paths.length ? 5500 : 200), `${label}: Bewegung dauerte ${r.span} ms`);
+      assert.ok(r.span <= (i < paths.length ? 5400 : 1000), `${label}: Bewegung in ${r.file} dauerte ${r.span} ms`);
       assert.deepEqual(r.errors, [], label);
     }
   });
