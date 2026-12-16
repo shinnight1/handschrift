@@ -94,6 +94,7 @@ const EN = {
   'Markdown entfernt': 'Markdown removed',
   'Mit Markdown': 'With Markdown',
   '{name} „{value}“': '{name} "{value}"',
+  '„{part}“': '"{part}"',
   'Unbekannt im Link: {what}. Es bleibt bei deiner Einstellung.': 'Not understood in the link: {what}. Your own setting stays.',
   'Papier': 'Paper',
   'Farbe': 'Color',

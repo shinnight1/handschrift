@@ -288,9 +288,12 @@ eigenen Server:
   fertigen). Den Link kann jeder Chatbot bauen. Alles steht hinter dem `#`; die App nimmt es nach
   dem Lesen aus der Adresszeile, „Rückgängig“ in der Meldung holt den vorigen Text zurück. Leser und
   Bauer: `src/textlink.js`; er verzeiht vergessene `&`-Kodierung und Namen wie `blue`, `kariert`,
-  `schreibschrift` oder Farbwörter wie `rot` und `grün` (`src/compose.js`, als eigene Farbe). Was er
-  nicht kennt, meldet die App („Unbekannt im Link: …“) und lässt die eigene Einstellung. Ein Punkt
-  am Ende des Texts steht kodiert im Link (`%2E`), sonst schneiden Chat-Programme ihn ab. Markdown
+  `schreibschrift` oder Farbwörter wie `rot` und `grün` (`src/compose.js`, als eigene Farbe), auch die
+  Teile selbst deutsch (`handschrift=`, `papier=`, `farbe=`, `format=`). Was er nicht kennt, meldet
+  die App („Unbekannt im Link: …“) und lässt die eigene Einstellung; ein unbekannter Teil wie
+  `&stift=rot` landet dabei nicht im Text. Ein Satzzeichen
+  am Ende des Texts steht kodiert im Link (`%2E`, `%21` …), sonst schneiden Chat-Programme es ab;
+  die Vorlagen für Chatbots nennen . ! und ?, denn `encodeURIComponent` lässt . und ! stehen. Markdown
   im Text räumt er auf wie das Textfeld (`src/plaintext.js`), außer mit `&markdown=keep`. Ersetzt
   der Link einen Text und räumt Markdown auf, bietet die Meldung zwei Wege zurück: „Rückgängig“
   (Text von vorher) und „Mit Markdown“ (Text, wie er im Link stand).

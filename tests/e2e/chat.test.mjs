@@ -92,6 +92,15 @@ test('Text-Link mit deutschen Namen und Farbwort; Unbekanntes wird gemeldet', { 
   await openApp(page, `${site.url}app/?hand=druckschrift#setzen`);
   assert.equal(await page.isChecked('input[name="hand"][value="print"]'), true);
 
+  // Deutsche Namen der Teile, wie die App sie zeigt; ein Teil, den sie nicht kennt, landet
+  // nicht auf dem Blatt, sondern in der Meldung. Die Startseite leitet auch so einen Link weiter
+  await page.goto(`${site.url}#Farbe=lila&Text=Hallo%20Oma&stift=dick`);
+  await toast(page, 'Unbekannt im Link');
+  assert.equal(new URL(page.url()).pathname, '/app/');
+  assert.equal(await page.inputValue('#text'), 'Hallo Oma');
+  assert.equal(await page.isChecked('input[name="ink"][value="#6a1b9a"]'), true, 'Farbe=lila');
+  assert.match(await page.textContent('#toast'), /Unbekannt im Link: „stift=dick“\./);
+
   assert.deepEqual(errors, []);
   await context.close();
 });

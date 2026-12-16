@@ -92,6 +92,37 @@ test('Text-Link: deutsche Namen der Handschriften und Farbwörter', () => {
   assert.deepEqual(readTextLink('#text=Korrektur&hand=schreibschrift&ink=rot&paper=kariert').settings, { hand: 'cursive', ink: '#c62828', paper: 'grid' });
 });
 
+test('Text-Link: deutsche Namen der Teile; unbekannte Teile werden gemeldet, nicht mitgeschrieben', () => {
+  // So wirbt die App: Handschrift, Papier, Farbe, Format
+  assert.deepEqual(readTextLink('#text=Hi&farbe=rot'), { text: 'Hi', settings: { ink: '#c62828' } });
+  assert.deepEqual(readTextLink('#Text=Hallo&Handschrift=Schreibschrift&Papier=Kariert&Farbe=Grün&Format=A5').settings,
+    { hand: 'cursive', paper: 'grid', ink: '#2e7d32', format: 'a5' });
+  assert.deepEqual(readTextLink('#text=Hi&color=rot&font=print&page_size=a3').settings, { hand: 'print', ink: '#c62828', format: 'a3' });
+  // Was die App nicht kennt: nicht aufs Blatt, sondern in unknown für die Meldung
+  assert.deepEqual(readTextLink('#text=Hallo&stift=rot&lang=de'), { text: 'Hallo', settings: {}, unknown: { stift: 'rot', lang: 'de' } });
+  assert.deepEqual(readTextLink('#groesse=4&text=Hallo').unknown, { groesse: '4' }, 'auch vor dem Text');
+  // Ein vergessenes & im Text bleibt Text
+  for (const text of ['Tom & Jerry', 'Q&A', 'Fragen&Antworten', 'Grüße & Küsse=Liebe Oma']) {
+    const r = readTextLink(`#text=${text.replace(/ /g, '%20')}&hand=print`);
+    assert.equal(r.text, text);
+    assert.equal(r.unknown, undefined, text);
+  }
+});
+
+test('Link-Vorlagen für Chatbots nennen die Satzzeichen, die encodeURIComponent am Ende stehen lässt', () => {
+  // Chatbots kodieren wie encodeURIComponent: „!“ und „.“ blieben stehen und fielen beim Verlinken weg
+  const autolink = (url) => url.replace(/[?!.,:;*_~]+$/, '');
+  const byHand = `https://siebwrite.de/app/#text=${encodeURIComponent('Frohe Weihnachten!')}`;
+  assert.notEqual(autolink(byHand), byHand);
+  for (const file of ['ki/index.html', 'en/ai/index.html', 'llms.txt', 'agent/SKILL.md']) {
+    const doc = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    for (const code of ['%2E', '%21', '%3F']) assert.ok(doc.includes(code), `${file}: ${code}`);
+  }
+  const fixed = byHand.replace(/!$/, '%21');
+  assert.equal(autolink(fixed), fixed);
+  assert.equal(readTextLink(fixed.slice(fixed.indexOf('#'))).text, 'Frohe Weihnachten!');
+});
+
 test('Text-Link: Punkt am Ende übersteht Chat-Programme, die ihn abschneiden', () => {
   // GitHub-Markdown (Autolinks) und viele Messenger zählen . , : ; ! ? * _ ~ am Ende nicht zum Link
   const autolink = (url) => url.replace(/[?!.,:;*_~]+$/, '');

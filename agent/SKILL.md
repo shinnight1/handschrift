@@ -57,7 +57,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 node agent/siebwrite.mjs --text-file /tmp/text.txt --link
 ```
 
-prints `https://siebwrite.de/app/#text=…`. Opening it shows the text in the Siebwrite app, set in the handwriting saved in that browser; one tap on "GoodNotes" imports it. The text sits behind `#` and is never sent to a server. Without Node, build it by hand: `https://siebwrite.de/app/#text=` plus the URL-encoded text (`encodeURIComponent`, and a final `.` as `%2E`: chat apps cut a trailing full stop off links), optionally `&hand=cursive&paper=lined&ink=blau&format=a4`. German names work too (`hand=schreibschrift`, `ink=rot`); the app says when it does not understand a value. English app: `https://siebwrite.de/en/app/#text=…`.
+prints `https://siebwrite.de/app/#text=…`. Opening it shows the text in the Siebwrite app, set in the handwriting saved in that browser; one tap on "GoodNotes" imports it. The text sits behind `#` and is never sent to a server. Without Node, build it by hand: `https://siebwrite.de/app/#text=` plus the URL-encoded text (`encodeURIComponent`, and a final `.` as `%2E`, `!` as `%21`, `?` as `%3F`: chat apps cut trailing punctuation off links, and `encodeURIComponent` leaves `.` and `!` as they are), optionally `&hand=cursive&paper=lined&ink=blau&format=a4`. German names work too (`hand=schreibschrift`, `ink=rot`); the app says when it does not understand a value. English app: `https://siebwrite.de/en/app/#text=…`.
 
 ## As an MCP server
 

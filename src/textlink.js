@@ -4,7 +4,7 @@
 // steht hinter dem "#": diesen Teil schickt der Browser nie an den Server.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=4320bd74';
+import { pickSettings } from './compose.js?v=b7df0e73';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 
 const SITE = 'https://siebwrite.de/';
@@ -30,24 +30,47 @@ function decode(s) {
   }
 }
 
-// Teile "name=wert" hinter dem "#". Von Hand gebaute Links (Chatbots) vergessen gern, ein "&"
-// im Text zu kodieren: Was nach "text=" kommt und nicht wie ein bekannter Teil aussieht,
-// gehört deshalb noch zum Text.
+// Namen der Teile, wie Chatbots sie auch schreiben: deutsch wie in der App (Handschrift, Papier,
+// Farbe, Format) oder mit anderen englischen Wörtern. Leerzeichen und _ zählen als -.
+const KEY_ALIASES = {
+  handschrift: 'hand', schrift: 'hand', schriftart: 'hand', handwriting: 'hand', font: 'hand',
+  papier: 'paper', lineatur: 'paper', ruling: 'paper',
+  farbe: 'ink', tinte: 'ink', stiftfarbe: 'ink', color: 'ink', colour: 'ink',
+  seitenformat: 'format', papierformat: 'format', 'page-size': 'format', pagesize: 'format',
+};
+const keyOf = (name) => {
+  const k = name.trim().toLowerCase().replace(/[\s_]+/g, '-');
+  if (KEYS.has(k)) return k;
+  return Object.hasOwn(KEY_ALIASES, k) ? KEY_ALIASES[k] : null;
+};
+
+// Sieht aus wie ein Teil „name=wert“, den die App nicht kennt (etwa „&stift=rot“), und nicht
+// wie Text mit einem „&“ darin: ein Wort als Name, ein kurzer Wert in einer Zeile.
+const looksLikePart = (name, value) => /^[\p{L}][\p{L}\p{N}_-]{0,19}$/u.test(name) && value.length <= 40 && !/\n/.test(value);
+
+// Teile "name=wert" hinter dem "#": {parts, unknown}. Von Hand gebaute Links (Chatbots)
+// vergessen gern, ein "&" im Text zu kodieren: Was nach "text=" kommt und nicht wie ein Teil
+// aussieht, gehört deshalb noch zum Text („Tom & Jerry“). Teile, die die App nicht kennt,
+// landen in unknown ({stift: 'rot'}), damit sie sie melden kann, statt sie still mitzuschreiben.
 function linkParts(query) {
   const raw = {};
+  const unknown = {};
   let last = null;
   for (const part of query.split('&')) {
     if (!part) continue; // "&&" oder "&" am Ende
     const eq = part.indexOf('=');
-    const key = eq > 0 ? decode(part.slice(0, eq)).trim().toLowerCase() : '';
-    if (KEYS.has(key)) {
+    const name = eq > 0 ? decode(part.slice(0, eq)) : '';
+    const key = name && keyOf(name);
+    if (key) {
       raw[key] = part.slice(eq + 1);
       last = key;
+    } else if (name && looksLikePart(name, decode(part.slice(eq + 1)))) {
+      unknown[name] = decode(part.slice(eq + 1));
     } else if (last === 'text') {
       raw.text += `&${part}`;
     }
   }
-  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, decode(v)]));
+  return { parts: Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, decode(v)])), unknown };
 }
 
 // Text aus fremden Links (Text- und Mitnehmen-Link) höchstens so lang, etwa 20 Seiten. Der Text wird
@@ -56,13 +79,13 @@ function linkParts(query) {
 const MAX_LINK_TEXT = 20000;
 const capText = (text) => (text.length > MAX_LINK_TEXT ? { text: text.slice(0, MAX_LINK_TEXT), cut: true } : { text });
 
-// { text, settings, cut, raw, invalid } oder null, wenn kein Text drinsteht. Markdown aus dem
-// Chat räumt plaintext.js auf (außer bei markdown=keep); raw ist dann der Text, wie er im Link
-// stand. Unbrauchbare Werte fallen weg und stehen in invalid ({hand: 'Comic'}), damit die App
-// sie melden kann.
+// { text, settings, cut, raw, invalid, unknown } oder null, wenn kein Text drinsteht. Markdown
+// aus dem Chat räumt plaintext.js auf (außer bei markdown=keep); raw ist dann der Text, wie er
+// im Link stand. Unbrauchbare Werte fallen weg und stehen in invalid ({hand: 'Comic'}), Teile
+// mit unbekanntem Namen in unknown ({stift: 'rot'}), damit die App beides melden kann.
 function readTextLink(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.startsWith('#gn')) return null;
-  const parts = linkParts(hash.slice(1));
+  const { parts, unknown } = linkParts(hash.slice(1));
   if (parts.text === undefined) return null;
   const { text, cut } = capText(parts.text.replace(/\r\n?/g, '\n'));
   const mdWish = parts.markdown?.trim() ?? '';
@@ -75,6 +98,7 @@ function readTextLink(hash) {
     ...(cut ? { cut } : {}),
     settings,
     ...(invalid.length ? { invalid: Object.fromEntries(invalid.map((k) => [k, parts[k]])) } : {}),
+    ...(Object.keys(unknown).length ? { unknown } : {}),
   };
 }
 
