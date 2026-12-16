@@ -2,8 +2,8 @@
 // Zeilen in Handschrift. Wer mit Maus oder Finger darüberwischt, radiert ganze Striche
 // weg wie der Strich-Radierer in GoodNotes. Auf dem Handy waagerecht wischen, senkrecht scrollt.
 
-import { Hand } from './film.js?v=e65b4f93';
-import { lang, tr } from '../src/i18n.js?v=3b66c6e7';
+import { Hand } from './film.js?v=f06608c3';
+import { lang, tr } from '../src/i18n.js?v=75871325';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LINES = lang === 'en' ? ['Respiration:', 'glucose + oxygen', 'turns into energy.'] : ['Zellatmung:', 'Glucose + Sauerstoff', 'wird zu Energie.'];

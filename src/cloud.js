@@ -3,9 +3,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, requestToken, revoke, whoAmI, appFile } from './drive.js?v=f44f039c';
-import { syncProfile, fingerprint } from './sync.js?v=cbdb4ea5';
-import { tr } from './i18n.js?v=3b66c6e7';
+import { configured, prepare, requestToken, revoke, whoAmI, appFile } from './drive.js?v=630256f2';
+import { syncProfile, fingerprint } from './sync.js?v=13f2288b';
+import { tr } from './i18n.js?v=75871325';
 
 const KEY = 'handschrift.google.v1';
 const DELAY = 2000; // nach der letzten Änderung, damit nicht jeder Strich hochgeladen wird
@@ -31,8 +31,12 @@ function createCloud(hooks) {
   let error = null;
   let dirty = false;
   let timer = null;
+  let stopped = false; // nach forget(): nichts mehr speichern, auch kein laufender Abgleich
 
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* egal */ } };
+  const save = () => {
+    if (stopped) return;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* egal */ }
+  };
   const hasToken = () => Boolean(state.token) && state.expires - 60000 > Date.now();
 
   // Abgleich in Worten und als Punkt: am Profilbild und im Fenster
@@ -228,6 +232,16 @@ function createCloud(hooks) {
     // Ergebnis vom Speichern im Browser (store.js); die Warnung zeigt app.js
     localStatus(s) {
       local = s;
+    },
+    // Alle Daten löschen: Zugang bei Google zurückgeben, solange er gilt (höchstens 3 s warten),
+    // und alles vergessen. Die Kopie in Google Drive bleibt.
+    async forget() {
+      const token = hasToken() ? state.token : null;
+      stopped = true;
+      clearTimeout(timer);
+      state = {};
+      try { localStorage.removeItem(KEY); } catch { /* egal */ }
+      if (token) await Promise.race([revoke(token), new Promise((r) => setTimeout(r, 3000))]);
     },
     start() {
       render();

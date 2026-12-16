@@ -16,7 +16,7 @@ const GIS = `window.google = { accounts: { oauth2: {
     return { requestAccessToken() { setTimeout(() => config.callback({ access_token: '${TOKEN}', expires_in: 3600, scope: config.scope }), 10); } };
   },
   hasGrantedAllScopes: () => true,
-  revoke: (token, done) => { window.__revoked = token; done?.(); },
+  revoke: (token, done) => { window.__revoked = token; window.__onRevoke?.(token); done?.(); },
 } } };`;
 
 // Drive-Attrappe: der versteckte App-Ordner mit Dateien {id → Inhalt}. fail: Status für alle Anfragen.
@@ -165,6 +165,45 @@ test('Google Drive: Fehler zeigen eine passende Meldung, nichts geht verloren', 
   drive.fail = 401;
   await syncNow();
   await until(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.google.v1')).token)) === null, 'Token verworfen');
+
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: „Handschrift löschen“ leert auch Drive, „Alle Daten löschen“ meldet ab und sagt, was in Drive bleibt', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('phone');
+  await drive.install(context);
+  const revoked = [];
+  await context.exposeFunction('__onRevoke', (token) => { revoked.push(token); });
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 3, { pointer: 'touch' });
+  await signIn(page);
+  await until(() => drive.cells().length === 3, 'hochgeladen');
+
+  // Die Frage nennt Google Drive und die anderen Geräte
+  await page.click('#clear-all');
+  await page.waitForSelector('#ask-dialog[open]');
+  const text = await page.textContent('#ask-text');
+  assert.match(text, /auch in Google Drive und auf deinen anderen Geräten leer/);
+  assert.match(text, /In Google Drive und auf deinen anderen Geräten bleibt die Handschrift\. In Drive löschst du sie unter Einstellungen/);
+  await page.click('#ask-actions button:has-text("Handschrift löschen")');
+  await until(() => drive.cells().length === 0, 'Drive leer');
+
+  // Zurückholen geht auch wieder nach Drive
+  await page.click('#restore-prev');
+  await until(() => drive.cells().length === 3, 'wieder in Drive');
+
+  // Alle Daten löschen: Zugang zurückgegeben, nichts mehr im Browser, Drive behält die Kopie
+  await page.click('#clear-all');
+  await Promise.all([page.waitForEvent('load'), page.click('#ask-actions button:has-text("Alle Daten löschen")')]);
+  await page.waitForSelector('html[data-ready]', { state: 'attached' });
+  await page.waitForSelector('#toast:not([hidden]):has-text("In Google Drive liegt die Handschrift noch.")');
+  assert.deepEqual(revoked, [TOKEN]);
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('handschrift.'))), []);
+  assert.equal(await page.locator('#cloud-btn.is-on').count(), 0, 'abgemeldet');
+  assert.equal(drive.cells().length, 3, 'Kopie in Drive bleibt, wie angekündigt');
+  assert.equal((await storedCells(page)).length, 0);
 
   assert.deepEqual(errors, []);
   await context.close();

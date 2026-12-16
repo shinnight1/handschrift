@@ -16,7 +16,7 @@ class FakeStorage {
 }
 globalThis.localStorage = new FakeStorage();
 
-const { loses, readPrevious, keepPrevious, PREV_KEY } = await import('../src/backup.js');
+const { loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY } = await import('../src/backup.js');
 const { createProfile } = await import('../src/profile.js');
 
 const stroke = (x) => [[[x, 0.1], [x + 0.1, 0.4]]];
@@ -69,4 +69,16 @@ test('Vorige Handschrift: voller Speicher oder kaputter Eintrag bringt nichts du
   assert.equal(readPrevious(), null);
   localStorage.setItem(PREV_KEY, JSON.stringify({ at: 1, cells: {} }));
   assert.equal(readPrevious(), null, 'leere vorige zählt nicht');
+});
+
+test('Alle Daten löschen: alle handschrift.*-Schlüssel, auch künftige, fremde bleiben', () => {
+  localStorage.map.clear();
+  assert.equal(hasLocalData(), false);
+  localStorage.setItem('fremd.v1', 'bleibt');
+  assert.equal(hasLocalData(), false, 'fremde Schlüssel zählen nicht');
+  for (const k of ['profile.v1', 'profile.prev.v1', 'text.v1', 'settings.v1', 'google.v1', 'sheet.v1', 'irgendwas.v9']) localStorage.setItem(`handschrift.${k}`, '1');
+  assert.equal(hasLocalData(), true);
+  assert.equal(forgetLocal(), 7);
+  assert.deepEqual([...localStorage.map.keys()], ['fremd.v1']);
+  assert.equal(hasLocalData(), false);
 });

@@ -4,7 +4,7 @@
 // "drive.appdata" sieht nur den eigenen Ordner der App, keine anderen Dateien.
 // Neue Tokens gibt Google nur nach einem Tipp heraus (Anmeldefenster).
 
-import { tr } from './i18n.js?v=3b66c6e7';
+import { tr } from './i18n.js?v=75871325';
 
 // OAuth-Client-ID aus der Google Cloud Console, Projekt "siebwrite" (öffentlich, kein Geheimnis).
 // Erlaubte Adressen dort: https://siebwrite.de, https://www.siebwrite.de, http://localhost:5190.
@@ -89,8 +89,13 @@ function requestToken(email) {
   });
 }
 
+// Zugang zurückgeben (Abmelden, Alle Daten löschen); lädt das Google-Skript, falls nötig.
+// Wird erfüllt, sobald Google geantwortet hat, nie mit Fehler.
 function revoke(token) {
-  if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token, () => {});
+  if (!token) return Promise.resolve();
+  return loadGis()
+    .then(() => new Promise((resolve) => google.accounts.oauth2.revoke(token, () => resolve())))
+    .catch(() => {});
 }
 
 async function call(token, url, init = {}) {

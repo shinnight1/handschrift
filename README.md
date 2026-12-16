@@ -93,6 +93,16 @@ bisherige als vorige Handschrift im Browser (`handschrift.profile.prev.v1`, `src
 sie wieder ersetzt wird. „Vorige Handschrift zurückholen“ im Fuß tauscht sie zurück, auch nach
 dem Neuladen. Kommen nur Kästchen dazu, wird nichts aufgehoben und nicht gefragt.
 
+**Alles löschen** im Fuß fragt, was weg soll, und sagt dabei, was mit Google Drive passiert:
+
+- **Handschrift löschen** leert die Kästchen. Text, Einstellungen und Arbeitsblatt bleiben, die
+  bisherige Handschrift bleibt als vorige. Mit Google angemeldet ist sie danach auch in Drive leer.
+- **Alle Daten löschen** entfernt jeden Schlüssel `handschrift.*` aus dem localStorage (samt
+  voriger Handschrift und Google-Anmeldung, das Token wird bei Google widerrufen) und die
+  IndexedDB `siebwrite` mit dem Arbeitsblatt, dann lädt die Seite neu wie beim ersten Besuch. Die
+  Datei in Google Drive bleibt; der Dialog nennt den Weg, sie dort zu löschen. Lesen legt die
+  IndexedDB nicht an (`src/sheet.js`), sonst stünde sie nach dem Löschen gleich wieder da.
+
 Das Handschrift-Artifact auf claude.ai erzeugt dieselben Links (Format `v1` in `src/handoff.js`).
 Eigene Zeichen stehen im zusätzlichen Feld `u`, die Zusatz-Durchgänge hinter den bisherigen
 Kästchen (ab Index 196). Ältere Leser wie das Artifact übergehen beides.
@@ -123,8 +133,8 @@ Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes 
 abgefangen), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
-und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen und Laden mit Rückfrage
-(`data.test.mjs`), ein Arbeitsblatt aus einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und
+und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage
+und beide Arten zu löschen (`data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
@@ -238,7 +248,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/presets.js`, `src/presets-data.js` | Fertige Handschriften: Daten aus `tools/build-presets.mjs`, Varianten, Profil wie das eigene |
 | `src/i18n.js` | Sprache der Seite und Übersetzungen (`tr()`) |
 | `src/handoff.js` | Mitnehmen-Link |
-| `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“ |
+| `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“, alle Daten im localStorage löschen |
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
 | `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |

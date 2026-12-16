@@ -1,24 +1,24 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=09c2fd7a';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=d676bbe1';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=0f7c985a';
-import { layoutText } from './layout.js?v=85956c63';
+import { DrawingGrid } from './draw.js?v=5a600bc3';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=96e3a5b3';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ae47d24e';
+import { layoutText } from './layout.js?v=2af8ff54';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=6e6af0fc';
-import { handoffLink, readHandoff } from './handoff.js?v=7da0760e';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=7a8fabd3';
-import { fingerprint } from './sync.js?v=cbdb4ea5';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=5806687e';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=d32577e8';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a0542f12';
-import { createCloud } from './cloud.js?v=39e6b155';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=cb595bb3';
+import { handoffLink, readHandoff } from './handoff.js?v=e835b686';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=6e72c2cc';
+import { fingerprint } from './sync.js?v=13f2288b';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=893c7949';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=1f95152f';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=3cf44e0c';
+import { createCloud } from './cloud.js?v=13a84659';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=3b66c6e7';
-import { loses, readPrevious, keepPrevious, PREV_KEY } from './backup.js?v=14bc34bd';
+import { lang, tr } from './i18n.js?v=75871325';
+import { loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY } from './backup.js?v=bfd0d881';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -66,8 +66,9 @@ function warnStorage(state) {
 // ---------- Hilfen ----------
 
 // action: {label, run} zeigt einen Knopf in der Meldung (z. B. Rückgängig) und lässt sie länger stehen.
+// ms: wie lange sie steht (lange Meldungen brauchen mehr Zeit zum Lesen).
 let toastTimer = null;
-function toast(message, action = null) {
+function toast(message, action = null, ms = action ? 8000 : 2600) {
   const el = $('toast');
   el.replaceChildren(message);
   if (action) {
@@ -80,7 +81,7 @@ function toast(message, action = null) {
   }
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, action ? 8000 : 2600);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
 function readJson(key) {
@@ -206,7 +207,6 @@ function updateProgress() {
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
   $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge für mehr Abwechslung', { n: EXTRA_PASSES });
   $('undo').disabled = grid.undoStack.length === 0;
-  $('clear-area').hidden = filledCount(store.profile) === 0; // Nichts da, nichts zu löschen
   updateTips(n);
 }
 
@@ -390,40 +390,46 @@ function currentShareLink() {
   return handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: $('text').value, settings });
 }
 
-function resetClearArea() {
-  const area = $('clear-area');
-  area.replaceChildren();
-  const btn = document.createElement('button');
-  btn.className = 'btn btn-text btn-danger';
-  btn.type = 'button';
-  btn.id = 'clear-all';
-  btn.textContent = tr('Alles löschen');
-  btn.addEventListener('click', askClear);
-  area.append(btn);
+// „Alles löschen“: zwei Wege. Nur die Handschrift (eine Kopie bleibt als vorige, mit Google
+// auch in Drive und auf den anderen Geräten) oder alle Daten auf diesem Gerät. Der Knopf ist
+// immer da: Auch Text und Arbeitsblatt allein sollen sich löschen lassen.
+function askClear() {
+  const cells = filledCount(store.profile);
+  if (!cells && !sheet && !hasLocalData()) {
+    askDialog({ title: tr('Nichts zu löschen'), text: [tr('Siebwrite hat in diesem Browser nichts gespeichert.')], choices: [{ label: tr('Schließen'), kind: 'text' }] });
+    return;
+  }
+  const google = cloud.on;
+  askDialog({
+    title: tr('Was soll weg?'),
+    text: [
+      cells ? tr('„Handschrift löschen“ leert alle Kästchen. Text, Einstellungen und Arbeitsblatt bleiben. Eine Kopie bleibt auf diesem Gerät, „Vorige Handschrift zurückholen“ bringt sie wieder.') : null,
+      cells && google ? tr('Du bist mit Google angemeldet. Deshalb ist die Handschrift dann auch in Google Drive und auf deinen anderen Geräten leer.') : null,
+      tr('„Alle Daten löschen“ entfernt alles, was Siebwrite in diesem Browser gespeichert hat: Handschrift samt Kopie, Text, Einstellungen und Arbeitsblatt. Danach ist die Seite wie beim ersten Besuch.'),
+      google ? tr('Dabei meldet Siebwrite dich hier von Google ab. In Google Drive und auf deinen anderen Geräten bleibt die Handschrift. In Drive löschst du sie unter Einstellungen → Apps verwalten → Siebwrite → Optionen → Ausgeblendete App-Daten löschen.') : null,
+    ],
+    choices: [
+      cells ? { label: tr('Handschrift löschen'), kind: 'danger', run: () => { if (replaceProfile(createProfile(), tr('Gelöscht'))) grid.goTo(0); } } : null,
+      { label: tr('Alle Daten löschen'), kind: 'danger', run: wipeEverything },
+      { label: tr('Abbrechen'), kind: 'text' },
+    ].filter(Boolean),
+  });
 }
 
-function askClear() {
-  const area = $('clear-area');
-  area.replaceChildren();
-  const q = document.createElement('span');
-  q.className = 'mono';
-  q.textContent = tr('Alle Felder löschen?');
-  const yes = document.createElement('button');
-  yes.className = 'btn btn-danger';
-  yes.type = 'button';
-  yes.textContent = tr('Löschen');
-  yes.addEventListener('click', () => {
-    replaceProfile(createProfile(), tr('Gelöscht'));
-    grid.goTo(0);
-    resetClearArea();
-  });
-  const no = document.createElement('button');
-  no.className = 'btn btn-text';
-  no.type = 'button';
-  no.textContent = tr('Abbrechen');
-  no.addEventListener('click', resetClearArea);
-  area.append(q, yes, no);
-  no.focus();
+// Alle Daten auf diesem Gerät löschen: Anmeldung bei Google (Zugang zurückgeben), Arbeitsblatt
+// (IndexedDB), alle handschrift.*-Schlüssel. Dann neu laden: So legt nichts, was die Seite noch im
+// Speicher hat, die Daten wieder an. Die Meldung danach kommt über history.state mit.
+async function wipeEverything() {
+  const google = cloud.on;
+  document.querySelector('.app').inert = true;
+  toast(tr('Lösche …'));
+  clearTimeout(fieldsTimer);
+  fieldsTimer = null;
+  await cloud.forget();
+  await forgetSheets();
+  forgetLocal();
+  history.replaceState({ wiped: google ? 'google' : 'local' }, '', `${location.pathname}#${HASH.schreiben}`);
+  location.reload();
 }
 $('clear-all').addEventListener('click', askClear);
 
@@ -1414,4 +1420,11 @@ cloud.start();
 receiveHandoff();
 receiveTextLink();
 if (settings.hand !== 'own') needFonts();
+// Gerade alles gelöscht (wipeEverything): sagen, was passiert ist und was noch woanders liegt.
+if (history.state?.wiped) {
+  toast(history.state.wiped === 'google'
+    ? tr('Alle Daten auf diesem Gerät gelöscht. In Google Drive liegt die Handschrift noch.')
+    : tr('Alle Daten auf diesem Gerät gelöscht.'), null, 8000);
+  history.replaceState(null, '', location.href);
+}
 document.documentElement.dataset.ready = '1'; // sonst zeigt die Seite nach kurzer Zeit „Neu laden“

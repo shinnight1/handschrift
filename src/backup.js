@@ -1,10 +1,12 @@
 // Schutz vor Verlust: Wird die Handschrift ersetzt (Datei, Link, Löschen, Google Drive) und
 // ginge dabei etwas verloren, bleibt die bisherige als „vorige Handschrift“ im Browser liegen,
-// bis sie wieder ersetzt wird. Der Fuß der App holt sie zurück.
+// bis sie wieder ersetzt wird. Der Fuß der App holt sie zurück. Und das Gegenteil: „Alle Daten
+// löschen“ entfernt alles, was die App im localStorage hat (Schlüssel handschrift.*).
 
-import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=d676bbe1';
-import { filledCount } from './profile.js?v=0f7c985a';
+import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=96e3a5b3';
+import { filledCount } from './profile.js?v=ae47d24e';
 
+const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';
 
 /** Ginge etwas verloren, wenn `next` an die Stelle von `before` tritt? (Neue Kästchen allein nicht.) */
@@ -43,4 +45,29 @@ function keepPrevious(before, next, now = Date.now()) {
   return false;
 }
 
-export { PREV_KEY, loses, readPrevious, keepPrevious };
+// Alle Schlüssel der App im localStorage (auch künftige: alles mit handschrift. vorn).
+function localKeys() {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PREFIX)) keys.push(key);
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+}
+
+const hasLocalData = () => localKeys().length > 0;
+
+/** Alle Daten der App im localStorage löschen. @returns {number} wie viele Schlüssel es waren */
+function forgetLocal() {
+  const keys = localKeys();
+  for (const key of keys) {
+    try { localStorage.removeItem(key); } catch { /* gesperrter Speicher: dann war auch nichts darin */ }
+  }
+  return keys.length;
+}
+
+export { PREV_KEY, loses, readPrevious, keepPrevious, hasLocalData, forgetLocal };

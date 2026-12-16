@@ -159,3 +159,85 @@ test('Laden fragt, bevor eine andere Handschrift ersetzt wird; die bisherige ble
   assert.deepEqual(a.errors, []);
   await a.context.close();
 });
+
+// IndexedDB der App: gibt es die Datenbank „siebwrite“ noch?
+const hasDb = (page) => page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'siebwrite'));
+// Etwas in die Datenbank legen, wie es ein Arbeitsblatt täte (ohne ein echtes PDF zu öffnen)
+const fillDb = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const req = indexedDB.open('siebwrite', 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('sheet');
+  req.onsuccess = () => {
+    const tx = req.result.transaction('sheet', 'readwrite');
+    tx.objectStore('sheet').put({ probe: 1 }, 'probe');
+    tx.oncomplete = () => { req.result.close(); resolve(); };
+  };
+  req.onerror = () => reject(req.error);
+}));
+
+for (const device of ['desktop', 'phone']) {
+  test(`Alles löschen (${device}): Handschrift löschen hebt eine Kopie auf, „Alle Daten löschen“ lässt nichts zurück`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/`);
+
+    // Nichts gespeichert: der Knopf ist trotzdem da und sagt es ehrlich
+    assert.equal(await page.isVisible('#clear-all'), true);
+    await page.click('#clear-all');
+    assert.equal(await textOf(page, '#ask-title', 'Nichts zu löschen'), 'Nichts zu löschen');
+    await page.click('#ask-actions button:has-text("Schließen")');
+
+    // Nur Text (aus einem Text-Link, mit fertiger Handschrift), keine Kästchen: löscht trotzdem alles
+    await page.goto(`${site.url}app/#text=${encodeURIComponent('Liebe Frau Dr. Müller, wegen meiner Diagnose …')}&hand=cursive`);
+    await page.waitForFunction(() => document.getElementById('text').value.startsWith('Liebe Frau'));
+    await page.click('#clear-all');
+    assert.equal(await textOf(page, '#ask-title', 'Was soll weg?'), 'Was soll weg?');
+    assert.deepEqual(await page.$$eval('#ask-actions button', (b) => b.map((x) => x.textContent)), ['Alle Daten löschen', 'Abbrechen']);
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Abbrechen', 'Fokus auf dem harmlosen Knopf');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#ask-dialog'), false);
+
+    // Handschrift, Text, Einstellungen, Arbeitsblatt
+    await page.click('a.step[data-view="schreiben"]');
+    // Die fertigen Handschriften (hand=cursive) laden gerade: erst wenn das Schreiben zu sehen ist
+    await page.waitForSelector('#view-schreiben:not([hidden])');
+    await settle(page);
+    await writeCells(page, 3, { pointer: pointerOf(device) });
+    await page.click('a.step[data-view="setzen"]');
+    await page.click('label:has(#paper-grid)');
+    await fillDb(page);
+    assert.equal(await hasDb(page), true);
+
+    // Handschrift löschen: nur die Kästchen, eine Kopie bleibt
+    await page.click('#clear-all');
+    assert.match(await page.textContent('#ask-text'), /Eine Kopie bleibt auf diesem Gerät/);
+    assert.doesNotMatch(await page.textContent('#ask-text'), /Google/, 'ohne Anmeldung kein Wort von Google');
+    await page.click('#ask-actions button:has-text("Handschrift löschen")');
+    await toast(page, 'Gelöscht');
+    assert.equal((await storedCells(page)).length, 0);
+    assert.equal(await prevCells(page), 3);
+    assert.equal(await page.inputValue('#text'), 'Liebe Frau Dr. Müller, wegen meiner Diagnose …');
+    await page.click('#restore-prev');
+    assert.equal((await storedCells(page)).length, 3);
+
+    // Alle Daten löschen: Seite lädt neu, nichts mehr im Browser
+    await page.click('#clear-all');
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.click('#ask-actions button:has-text("Alle Daten löschen")'),
+    ]);
+    await page.waitForSelector('html[data-ready]', { state: 'attached' });
+    await toast(page, 'Alle Daten auf diesem Gerät gelöscht.');
+    assert.deepEqual(await storage(page), {}, 'kein handschrift.*-Schlüssel mehr');
+    assert.equal(await hasDb(page), false, 'IndexedDB „siebwrite“ gelöscht');
+    assert.equal(await page.isVisible('#view-schreiben'), true);
+    assert.equal(await page.textContent('#count'), '0');
+    assert.equal(await page.isVisible('#restore-prev'), false);
+    assert.doesNotMatch(await page.evaluate(() => JSON.stringify(history.state)), /wiped/, 'Meldung nur einmal');
+    await page.click('a.step[data-view="setzen"]');
+    assert.match(await page.inputValue('#text'), /^Liebe Oma/, 'Beispieltext statt des eigenen');
+    assert.equal(await page.isChecked('#paper-lined'), true);
+    assert.equal(await page.isChecked('input[name="hand"][value="own"]'), true, 'Einstellungen zurück auf Anfang');
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}

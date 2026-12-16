@@ -4,8 +4,8 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js?v=d32577e8';
-import { tr } from './i18n.js?v=3b66c6e7';
+import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js?v=1f95152f';
+import { tr } from './i18n.js?v=75871325';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -242,17 +242,22 @@ const DB_NAME = 'siebwrite';
 const STORE = 'sheet';
 const FIELDS_KEY = 'handschrift.sheet.v1';
 
-function openDb() {
+// Nur zum Lesen wird die Datenbank nicht angelegt: Sonst stünde sie nach jedem Start wieder da,
+// auch nach „Alle Daten löschen“ und bei allen, die nie ein Arbeitsblatt öffnen.
+function openDb(create) {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onupgradeneeded = () => {
+      if (create) req.result.createObjectStore(STORE);
+      else req.transaction.abort(); // neue, leere Datenbank: wieder weg, open scheitert
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
 async function idb(mode, run) {
-  const db = await openDb();
+  const db = await openDb(mode === 'readwrite');
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
@@ -274,6 +279,22 @@ async function storeSheet(sheet) {
   } catch {
     return false;
   }
+}
+
+// Alle Daten löschen: die ganze Datenbank der App, nicht nur das Blatt. Hält ein anderer Tab sie
+// gerade offen, löscht der Browser sie, sobald er sie schließt; so lange wird nicht gewartet.
+function forgetSheets() {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), 3000);
+    const done = (ok) => { clearTimeout(timer); resolve(ok); };
+    try {
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => done(true);
+      req.onerror = () => done(false);
+    } catch {
+      done(false);
+    }
+  });
 }
 
 async function restoreSheet() {
@@ -759,4 +780,4 @@ class SheetEditor {
   }
 }
 
-export { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES };
+export { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES };
