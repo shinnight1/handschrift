@@ -22,7 +22,7 @@ import {
   loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=45ca3627';
+} from './backup.js?v=62b2669c';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -292,9 +292,10 @@ document.addEventListener('keydown', (e) => {
 $('export-profile').addEventListener('click', async () => {
   const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom });
   const print = fingerprint(store.profile);
+  const basisDone = basisReady; // für den Stand in der Datei, nicht den nach dem Teilen-Menü
   try {
     await saveFile(`${tr('Handschrift-Profil')}.json`, new TextEncoder().encode(json));
-    noteBackup(print);
+    noteBackup(print, { basisDone });
     updateBackup();
     toast(tr('Gesichert'));
   } catch (e) {
@@ -314,10 +315,13 @@ $('import-profile').addEventListener('change', async (e) => {
     toast(err.message || tr('Datei nicht lesbar'));
     return;
   }
-  // Die Handschrift liegt ja schon als Datei: keine Erinnerung ans Sichern mehr.
+  // Die Handschrift liegt ja schon als Datei: Das zählt als gesichert, mit dem Datum der Datei.
+  // Schreibt man danach die Basis fertig, kommt die Erinnerung trotzdem (backup.js).
+  const fileAt = file.lastModified > 0 ? Math.min(file.lastModified, Date.now()) : Date.now();
   const load = () => {
     if (!replaceProfile(profile, tr('{n} Felder geladen', { n: filledCount(profile) }))) return;
-    noteReminded();
+    noteBackup(fingerprint(store.profile), { basisDone: basisReady, at: fileAt });
+    updateBackup();
     grid.goToFirstEmpty();
   };
   const mine = filledCount(store.profile);
@@ -1391,7 +1395,9 @@ function takeLink(data, linked, how, cut = '') {
   const textBefore = $('text').value;
   const swap = how === 'replace' && fingerprint(linked) !== fingerprint(profileBefore);
   if (swap && !replaceProfile(linked, null)) return; // gerade läuft ein Strich: die Frage bleibt stehen
-  if (swap) noteReminded(); // die Handschrift liegt schon auf dem Gerät, von dem der Link kommt
+  // Die fertige Basis liegt schon auf dem Gerät, von dem der Link kommt: dort kam die Erinnerung.
+  // Ist sie noch nicht fertig, erinnert die App hier, sobald sie es ist.
+  if (swap && basisReady) noteReminded();
   Object.assign(settings, cleanSettings(data.settings));
   writeJson(SETTINGS_KEY, settings);
   setText(data.text);

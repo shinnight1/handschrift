@@ -52,9 +52,9 @@ function keepPrevious(before, next, now = Date.now()) {
 }
 
 /**
- * Wann zuletzt als Datei gesichert wurde und mit welchem Stand (Fingerabdruck aus sync.js),
- * und ob die Erinnerung ans Sichern schon kam. Fehlt etwas, steht dort null.
- * @returns {{at: number|null, print: string|null, reminded: number|null}}
+ * Wann zuletzt als Datei gesichert wurde und mit welchem Stand (Fingerabdruck aus sync.js), wann
+ * zuletzt mit fertiger Basis, und ob die Erinnerung ans Sichern schon kam. Fehlt etwas: null.
+ * @returns {{at: number|null, print: string|null, basisAt: number|null, reminded: number|null}}
  */
 function readBackup() {
   let data = null;
@@ -63,6 +63,7 @@ function readBackup() {
   return {
     at: time(data?.at),
     print: typeof data?.print === 'string' ? data.print : null,
+    basisAt: time(data?.basisAt),
     reminded: time(data?.reminded),
   };
 }
@@ -76,26 +77,43 @@ function writeBackup(change) {
   }
 }
 
-/** Gerade als Datei gesichert: Zeitpunkt und Stand merken. Danach erinnert nichts mehr. */
-const noteBackup = (print, now = Date.now()) => writeBackup({ at: now, print, reminded: readBackup().reminded ?? now });
+/**
+ * Dieser Stand liegt jetzt als Datei vor: gerade gesichert oder aus einer Datei geladen (`at`:
+ * dann deren Datum). Erst mit fertiger Basis ist damit auch die Erinnerung erledigt; wer schon
+ * mittendrin sichert, bekommt sie trotzdem, sobald die Basis fertig ist.
+ * @param {string} print  Fingerabdruck des Stands
+ * @param {{basisDone?: boolean, at?: number}} [o]
+ */
+function noteBackup(print, { basisDone = false, at = Date.now() } = {}) {
+  const before = readBackup();
+  const later = (t) => Math.max(t ?? 0, at);
+  return writeBackup({
+    at: later(before.at),
+    print,
+    basisAt: basisDone ? later(before.basisAt) : before.basisAt,
+    reminded: basisDone ? before.reminded ?? at : before.reminded,
+  });
+}
 
-/** Die Erinnerung ist erledigt (gezeigt, oder die Handschrift liegt schon woanders). */
+/** Die Erinnerung ist erledigt (gezeigt, oder die fertige Basis kam von woanders). */
 const noteReminded = (now = Date.now()) => writeBackup({ reminded: now });
 
 /**
  * Wie gut ist die Handschrift gesichert? Zählt die Datei und, wenn angemeldet, Google Drive.
  * @param {object} o
- * @param {{at: number|null, print: string|null}} o.file  aus readBackup()
+ * @param {{at: number|null, print: string|null, basisAt: number|null}} o.file  aus readBackup()
  * @param {{at: number|null, print: string|null}|null} o.cloud  letzter Abgleich, null ohne Google
  * @param {string} o.print  Fingerabdruck des jetzigen Stands
  * @param {boolean} o.basisDone  jedes Zeichen einmal geschrieben
  * @returns {{at: number|null, current: boolean, state: 'error'|'cloud'|''}}
- *   at: letztes Sichern; current: der jetzige Stand ist gesichert; state für den Punkt im Fuß
+ *   at: letztes Sichern; current: der jetzige Stand ist gesichert; state für den Punkt im Fuß:
+ *   'cloud' gesichert, 'error' (rot) die fertige Basis lag noch nie außerhalb dieses Browsers
+ *   (auch wenn vorher eine unfertige gesichert wurde)
  */
 function backupState({ file, cloud, print, basisDone }) {
   const at = Math.max(file.at ?? 0, cloud?.at ?? 0) || null;
   const current = Boolean(print) && (file.print === print || (Boolean(cloud?.at) && cloud.print === print));
-  const state = current ? 'cloud' : !at && basisDone ? 'error' : '';
+  const state = current ? 'cloud' : basisDone && !file.basisAt && !cloud?.at ? 'error' : '';
   return { at, current, state };
 }
 

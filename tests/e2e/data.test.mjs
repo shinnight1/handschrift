@@ -389,3 +389,47 @@ test('Erinnerung beim Start für eine schon fertige Basis, aber nicht, wenn ein 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Erinnerung auch, wenn schon mittendrin gesichert wurde; eine geladene fertige Datei zählt als gesichert', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await fakePersist(page, { granted: false });
+  await openApp(page, `${site.url}app/`);
+  // Alles bis aufs letzte Zeichen der Basis, und schon einmal als Datei gesichert
+  await seedCells(page, FIRST_PASS.length - 1);
+  await noDialogFor(page, 1800);
+  await download(page, '#export-profile');
+  await page.waitForSelector('#backup-text[data-state="cloud"]');
+  assert.equal(await backupText(page), 'Zuletzt gesichert: heute');
+
+  // Das letzte Zeichen: Die fertige Basis liegt nur im Browser. Erinnerung, und der Fuß wird rot
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  await stroke(page, page.locator('#grid .cell:not(.filled) canvas').first());
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.equal(await page.textContent('#ask-title'), 'Alle Zeichen da. Jetzt sichern?');
+  assert.match((await dialogTexts(page)).join(' '), /Zuletzt gesichert: heute\. Seitdem hast du weitergeschrieben\./);
+  await page.click('#ask-actions button:has-text("Später")');
+  await page.waitForSelector('#backup-text[data-state="error"]');
+  assert.equal(await backupText(page), 'Zuletzt gesichert: heute');
+
+  // Jetzt mit fertiger Basis gesichert: hell, und die Datei taugt fürs nächste Gerät
+  const file = await download(page, '#export-profile');
+  await page.waitForSelector('#backup-text[data-state="cloud"]');
+  assert.deepEqual(errors, []);
+  await context.close();
+
+  // Anderer Browser lädt die fertige Datei: Die Handschrift liegt ja als Datei vor. Kein Fenster,
+  // im Fuß „gesichert“ statt rot „nie“; auch nicht nach dem Neuladen
+  const other = await site.newPage('phone');
+  await fakePersist(other.page, { granted: false });
+  await openApp(other.page, `${site.url}app/`);
+  await other.page.setInputFiles('#import-profile', { name: file.name, mimeType: 'application/json', buffer: Buffer.from(file.bytes) });
+  await toast(other.page, `${FIRST_PASS.length} Felder geladen`);
+  await other.page.waitForSelector('#backup-text[data-state="cloud"]');
+  assert.equal(await backupText(other.page), 'Zuletzt gesichert: heute');
+  await noDialogFor(other.page, 1500);
+  await reloadApp(other.page);
+  await noDialogFor(other.page, 2500);
+  assert.equal(await backupDot(other.page), 'cloud');
+  assert.deepEqual(other.errors, []);
+  await other.context.close();
+});

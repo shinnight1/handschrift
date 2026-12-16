@@ -109,13 +109,13 @@ test('Alle Daten löschen: der Hinweis an die anderen Tabs geht als Letztes', ()
 
 test('Zuletzt gesichert: Datei und Google Drive zählen, der jüngere Zeitpunkt gilt', () => {
   localStorage.map.clear();
-  assert.deepEqual(readBackup(), { at: null, print: null, reminded: null }, 'nie gesichert');
+  assert.deepEqual(readBackup(), { at: null, print: null, basisAt: null, reminded: null }, 'nie gesichert');
   const never = backupState({ file: readBackup(), cloud: null, print: 'abc', basisDone: false });
   assert.deepEqual(never, { at: null, current: false, state: '' }, 'unfertige Basis: kein Alarm');
   assert.equal(backupState({ file: readBackup(), cloud: null, print: 'abc', basisDone: true }).state, 'error', 'fertige Basis nur hier: rot');
 
-  assert.equal(noteBackup('abc', 5000), true);
-  assert.deepEqual(readBackup(), { at: 5000, print: 'abc', reminded: 5000 }, 'Sichern erledigt auch die Erinnerung');
+  assert.equal(noteBackup('abc', { basisDone: true, at: 5000 }), true);
+  assert.deepEqual(readBackup(), { at: 5000, print: 'abc', basisAt: 5000, reminded: 5000 }, 'Sichern erledigt auch die Erinnerung');
   assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'abc', basisDone: true }), { at: 5000, current: true, state: 'cloud' });
   // Danach weitergeschrieben: Zeitpunkt bleibt, aber nicht mehr aktuell und nicht rot
   assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'xyz', basisDone: true }), { at: 5000, current: false, state: '' });
@@ -124,8 +124,30 @@ test('Zuletzt gesichert: Datei und Google Drive zählen, der jüngere Zeitpunkt 
   // Google ohne gelungenen Abgleich zählt nicht
   assert.deepEqual(backupState({ file: { at: null, print: null }, cloud: { at: null, print: 'xyz' }, print: 'xyz', basisDone: true }), { at: null, current: false, state: 'error' });
   // Ein zweites Sichern behält den Zeitpunkt der ersten Erinnerung
-  noteBackup('xyz', 7000);
-  assert.deepEqual(readBackup(), { at: 7000, print: 'xyz', reminded: 5000 });
+  noteBackup('xyz', { basisDone: true, at: 7000 });
+  assert.deepEqual(readBackup(), { at: 7000, print: 'xyz', basisAt: 7000, reminded: 5000 });
+  // Eine ältere Datei geladen: der Stand gilt als gesichert, das spätere Datum bleibt
+  noteBackup('alt', { basisDone: true, at: 3000 });
+  assert.deepEqual(readBackup(), { at: 7000, print: 'alt', basisAt: 7000, reminded: 5000 });
+});
+
+test('Zuletzt gesichert: mittendrin gesichert, dann die Basis fertig geschrieben: rot und eine Erinnerung', () => {
+  localStorage.map.clear();
+  // 86 von 87 Zeichen als Datei gesichert: das zählt als gesichert, aber nicht als Erinnerung
+  noteBackup('fast', { basisDone: false, at: 1000 });
+  assert.deepEqual(readBackup(), { at: 1000, print: 'fast', basisAt: null, reminded: null });
+  assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'fast', basisDone: false }), { at: 1000, current: true, state: 'cloud' });
+  // Das letzte Zeichen: die fertige Basis liegt nur hier. Rot, und die Erinnerung kommt
+  assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'fertig', basisDone: true }), { at: 1000, current: false, state: 'error' });
+  assert.equal(wantsReminder({ basisDone: true, cloudOn: false, file: readBackup(), print: 'fertig' }), true);
+  // Fertig gesichert: nicht mehr rot, auch nicht nach weiteren Varianten
+  noteBackup('fertig', { basisDone: true, at: 2000 });
+  assert.equal(backupState({ file: readBackup(), cloud: null, print: 'fertig', basisDone: true }).state, 'cloud');
+  assert.equal(backupState({ file: readBackup(), cloud: null, print: 'mehr', basisDone: true }).state, '');
+  assert.equal(wantsReminder({ basisDone: true, cloudOn: false, file: readBackup(), print: 'mehr' }), false);
+  // Mit Google abgeglichen zählt wie gesichert
+  localStorage.map.clear();
+  assert.equal(backupState({ file: readBackup(), cloud: { at: 500, print: 'x' }, print: 'y', basisDone: true }).state, '');
 });
 
 test('Erinnerung ans Sichern: einmal, nur mit fertiger Basis, nicht mit Google, nicht schon gesichert', () => {
@@ -142,7 +164,7 @@ test('Erinnerung ans Sichern: einmal, nur mit fertiger Basis, nicht mit Google, 
   assert.equal(ask({ print: 'neu' }), true, 'älterer Stand gesichert, noch nicht erinnert');
   // Kaputter Eintrag oder voller Speicher: wie nie gesichert, kein Fehler
   localStorage.setItem(BACKUP_KEY, '{kaputt');
-  assert.deepEqual(readBackup(), { at: null, print: null, reminded: null });
+  assert.deepEqual(readBackup(), { at: null, print: null, basisAt: null, reminded: null });
   localStorage.full = true;
   assert.equal(noteReminded(), false);
   localStorage.full = false;

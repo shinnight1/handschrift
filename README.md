@@ -115,12 +115,14 @@ mit `navigator.storage.persist()` um dauerhaften Speicher, sobald etwas geschrie
 Sitzung; Chrome und Safari entscheiden still, Firefox fragt nach). Ob das Safaris 7-Tage-Regel
 aufhebt, ist an einem echten iPad noch nicht geprüft. Deshalb zusätzlich: Im Fuß steht „Zuletzt
 gesichert: nie/heute/Datum“ (Datei oder Google Drive; der Punkt leuchtet, wenn der jetzige Stand
-gesichert ist, und ist rot, solange die fertige Basis nur im Browser liegt). Antippen erklärt es
-und bietet Sichern an. Ist die Basis fertig (oder beim Start schon fertig), erinnert ein Fenster
-einmal ans Sichern als Datei oder mit Google; der Text sagt, ob der Browser dauerhaften Speicher
-zugesagt hat. Nicht mit Google, nicht beim Öffnen eines Links und nicht nach Link oder Laden, weil
-die Handschrift dann schon woanders liegt. Gemerkt in `handschrift.backup.v1`, Regeln in
-`src/backup.js`.
+gesichert ist, und ist rot, solange die fertige Basis nur im Browser liegt, auch wenn vorher eine
+unfertige gesichert wurde). Antippen erklärt es und bietet Sichern an. Ist die Basis fertig (oder
+beim Start schon fertig), erinnert ein Fenster einmal ans Sichern als Datei oder mit Google; der
+Text sagt, ob der Browser dauerhaften Speicher zugesagt hat. Nicht mit Google, nicht beim Öffnen
+eines Links, nicht nach einem Link mit fertiger Basis (die liegt schon auf dem anderen Gerät) und
+nicht, solange der Stand als Datei gesichert ist. Laden einer Datei zählt als gesichert, mit dem
+Datum der Datei. Sichern, Laden oder Link mit unfertiger Basis erledigen die Erinnerung nicht: Sie
+kommt, sobald die Basis fertig ist. Gemerkt in `handschrift.backup.v1`, Regeln in `src/backup.js`.
 
 Das Handschrift-Artifact auf claude.ai erzeugt dieselben Links (Format `v1` in `src/handoff.js`).
 Eigene Zeichen stehen im zusätzlichen Feld `u`, die Zusatz-Durchgänge hinter den bisherigen
