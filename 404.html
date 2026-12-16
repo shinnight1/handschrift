@@ -11,6 +11,7 @@
        Pfade absolut. Kein Skript und kein Sternenhimmel: die Seite soll nur sagen, wo es weitergeht. -->
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/ibm-plex-sans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/landing/style.css?v=448b2c13">
   <style>
     .lost { max-width: 640px; margin: 12px auto 56px; padding: clamp(24px, 6vw, 64px) var(--gutter) 0; box-sizing: content-box; }
@@ -18,7 +19,7 @@
     .lost h2 { margin: 0 0 8px; font: 600 18px/1.4 var(--sans); color: var(--bright); }
     .lost p { margin: 0 0 16px; text-wrap: pretty; }
     .lost ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
-    .lost li a { display: inline-block; padding-block: 12px; color: var(--bright); text-decoration-color: var(--edge-hi); text-underline-offset: 3px; }
+    .lost li a { display: inline-block; min-width: 44px; padding-block: 12px; text-align: center; color: var(--bright); text-decoration-color: var(--edge-hi); text-underline-offset: 3px; }
     .lost li a:hover { text-decoration-color: currentColor; }
     .lost section { max-width: none; margin: 40px 0 0; padding: 28px 0 0; border-top: 1px solid var(--edge); }
   </style>

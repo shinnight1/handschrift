@@ -280,6 +280,7 @@ Prüfung: `node .claude/skills/siebwrite-design/pruefen.mjs`. Regeln und Belege:
 | IBM Plex Mono entfällt ganz. | Mono war nur für Labels, Kicker und Zahlen im Einsatz; Zahlen stehen jetzt in Plex Sans mit `tabular-nums`. Spart 20 KB je Seite. | G09 |
 | Goldenes Farbrad (`conic-gradient`) im „+“-Farbfeld bleibt. | Es ist ein Bedienelement für die Farbwahl, kein Dekor. Markiert mit `/* erlaubt: Farbrad */`. | G02 |
 | Leeres liniertes Blatt ohne JavaScript (`.sheet:empty`). | Ohne JS lag die Haftnotiz sonst im Kopf der Seite; zugleich ist die Größe des Blatts ab dem ersten Bild reserviert. Die Lineatur ist ein linearer Verlauf und braucht keine Ausnahme in `pruefen.mjs`. | Inhalt ohne JS, CLS |
+| IBM Plex Sans 400 (latin) wird auf jeder Seite vorgeladen, die Vorschau der App hat vor dem ersten Satz schon A4-Format (`width="595" height="842"`). | Gemessen (Dezember 2026): Ohne Vorladen kam die Textschrift nach dem ersten Bild, Absätze brachen neu um und schoben die Seite (CLS bis 0,34 auf /ki/ bei 834 px); die leere Vorschau war 2:1 und sprang beim ersten Satz auf A4 (CLS 0,11 in „Setzen“ bei 1180 × 820). Danach höchstens 0,05. | Q10, CLS |
 | Mond-Siegel „echt von Hand“ gestrichen. | Irreführend (die Schrift ist gesetzt, nicht von Hand geschrieben) und eine Endlos-Drehung. Die Angaben aus dem Ring stehen schon in FAQ und Datenschutz-Abschnitt. | G25, G05 |
 
 ## Dateien
