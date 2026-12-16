@@ -30,8 +30,6 @@
     // has-js bleibt, js fällt weg, wenn die Handschrift nicht kommt. Ohne JavaScript fehlen Tipp-Feld und Notizzettel, weil sie dann nichts tun (M12).
     document.documentElement.classList.add('js', 'has-js');
     setTimeout(() => { if (!document.querySelector('.hw.is-drawn')) document.documentElement.classList.remove('js'); }, 4000);
-    // NUR VORSCHAU (M06, Weg 1): ?schrift=plex setzt die Titel in IBM Plex Sans 600. Vor dem Veröffentlichen entfernen.
-    if (/[?&]schrift=plex\b/.test(location.search)) document.documentElement.dataset.schrift = 'plex';
   </script>
   <script type="application/ld+json">
   {
@@ -178,7 +176,7 @@
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/brygada-1918-normal-500-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../landing/style.css?v=e329117a">
+  <link rel="stylesheet" href="../landing/style.css?v=0ee4d37a">
   <script type="importmap">{
     "imports": {
       "../landing/eraser.js": "../landing/eraser.js?v=e3117b0d",

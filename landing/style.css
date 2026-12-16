@@ -220,9 +220,6 @@ h3 { font: 600 var(--fs-h3)/1.25 var(--sans); letter-spacing: -0.005em; }
 .js .hw { width: calc(1.236em * var(--ar, 3) + 0.04em); }
 .js .hw .plain-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .js .hw svg { display: inline-block; }
-/* NUR VORSCHAU (M06, Weg 1): ?schrift=plex setzt alle Titel in IBM Plex Sans 600. Vor dem Veröffentlichen entfernen. */
-html[data-schrift="plex"] { --display: var(--sans); }
-html[data-schrift="plex"] :is(h1, h2, .end p, .guide-cta p) { font-weight: 600; letter-spacing: -0.02em; }
 .lead { max-width: 32em; margin: 0 0 var(--sp-6); font-size: var(--fs-lead); line-height: 1.55; color: var(--text); text-wrap: pretty; }
 .aside { font: 400 var(--fs-sm)/1.5 var(--sans); color: var(--muted); text-wrap: pretty; }
 .aside a { color: var(--text); }
