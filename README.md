@@ -112,13 +112,18 @@ den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser
 
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
 Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes und PDF (Download
-abgefangen), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern und Laden, ein Arbeitsblatt aus
-einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und Arbeitsblatt nach echtem Neuladen
-(`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#` ändert und der Browser darum nichts
-neu lädt), die englische App, den Abgleich mit Google Drive
+abgefangen), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
+`navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
+ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
+und Laden, ein Arbeitsblatt aus einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und
+Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
+ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
-Modul mit Version, keins doppelt). Jede Testdatei startet den Server selbst auf einem
-freien Port (`startServer(0)` aus `tools/serve.mjs`) und prüft auf Rechner-, iPad- und Handy-Größe.
+Modul mit Version, keins doppelt). Jede Testdatei startet den Server selbst auf einem freien Port
+(`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
+Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
+laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der
+Cache-Versionen (hängt nicht vom Gerät ab) nur auf dem Rechner.
 Sie brauchen Playwright und Node ab 20; Playwright gehört nicht zum Projekt:
 
 ```
@@ -126,7 +131,7 @@ npm install --no-save --no-package-lock playwright && npx playwright install chr
 npm run test:e2e
 ```
 
-`node --test` nimmt sie mit, wenn Playwright da ist (dann dauert es etwa 20 s statt 2 s), und
+`node --test` nimmt sie mit, wenn Playwright da ist (dann dauert es etwa 40 s statt 2 s), und
 überspringt sie sonst. `SIEBWRITE_E2E=0` schaltet sie ab, `SIEBWRITE_E2E=1` lässt den Lauf
 scheitern, wenn Playwright fehlt. Hilfen zum Schreiben, für Downloads und kopierte Links stehen in
 `tests/e2e/harness.mjs`; jede Ausnahme auf der Seite und jede eigene Datei, die nicht lädt, lässt

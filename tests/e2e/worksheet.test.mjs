@@ -25,8 +25,10 @@ function worksheetPdf() {
   return Buffer.from(doc.toBytes());
 }
 
-// Punkt auf dem Blatt (pt) → Punkt im Fenster, über die Lage der Feld-Ebene
+// Punkt auf dem Blatt (pt) → Punkt im Fenster, über die Lage der Feld-Ebene. Auf dem Handy liegt
+// das Blatt unter den Einstellungen: erst hinscrollen.
 async function onSheet(page, x, y) {
+  await page.locator('#sheet-layer').scrollIntoViewIfNeeded();
   const box = await page.locator('#sheet-layer').boundingBox();
   const k = box.width / 595.28;
   return { x: box.x + x * k, y: box.y + y * k };
@@ -34,7 +36,8 @@ async function onSheet(page, x, y) {
 
 const storedFields = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields ?? []);
 
-for (const device of ['desktop', 'ipad']) {
+for (const device of ['desktop', 'ipad', 'phone']) {
+  const touch = device !== 'desktop';
   test(`Arbeitsblatt (${device}): PDF öffnen, auf die Linie tippen, Text, speichern`, { skip: site.skip }, async () => {
     const { page, errors, context } = await site.newPage(device);
     // Ohne eigene Handschrift: mit einer fertigen
@@ -48,7 +51,7 @@ for (const device of ['desktop', 'ipad']) {
 
     // Knapp über die erste der drei Linien tippen: ein Feld über alle drei
     const at = await onSheet(page, 100 * MM, RULES[0] - 2 * MM);
-    if (device === 'ipad') await page.touchscreen.tap(at.x, at.y);
+    if (touch) await page.touchscreen.tap(at.x, at.y);
     else await page.mouse.click(at.x, at.y);
     await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
     assert.equal(await page.locator('#sheet-fields li').count(), 1);
@@ -58,8 +61,8 @@ for (const device of ['desktop', 'ipad']) {
     assert.ok(field.y < RULES[0] && field.y > RULES[0] - 10 * MM, 'Platz zum Schreiben über der ersten Linie');
     assert.ok(Math.abs(field.y + field.h - RULES[2]) < 2 * MM, 'reicht bis zur dritten Linie');
 
-    // Text am Feld; bei Maus springt der Fokus gleich hinein, auf dem iPad erst beim zweiten Tipp
-    if (device === 'ipad') await page.locator('#sheet-layer .sbox:not(.is-band)').first().tap();
+    // Text am Feld; bei Maus springt der Fokus gleich hinein, mit dem Finger erst beim zweiten Tipp
+    if (touch) await page.locator('#sheet-layer .sbox:not(.is-band)').first().tap();
     await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
     await page.keyboard.type('Pflanzen machen aus Licht Zucker.');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.[0]?.text === 'Pflanzen machen aus Licht Zucker.');
