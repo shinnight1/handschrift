@@ -44,10 +44,10 @@ for (const device of ['desktop', 'ipad', 'phone']) {
   test(`Mitnehmen-Link mit anderer Handschrift (${device}): nur ansehen speichert nichts, übernehmen hebt die eigene dauerhaft auf`, { skip: site.skip }, async () => {
     const link = await linkFrom(4, 'Von der Freundin');
 
-    // B hat eine eigene Handschrift (3 Kästchen) und einen eigenen Text
+    // B hat eine eigene, andere Handschrift (3 Kästchen) und einen eigenen Text
     const { page, errors, context } = await site.newPage(device);
     await openApp(page, `${site.url}app/`);
-    await writeCells(page, 3, { pointer: pointerOf(device) });
+    await writeCells(page, 3, { pointer: pointerOf(device), shape: 1 });
     await page.click('a.step[data-view="setzen"]');
     await page.fill('#text', 'Mein Brief');
     await settled(page);
@@ -171,7 +171,7 @@ test('Laden fragt, bevor eine andere Handschrift ersetzt wird; die bisherige ble
   for (const device of ['phone', 'ipad']) {
     const { page, errors, context } = await site.newPage(device);
     await openApp(page, `${site.url}app/`);
-    await writeCells(page, 2, { pointer: 'touch' });
+    await writeCells(page, 2, { pointer: 'touch', shape: 1 });
     const before = await storage(page);
 
     await page.setInputFiles('#import-profile', upload);

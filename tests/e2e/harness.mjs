@@ -197,8 +197,12 @@ export async function strokeAt(page, box, { pointer = 'mouse', k = 0 } = {}) {
  * Schreibt die ersten `count` Kästchen, Seite für Seite (pointer wie bei stroke()).
  * Liefert, wie viele Seiten es waren. Die Kästchen werden nach jedem Strich neu gelesen: Geht
  * die Anleitung weg, passen mehr Kästchen auf die Seite.
+ *
+ * shape: andere Form der Striche. Gleiche Striche können auf zwei Geräten gleich gespeichert
+ * werden (die App rundet und zieht auf die Grundlinie); soll ein Gerät eine *andere*
+ * Handschrift haben als ein anderes (Rückfrage beim Ersetzen), shape: 1 nehmen.
  */
-export async function writeCells(page, count, { pointer = 'mouse' } = {}) {
+export async function writeCells(page, count, { pointer = 'mouse', shape = 0 } = {}) {
   let pages = 1;
   const tries = new Map();
   for (;;) {
@@ -213,8 +217,8 @@ export async function writeCells(page, count, { pointer = 'mouse' } = {}) {
       const { num, visible, box } = cells[todo];
       tries.set(num, (tries.get(num) ?? 0) + 1);
       if (tries.get(num) > 3) throw new Error(`Kästchen ${num} nimmt keinen Strich an`);
-      if (visible) await strokeAt(page, box, { pointer, k: num });
-      else await stroke(page, page.locator('#grid .cell canvas').nth(todo), { pointer, k: num });
+      if (visible) await strokeAt(page, box, { pointer, k: num + shape });
+      else await stroke(page, page.locator('#grid .cell canvas').nth(todo), { pointer, k: num + shape });
       continue;
     }
     if (cells.at(-1).num >= count) return pages;

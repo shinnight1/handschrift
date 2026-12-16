@@ -89,7 +89,7 @@ test('Mitnehmen-Link: hin, zurück und Rückfrage bei anderer Handschrift', { sk
   // Gerät C (iPad) mit eigener, anderer Handschrift: erst fragen
   const c = await site.newPage('ipad');
   await openApp(c.page, `${site.url}app/`);
-  await writeCells(c.page, 3, { pointer: 'touch' });
+  await writeCells(c.page, 3, { pointer: 'touch', shape: 1 });
   await c.page.goto(back);
   await c.page.waitForSelector('#goodnotes-result[data-state="ask"]');
   assert.match(await c.page.textContent('#goodnotes-result'), /mit 5 Feldern\. Auf diesem Gerät gibt es schon eine mit 3\./);
