@@ -41,6 +41,10 @@ const until = async (check, what) => {
   throw new Error(`nicht eingetreten: ${what}`);
 };
 const buttonState = (page) => page.getAttribute('#cloud-btn', 'data-state');
+// Animationen ohne Ende, die gerade laufen (etwa der pulsierende Abgleich-Punkt)
+const endless = (page) => page.evaluate(() => document.getAnimations()
+  .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity)
+  .map((a) => `${a.animationName} an ${a.effect.target?.id || a.effect.target?.className}${a.effect.pseudoElement ?? ''}`));
 
 test('Google Drive: anmelden, hochladen, zweites Gerät bekommt die Handschrift, Abgleich nach Strich', { skip: site.skip }, async () => {
   const drive = fakeDrive();
@@ -56,14 +60,19 @@ test('Google Drive: anmelden, hochladen, zweites Gerät bekommt die Handschrift,
   assert.deepEqual(drive.cells(), ['0', '1', '2', '3']);
   await until(async () => (await buttonState(a.page)) === 'cloud', 'Punkt „Auf allen Geräten“');
   assert.equal(await a.page.getAttribute('#cloud-btn', 'title'), 'Testperson: Auf allen Geräten');
+  // Das Profilbild misst 40 px, das Tippziel darum mindestens 44 × 44 px
+  const target = async (page) => { const r = await page.locator('#cloud-btn').boundingBox(); return r.width >= 44 && r.height >= 44 ? 'ok' : `${r.width}×${r.height}`; };
+  assert.equal(await target(a.page), 'ok', 'Konto-Knopf am Rechner');
 
   // Gerät B (Handy, leer): bekommt sie beim Anmelden
   const b = await site.newPage('phone');
   await drive.install(b.context);
   await openApp(b.page, `${site.url}app/`);
+  assert.equal(await target(b.page), 'ok', 'Anmeldeknopf am Handy');
   await signIn(b.page);
   await b.page.waitForSelector('#toast:has-text("Handschrift geladen")');
   assert.deepEqual((await storedCells(b.page)).sort(), ['0', '1', '2', '3']);
+  assert.equal(await target(b.page), 'ok', 'Konto-Knopf am Handy');
 
   // B schreibt ein Kästchen dazu: 2 s später ist es in Drive
   await writeCells(b.page, 5, { pointer: 'touch' });
@@ -154,7 +163,7 @@ test('Google Drive: Fehler zeigen eine passende Meldung, eine kaputte Kopie läs
   await syncNow();
   await until(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.google.v1')).token)) === null, 'Token verworfen');
   await until(async () => /^Zuletzt abgeglichen: heute, \d\d:\d\d$/.test(await page.textContent('#cloud-state')), 'Zuletzt abgeglichen');
-  assert.equal(await buttonState(page), 'pending', 'nicht „Auf allen Geräten“');
+  assert.equal(await buttonState(page), 'stale', 'nicht „Auf allen Geräten“');
 
   assert.deepEqual(errors, []);
   await context.close();
@@ -311,8 +320,16 @@ test('Google Drive: Token abgelaufen: ehrlicher Stand, und Korrektur und Lösche
   const requests = drive.requests.length;
   await reloadApp(b.page);
   await toastWith(b.page, 'Zuletzt abgeglichen: heute, ');
-  assert.equal(await buttonState(b.page), 'pending');
+  assert.equal(await buttonState(b.page), 'stale');
   assert.match(await b.page.getAttribute('#cloud-btn', 'title'), /^Testperson: Zuletzt abgeglichen: heute, \d\d:\d\d$/);
+  // Ein Ruhezustand: Der Punkt am Profilbild und im Fenster steht still (G05, WCAG 2.2.2). Sonst
+  // pulsierte er nach jedem abgelaufenen Token ohne Ende im Kopf der App.
+  assert.deepEqual(await endless(b.page), [], 'Punkt am Profilbild');
+  await b.page.click('#cloud-btn');
+  await b.page.waitForSelector('#cloud-dialog[open]');
+  assert.match(await b.page.textContent('#cloud-state'), /^Zuletzt abgeglichen: heute, /);
+  assert.deepEqual(await endless(b.page), [], 'Punkt im Fenster');
+  await b.page.keyboard.press('Escape');
   // B schreibt auf dem alten Stand weiter (Kästchen 7); ohne Token bleibt das hier
   await writeCells(b.page, 7, { pointer: 'touch' });
   await until(async () => (await b.page.getAttribute('#cloud-btn', 'title')) === 'Testperson: Nicht abgeglichen', 'B: nicht abgeglichen');
@@ -609,7 +626,7 @@ test('Google Drive: Token läuft bei offener Seite ab, Rückkehr nach einer Weil
   await context.clock.fastForward('01:00:00');
   await toastWith(page, 'Zuletzt abgeglichen: heute, 09:00');
   assert.equal(await page.isVisible('#toast button:text-is("Abgleichen")'), true);
-  assert.equal(await buttonState(page), 'pending');
+  assert.equal(await buttonState(page), 'stale');
   assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson: Zuletzt abgeglichen: heute, 09:00');
   await context.clock.fastForward('00:10'); // Meldung ist weg
 

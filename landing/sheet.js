@@ -4,8 +4,8 @@
 // Das Blatt sieht aus wie die exportierte Seite: kühles Weiß, Linien, ein Rand. Kein Füller und
 // keine Lochung, denn exportiert werden Kugelschreiber-Striche auf einer GoodNotes-Seite (Nachbesserung).
 
-import { Hand, measure } from './film.js?v=fc112b24';
-import { lang, tr } from '../src/i18n.js?v=2156ecce';
+import { Hand, measure } from './film.js?v=31a8995b';
+import { lang, tr } from '../src/i18n.js?v=becad6ca';
 
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1000;

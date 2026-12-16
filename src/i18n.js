@@ -60,6 +60,7 @@ const EN = {
   'Alle Zeichen da. Varianten sind freiwillig.': 'Every character is there. Variants are optional.',
   'Jedes Zeichen einmal.': 'Every character once.',
   'Es fehlen noch: {chars}': 'Still missing: {chars}',
+  'Es fehlt noch: {chars}': 'Still missing: {chars}',
   'Zusatz-Durchgänge ausblenden': 'Hide extra rounds',
   '+ {n} Durchgänge für mehr Abwechslung': '+ {n} rounds for more variety',
   'Noch fünfmal alles, freiwillig': 'Five more rounds of everything, if you like',
@@ -175,6 +176,7 @@ const EN = {
   'Druckschrift': 'Print',
   'Verspielt': 'Playful',
   'Diese Handschrift hat das Zeichen nicht': "This handwriting doesn't have that character",
+  'Diese Handschrift hat diese Zeichen nicht': "This handwriting doesn't have these characters",
   'Fertige Handschriften ließen sich nicht laden. Prüf die Internetverbindung und lade die Seite neu.': "The ready-made handwritings couldn't load. Check your connection and reload the page.",
 
   // Farben
@@ -271,7 +273,7 @@ const EN = {
   'Schreib ein {char}': 'Write the {char}',
   'Fertig': 'Done',
   'Alles in deiner Schrift.': 'All in your handwriting.',
-  'Dein {char} steht jetzt in jedem Wort auf dem Blatt.': 'Your {char} is now in every word on the sheet.',
+  'Jedes {char} auf dem Blatt ist jetzt deins.': 'Every {char} on the sheet is now yours.',
   'Schon auf dem Blatt.': 'Already on the sheet.',
   'Wisch über die Handschrift.': 'Swipe over the handwriting.',
   'Alles weg. Genau wie in GoodNotes.': 'All gone. Just like in GoodNotes.',

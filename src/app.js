@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=8abfccf0';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=bbfdb90c';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=f9e1b5af';
-import { layoutText, missingChars, fillTable } from './layout.js?v=33802fca';
+import { DrawingGrid } from './draw.js?v=e65db36f';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=6a3b7385';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=179b5846';
+import { layoutText, missingChars, fillTable } from './layout.js?v=d8d2b4f3';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=a8516642';
-import { handoffLink, readHandoff } from './handoff.js?v=4e84dcdc';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=703595b4';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=f7548f97';
+import { handoffLink, readHandoff } from './handoff.js?v=5da50783';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=8ca54ca6';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=a4eed669';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=f1ae3586';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=d5fa400e';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=73e73fa6';
-import { createCloud } from './cloud.js?v=e7d69b5b';
+import { fingerprint, changes, contains } from './sync.js?v=0b3706d8';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=9519d8ea';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=d76c3cca';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=61a5d8b7';
+import { createCloud } from './cloud.js?v=0e23882d';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=2156ecce';
+import { lang, tr } from './i18n.js?v=becad6ca';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=8e913b92';
+} from './backup.js?v=352be9d6';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -95,9 +95,29 @@ function toast(message, action = null, ms = Math.max(action ? 8000 : 2600, 1200 
     el.append(btn);
   }
   el.hidden = false;
+  placeToast();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
+
+// Die Meldung liegt nie auf den Knöpfen zum Speichern. Am Handy schwebt die Exportleiste unten,
+// kurz vor dem Seitenende steht sie aber an ihrem Platz, höher, genau dort, wo die Meldung liegt:
+// Ein Tipp auf „Als GoodNotes importieren“ träfe dann „Rückgängig“. Dann steht die Meldung über
+// der Leiste; beim Scrollen geht sie mit.
+function placeToast() {
+  const el = $('toast');
+  el.style.bottom = '';
+  if (el.hidden || $('view-setzen').hidden) return;
+  const bar = document.querySelector('#view-setzen .export')?.getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  if (!bar?.height || bar.bottom <= box.top || bar.top >= box.bottom) return;
+  el.style.bottom = `${Math.round(innerHeight - bar.top + 10)}px`;
+}
+// Auch wenn die Leiste ohne Scrollen wandert: Die Vorschau ist fertig, die Ansicht wechselt
+const replaceToast = () => { if (!$('toast').hidden) placeToast(); };
+addEventListener('scroll', replaceToast, { passive: true });
+addEventListener('resize', replaceToast);
+new ResizeObserver(replaceToast).observe(document.body);
 
 function readJson(key) {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; }
@@ -302,9 +322,11 @@ function updateProgress() {
     ? tr('Alles ausgefüllt.')
     : basisDone
       ? tr('Alle Zeichen da. Varianten sind freiwillig.')
-      : missing.length <= 12
-        ? tr('Es fehlen noch: {chars}', { chars: missing.join(' ') })
-        : tr('Jedes Zeichen einmal.');
+      : missing.length === 1
+        ? tr('Es fehlt noch: {chars}', { chars: missing[0] })
+        : missing.length <= 12
+          ? tr('Es fehlen noch: {chars}', { chars: missing.join(' ') })
+          : tr('Jedes Zeichen einmal.');
   $('to-compose').classList.toggle('btn-primary', basisDone);
   // Ausblenden nur, solange in den Zusatz-Durchgängen noch nichts steht.
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
@@ -1068,7 +1090,7 @@ function compose() {
   // sich dann sofort damit ergänzen (das Teilen-Menü muss direkt nach dem Tipp aufgehen).
   if (!preset && !guest && missing.length) needFonts();
   $('missing').classList.toggle('is-static', Boolean(preset || guest));
-  $('missing').title = preset || guest ? tr('Diese Handschrift hat das Zeichen nicht') : tr('Fehlende Zeichen jetzt schreiben');
+  $('missing').title = preset || guest ? lacksChars() : tr('Fehlende Zeichen jetzt schreiben');
   updateGoodNotesNote();
   scheduleOutput();
 }
@@ -1326,8 +1348,13 @@ $('page-next').addEventListener('click', () => { sheetPage = Math.min((currentLa
 // „Fehlt: *“ antippen: gleich zum Schreiben, dorthin, wo das Zeichen hingehört. Zeichen der
 // festen Liste haben ihr Kästchen schon, alle anderen bekommen eins unter „Eigene Zeichen“.
 // Ist aus der Druckschrift ergänzt, erst fragen: nachschreiben oder nicht mehr ergänzen.
+// Fertige oder fremde Handschrift: Was ihr fehlt, lässt sich dort nicht nachschreiben
+function lacksChars() {
+  const n = (currentLayout?.missing?.length ?? 0) + (currentLayout?.approx?.length ?? 0);
+  return n > 1 ? tr('Diese Handschrift hat diese Zeichen nicht') : tr('Diese Handschrift hat das Zeichen nicht');
+}
 $('missing').addEventListener('click', () => {
-  if (guest || presetById(settings.hand)) { toast(tr('Diese Handschrift hat das Zeichen nicht')); return; }
+  if (guest || presetById(settings.hand)) { toast(lacksChars()); return; }
   const filled = currentLayout?.filled ?? [];
   if (!filled.length) { writeMissing(); return; }
   askDialog({

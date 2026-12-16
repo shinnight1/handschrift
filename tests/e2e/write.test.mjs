@@ -26,8 +26,11 @@ test('Alphabet mit der Maus schreiben, setzen, als GoodNotes und PDF speichern',
   await page.keyboard.press('Control+z'); // nichts mehr da: Meldung statt Fehler
   await page.waitForSelector('#toast:not([hidden])');
 
-  const pages = await writeCells(page, FIRST_PASS.length);
+  const pages = await writeCells(page, FIRST_PASS.length - 1);
   assert.ok(pages > 1, 'über mehrere Seiten geblättert');
+  // Ein Zeichen fehlt noch: Einzahl
+  assert.equal(await textOf(page, '#phase-hint', `Es fehlt noch: ${FIRST_PASS.at(-1)}`), `Es fehlt noch: ${FIRST_PASS.at(-1)}`);
+  await writeCells(page, FIRST_PASS.length);
   assert.equal((await storedCells(page)).length, FIRST_PASS.length, 'jedes Kästchen gespeichert');
   assert.equal(await page.textContent('#phase-hint'), 'Alle Zeichen da. Varianten sind freiwillig.');
   assert.equal(await page.isVisible('#tips'), false, 'Anleitung weg, sobald geschrieben wird');

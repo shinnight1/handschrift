@@ -91,6 +91,12 @@ for (const device of ['desktop', 'phone']) {
     await toast(page, 'Gespeichert, mit Lücken für → 🎄');
     assert.equal(await textOf(page, '#missing-chars', 'Fehlt: → 🎄\nAus der Druckschrift: , 1 .'), 'Fehlt: → 🎄\nAus der Druckschrift: , 1 .');
 
+    // Ein langer Hinweis bricht um, der Stift davor bleibt so groß wie bei einem kurzen
+    await page.fill('#text', 'Hallo 0123456789 → ✓ ✗ ★ ♥ ☀ ☁ ☂ ☃ ☎ ✈ ✉ ✏ ✂ ⌘ ⌥ ⇧ ⏎ ⌫ 🎄 🎁 🎉 🎈 🎂 🍀 🌙 ⭐');
+    await page.waitForFunction(() => document.getElementById('missing-chars').textContent.includes('⭐'));
+    const pen = await page.$eval('#missing svg', (svg) => { const r = svg.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+    assert.deepEqual(pen, [15, 15], 'Stift im Hinweis gestaucht');
+
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -109,6 +115,14 @@ test('Fertige Handschrift ohne das Zeichen: Frage ohne Nachschreiben, Lücke ble
   const pdf = await download(page, '#ask-actions button:has-text("Trotzdem speichern")');
   assert.match(pdf.name, /\.pdf$/);
   await toast(page, 'PDF gespeichert, mit Lücken für 🎄');
+  // Der Hinweis lässt sich hier nicht nachschreiben und sagt das, in Einzahl und Mehrzahl
+  await page.click('#missing');
+  await toast(page, 'Diese Handschrift hat das Zeichen nicht');
+  await page.fill('#text', 'Frohes Fest 🎄 → 🎁');
+  await textOf(page, '#missing-chars', 'Fehlt: 🎄 → 🎁');
+  await page.click('#missing');
+  await toast(page, 'Diese Handschrift hat diese Zeichen nicht');
+  assert.equal(await page.getAttribute('#missing', 'title'), 'Diese Handschrift hat diese Zeichen nicht');
   // Ein Emoji aus mehreren Teilen ist ein Zeichen, eine Lücke; zweimal dasselbe: zwei Lücken
   await page.fill('#text', 'Daumen 👍🏽 und 👨‍👩‍👧, noch mal 👨‍👩‍👧');
   await textOf(page, '#missing-chars', 'Fehlt: 👍 👨‍👩‍👧');

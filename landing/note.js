@@ -6,9 +6,9 @@
 
 import { GUIDES, CELL_CHARS } from '../src/charset.js?v=8188ef8f';
 import { simplify, smooth, round4 } from '../src/geometry.js?v=0028a34f';
-import { encodeStrokes } from '../src/store.js?v=bbfdb90c';
+import { encodeStrokes } from '../src/store.js?v=6a3b7385';
 import { GLYPHS } from './hand-font.js?v=1629fd0b';
-import { tr } from '../src/i18n.js?v=2156ecce';
+import { tr } from '../src/i18n.js?v=becad6ca';
 
 const PROFILE_KEY = 'handschrift.profile.v1';
 const FONT_XHEIGHT = 440; // x-Höhe der Vorlage in Font-Einheiten (1000 je em)
@@ -77,7 +77,7 @@ export function note(canvas, { onGlyph, clear, title, count, label }) {
     count.hidden = !all || !current;
     clear.hidden = !strokes.length;
     label.hidden = written.size === 0;
-    label.textContent = !current && all ? tr('Alles in deiner Schrift.') : written.size === 1 && !all ? tr('Dein {char} steht jetzt in jedem Wort auf dem Blatt.', { char: [...written.keys()][0] }) : tr('Schon auf dem Blatt.');
+    label.textContent = !current && all ? tr('Alles in deiner Schrift.') : written.size === 1 && !all ? tr('Jedes {char} auf dem Blatt ist jetzt deins.', { char: [...written.keys()][0] }) : tr('Schon auf dem Blatt.');
     paint();
   }
 

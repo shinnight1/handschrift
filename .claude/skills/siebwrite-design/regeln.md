@@ -177,7 +177,7 @@ Spalte „Stand“: Fundstellen in Mondlicht / Live laut `pruefen.mjs` vor der �
 | Landing, FAQ (T15) | „Ja, wirklich. In der Datei stecken …“ | „Ja. In der Datei stecken Kugelschreiber-Striche, keine Bilder. …“ | „Yes. The file contains …“ |
 | Landing, FAQ (T15) | „… Genau das macht Siebwrite. So geht's Schritt für Schritt“ | „… (Stand November 2026). Wie du es mit Siebwrite machst, steht Schritt für Schritt in der Anleitung.“ | entsprechend, ohne „That's exactly …“ |
 | Landing, FAQ (T01) | „… dann wirkt die Schrift lebendiger.“ | „… dann sehen gleiche Buchstaben öfter verschieden aus. Musst du aber nicht.“ | „… then the same letter looks different more often. You don't have to.“ |
-| Landing, Notiz (T07) | „Steckt jetzt in jedem Wort.“ | „Dein e steht jetzt in jedem Wort auf dem Blatt.“ | „Your e is now in every word on the sheet.“ |
+| Landing, Notiz (T07, wahr: nur die e der Vorlage werden ersetzt) | „Steckt jetzt in jedem Wort.“ | „Jedes e auf dem Blatt ist jetzt deins.“ | „Every e on the sheet is now yours.“ |
 | Landing, Film (T05, T15) | „01 · Problem“, „Radieren? Fehlanzeige.“ | Bildunterschrift „Eingefügt“ / „Mit Siebwrite“ ohne Nummer; „Der Radierer erwischt ihn nicht.“ | „Pasted“ / „With Siebwrite“; „And it won't erase.“ |
 | App, Labels (G08, G09) | „WORAUF SCHREIBEN“ | „Worauf schreiben“ | „Start from“ (statt „Write on“) |
 | App, Basis (T07) | EN „Basics“ | bleibt „Basis“ | „Main set“ |

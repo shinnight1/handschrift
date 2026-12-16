@@ -3,9 +3,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=8c93c3c8';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=a4eed669';
-import { lang, tr } from './i18n.js?v=2156ecce';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=5ab88b4c';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=0b3706d8';
+import { lang, tr } from './i18n.js?v=becad6ca';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -62,7 +62,10 @@ function whenLabel(at, now = Date.now()) {
 }
 
 /**
- * Abgleich in Worten und als Punkt ('pending' | 'error' | 'cloud'), am Profilbild und im Fenster.
+ * Abgleich in Worten und als Punkt, am Profilbild und im Fenster: 'pending' (läuft gleich oder
+ * gerade; nur dann pulsiert der Punkt), 'ask' (die Wahl steht aus), 'stale' (ohne Token, Stand
+ * unbekannt), 'error' oder 'cloud'. Pulsieren darf nur echtes Warten, das von selbst endet; ein
+ * Ruhezustand steht still (Gestaltungsregel G05, WCAG 2.2.2).
  * Ohne gültiges Token fragt die App Drive nicht. Dann steht nie „Auf allen Geräten“, sondern
  * wann zuletzt abgeglichen wurde: In Drive kann längst ein neuerer Stand liegen.
  * @param {object} s
@@ -77,10 +80,10 @@ function whenLabel(at, now = Date.now()) {
 function syncStatus({ busy = false, error = null, asking = false, dirty = false, token = false, syncedAt = null }, now = Date.now()) {
   if (busy) return [tr('Gleiche ab'), 'pending'];
   if (error) return [error, 'error'];
-  if (asking) return [tr('Wähle, welche Handschrift bleibt'), 'pending'];
+  if (asking) return [tr('Wähle, welche Handschrift bleibt'), 'ask'];
   if (token) return dirty ? [tr('Wird abgeglichen …'), 'pending'] : [tr('Auf allen Geräten'), 'cloud'];
-  if (dirty || !syncedAt) return [tr('Nicht abgeglichen'), 'pending'];
-  return [tr('Zuletzt abgeglichen: {when}', { when: whenLabel(syncedAt, now) }), 'pending'];
+  if (dirty || !syncedAt) return [tr('Nicht abgeglichen'), 'stale'];
+  return [tr('Zuletzt abgeglichen: {when}', { when: whenLabel(syncedAt, now) }), 'stale'];
 }
 
 /**

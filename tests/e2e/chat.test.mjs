@@ -61,6 +61,32 @@ for (const device of ['desktop', 'phone']) {
       assert.deepEqual(boxes.map((b) => b.label), ['Rückgängig', 'Mit Markdown']);
       const width = await page.evaluate(() => innerWidth);
       for (const b of boxes) assert.ok(b.height >= 44 && b.left >= 0 && b.right <= width, JSON.stringify(b));
+      // Die Meldung fängt einen Tipp auf ihren Text ab (er löst nichts darunter aus) und liegt an
+      // keiner Scrollstelle auf den Knöpfen zum Speichern. Am Handy steht die Exportleiste kurz
+      // vor dem Seitenende an ihrem Platz, höher als schwebend; dort traf ein Tipp auf „Als
+      // GoodNotes importieren“ „Rückgängig“.
+      const covered = await page.evaluate(async () => {
+        const found = [];
+        const toastEl = document.getElementById('toast');
+        const end = document.documentElement.scrollHeight - innerHeight;
+        for (let off = 0; off <= Math.min(end, 600); off += 10) {
+          scrollTo(0, end - off);
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const t = toastEl.querySelector('span').getBoundingClientRect();
+          const onText = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+          if (!toastEl.contains(onText)) found.push(`${off} px vor dem Ende: Tipp auf den Text trifft „${onText?.textContent.trim()}“`);
+          for (const b of document.querySelectorAll('#view-setzen .export .btn')) {
+            const r = b.getBoundingClientRect();
+            const y = r.top + r.height / 2;
+            if (y < innerHeight / 2 || y > innerHeight) continue; // die Meldung liegt unten
+            const hit = document.elementFromPoint(r.left + r.width / 2, y);
+            if (!b.contains(hit)) found.push(`${off} px vor dem Ende: „${b.textContent.trim()}“ trifft „${hit?.textContent.trim()}“`);
+          }
+        }
+        scrollTo(0, 0);
+        return found;
+      });
+      assert.deepEqual(covered, []);
       await page.click(`#toast button:has-text("${button}")`);
       assert.equal(await page.inputValue('#text'), expected, button);
     }

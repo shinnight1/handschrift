@@ -84,7 +84,8 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     assert.equal(await page.isVisible('#missing'), true);
     assert.match(await page.getAttribute('#missing', 'class'), /\bis-static\b/);
     await page.click('#missing');
-    await toast(page, 'Diese Handschrift hat das Zeichen nicht');
+    const lacking = (await page.textContent('#missing-chars')).split('\n').flatMap((l) => l.replace(/^[^:]+: /, '').split(' ')).length;
+    await toast(page, lacking > 1 ? 'Diese Handschrift hat diese Zeichen nicht' : 'Diese Handschrift hat das Zeichen nicht');
     assert.equal(await page.isVisible('#view-setzen'), true);
     assert.deepEqual(await storage(page), before, 'Nur ansehen speichert nichts');
     // Auf dem Handy liegt das Bedienfeld oben: die Erklärung ist zu sehen

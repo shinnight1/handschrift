@@ -365,17 +365,38 @@ test('APP-04: Ohne gültiges Token nie „Auf allen Geräten“, sondern wann zu
   const now = new Date(2026, 11, 16, 15, 0).getTime();
   const at = new Date(2026, 11, 16, 9, 5).getTime();
   assert.deepEqual(syncStatus({ token: true, syncedAt: at }, now), ['Auf allen Geräten', 'cloud']);
-  assert.deepEqual(syncStatus({ token: false, syncedAt: at }, now), ['Zuletzt abgeglichen: heute, 09:05', 'pending']);
-  assert.deepEqual(syncStatus({ token: false, syncedAt: at, dirty: true }, now), ['Nicht abgeglichen', 'pending']);
-  assert.deepEqual(syncStatus({ token: false, syncedAt: null }, now), ['Nicht abgeglichen', 'pending']);
+  assert.deepEqual(syncStatus({ token: false, syncedAt: at }, now), ['Zuletzt abgeglichen: heute, 09:05', 'stale']);
+  assert.deepEqual(syncStatus({ token: false, syncedAt: at, dirty: true }, now), ['Nicht abgeglichen', 'stale']);
+  assert.deepEqual(syncStatus({ token: false, syncedAt: null }, now), ['Nicht abgeglichen', 'stale']);
   assert.deepEqual(syncStatus({ token: true, dirty: true }, now), ['Wird abgeglichen …', 'pending']);
-  assert.deepEqual(syncStatus({ token: true, asking: true }, now), ['Wähle, welche Handschrift bleibt', 'pending']);
+  assert.deepEqual(syncStatus({ token: true, asking: true }, now), ['Wähle, welche Handschrift bleibt', 'ask']);
   assert.deepEqual(syncStatus({ token: true, error: 'Kein Zugriff bei Google' }, now), ['Kein Zugriff bei Google', 'error']);
   assert.equal(whenLabel(at - 864e5, now), 'gestern, 09:05');
   assert.equal(whenLabel(new Date(2026, 11, 3, 18, 30).getTime(), now), '3. Dezember, 18:30');
   for (const token of [false]) {
     for (const dirty of [false, true]) {
       for (const syncedAt of [null, at]) assert.notEqual(syncStatus({ token, dirty, syncedAt }, now)[1], 'cloud');
+    }
+  }
+});
+
+test('Abgleich-Punkt pulsiert nur bei echtem Warten: Abgleich läuft oder kommt gleich (G05)', () => {
+  // 'pending' pulsiert (style.css). Ohne Token, mit offener Wahl oder nach einem Fehler läuft von
+  // selbst nichts weiter: Dann pulsierte der Punkt ohne Ende, bei fast jedem späteren Besuch.
+  const at = Date.now() - 3600e3;
+  for (const busy of [false, true]) {
+    for (const token of [false, true]) {
+      for (const dirty of [false, true]) {
+        for (const asking of [false, true]) {
+          for (const error of [null, 'Kein Zugriff bei Google']) {
+            for (const syncedAt of [null, at]) {
+              const dot = syncStatus({ busy, token, dirty, asking, error, syncedAt })[1];
+              const waiting = busy || (!error && !asking && token && dirty);
+              assert.equal(dot === 'pending', waiting, JSON.stringify({ busy, token, dirty, asking, error, syncedAt, dot }));
+            }
+          }
+        }
+      }
     }
   }
 });

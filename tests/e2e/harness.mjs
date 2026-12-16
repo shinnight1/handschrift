@@ -205,20 +205,33 @@ export async function strokeAt(page, box, { pointer = 'mouse', k = 0 } = {}) {
 export async function writeCells(page, count, { pointer = 'mouse', shape = 0 } = {}) {
   let pages = 1;
   const tries = new Map();
+  const moves = new Map();
   for (;;) {
-    // Nummer, Zustand und Lage jedes Kästchens; ein Kästchen unter dem Rand wird erst hergescrollt
+    // Nummer, Zustand und Lage jedes Kästchens. Frei heißt: ganz im Fenster, und nichts liegt
+    // darüber. Eine Meldung am unteren Rand fängt Striche ab wie jeden Tipp; wer schreibt, holt
+    // das Kästchen erst darunter hervor.
     const cells = await page.$$eval('#grid .cell', (els) => els.map((el) => {
-      const r = el.querySelector('canvas').getBoundingClientRect();
-      const visible = r.top >= 0 && r.bottom <= innerHeight;
-      return { num: Number(el.querySelector('.cell-num').textContent), filled: el.classList.contains('filled'), visible, box: { x: r.x, y: r.y, width: r.width, height: r.height } };
+      const canvas = el.querySelector('canvas');
+      const r = canvas.getBoundingClientRect();
+      const free = r.top >= 0 && r.bottom <= innerHeight
+        && [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]].every(([fx, fy]) => document.elementFromPoint(r.x + fx * r.width, r.y + fy * r.height) === canvas);
+      return { num: Number(el.querySelector('.cell-num').textContent), filled: el.classList.contains('filled'), free, box: { x: r.x, y: r.y, width: r.width, height: r.height } };
     }));
     const todo = cells.findIndex((c) => c.num <= count && !c.filled);
     if (todo >= 0) {
-      const { num, visible, box } = cells[todo];
+      const { num, free, box } = cells[todo];
+      if (!free) {
+        // Unter dem Rand oder verdeckt: in die Mitte scrollen; liegt es dort auch unter der
+        // Meldung (Seitenende), warten, bis sie weg ist
+        moves.set(num, (moves.get(num) ?? 0) + 1);
+        if (moves.get(num) > 3) throw new Error(`Kästchen ${num} bleibt verdeckt`);
+        if (moves.get(num) === 1) await page.locator('#grid .cell canvas').nth(todo).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        else await page.waitForSelector('#toast', { state: 'hidden', timeout: 15_000 });
+        continue;
+      }
       tries.set(num, (tries.get(num) ?? 0) + 1);
       if (tries.get(num) > 3) throw new Error(`Kästchen ${num} nimmt keinen Strich an`);
-      if (visible) await strokeAt(page, box, { pointer, k: num + shape });
-      else await stroke(page, page.locator('#grid .cell canvas').nth(todo), { pointer, k: num + shape });
+      await strokeAt(page, box, { pointer, k: num + shape });
       continue;
     }
     if (cells.at(-1).num >= count) return pages;
