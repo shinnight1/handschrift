@@ -20,7 +20,7 @@ Write the text to a file first (keeps quotes and line breaks intact), then run, 
 node agent/siebwrite.mjs --text-file /tmp/text.txt --hand cursive --out <output-folder> --json
 ```
 
-The JSON lists the saved `files`, the number of `pages`, the characters that were left out (`missing`) and a `link` (see below). Save into the folder your environment hands to the user (on claude.ai that is `/mnt/user-data/outputs/`) and give the user the files.
+The JSON lists the saved `files`, the number of `pages`, the characters the handwriting does not have (`missing`, each leaves a gap), whether Markdown was cleaned up (`markdownRemoved`) and a `link` (see below). Save into the folder your environment hands to the user (on claude.ai that is `/mnt/user-data/outputs/`) and give the user the files.
 
 | Option | Values |
 | --- | --- |
@@ -43,7 +43,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters that wer
 ## Text that works
 
 - Plain text works best: line breaks, an empty line between paragraphs, numbers like `1.` for lists. Markdown from a chat is cleaned up the same way the app does it: `#` headings become plain lines, `**bold**` and `*italic*` lose their stars, `-`/`*`/`•` bullets become `–`, links keep their text, table rows become `cell – cell`. Leading spaces indent the line (nested bullets stay nested). `--keep-markdown` writes `#` and `*` literally.
-- The user's own handwriting has letters (with ä ö ü ß), digits and `. , ! ? : ; - ' " ( ) / & + = % € @`. Anything else (→, •, emoji, many symbols) is left out and reported in `missing`. Rephrase with words or allowed characters, or tell the user.
+- The user's own handwriting has letters (with ä ö ü ß), digits and `. , ! ? : ; - ' " ( ) / & + = % € @`. Anything else (→, •, emoji, many symbols) leaves a gap of its width and is reported in `missing`. Rephrase with words or allowed characters, or tell the user.
 - An A4 page holds about 150 words in `cursive` and up to about 280 in `quill`; A5 and the `standard` page about half of that, A3 about twice. `narrow` paper fits more lines. Longer texts become several pages and files.
 
 ## Getting it into GoodNotes

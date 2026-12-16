@@ -28,7 +28,13 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    (gespeichert werden die letzten sechs). „Mischen“ würfelt die Varianten neu. Steht oben
    „Fehlt: *“, führt ein Tipp darauf direkt zum Kästchen für das Zeichen. Zeichen, die nicht in
    der Liste sind (z. B. `*`, `#`, `§`), bekommen dabei ein eigenes Kästchen unter „Eigene Zeichen“.
-   Bei fertigen Handschriften lässt sich nichts nachschreiben; dort fehlt aber kaum etwas.
+   Bei fertigen Handschriften lässt sich nichts nachschreiben; dort fehlt aber kaum etwas. Ein
+   fehlendes Zeichen lässt eine Lücke in seiner Breite, in der Vorschau ein blasses rotes Kästchen
+   (in PDF und GoodNotes bleibt die Stelle frei, zum Nachtragen von Hand). Vor dem Speichern fragt
+   die App: „Jetzt schreiben“, „Mit Druckschrift ergänzen“ (die fehlenden Zeichen kommen aus der
+   fertigen Druckschrift, auf die eigene Größe gebracht; oben steht dann „Aus der Druckschrift: …“,
+   ein Tipp darauf schaltet es wieder ab; gilt bis zum Neuladen) oder „Trotzdem speichern“.
+   Dieselben Lücken fragt sie nur einmal.
 3. **Als GoodNotes importieren:** auf iPad und Handy öffnet sich das Teilen-Menü, dort GoodNotes
    wählen. Am PC wird die `.goodnotes`-Datei heruntergeladen. Jede Seite wird eine eigene Datei.
 
@@ -196,7 +202,7 @@ node --test
 ```
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
-(Markdown), LZ4, TPL, die `.goodnotes`-Datei,
+(Markdown), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt), die englische Fassung und
 den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser. Den Abgleich
@@ -208,7 +214,7 @@ Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium d
 Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbwörtern, Unbekanntes
 wird gemeldet), Text aus dem Chat einfügen (Markdown fällt weg,
 Rückgängig holt ihn), Setzen und Speichern als GoodNotes und PDF (Download
-abgefangen), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
+abgefangen), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
@@ -330,7 +336,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
 | `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
-| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen, Formate A3/A4/A5/GoodNotes |
+| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen, Einzug, Lücken für fehlende Zeichen, Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos ausgleichen und gerade drehen, Speichern in IndexedDB, Felder über der Vorschau |

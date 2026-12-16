@@ -4,8 +4,8 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js?v=a88c24de';
-import { tr } from './i18n.js?v=a485a2bf';
+import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js?v=0a0998ba';
+import { tr } from './i18n.js?v=375486d6';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.

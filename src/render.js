@@ -59,8 +59,9 @@ function paperLines(page, paper, layout) {
 const css = ([r, g, b]) => `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
 
 // Zeichnet eine Seite; pxPerPt = Pixel pro PDF-Punkt. background: Bild des Arbeitsblatts
-// (alles, was drawImage nimmt), füllt die ganze Seite.
-function drawPage(ctx, page, pxPerPt, { paper = 'blank', ink = INKS.schwarz.rgb, layout, background = null }) {
+// (alles, was drawImage nimmt), füllt die ganze Seite. blanks: Farbe (CSS), in der Lücken für
+// fehlende Zeichen als blasse Kästchen erscheinen; nur in der Vorschau, nicht im Vorschaubild.
+function drawPage(ctx, page, pxPerPt, { paper = 'blank', ink = INKS.schwarz.rgb, layout, background = null, blanks = null }) {
   ctx.save();
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, page.width * pxPerPt, page.height * pxPerPt);
@@ -77,6 +78,18 @@ function drawPage(ctx, page, pxPerPt, { paper = 'blank', ink = INKS.schwarz.rgb,
     ctx.lineTo(x2, y2);
   }
   ctx.stroke();
+  if (blanks && page.blanks?.length) {
+    ctx.fillStyle = blanks;
+    ctx.strokeStyle = blanks;
+    ctx.lineWidth = Math.max(0.3, 1 / pxPerPt);
+    for (const b of page.blanks) {
+      ctx.globalAlpha = 0.14;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.globalAlpha = 0.6;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.strokeStyle = css(ink);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

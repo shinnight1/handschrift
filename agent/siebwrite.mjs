@@ -56,7 +56,7 @@ Options:
 GoodNotes gets one .goodnotes file per page. Existing files are never overwritten: a
 second run gets " (2)" etc. Markdown from a chat is cleaned up: headings become plain
 lines, **bold** loses its stars, bullets become "–", indentation stays. Characters the
-handwriting does not have are left out and listed as "missing".`;
+handwriting does not have leave a gap of their width and are listed as "missing".`;
 
 const expandHome = (p) => (typeof p === 'string' && /^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
 
@@ -130,7 +130,7 @@ function summary(r, output) {
     ...r.files,
   ];
   if (r.markdownRemoved) lines.push('Markdown removed (headings, bold, bullets as "–"). To write # and * literally, set keep_markdown / --keep-markdown.');
-  if (r.missing.length) lines.push(`Left out, not in this handwriting: ${r.missing.join(' ')}`);
+  if (r.missing.length) lines.push(`Not in this handwriting, left as a gap: ${r.missing.join(' ')}`);
   if (r.approx?.length) lines.push(`Written without accent, not in this handwriting: ${r.approx.join(' ')} (the user can add them in the app)`);
   if (output !== 'pdf') {
     lines.push('Into GoodNotes: on a Mac open the file with GoodNotes; on iPad or iPhone tap the file, then the share button, then GoodNotes.');
@@ -224,7 +224,7 @@ const TOOLS = [
   {
     name: 'create_handwriting',
     title: 'Write text by hand (GoodNotes / PDF)',
-    description: 'Writes text in handwriting with Siebwrite and saves it as an erasable GoodNotes file (.goodnotes with real ballpoint strokes, one file per page; the GoodNotes eraser and lasso work on it) or as a vector PDF. Uses the user\'s own handwriting (Handschrift-Profil.json) or one of five ready-made ones. Returns the paths of the saved files and any characters that were left out.',
+    description: 'Writes text in handwriting with Siebwrite and saves it as an erasable GoodNotes file (.goodnotes with real ballpoint strokes, one file per page; the GoodNotes eraser and lasso work on it) or as a vector PDF. Uses the user\'s own handwriting (Handschrift-Profil.json) or one of five ready-made ones. Returns the paths of the saved files and any characters the handwriting does not have (they leave a gap).',
     inputSchema: {
       type: 'object',
       properties: {

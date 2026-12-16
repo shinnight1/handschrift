@@ -5,7 +5,7 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=d1d88586';
+import { measureXHeight } from './profile.js?v=b718d9d9';
 import { densify } from './geometry.js?v=0028a34f';
 import { rng } from './random.js?v=313e80d9';
 import { isCustomChar } from './charset.js?v=8188ef8f';
@@ -124,9 +124,20 @@ function typesetter(table, o) {
     return dense.get(v);
   };
 
+  // Ein Zeichen, das die Handschrift nicht hat, wird eine Lücke in Zeichenbreite statt nichts:
+  // So fällt es auf, und man kann es später von Hand nachtragen. Die Vorschau zeichnet dort ein
+  // blasses Kästchen (render.js, blanks), PDF und GoodNotes lassen die Stelle frei. Ohne Zufall,
+  // damit die übrigen Zeichen dieselben Varianten behalten. Unsichtbares (Akzent ohne Buchstaben,
+  // Steuerzeichen, Hautfarbe eines Emojis) braucht keinen Platz.
+  function blank(char) {
+    if (/[\p{M}\p{Cc}\p{Cf}\u{1F3FB}-\u{1F3FF}]/u.test(char)) return [];
+    const k = /\p{P}/u.test(char) ? 0.45 : /[\p{Lu}\p{Extended_Pictographic}]/u.test(char) ? 1.1 : 0.85;
+    return [{ blank: char, width: k * xhPt, f: 1, rot: 0, dy: 0, gap: xhPt * Math.max(o.minGap, o.letterSpacing) }];
+  }
+
   function instance(char) {
     const seq = resolve(char, table);
-    if (!seq) { missing.add(char); return []; }
+    if (!seq) { missing.add(char); return blank(char); }
     if (!table.has(char) && !SUBSTITUTES[char] && char.normalize('NFD') !== char && isCustomChar(char)) approx.add(char);
     return seq.map(({ variants, scale }) => {
       const last = lastVariant.get(variants);
@@ -188,9 +199,10 @@ function typesetter(table, o) {
     return lines;
   }
 
-  // Eine Zeile ab left auf die Grundlinie; Striche landen in sink. Jede Zeile schwingt ein
-  // wenig (Welle, leichte Schräge). Den Einzug (indent) rechnet der Aufrufer in left ein.
-  function placeLine(sink, line, left, baseline) {
+  // Eine Zeile ab left auf die Grundlinie; Striche landen in sink, Lücken für fehlende Zeichen
+  // in blanks ({x, y, w, h, char}, Punkte). Jede Zeile schwingt ein wenig (Welle, leichte
+  // Schräge). Den Einzug (indent) rechnet der Aufrufer in left ein.
+  function placeLine(sink, line, left, baseline, blanks) {
     const phase = r.range(0, Math.PI * 2);
     const wavelength = r.range(70, 150) * MM;
     const amp = n * 0.1 * xhPt;
@@ -207,6 +219,12 @@ function typesetter(table, o) {
         const sin = Math.sin(rot);
         const cx = g.width / 2;
         const by = baseline + wander(x - left) + g.dy;
+        if (g.blank) {
+          // Von gut der Höhe eines Großbuchstabens bis knapp unter die Grundlinie
+          blanks?.push({ x, y: by - 1.5 * xhPt, w: g.width, h: 1.75 * xhPt, char: g.blank });
+          x += g.width;
+          return;
+        }
         for (const st of denseStrokes(variant)) {
           sink.push({
             width: penPt,
@@ -229,7 +247,8 @@ function typesetter(table, o) {
  * @param {string} text
  * @param {Map} table  aus glyphTable()
  * @param {object} options  DEFAULTS plus `format` (Objekt aus FORMATS)
- * @returns {{pages: Array, missing: string[], lineHeight: number, top: number}}
+ * @returns {{pages: Array, missing: string[], lineHeight: number, top: number}}  eine Seite ist
+ *   {width, height, strokes, blanks}; blanks: Lücken für fehlende Zeichen (nur für die Vorschau)
  */
 function layoutText(text, table, options = {}) {
   const o = { ...DEFAULTS, ...options };
@@ -251,11 +270,11 @@ function layoutText(text, table, options = {}) {
   const pages = [];
   lines.forEach((line, i) => {
     const pageIndex = Math.floor(i / linesPerPage);
-    if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [] };
+    if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [], blanks: [] };
     const baseline = top + ((i % linesPerPage) + 1) * lineH;
-    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline);
+    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, pages[pageIndex].blanks);
   });
-  if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [] });
+  if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [], blanks: [] });
 
   return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage };
 }
@@ -335,16 +354,52 @@ function layoutBox(text, table, box, options = {}) {
     const fits = used <= geo.capacity;
     if (fits || xh <= minXh + 1e-9) {
       const strokes = [];
+      const blanks = [];
       // Niedriges Feld ohne Linien, eine Zeile: mittig hinein (Ober- bis Unterlänge), wie man in
       // eine Tabellenzelle schreibt. In großen Feldern beginnt der Text oben.
       const single = !rules.length && lines.length === 1 && geo.capacity <= 2;
       const middle = box.y + (box.h - (ASCENT + DESCENT) * xh * MM) / 2 + ASCENT * xh * MM;
       const baseline = (i) => (single ? Math.max(geo.first, middle) : geo.baseline(i));
-      lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)) + line.lead, baseline(i)));
-      return { strokes, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
+      lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)) + line.lead, baseline(i), blanks));
+      return { strokes, blanks, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
     }
     xh = Math.max(minXh, xh * 0.9);
   }
 }
 
-export { FORMATS, DEFAULTS, ASCENT, DESCENT, cleanText, layoutText, layoutBox };
+/**
+ * Zeichen des Texts, die die Handschrift nicht hat (wie layoutText sie in missing meldet), ohne
+ * zu setzen: schnell genug für jede Taste.
+ */
+function missingChars(text, table) {
+  const out = [];
+  for (const c of new Set(cleanText(text))) if (!/\s/u.test(c) && !resolve(c, table)) out.push(c);
+  return out;
+}
+
+/**
+ * Fehlende Zeichen aus einer anderen Handschrift leihen („Mit Druckschrift ergänzen“), auf die
+ * x-Höhe der eigenen gebracht. Die eigene Tabelle bleibt, wie sie ist.
+ * @param {Map} table  eigene Handschrift (glyphTable)
+ * @param {Map} fallback  etwa die Druckschrift
+ * @param {string[]} chars  welche Zeichen (missingChars)
+ * @returns {{table: Map, filled: string[]}}  filled: Zeichen, die die andere Handschrift hatte
+ */
+function fillTable(table, fallback, chars) {
+  const k = measureXHeight(table) / measureXHeight(fallback);
+  const scale = (v) => ({
+    ...v,
+    strokes: v.strokes.map((st) => st.map(([x, y]) => [x * k, y * k])),
+    minX: v.minX * k, maxX: v.maxX * k, minY: v.minY * k, maxY: v.maxY * k, shift: v.shift * k,
+  });
+  const out = new Map(table);
+  const filled = [];
+  for (const c of chars) {
+    if (table.has(c) || !fallback.has(c)) continue;
+    out.set(c, fallback.get(c).map(scale));
+    filled.push(c);
+  }
+  return { table: out, filled };
+}
+
+export { FORMATS, DEFAULTS, ASCENT, DESCENT, cleanText, layoutText, layoutBox, missingChars, fillTable };

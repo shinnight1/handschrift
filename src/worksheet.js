@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=7deddd91';
+import { layoutBox } from './layout.js?v=fa599f59';
 import { plainText } from './plaintext.js?v=41242924';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -406,7 +406,7 @@ function fieldSeed(id) {
  *   pages wie bei layoutText, mit image: {jpeg} für render.js
  */
 function layoutSheet(pages, fields, table, options = {}) {
-  const out = pages.map((p) => ({ width: p.width, height: p.height, strokes: [], image: p.jpeg ? { jpeg: p.jpeg } : null }));
+  const out = pages.map((p) => ({ width: p.width, height: p.height, strokes: [], blanks: [], image: p.jpeg ? { jpeg: p.jpeg } : null }));
   const missing = new Set();
   const approx = new Set();
   const results = new Map();
@@ -416,6 +416,7 @@ function layoutSheet(pages, fields, table, options = {}) {
     const box = { x: f.x, y: f.y, w: f.w, h: f.h, rules: rulesInBox(page.rules ?? [], f) };
     const res = layoutBox(f.text, table, box, { ...options, seed: (options.seed ?? 1) * 7919 + fieldSeed(f.id) });
     out[f.page].strokes.push(...res.strokes);
+    out[f.page].blanks.push(...res.blanks);
     for (const c of res.missing) missing.add(c);
     for (const c of res.approx ?? []) approx.add(c);
     results.set(f.id, { overflow: res.overflow, xHeightMm: res.xHeightMm });

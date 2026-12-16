@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=8f88ad3e';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=22c88868';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d1d88586';
-import { layoutText } from './layout.js?v=7deddd91';
-import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
+import { DrawingGrid } from './draw.js?v=f91bce62';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=4593ff31';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=b718d9d9';
+import { layoutText, missingChars, fillTable } from './layout.js?v=fa599f59';
+import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=a93eb8b1';
-import { handoffLink, readHandoff } from './handoff.js?v=cb52b289';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=05a3d83d';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=1e4ee460';
+import { handoffLink, readHandoff } from './handoff.js?v=91d705f6';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=f5614e22';
 import { stripMarkdown } from './plaintext.js?v=41242924';
-import { fingerprint, changes, contains } from './sync.js?v=e2231423';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=0f5b7179';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=a88c24de';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=b988474b';
-import { createCloud } from './cloud.js?v=005727f5';
+import { fingerprint, changes, contains } from './sync.js?v=099e61d1';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=7cb93292';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=0a0998ba';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0a9fb94b';
+import { createCloud } from './cloud.js?v=f7f9c100';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=a485a2bf';
+import { lang, tr } from './i18n.js?v=375486d6';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=43557ace';
+} from './backup.js?v=1b8d24f0';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -736,14 +736,37 @@ function ownChanged() {
   scheduleCompose();
 }
 
+// Glyphen-Tabelle einer fertigen Handschrift; null, solange die fertigen noch laden.
+function presetTable(id) {
+  if (!presetFonts) { needFonts(); return null; }
+  if (!presetTables.has(id)) presetTables.set(id, glyphTable(presetProfile(id, presetFonts), { snap: 0 }));
+  return presetTables.get(id);
+}
+
+// „Mit Druckschrift ergänzen“ (Frage beim Speichern): Zeichen, die in der eigenen Handschrift
+// fehlen, kommen aus der Druckschrift, auf die eigene Größe gebracht. Gilt, bis die Seite neu
+// lädt; schreibt man ein Zeichen nach, nimmt der Satz gleich das eigene.
+const FILL_HAND = 'print';
+let fillMissing = false;
+let filledCache = null; // {own, key, value}
+
 // Glyphen-Tabelle der gewählten Handschrift; null, solange die fertigen noch laden.
-function activeTable() {
+// text: was gesetzt wird; daraus die Zeichen, die beim Ergänzen geliehen werden.
+// filled: Zeichen, die gerade aus der Druckschrift kommen.
+function activeTable(text = '') {
   if (guest) return { table: guest.table, preset: null };
   const preset = presetById(settings.hand);
-  if (!preset) return { table: (ownTable ??= glyphTable(store.profile)), preset: null };
-  if (!presetFonts) { needFonts(); return null; }
-  if (!presetTables.has(preset.id)) presetTables.set(preset.id, glyphTable(presetProfile(preset.id, presetFonts), { snap: 0 }));
-  return { table: presetTables.get(preset.id), preset };
+  if (preset) {
+    const table = presetTable(preset.id);
+    return table && { table, preset };
+  }
+  const own = (ownTable ??= glyphTable(store.profile));
+  const fallback = fillMissing ? presetTable(FILL_HAND) : null;
+  if (!fallback) return { table: own, preset: null };
+  const chars = missingChars(text, own);
+  const key = chars.join('');
+  if (filledCache?.own !== own || filledCache.key !== key) filledCache = { own, key, value: fillTable(own, fallback, chars) };
+  return { table: filledCache.value.table, preset: null, filled: filledCache.value.filled };
 }
 
 // Satz-Einstellungen; fertige Handschriften setzen nach ihren Vorschüben (presets.js).
@@ -991,10 +1014,16 @@ function scheduleCompose() {
   requestAnimationFrame(() => { composeQueued = false; compose(); });
 }
 
+// Text, der gerade gesetzt wird: aus dem Textfeld, den Feldern des Arbeitsblatts oder dem Link
+function composedText() {
+  if (guest) return guest.text;
+  return mode === 'sheet' ? editor.fields.map((f) => f.text ?? '').join('\n') : $('text').value;
+}
+
 function compose() {
-  const active = activeTable();
+  const active = activeTable(composedText());
   if (!active) return; // fertige Handschrift lädt noch; danach kommt compose() wieder
-  const { table, preset } = active;
+  const { table, preset, filled = [] } = active;
   const empty = table.size === 0;
   $('compose-empty').hidden = !empty;
   $('compose').hidden = empty;
@@ -1009,19 +1038,27 @@ function compose() {
   } else {
     currentLayout = layoutText(guest ? guest.text : $('text').value, table, layoutOptions(preset));
   }
-  if (currentLayout) sheetPage = Math.min(sheetPage, currentLayout.pages.length - 1);
+  if (currentLayout) {
+    currentLayout.filled = filled;
+    sheetPage = Math.min(sheetPage, currentLayout.pages.length - 1);
+  }
   renderSheet();
 
   // Fehlende Zeichen lassen sich nur in der eigenen Handschrift nachschreiben.
   // Akzente, die nur als Grundbuchstabe dastehen (é als e), ebenfalls zeigen: sonst stehen
   // Namen ohne Hinweis falsch da, obwohl man é als eigenes Zeichen nachschreiben kann.
+  // Was aus der Druckschrift ergänzt ist, steht auch da: Es lässt sich ebenso nachschreiben.
   const missing = currentLayout?.missing ?? [];
   const approx = currentLayout?.approx ?? [];
-  $('missing').hidden = Boolean(guest) || missing.length + approx.length === 0;
+  $('missing').hidden = Boolean(guest) || missing.length + approx.length + filled.length === 0;
   $('missing-chars').textContent = [
     missing.length ? tr('Fehlt: {chars}', { chars: missing.join(' ') }) : '',
     approx.length ? tr('Ohne Akzent: {chars}', { chars: approx.join(' ') }) : '',
+    filled.length ? tr('Aus der Druckschrift: {chars}', { chars: filled.join(' ') }) : '',
   ].filter(Boolean).join(' · ');
+  // Fehlt etwas in der eigenen Handschrift, die Druckschrift schon laden: Beim Speichern lässt
+  // sich dann sofort damit ergänzen (das Teilen-Menü muss direkt nach dem Tipp aufgehen).
+  if (!preset && !guest && missing.length) needFonts();
   $('missing').classList.toggle('is-static', Boolean(preset));
   $('missing').title = preset ? tr('Diese Handschrift hat das Zeichen nicht') : tr('Fehlende Zeichen jetzt schreiben');
   updateGoodNotesNote();
@@ -1059,7 +1096,7 @@ function renderSheet() {
   canvas.width = Math.round(page.width * pxPerPt);
   canvas.height = Math.round(page.height * pxPerPt);
   drawPage(canvas.getContext('2d'), page, pxPerPt, {
-    paper: outputPaper(), ink: inkRgb(shown().ink), layout: currentLayout, background: backgroundOf(page),
+    paper: outputPaper(), ink: inkRgb(shown().ink), layout: currentLayout, background: backgroundOf(page), blanks: cssVar('--danger'),
   });
   if (isSheet) {
     editor.setPage(sheetPage);
@@ -1275,10 +1312,24 @@ $('page-prev').addEventListener('click', () => { sheetPage = Math.max(0, sheetPa
 $('page-next').addEventListener('click', () => { sheetPage = Math.min((currentLayout?.pages.length ?? 1) - 1, sheetPage + 1); renderSheet(); });
 // „Fehlt: *“ antippen: gleich zum Schreiben, dorthin, wo das Zeichen hingehört. Zeichen der
 // festen Liste haben ihr Kästchen schon, alle anderen bekommen eins unter „Eigene Zeichen“.
+// Ist aus der Druckschrift ergänzt, erst fragen: nachschreiben oder nicht mehr ergänzen.
 $('missing').addEventListener('click', () => {
   if (presetById(settings.hand)) { toast(tr('Diese Handschrift hat das Zeichen nicht')); return; }
+  const filled = currentLayout?.filled ?? [];
+  if (!filled.length) { writeMissing(); return; }
+  askDialog({
+    title: tr('Aus der Druckschrift ergänzt'),
+    text: [tr('Diese Zeichen kommen gerade aus der Druckschrift: {chars}', { chars: filled.join(' ') })],
+    choices: [
+      { label: tr('Jetzt schreiben'), kind: 'primary', run: writeMissing },
+      { label: tr('Nicht mehr ergänzen'), run: () => { fillMissing = false; scheduleCompose(); } },
+      { label: tr('Abbrechen'), kind: 'text' },
+    ],
+  });
+});
+function writeMissing() {
   const targets = [];
-  for (const char of [...(currentLayout?.missing ?? []), ...(currentLayout?.approx ?? [])]) {
+  for (const char of [...(currentLayout?.missing ?? []), ...(currentLayout?.approx ?? []), ...(currentLayout?.filled ?? [])]) {
     if (CELL_CHARS.includes(char)) {
       const i = CELL_CHARS.indexOf(char);
       shownOptional.add(i); // auch ein freiwilliges Kästchen (Umlaut auf Englisch) bekommt Platz
@@ -1296,9 +1347,38 @@ $('missing').addEventListener('click', () => {
   // Auf schmalen Bildschirmen liegt das Kästchen sonst unten unter der Meldung.
   setTimeout(() => $('grid').querySelector('.cell.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
   toast(tr('Hier schreiben, dann zurück zum Setzen'));
-});
-$('save-goodnotes').addEventListener('click', exportGoodNotes);
-$('save-pdf').addEventListener('click', exportPdf);
+}
+
+// Fehlen Zeichen, stehen auf der Seite Lücken. Vor dem Speichern einmal fragen, damit niemand aus
+// Versehen eine lückenhafte Seite abgibt: jetzt schreiben, aus der Druckschrift ergänzen oder
+// trotzdem speichern. Dieselben Lücken fragt die App bis zum Neuladen nur einmal.
+let gapsOk = '';
+const gapKey = () => `${settings.hand}|${mode}|${(currentLayout?.missing ?? []).join('')}`;
+function beforeSave(save) {
+  const missing = currentLayout?.missing ?? [];
+  if (!currentLayout || guest || !missing.length || gapKey() === gapsOk) { save(); return; }
+  const preset = presetById(settings.hand);
+  const fallback = !preset && presetFonts ? presetTable(FILL_HAND) : null;
+  const fillable = fallback ? missing.some((c) => fallback.has(c)) : false;
+  const accept = () => { gapsOk = gapKey(); save(); };
+  askDialog({
+    title: missing.length === 1 ? tr('1 Zeichen fehlt') : tr('{n} Zeichen fehlen', { n: missing.length }),
+    text: [
+      preset
+        ? tr('Diese Handschrift hat sie nicht: {chars}', { chars: missing.join(' ') })
+        : tr('Deine Handschrift hat sie noch nicht: {chars}', { chars: missing.join(' ') }),
+      tr('Auf der Seite bleiben dort Lücken.'),
+    ],
+    choices: [
+      preset ? null : { label: tr('Jetzt schreiben'), kind: 'primary', run: writeMissing },
+      fillable ? { label: tr('Mit Druckschrift ergänzen'), run: () => { fillMissing = true; compose(); accept(); } } : null,
+      { label: tr('Trotzdem speichern'), kind: preset ? 'primary' : undefined, run: accept },
+      { label: tr('Abbrechen'), kind: 'text' },
+    ].filter(Boolean),
+  });
+}
+$('save-goodnotes').addEventListener('click', () => beforeSave(exportGoodNotes));
+$('save-pdf').addEventListener('click', () => beforeSave(exportPdf));
 
 // ---------- Arbeitsblatt ----------
 
