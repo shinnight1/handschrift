@@ -61,22 +61,31 @@ export async function openSite() {
 
   /**
    * Neuer, leerer Browser (eigener Speicher) mit einer Seite.
-   * Alles außer dem eigenen Server ist gesperrt: Die Tests brauchen kein Netz, und eine
-   * vergessene Anfrage nach draußen fällt auf. Fremde Dienste (Google) bilden Tests mit
-   * context.route() nach. Ausnahmen auf der Seite landen in `errors`.
+   * Alles außer dem eigenen Server ist gesperrt: Die Tests brauchen kein Netz. Eine Anfrage nach
+   * draußen (etwa Schriften von Google Fonts) landet in `errors` und lässt den Test scheitern.
+   * Fremde Dienste (Google) bilden Tests mit context.route() nach; diese Regeln kommen später
+   * dazu und gehen deshalb vor. In `errors` landen auch Ausnahmen und Fehler in der Konsole.
    */
   async function newPage(device = 'desktop', options = {}) {
     const context = await browser.newContext({ ...DEVICES[device], locale: 'de-DE', ...options });
-    await context.route((url) => !url.href.startsWith(origin), (route) => route.abort('blockedbyclient'));
+    const errors = [];
+    await context.route((url) => !url.href.startsWith(origin), (route) => {
+      errors.push(`Anfrage nach draußen: ${route.request().url()}`);
+      return route.abort('blockedbyclient');
+    });
     // Zwischenablage: was „Mitnehmen“ kopiert, landet in window.__copied
     await context.addInitScript(() => {
       window.__copied = [];
       if (navigator.clipboard) navigator.clipboard.writeText = async (text) => { window.__copied.push(String(text)); };
     });
     const page = await context.newPage();
-    // Ausnahmen und eigene Dateien, die nicht laden (etwa ein Modul mit falschem Pfad)
-    const errors = [];
+    // Ausnahmen, Konsolenfehler und eigene Dateien, die nicht laden (etwa ein Modul mit falschem Pfad).
+    // „Failed to load resource“ meldet der Browser zu jeder Antwort mit Fehler, auch zu den
+    // gewollten der Google-Attrappe; eigene Dateien und Anfragen nach draußen zählen schon oben.
     page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(`Konsole: ${m.text()}`);
+    });
     page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(origin)) errors.push(`${r.status()} ${r.url()}`); });
     // ERR_ABORTED: Seite wechselt, bevor alles geladen ist (Weiterleitung der Startseite); kein Fehler
     page.on('requestfailed', (r) => {

@@ -134,8 +134,9 @@ npm run test:e2e
 `node --test` nimmt sie mit, wenn Playwright da ist (dann dauert es etwa 40 s statt 2 s), und
 überspringt sie sonst. `SIEBWRITE_E2E=0` schaltet sie ab, `SIEBWRITE_E2E=1` lässt den Lauf
 scheitern, wenn Playwright fehlt. Hilfen zum Schreiben, für Downloads und kopierte Links stehen in
-`tests/e2e/harness.mjs`; jede Ausnahme auf der Seite und jede eigene Datei, die nicht lädt, lässt
-den Test scheitern.
+`tests/e2e/harness.mjs`. Jede Ausnahme auf der Seite, jeder Fehler in der Konsole, jede eigene Datei,
+die nicht lädt, und jede Anfrage nach draußen (etwa an Google Fonts) lässt den Test scheitern;
+fremde Dienste bildet ein Test mit `context.route()` selbst nach.
 
 Für die Google-Anmeldung lokal muss `http://localhost:5190` in der Google Cloud Console beim
 OAuth-Client unter „Autorisierte JavaScript-Quellen“ stehen.
