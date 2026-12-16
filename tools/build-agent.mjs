@@ -11,6 +11,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 import { ZipWriter } from '../src/goodnotes/zip.js';
 import { utf8 } from '../src/goodnotes/bytes.js';
 import { stripVersions } from './version.mjs';
@@ -61,7 +62,7 @@ export async function buildAgentZip() {
   return zip.finish();
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const bytes = await buildAgentZip();
   await writeFile(join(ROOT, ZIP_PATH), bytes);
   console.log(`${ZIP_PATH}: ${(await agentFiles()).length} Dateien, ${Math.round(bytes.length / 1024)} KB`);

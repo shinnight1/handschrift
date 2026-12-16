@@ -16,6 +16,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const MODULE_DIRS = ['src', 'landing'];
@@ -152,7 +153,7 @@ export async function plan() {
   return { files: out, versions };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const check = process.argv.includes('--check');
   const { files } = await plan();
   const stale = files.filter((f) => f.before !== f.after);

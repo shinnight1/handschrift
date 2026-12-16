@@ -3,8 +3,8 @@
 // nachgestellten Fehler fest, damit er nicht wiederkommt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readdirSync, symlinkSync, existsSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync, symlinkSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -149,6 +149,42 @@ test('Kommandozeile startet auch über einen Symlink (npm link, macOS /tmp)', ()
   const r = run([link, '--version']);
   assert.equal(r.status, 0);
   assert.match(r.stdout, /^\d+\.\d+\.\d+/);
+});
+
+// Werkzeuge in tools/ über einen Pfad mit Symlink: Früher taten sie still nichts und endeten mit
+// Code 0, `version.mjs --check` war damit eine Scheinprüfung.
+const linkedRepo = () => {
+  const link = join(tempDir(), 'repo');
+  symlinkSync(ROOT, link, 'dir');
+  return link;
+};
+
+test('Werkzeuge laufen auch über einen Symlink: version.mjs --check prüft wirklich', () => {
+  const r = run([join(linkedRepo(), 'tools/version.mjs'), '--check']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^Versionen aktuell: \d+ Dateien/);
+});
+
+test('Werkzeuge laufen auch über einen Symlink: serve.mjs startet den Server', async () => {
+  const child = spawn(process.execPath, [join(linkedRepo(), 'tools/serve.mjs'), '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const url = await new Promise((done, fail) => {
+      let out = '';
+      child.stdout.on('data', (d) => { out += d; const m = /läuft auf (\S+)/.exec(out); if (m) done(m[1]); });
+      child.on('exit', (code) => fail(new Error(`Server beendet (Code ${code}) ohne zu starten: ${out}`)));
+    });
+    const res = await fetch(`${url}app/`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /<html lang="de"/);
+  } finally {
+    child.kill();
+  }
+});
+
+test('Kein Werkzeug vergleicht process.argv[1] ohne echten Pfad (tools/is-main.mjs nehmen)', () => {
+  const tools = readdirSync(join(ROOT, 'tools')).filter((f) => f.endsWith('.mjs') && f !== 'is-main.mjs');
+  const raw = tools.filter((f) => /process\.argv\[1\]\s*===/.test(readFileSync(join(ROOT, 'tools', f), 'utf8')));
+  assert.deepEqual(raw, []);
 });
 
 test('Kommandozeile überschreibt nichts und hält Namen im Zielordner', () => {

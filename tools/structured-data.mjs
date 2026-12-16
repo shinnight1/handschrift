@@ -4,7 +4,7 @@
 // <details>-Fragen der Seite, statt von Hand gepflegt zu werden. Der Test in tests/seo.test.mjs
 // schlägt fehl, wenn jemand eine Frage ändert und das Skript vergisst.
 import { readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 
@@ -47,7 +47,7 @@ export function withFaq(html) {
   return html.replace(BLOCK, (_, open, __, close) => `${open}\n  ${json}\n  ${close}`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   for (const page of FAQ_PAGES) {
     const url = new URL(page, ROOT);
     let html;

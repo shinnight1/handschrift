@@ -241,6 +241,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `tests/*.test.mjs` | Tests ohne Browser (`node --test`) |
 | `.github/workflows/test.yml` | Prüfung bei jedem Push und Pull Request (Tests, Browser-Tests, Agenten-Paket unter Node 18) |
 | `tools/version.mjs` | Cache-Versionen: Inhalts-Hash an jedem Modul und Stylesheet, auch in den Importen |
+| `tools/is-main.mjs` | Für die Werkzeuge in `tools/`: als Programm gestartet oder nur importiert? Vergleicht echte Pfade, so laufen sie auch über einen Symlink |
 | `tests/e2e/*.test.mjs`, `tests/e2e/harness.mjs` | Browser-Tests mit Playwright, siehe „Lokal starten und testen“ |
 
 ## Fertige Handschriften
