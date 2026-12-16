@@ -46,6 +46,7 @@ for (const device of ['desktop', 'phone']) {
     const pdf = await download(page, '#ask-actions button:has-text("Trotzdem speichern")');
     assert.match(pdf.name, /\.pdf$/);
     assert.doesNotMatch(latin1(pdf.bytes), / re\n/, 'kein Kästchen im PDF');
+    await toast(page, 'PDF gespeichert, mit Lücken für , .');
     const again = await download(page, '#save-pdf');
     assert.match(again.name, /\.pdf$/);
     assert.equal(await page.isVisible('#ask-dialog'), false);
@@ -76,6 +77,20 @@ for (const device of ['desktop', 'phone']) {
     await page.waitForFunction(() => location.hash === '#schreiben');
     await toast(page, 'Hier schreiben');
 
+    // Hat auch die Druckschrift nicht alle Zeichen, sagt die Frage, welche Lücken bleiben, und die
+    // Meldung nach dem Speichern ebenso
+    await page.evaluate(() => { location.hash = '#setzen'; });
+    await page.fill('#text', 'Hallo Welt, 1 → 🎄.');
+    await textOf(page, '#missing-chars', 'Fehlt: , 1 → 🎄 .');
+    await page.click('#save-goodnotes');
+    await page.waitForSelector('#ask-dialog[open]');
+    assert.equal(await page.textContent('#ask-title'), '5 Zeichen fehlen');
+    assert.equal(await page.textContent('#ask-text'),
+      'Deine Handschrift hat sie noch nicht: , 1 → 🎄 .Auf der Seite bleiben dort Lücken.Die Druckschrift ergänzt alle außer: → 🎄');
+    await download(page, '#ask-actions button:has-text("Mit Druckschrift ergänzen")');
+    await toast(page, 'Gespeichert, mit Lücken für → 🎄');
+    assert.equal(await textOf(page, '#missing-chars', 'Fehlt: → 🎄 · Aus der Druckschrift: , 1 .'), 'Fehlt: → 🎄 · Aus der Druckschrift: , 1 .');
+
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -89,10 +104,19 @@ test('Fertige Handschrift ohne das Zeichen: Frage ohne Nachschreiben, Lücke ble
   await page.click('#save-pdf');
   await page.waitForSelector('#ask-dialog[open]');
   assert.equal(await page.textContent('#ask-title'), '1 Zeichen fehlt');
-  assert.equal(await page.textContent('#ask-text'), 'Diese Handschrift hat sie nicht: 🎄Auf der Seite bleiben dort Lücken.');
+  assert.equal(await page.textContent('#ask-text'), 'Diese Handschrift hat es nicht: 🎄Auf der Seite bleibt dort eine Lücke.');
   assert.deepEqual(await buttons(page), ['Trotzdem speichern', 'Abbrechen']);
   const pdf = await download(page, '#ask-actions button:has-text("Trotzdem speichern")');
   assert.match(pdf.name, /\.pdf$/);
+  await toast(page, 'PDF gespeichert, mit Lücken für 🎄');
+  // Ein Emoji aus mehreren Teilen ist ein Zeichen, eine Lücke; zweimal dasselbe: zwei Lücken
+  await page.fill('#text', 'Daumen 👍🏽 und 👨‍👩‍👧, noch mal 👨‍👩‍👧');
+  await textOf(page, '#missing-chars', 'Fehlt: 👍 👨‍👩‍👧');
+  await page.click('#save-pdf');
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.equal(await page.textContent('#ask-title'), '2 Zeichen fehlen');
+  assert.equal(await page.textContent('#ask-text'), 'Diese Handschrift hat sie nicht: 👍 👨‍👩‍👧Auf der Seite bleiben dort Lücken.');
+  await page.click('#ask-actions button:has-text("Abbrechen")');
   assert.deepEqual(errors, []);
   await context.close();
 });

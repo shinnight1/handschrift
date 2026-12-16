@@ -78,6 +78,14 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     await page.waitForFunction((own) => document.getElementById('preview').toDataURL() !== own, mine);
     await settle(page);
     const theirs = await preview(page);
+    // Der fremden Handschrift fehlen Zeichen: Der Hinweis erklärt die roten Lücken in der Vorschau,
+    // führt aber nicht zum Schreiben (es ist nicht die eigene)
+    assert.match(await textOf(page, '#missing-chars', /^Fehlt: /), /^Fehlt: /);
+    assert.equal(await page.isVisible('#missing'), true);
+    assert.match(await page.getAttribute('#missing', 'class'), /\bis-static\b/);
+    await page.click('#missing');
+    await toast(page, 'Diese Handschrift hat das Zeichen nicht');
+    assert.equal(await page.isVisible('#view-setzen'), true);
     assert.deepEqual(await storage(page), before, 'Nur ansehen speichert nichts');
     // Auf dem Handy liegt das Bedienfeld oben: die Erklärung ist zu sehen
     assert.equal(await page.locator('#guest-field').isVisible(), true);

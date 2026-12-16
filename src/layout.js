@@ -5,7 +5,7 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=c8ef7c49';
+import { measureXHeight } from './profile.js?v=6e779ba5';
 import { densify } from './geometry.js?v=0028a34f';
 import { rng } from './random.js?v=313e80d9';
 import { isCustomChar } from './charset.js?v=8188ef8f';
@@ -51,15 +51,42 @@ const SUBSTITUTES = {
 
 // Kopierter Text (PDF, Webseite, Word, Chatbot) bringt unsichtbare oder zerlegte Zeichen mit:
 // „u“ + Trema statt „ü“, geschützte und schmale Leerzeichen, Zeilentrenner, Null-Breite-Zeichen,
-// weiche Trennstriche, BOM, Emoji-Varianten. Ohne Aufräumen fehlen Umlaut-Punkte, Wörter
-// kleben zusammen und „Fehlt“ zeigt Zeichen, die man nicht sieht.
+// weiche Trennstriche, BOM, Steuerzeichen, Emoji-Varianten und Hautfarben (die Handschrift hat
+// eine Farbe). Ohne Aufräumen fehlen Umlaut-Punkte, Wörter kleben zusammen und „Fehlt“ zeigt
+// Zeichen, die man nicht sieht. Der Verbinder in Emoji wie 👨‍👩‍👧 bleibt: Sie sind ein Zeichen.
 function cleanText(text) {
-  return String(text).normalize('NFC')
+  const s = String(text).normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .replace(/[\u2028\u2029\u0085\v\f]/g, '\n')
     .replace(/\t/g, '    ')
     .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
-    .replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff\ufe0e\ufe0f]/g, '');
+    .replace(/[^\P{Cc}\n]|[^\P{Cf}\u200d]|[\ufe0e\ufe0f\u{1F3FB}-\u{1F3FF}]/gu, '');
+  const parts = s.split('\u200d');
+  let out = parts[0];
+  for (let i = 1; i < parts.length; i++) {
+    out += (/\p{Extended_Pictographic}$/u.test(out) && /^\p{Extended_Pictographic}/u.test(parts[i]) ? '\u200d' : '') + parts[i];
+  }
+  return out;
+}
+
+// Was beim Lesen ein Zeichen ist: ein Buchstabe mit seinen Akzenten, ein Emoji samt Verbinder
+// (👨‍👩‍👧), eine Flagge aus zwei Buchstaben-Symbolen (🇩🇪). So zählt ein Emoji als ein fehlendes
+// Zeichen und bekommt eine Lücke, nicht drei. Ohne Intl.Segmenter, damit es überall gleich ist.
+const UNITS = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\p{M}*(?:\u200d\p{Extended_Pictographic}\p{M}*)*|[^\p{M}]\p{M}*|\p{M}+/gu;
+const units = (word) => word.match(UNITS) ?? [];
+const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+
+// Wie ein Zeichen aus mehreren Codepunkten gesetzt wird. chars: einzeln zu setzen (fehlt eins
+// davon, wird nur das zur Lücke); missing: das Ganze fehlt (ein Emoji); approx: ohne Akzent
+// gesetzt, den es nicht als ein Zeichen gibt („q̃“ als q, wie é als e).
+function plan(unit, table) {
+  if (table.has(unit)) return { chars: [unit] };
+  const base = [...unit.replace(/[\p{M}\u200d]/gu, '')];
+  if (!base.length) return { chars: [] }; // Akzent ohne Buchstaben: kein Platz, fehlt nicht
+  if (base.length === 1 && base[0] === unit) return { chars: base };
+  const all = base.every((c) => resolve(c, table));
+  if (!all && EMOJI.test(unit)) return { missing: unit };
+  return { chars: base, approx: all && /\p{M}/u.test(unit) && !EMOJI.test(unit) };
 }
 
 // Liefert eine Folge von {variants, scale} für ein Zeichen, oder null.
@@ -127,17 +154,25 @@ function typesetter(table, o) {
   // Ein Zeichen, das die Handschrift nicht hat, wird eine Lücke in Zeichenbreite statt nichts:
   // So fällt es auf, und man kann es später von Hand nachtragen. Die Vorschau zeichnet dort ein
   // blasses Kästchen (render.js, blanks), PDF und GoodNotes lassen die Stelle frei. Ohne Zufall,
-  // damit die übrigen Zeichen dieselben Varianten behalten. Unsichtbares (Akzent ohne Buchstaben,
-  // Steuerzeichen, Hautfarbe eines Emojis) braucht keinen Platz.
+  // damit die übrigen Zeichen dieselben Varianten behalten. Was fehlt, hat immer eine Lücke:
+  // Unsichtbares räumt cleanText() vorher weg, Akzente ohne Buchstaben übergeht plan().
   function blank(char) {
-    if (/[\p{M}\p{Cc}\p{Cf}\u{1F3FB}-\u{1F3FF}]/u.test(char)) return [];
-    const k = /\p{P}/u.test(char) ? 0.45 : /[\p{Lu}\p{Extended_Pictographic}]/u.test(char) ? 1.1 : 0.85;
+    missing.add(char);
+    const k = /\p{P}/u.test(char) ? 0.45 : /[\p{Lu}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(char) ? 1.1 : 0.85;
     return [{ blank: char, width: k * xhPt, f: 1, rot: 0, dy: 0, gap: xhPt * Math.max(o.minGap, o.letterSpacing) }];
+  }
+
+  // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück
+  function unit(u) {
+    const p = plan(u, table);
+    if (p.missing) return blank(p.missing);
+    if (p.approx) approx.add(u);
+    return p.chars.flatMap(instance);
   }
 
   function instance(char) {
     const seq = resolve(char, table);
-    if (!seq) { missing.add(char); return blank(char); }
+    if (!seq) return blank(char);
     if (!table.has(char) && !SUBSTITUTES[char] && char.normalize('NFD') !== char && isCustomChar(char)) approx.add(char);
     return seq.map(({ variants, scale }) => {
       const last = lastVariant.get(variants);
@@ -168,7 +203,7 @@ function typesetter(table, o) {
       const lead = Math.min(paragraph.match(/^ */)[0].length * LEAD * xhPt, 0.4 * widthFor(lines.length));
       const room = (i) => Math.max(xhPt, widthFor(i) - lead);
       const push = (l) => { l.lead = lead; lines.push(l); };
-      const words = paragraph.split(/ +/).filter(Boolean).map((w) => [...w].flatMap(instance)).filter((g) => g.length);
+      const words = paragraph.split(/ +/).filter(Boolean).map((w) => units(w).flatMap(unit)).filter((g) => g.length);
       let line = [];
       let used = 0;
       const spaceW = () => xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
@@ -372,9 +407,13 @@ function layoutBox(text, table, box, options = {}) {
  * zu setzen: schnell genug für jede Taste.
  */
 function missingChars(text, table) {
-  const out = [];
-  for (const c of new Set(cleanText(text))) if (!/\s/u.test(c) && !resolve(c, table)) out.push(c);
-  return out;
+  const out = new Set();
+  for (const u of new Set(cleanText(text).split(/\s+/).flatMap(units))) {
+    const p = plan(u, table);
+    if (p.missing) out.add(p.missing);
+    else for (const c of p.chars) if (!resolve(c, table)) out.add(c);
+  }
+  return [...out];
 }
 
 /**

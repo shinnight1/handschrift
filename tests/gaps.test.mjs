@@ -37,6 +37,30 @@ test('Fehlendes Zeichen: Lücke in Zeichenbreite statt nichts', () => {
   assert.equal(set('á\u{1F3FB}', own(1)).pages[0].blanks.length, 0);
 });
 
+test('Emoji aus mehreren Teilen, Flaggen und Unsichtbares: ein Zeichen, eine Lücke', () => {
+  const cases = [
+    ['Daumen 👍🏽 hoch', ['👍']], // Hautfarbe: die Handschrift hat eine Farbe
+    ['Flagge 🇩🇪', ['🇩🇪']],
+    ['Familie 👨‍👩‍👧 da', ['👨‍👩‍👧']],
+    ['Herz ❤️', ['❤']],
+    ['x\u0007y\u202e z', []], // Steuerzeichen: unsichtbar, fehlt nicht
+    ['Akzent \u0301 allein', []],
+    ['a\u200db', []], // Verbinder zwischen Buchstaben fällt weg
+  ];
+  for (const [text, missing] of cases) {
+    const r = set(text);
+    assert.deepEqual(r.missing, missing, text);
+    assert.deepEqual(r.pages[0].blanks.map((b) => b.char), missing, `${text}: je Zeichen eine Lücke`);
+    assert.deepEqual(missingChars(text, own()), missing, `${text}: missingChars wie der Satz`);
+  }
+  // Breite eines Emojis, auch einer Flagge
+  const [flag] = set('🇩🇪').pages[0].blanks;
+  assert.ok(Math.abs(flag.w - 1.1 * 3.2 * MM) < 1e-6);
+  // Ein Buchstabe mit Akzent, den es nicht als ein Zeichen gibt: ohne Akzent, wie é als e
+  const q = set('q\u0303');
+  assert.deepEqual([q.missing, q.approx], [[], ['q\u0303']]);
+});
+
 test('Lücken ändern die übrigen Buchstaben nicht und kommen nicht in PDF und GoodNotes', () => {
   const table = own();
   const a = set('Wort § Wort', table, { natural: 0.5 });
