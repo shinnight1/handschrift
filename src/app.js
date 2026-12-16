@@ -77,9 +77,9 @@ function warnStorage(state) {
 // ---------- Hilfen ----------
 
 // action: {label, run} zeigt einen Knopf in der Meldung (z. B. Rückgängig) und lässt sie länger stehen.
-// ms: wie lange sie steht (lange Meldungen brauchen mehr Zeit zum Lesen).
+// ms: wie lange sie steht. Lange Meldungen stehen länger: etwa 60 ms je Zeichen zum Lesen.
 let toastTimer = null;
-function toast(message, action = null, ms = action ? 8000 : 2600) {
+function toast(message, action = null, ms = Math.max(action ? 8000 : 2600, 1200 + 60 * String(message).length)) {
   const el = $('toast');
   el.replaceChildren(message);
   if (action) {

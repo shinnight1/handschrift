@@ -419,6 +419,12 @@ test('Google Drive: „Die von diesem Gerät“ ersetzt die Kopie, die aus Drive
   await page.waitForSelector('#ask-dialog[open]');
   await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
   await toastWith(page, 'In Google Drive liegt jetzt die Handschrift von diesem Gerät. Die von dort bleibt hier als vorige.');
+  // Die Meldung ist auf dem Handy so breit wie der Bildschirm (bis auf den Rand), nicht eine
+  // schmale Säule, und steht lange genug zum Lesen
+  const width = await page.$eval('#toast', (el) => el.offsetWidth); // ohne das Hereinfedern (scale)
+  assert.ok(width > 340, `Meldung ${width} px breit`);
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.equal(await page.isVisible('#toast:has-text("Die von dort bleibt hier als vorige.")'), true, 'nach 3,5 s noch zu lesen');
   assert.deepEqual(drive.cells(), ['0', '1']);
   assert.deepEqual((await storedCells(page)).sort(), ['0', '1']);
   await page.waitForSelector('#restore-prev:visible');

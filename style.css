@@ -707,13 +707,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
 .empty { display: grid; gap: 10px; justify-items: start; padding: 48px 0; max-width: 36em; animation: rise .6s var(--ease) both; }
 .empty-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 
-/* Meldung: Glaskapsel, die von unten hereinfedert */
+/* Meldung: Glaskapsel, die von unten hereinfedert. Mittig, so breit wie der Text, höchstens
+   der Bildschirm mit 16 px Rand (links und rechts gesetzt, sonst nähme sie auf dem Handy nur
+   die halbe Breite und würde zur schmalen Säule). Einzeilig eine Kapsel, mehrzeilig abgerundet. */
 .toast {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+  position: fixed; left: 16px; right: 16px; width: fit-content; max-width: 560px; margin-inline: auto;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 20;
   background: linear-gradient(180deg, rgba(40, 40, 46, 0.7), rgba(20, 20, 24, 0.78)); color: var(--bright);
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
   box-shadow: var(--glass-rim), 0 18px 40px -12px rgba(0, 0, 0, 0.9);
-  padding: 12px 22px; border-radius: 999px; max-width: calc(100% - 32px); font-weight: 500;
+  padding: 12px 22px; border-radius: 24px; font-weight: 500; text-wrap: pretty;
   display: flex; align-items: center; gap: 14px;
   animation: toast-in .6s var(--spring);
 }
