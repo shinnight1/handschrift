@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=f91bce62';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=4593ff31';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=b718d9d9';
-import { layoutText, missingChars, fillTable } from './layout.js?v=fa599f59';
+import { DrawingGrid } from './draw.js?v=d0f57475';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=8f8ee780';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=fe27a2e1';
+import { layoutText, missingChars, fillTable } from './layout.js?v=bc77f411';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=1e4ee460';
-import { handoffLink, readHandoff } from './handoff.js?v=91d705f6';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=f5614e22';
-import { stripMarkdown } from './plaintext.js?v=41242924';
-import { fingerprint, changes, contains } from './sync.js?v=099e61d1';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=7cb93292';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=0a0998ba';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0a9fb94b';
-import { createCloud } from './cloud.js?v=f7f9c100';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=c41594e9';
+import { handoffLink, readHandoff } from './handoff.js?v=498d5405';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=f5f7a0ea';
+import { stripMarkdown } from './plaintext.js?v=57467da8';
+import { fingerprint, changes, contains } from './sync.js?v=9b2d1176';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=4320bd74';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=62116d9b';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0b05afe3';
+import { createCloud } from './cloud.js?v=9ac68be2';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=375486d6';
+import { lang, tr } from './i18n.js?v=e7acf640';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=1b8d24f0';
+} from './backup.js?v=de690950';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -80,15 +80,18 @@ function warnStorage(state) {
 // action: {label, run} zeigt einen Knopf in der Meldung (z. B. Rückgängig) und lässt sie länger stehen.
 // ms: wie lange sie steht. Lange Meldungen stehen länger: etwa 60 ms je Zeichen zum Lesen.
 let toastTimer = null;
+// action: {label, run} oder eine Liste davon (zwei Wege zurück, siehe receiveTextLink). Bei
+// zwei Knöpfen steht der Text in einem eigenen span, die Knöpfe darunter (style.css).
 function toast(message, action = null, ms = Math.max(action ? 8000 : 2600, 1200 + 60 * String(message).length)) {
   const el = $('toast');
-  el.replaceChildren(message);
-  if (action) {
+  const actions = [action ?? []].flat();
+  el.replaceChildren(actions.length > 1 ? Object.assign(document.createElement('span'), { textContent: message }) : message);
+  for (const a of actions) {
     const btn = document.createElement('button');
     btn.className = 'btn btn-quiet';
     btn.type = 'button';
-    btn.textContent = action.label;
-    btn.addEventListener('click', () => { el.hidden = true; action.run(); });
+    btn.textContent = a.label;
+    btn.addEventListener('click', () => { el.hidden = true; a.run(); });
     el.append(btn);
   }
   el.hidden = false;
@@ -1734,8 +1737,9 @@ function receiveTextLink() {
   if (settings.hand !== 'own') needFonts();
   showView();
   // Eine Meldung für alles: übernommen (Rückgängig holt den Text von vorher), Markdown entfernt
-  // (gab es vorher keinen Text, holt Rückgängig den Text, wie er im Link stand), zu lang, und was
-  // der Link wollte, die App aber nicht kennt (hand=Comic): sonst wunderte man sich still.
+  // (gab es vorher keinen Text, holt Rückgängig den Text, wie er im Link stand; sonst tut das ein
+  // zweiter Knopf „Mit Markdown“), zu lang, und was der Link wollte, die App aber nicht kennt
+  // (hand=Comic): sonst wunderte man sich still.
   const replaced = before.trim() && before !== link.text && before !== EXAMPLE_TEXT;
   const said = [replaced ? tr('Text aus dem Link übernommen') : '', link.raw ? tr('Markdown entfernt') : ''].filter(Boolean).join(', ');
   const unknown = Object.entries(link.invalid ?? {}).map(([key, value]) => tr('{name} „{value}“', { name: SETTING_NAMES[key](), value }));
@@ -1745,12 +1749,17 @@ function receiveTextLink() {
     unknown.length ? tr('Unbekannt im Link: {what}. Es bleibt bei deiner Einstellung.', { what: unknown.join(', ') }) : '',
   ].filter(Boolean);
   const message = sentences.length > 1 && said ? `${said}. ${sentences.slice(1).join(' ')}` : sentences.join(' ');
-  const back = replaced ? before : link.raw;
-  if (back !== undefined && said) toast(message, { label: tr('Rückgängig'), run: () => { setText(back); updateTextClear(); } });
-  else if (message) toast(message);
+  const back = (text) => () => { setText(text); updateTextClear(); };
+  const actions = [
+    replaced || link.raw !== undefined ? { label: tr('Rückgängig'), run: back(replaced ? before : link.raw) } : null,
+    replaced && link.raw !== undefined ? { label: tr('Mit Markdown'), run: back(link.raw) } : null,
+  ].filter(Boolean);
+  if (message) toast(message, actions.length ? actions : null);
   return true;
 }
-const SETTING_NAMES = { hand: () => tr('Handschrift'), paper: () => tr('Papier'), ink: () => tr('Farbe'), format: () => tr('Format') };
+const SETTING_NAMES = {
+  hand: () => tr('Handschrift'), paper: () => tr('Papier'), ink: () => tr('Farbe'), format: () => tr('Format'), markdown: () => 'Markdown',
+};
 
 // ---------- Ansichten ----------
 

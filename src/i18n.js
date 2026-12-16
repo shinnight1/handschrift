@@ -92,6 +92,7 @@ const EN = {
   'Einstellungen aus dem Link übernommen': 'Settings taken from the link',
   'Text aus dem Link übernommen': 'Text taken from the link',
   'Markdown entfernt': 'Markdown removed',
+  'Mit Markdown': 'With Markdown',
   '{name} „{value}“': '{name} "{value}"',
   'Unbekannt im Link: {what}. Es bleibt bei deiner Einstellung.': 'Not understood in the link: {what}. Your own setting stays.',
   'Papier': 'Paper',

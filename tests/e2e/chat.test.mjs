@@ -46,6 +46,25 @@ for (const device of ['desktop', 'phone']) {
     await page.click('#toast button:has-text("Rückgängig")');
     assert.equal(await page.inputValue('#text'), '## Titel\n- **eins**');
 
+    // Stand schon Text da, führen zwei Wege zurück: zum Text von vorher und zum Text, wie er im
+    // Link stand. Beide Knöpfe sind groß genug und liegen in der Meldung
+    for (const [button, expected] of [['Rückgängig', 'Mein alter Text'], ['Mit Markdown', '## Titel\n- **eins**']]) {
+      await page.fill('#text', 'Mein alter Text');
+      await page.goto(`${site.url}app/#text=${encodeURIComponent('## Titel\n- **eins**')}`);
+      await toast(page, 'Text aus dem Link übernommen, Markdown entfernt');
+      assert.equal(await page.inputValue('#text'), 'Titel\n– eins');
+      await page.waitForFunction(() => !document.getElementById('toast').getAnimations().length); // ohne Einblenden messen
+      const boxes = await page.$$eval('#toast button', (bs) => bs.map((b) => {
+        const r = b.getBoundingClientRect();
+        return { label: b.textContent, height: r.height, right: r.right, left: r.left };
+      }));
+      assert.deepEqual(boxes.map((b) => b.label), ['Rückgängig', 'Mit Markdown']);
+      const width = await page.evaluate(() => innerWidth);
+      for (const b of boxes) assert.ok(b.height >= 44 && b.left >= 0 && b.right <= width, JSON.stringify(b));
+      await page.click(`#toast button:has-text("${button}")`);
+      assert.equal(await page.inputValue('#text'), expected, button);
+    }
+
     assert.deepEqual(errors, []);
     await context.close();
   });

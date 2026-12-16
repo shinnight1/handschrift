@@ -291,13 +291,16 @@ eigenen Server:
   `schreibschrift` oder Farbwörter wie `rot` und `grün` (`src/compose.js`, als eigene Farbe). Was er
   nicht kennt, meldet die App („Unbekannt im Link: …“) und lässt die eigene Einstellung. Ein Punkt
   am Ende des Texts steht kodiert im Link (`%2E`), sonst schneiden Chat-Programme ihn ab. Markdown
-  im Text räumt er auf wie das Textfeld (`src/plaintext.js`).
+  im Text räumt er auf wie das Textfeld (`src/plaintext.js`), außer mit `&markdown=keep`. Ersetzt
+  der Link einen Text und räumt Markdown auf, bietet die Meldung zwei Wege zurück: „Rückgängig“
+  (Text von vorher) und „Mit Markdown“ (Text, wie er im Link stand).
   Die Startseite leitet `#text=` an die App weiter.
 - **Skill / Kommandozeile:** `agent/siebwrite.mjs` macht ohne Browser dieselben `.goodnotes`-Dateien
   und PDFs wie die App (gemeinsame Einstellungen in `src/compose.js`; das Vorschaubild, das in der App
   ein Canvas malt, rastert `agent/thumbnail.mjs` selbst und speichert es als JPEG). Nur Node.js ab 18,
   keine Pakete: `node agent/siebwrite.mjs --help`. Anleitung für Agenten: `agent/SKILL.md`. Markdown
-  räumt es auf wie die App; `--keep-markdown` (MCP: `keep_markdown`) schreibt `#` und `*` wörtlich.
+  räumt es auf wie die App; `--keep-markdown` (MCP: `keep_markdown`) schreibt `#` und `*` wörtlich,
+  im Link dann mit `&markdown=keep`.
 - **MCP-Server:** `node agent/siebwrite.mjs mcp` (stdio) mit den Werkzeugen `create_handwriting`
   und `handwriting_link`. `SIEBWRITE_PROFILE` zeigt auf eine `Handschrift-Profil.json`,
   `SIEBWRITE_OUT` auf den Zielordner (sonst Downloads).

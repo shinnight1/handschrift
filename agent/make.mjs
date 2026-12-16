@@ -109,7 +109,7 @@ async function makeHandwriting(o) {
     approx: layout.approx,
     markdownRemoved: md.changed,
     settings: { hand: h, paper, ink: inkName, format, seed, size: settings.size },
-    link: textLink({ text, hand: h, paper, ink: inkName, format, lang }),
+    link: textLink({ text, hand: h, paper, ink: inkName, format, lang, keepMarkdown: Boolean(o.keepMarkdown) }),
   };
 }
 

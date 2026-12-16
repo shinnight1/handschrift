@@ -4,12 +4,16 @@
 // steht hinter dem "#": diesen Teil schickt der Browser nie an den Server.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=7cb93292';
-import { stripMarkdown } from './plaintext.js?v=41242924';
+import { pickSettings } from './compose.js?v=4320bd74';
+import { stripMarkdown } from './plaintext.js?v=57467da8';
 
 const SITE = 'https://siebwrite.de/';
 
-const KEYS = new Set(['text', 'hand', 'paper', 'ink', 'format']);
+const KEYS = new Set(['text', 'hand', 'paper', 'ink', 'format', 'markdown']);
+
+// markdown=keep: # * usw. stehen lassen (agent/ mit keep_markdown). Sonst räumt die App auf.
+const KEEP_MARKDOWN = /^(?:keep|behalten|raw|roh|literal|wörtlich|woertlich|1|true|yes|ja|on)$/i;
+const STRIP_MARKDOWN = /^(?:strip|clean|entfernen|aufräumen|aufraeumen|0|false|no|nein|off)$/i;
 
 // Prozent-Kodierung lesen. "+" ist nur dann ein Leerzeichen (Formular-Kodierung), wenn der Wert
 // sonst keine Leerzeichen kennt; Chatbots kodieren Leerzeichen als %20 und lassen "+" stehen,
@@ -53,15 +57,18 @@ const MAX_LINK_TEXT = 20000;
 const capText = (text) => (text.length > MAX_LINK_TEXT ? { text: text.slice(0, MAX_LINK_TEXT), cut: true } : { text });
 
 // { text, settings, cut, raw, invalid } oder null, wenn kein Text drinsteht. Markdown aus dem
-// Chat räumt plaintext.js auf; raw ist dann der Text, wie er im Link stand. Unbrauchbare Werte
-// fallen weg und stehen in invalid ({hand: 'Comic'}), damit die App sie melden kann.
+// Chat räumt plaintext.js auf (außer bei markdown=keep); raw ist dann der Text, wie er im Link
+// stand. Unbrauchbare Werte fallen weg und stehen in invalid ({hand: 'Comic'}), damit die App
+// sie melden kann.
 function readTextLink(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.startsWith('#gn')) return null;
   const parts = linkParts(hash.slice(1));
   if (parts.text === undefined) return null;
   const { text, cut } = capText(parts.text.replace(/\r\n?/g, '\n'));
-  const md = stripMarkdown(text);
+  const mdWish = parts.markdown?.trim() ?? '';
+  const md = KEEP_MARKDOWN.test(mdWish) ? { text, changed: false } : stripMarkdown(text);
   const { settings, invalid } = pickSettings(parts);
+  if (mdWish && !KEEP_MARKDOWN.test(mdWish) && !STRIP_MARKDOWN.test(mdWish)) invalid.push('markdown');
   return {
     text: md.text,
     ...(md.changed ? { raw: text } : {}),
@@ -78,11 +85,13 @@ const keepEnd = (query) => query.replace(/[.*_]+$/, (m) => [...m].map((c) => `%$
 
 /**
  * Link auf die App mit Text und Einstellungen.
- * @param {object} o  text, dazu wahlweise hand, paper, ink, format; lang 'de' oder 'en'
+ * @param {object} o  text, dazu wahlweise hand, paper, ink, format; lang 'de' oder 'en';
+ *   keepMarkdown: Markdown im Text soll stehen bleiben (sonst räumt die App es auf)
  */
-function textLink({ text, lang = 'de', ...choices }, site = SITE) {
+function textLink({ text, lang = 'de', keepMarkdown = false, ...choices }, site = SITE) {
   const params = new URLSearchParams({ text: String(text) });
   for (const [k, v] of Object.entries(pickSettings(choices).settings)) params.set(k, v);
+  if (keepMarkdown && stripMarkdown(String(text)).changed) params.set('markdown', 'keep');
   // Leerzeichen als %20 statt "+": so liest jeder den Link richtig, auch von Hand gebaut.
   return `${site}${lang === 'en' ? 'en/app/' : 'app/'}#${keepEnd(params.toString().replace(/\+/g, '%20'))}`;
 }

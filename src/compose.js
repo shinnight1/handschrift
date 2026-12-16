@@ -3,7 +3,7 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=fa599f59';
+import { FORMATS } from './layout.js?v=bc77f411';
 import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { presetById } from './presets.js?v=5f85c8a5';
@@ -132,11 +132,13 @@ function layoutOptions(settings, preset, overrides = {}) {
 }
 
 // Dateiname aus den ersten Wörtern, nur ASCII: manche Browser verwerfen
-// Download-Namen mit Sonderzeichen und nennen die Datei dann "download".
+// Download-Namen mit Sonderzeichen und nennen die Datei dann "download". Was dabei ganz
+// wegfällt („– “ vor einem Listenpunkt, ein Emoji), zählt nicht als Wort.
 function fileBase(text, name) {
-  const words = String(text).trim().split(/\s+/).slice(0, 3).join(' ')
-    .replace(/[äöüÄÖÜß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
-    .normalize('NFD').replace(/[^A-Za-z0-9 _-]/g, '').trim();
+  const words = String(text).trim().split(/\s+/)
+    .map((w) => w.replace(/[äöüÄÖÜß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
+      .normalize('NFD').replace(/[^A-Za-z0-9_-]/g, ''))
+    .filter((w) => /[A-Za-z0-9]/.test(w)).slice(0, 3).join(' ');
   return words ? `${name} - ${words}` : name;
 }
 

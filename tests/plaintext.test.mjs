@@ -8,6 +8,7 @@ import { glyphTable } from '../src/profile.js';
 import { FIRST_PASS } from '../src/charset.js';
 import { readTextLink, textLink } from '../src/textlink.js';
 import { makeHandwriting } from '../agent/make.mjs';
+import { fileBase } from '../src/compose.js';
 
 const CHAT = [
   '## Zusammenfassung',
@@ -65,6 +66,10 @@ test('Chat-Text: Was kein Markdown ist, bleibt stehen', () => {
     'C# und F#, #1 Hit, #hashtag',
     '2 * 3 = 6, 2*3*4 und Größe*Breite*Höhe',
     'snake_case, a_b_c@x.de und die Lücke ____ hier, _ _ _',
+    'Datum: __.__.____\nBeginn: __:__ Uhr, Ende __-__, am __/__/____',
+    '__init__.py und _config_.yaml, Dateien *.* und *.txt',
+    'Pfad \\\\server\\share und C:\\Users\\_alt\\x',
+    'LaTeX \\(x^2\\) und \\(a+b\\)',
     'Fußnote* und * * * zwischen zwei Abschnitten',
     '+ Vorteil\n1. Mai\n1) erstens\na) zweitens',
     '[Name]: Max\n[Hinweis] (Seite 3)',
@@ -114,7 +119,36 @@ test('Text-Link und Agent räumen Markdown genauso auf, Rückweg über raw', asy
   assert.equal(readTextLink(r.link.slice(r.link.indexOf('#'))).text, plainText(CHAT), 'Link trägt den aufgeräumten Text');
   const kept = await makeHandwriting({ text: '## Titel', hand: 'print', keepMarkdown: true });
   assert.equal(kept.markdownRemoved, false);
-  assert.equal(readTextLink(kept.link.slice(kept.link.indexOf('#'))).raw, '## Titel');
+  assert.equal(readTextLink(kept.link.slice(kept.link.indexOf('#'))).text, '## Titel', 'auch die App schreibt es wörtlich');
   await assert.rejects(makeHandwriting({ text: '---\n\n```\n```', hand: 'print' }), /empty/);
   assert.equal(textLink({ text: plainText('**fett**') }), 'https://siebwrite.de/app/#text=fett');
+});
+
+test('Wörtlich gewollt: keep_markdown kommt auch über den Link an', async () => {
+  const text = 'C# ist toll\n# 1 Platz für **Anna**';
+  const link = textLink({ text, keepMarkdown: true });
+  assert.match(link, /&markdown=keep$/);
+  const read = readTextLink(link.slice(link.indexOf('#')));
+  assert.equal(read.text, text, 'die App räumt nicht auf');
+  assert.equal(read.raw, undefined);
+  assert.equal(textLink({ text: 'Ohne Markdown', keepMarkdown: true }), 'https://siebwrite.de/app/#text=Ohne%20Markdown', 'nur wenn nötig');
+  // auch von Hand gebaut, auf Deutsch; ein unbekannter Wert wird gemeldet
+  assert.equal(readTextLink('#text=%23%20Titel&markdown=behalten').text, '# Titel');
+  assert.equal(readTextLink('#text=%23%20Titel&markdown=nein').text, 'Titel');
+  assert.deepEqual(readTextLink('#text=%23%20Titel&markdown=vielleicht').invalid, { markdown: 'vielleicht' });
+
+  const kept = await makeHandwriting({ text, hand: 'print', keepMarkdown: true });
+  assert.equal(readTextLink(kept.link.slice(kept.link.indexOf('#'))).text, text);
+});
+
+test('Dateiname aus einer Liste: der Gedankenstrich zählt nicht als Wort, kein doppeltes Leerzeichen', () => {
+  assert.equal(fileBase(plainText('## Titel\n\n- **eins**\n- zwei'), 'Handschrift'), 'Handschrift - Titel eins zwei');
+  assert.equal(fileBase('🎄 – Frohes Fest', 'Handwriting'), 'Handwriting - Frohes Fest');
+  assert.equal(fileBase('– 🎄', 'Handschrift'), 'Handschrift');
+});
+
+test('Antworten einfügen: Lücken für Datum und Uhrzeit bleiben', async () => {
+  const { splitAnswers } = await import('../src/worksheet.js');
+  assert.deepEqual(splitAnswers('1. Datum: __.__.____\n2. Beginn: __:__ Uhr', 2), ['Datum: __.__.____', 'Beginn: __:__ Uhr']);
+  assert.deepEqual(splitAnswers('1. **__init__.py**\n2. __fertig__', 2), ['__init__.py', 'fertig']);
 });

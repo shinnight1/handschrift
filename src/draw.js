@@ -6,7 +6,7 @@
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
 import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
-import { tr } from './i18n.js?v=375486d6';
+import { tr } from './i18n.js?v=e7acf640';
 
 const SIMPLIFY_EPS = 0.002;
 

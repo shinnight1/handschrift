@@ -188,7 +188,8 @@ async function cli(argv) {
   if (v.link) {
     const { invalid } = pickSettings(v);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${v[k]}". Use ${CHOICES[k]}.`).join(' '));
-    const link = textLink({ text: v['keep-markdown'] ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, lang: v.lang });
+    const keepMarkdown = Boolean(v['keep-markdown']);
+    const link = textLink({ text: keepMarkdown ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, lang: v.lang, keepMarkdown });
     console.log(v.json ? JSON.stringify({ ok: true, link }) : link);
     return;
   }
@@ -279,7 +280,8 @@ async function callTool(name, args = {}) {
     if (typeof args.text !== 'string' || !args.text.trim()) throw new UsageError('The text is empty.');
     const { invalid } = pickSettings(args);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${args[k]}". Use ${CHOICES[k]}.`).join(' '));
-    return textLink({ ...args, text: args.keep_markdown ? args.text : plainText(args.text) });
+    const keepMarkdown = args.keep_markdown === true;
+    return textLink({ ...args, text: keepMarkdown ? args.text : plainText(args.text), keepMarkdown });
   }
   if (name === 'create_handwriting') {
     const output = args.output ?? 'goodnotes';

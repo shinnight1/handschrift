@@ -32,7 +32,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 | `--pdf` | a PDF instead of `.goodnotes` files |
 | `--seed <n>` | other letter variants, if the user wants it to look different |
 | `--lang en` | English file names and link (default `de`) |
-| `--keep-markdown` | write `#` and `*` literally instead of cleaning up Markdown |
+| `--keep-markdown` | write `#` and `*` literally instead of cleaning up Markdown (with `--link`, the link gets `&markdown=keep`) |
 
 ## Whose handwriting
 

@@ -2,8 +2,8 @@
 // Solange niemand tippt, schreibt es Beispiele. Ein selbst geschriebenes Zeichen
 // (Notizzettel, note.js) ersetzt das der Vorlage.
 
-import { Hand, measure } from './film.js?v=fc319360';
-import { lang, tr } from '../src/i18n.js?v=375486d6';
+import { Hand, measure } from './film.js?v=4b075e44';
+import { lang, tr } from '../src/i18n.js?v=e7acf640';
 
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1000;

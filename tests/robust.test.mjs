@@ -254,6 +254,19 @@ test('Google-Kopie unlesbar oder neuer: eigene Meldung statt „Google nicht err
   assert.throws(() => deserialize('{"app":"handschrift","v":2}'), (e) => e.code === 'newer' && /neueren/.test(e.message));
 });
 
+test('Kein Regex-Lookbehind in Modulen der Seiten: Safari vor 16.4 (iPadOS 15) lädt sonst gar nichts', () => {
+  // „(?<!“ und „(?<=“ sind dort ein Syntaxfehler beim Laden; benannte Gruppen „(?<name>“ gehen.
+  const found = [];
+  for (const dir of ['src', 'src/goodnotes', 'landing']) {
+    for (const name of readdirSync(join(ROOT, dir)).filter((n) => n.endsWith('.js'))) {
+      readFileSync(join(ROOT, dir, name), 'utf8').split('\n').forEach((line, i) => {
+        if (/\(\?<[!=]/.test(line) && !/^\s*\/\//.test(line)) found.push(`${dir}/${name}:${i + 1}`);
+      });
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
 test('Mitnehmen-Link öffnet sich auch ohne DecompressionStream (iPadOS 15)', async () => {
   const { inflateRaw } = await import('../src/inflate.js');
   const zlib = await import('node:zlib');

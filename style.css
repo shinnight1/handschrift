@@ -721,8 +721,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
   animation: toast-in .6s var(--spring);
 }
 @keyframes toast-in { from { opacity: 0; translate: 0 24px; scale: 0.9; filter: blur(4px); } }
-/* Knopf in der Meldung (Rückgängig, Abgleichen): Tippziel 44 px, die Meldung wird kaum höher */
+/* Knopf in der Meldung (Rückgängig, Abgleichen): Tippziel 44 px, die Meldung wird kaum höher.
+   Zwei Knöpfe: in eigener Zeile unter dem Text, rechts */
 .toast .btn { min-height: 44px; margin: -11px -14px -11px 0; }
+.toast:has(.btn + .btn) { flex-wrap: wrap; justify-content: flex-end; gap: 2px 4px; }
+.toast:has(.btn + .btn) > span { flex-basis: 100%; }
+.toast:has(.btn + .btn) .btn { margin: 0 0 -6px; }
+.toast:has(.btn + .btn) .btn:last-child { margin-right: -14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .boot-fail { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; border-radius: 24px; }
 
