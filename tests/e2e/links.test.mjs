@@ -2,7 +2,7 @@
 // Sichern und Laden als Datei. Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, writeCells, download, lastCopied, storedCells, latin1 } from './harness.mjs';
+import { openSite, openApp, writeCells, download, lastCopied, storedCells, latin1, textOf } from './harness.mjs';
 import { fileBase } from '../../src/compose.js';
 
 const site = await openSite();
@@ -94,7 +94,8 @@ test('Mitnehmen-Link: hin, zurück und Rückfrage bei anderer Handschrift', { sk
   await c.page.waitForSelector('#goodnotes-result[data-state="ask"]');
   assert.match(await c.page.textContent('#goodnotes-result'), /mit 5 Feldern\. Auf diesem Gerät gibt es schon eine mit 3\./);
   await c.page.click('#goodnotes-result button:has-text("Meine behalten")');
-  assert.equal(await c.page.textContent('#goodnotes-result'), 'Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.');
+  const kept = 'Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.';
+  assert.equal(await textOf(c.page, '#goodnotes-result', kept), kept);
   assert.equal((await storedCells(c.page)).length, 3);
   assert.equal(await c.page.inputValue('#text'), 'Zurück an A');
   // Noch einmal, jetzt die aus dem Link

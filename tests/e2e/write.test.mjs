@@ -2,7 +2,7 @@
 // und als GoodNotes und PDF speichern. Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, writeCells, stroke, download, storedCells, latin1 } from './harness.mjs';
+import { openSite, openApp, writeCells, stroke, download, storedCells, latin1, textOf, settle } from './harness.mjs';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
 import { decodeRecords } from '../../src/goodnotes/proto.js';
 import { FIRST_PASS } from '../../src/charset.js';
@@ -20,9 +20,9 @@ test('Alphabet mit der Maus schreiben, setzen, als GoodNotes und PDF speichern',
   // Ein Strich, rückgängig, wieder da
   const first = page.locator('#grid .cell').first();
   await stroke(page, first.locator('canvas'));
-  assert.equal(await page.textContent('#count'), '1');
+  assert.equal(await textOf(page, '#count', '1'), '1');
   await page.click('#undo');
-  assert.equal(await page.textContent('#count'), '0');
+  assert.equal(await textOf(page, '#count', '0'), '0');
   await page.keyboard.press('Control+z'); // nichts mehr da: Meldung statt Fehler
   await page.waitForSelector('#toast:not([hidden])');
 
@@ -72,13 +72,14 @@ test('iPad: Stift schreibt, danach zählt die aufliegende Hand nicht mehr', { sk
   const cells = page.locator('#grid .cell');
   // Vor dem ersten Stiftstrich schreibt auch der Finger
   await stroke(page, cells.nth(0).locator('canvas'), { pointer: 'touch' });
-  assert.equal(await page.textContent('#count'), '1');
+  assert.equal(await textOf(page, '#count', '1'), '1');
   assert.equal(await page.isHidden('#pen-chip'), true);
   await stroke(page, cells.nth(1).locator('canvas'), { pointer: 'pen' });
-  assert.equal(await page.textContent('#count'), '2');
+  assert.equal(await textOf(page, '#count', '2'), '2');
   assert.equal(await page.isVisible('#pen-chip'), true, '„Stift erkannt“');
   // Jetzt ist ein Finger die Hand auf dem Display: kein Strich
   await stroke(page, cells.nth(2).locator('canvas'), { pointer: 'touch' });
+  await settle(page);
   assert.equal(await page.textContent('#count'), '2');
   assert.deepEqual((await storedCells(page)).sort(), ['0', '1']);
   assert.deepEqual(errors, []);
@@ -91,9 +92,9 @@ test('Handy: mit dem Finger schreiben und blättern', { skip: site.skip }, async
   const perPage = await page.locator('#grid .cell').count();
   assert.ok(perPage >= 6, `${perPage} Kästchen auf dem Handy`);
   await stroke(page, page.locator('#grid .cell canvas').first(), { pointer: 'touch' });
-  assert.equal(await page.textContent('#count'), '1');
+  assert.equal(await textOf(page, '#count', '1'), '1');
   await page.tap('#next');
-  assert.match(await page.textContent('#page-info'), /^Seite 2 von \d+$/);
+  assert.match(await textOf(page, '#page-info', /^Seite 2 von \d+$/), /^Seite 2 von \d+$/);
   // Kein Querscrollen auf dem Handy
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   assert.deepEqual(errors, []);

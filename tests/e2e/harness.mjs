@@ -180,6 +180,22 @@ export async function writeCells(page, count, { pointer = 'mouse' } = {}) {
   }
 }
 
+/**
+ * Text eines Elements, sobald er `expected` ist (Text oder RegExp), spätestens nach 5 s.
+ * Ein Tipp oder Strich ist beim Browser angekommen, aber vielleicht noch nicht verarbeitet.
+ */
+export async function textOf(page, selector, expected) {
+  const pattern = expected instanceof RegExp ? [expected.source, expected.flags] : null;
+  await page.waitForFunction(([sel, plain, re]) => {
+    const text = document.querySelector(sel)?.textContent ?? '';
+    return re ? new RegExp(...re).test(text) : text === plain;
+  }, [selector, pattern ? null : expected, pattern], { timeout: 5000 }).catch(() => {}); // sonst meldet assert den echten Text
+  return page.textContent(selector);
+}
+
+/** Zwei Bilder abwarten: Eingaben davor sind verarbeitet. */
+export const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
 /** Klick, der einen Download auslöst: Name und Inhalt der Datei. */
 export async function download(page, selector) {
   const [file] = await Promise.all([page.waitForEvent('download'), page.click(selector)]);
