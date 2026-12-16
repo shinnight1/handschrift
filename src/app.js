@@ -1,23 +1,24 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=a5dff8bd';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=2e21cb9d';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d1ceef1f';
-import { layoutText } from './layout.js?v=3ae3d85d';
+import { DrawingGrid } from './draw.js?v=09c2fd7a';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=d676bbe1';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=0f7c985a';
+import { layoutText } from './layout.js?v=85956c63';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=292a855e';
-import { handoffLink, readHandoff } from './handoff.js?v=5469e623';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=54c7d1bb';
-import { fingerprint } from './sync.js?v=b0afbb31';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=ef26ba55';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=e238db93';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=1766c343';
-import { createCloud } from './cloud.js?v=78ff4162';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=6e6af0fc';
+import { handoffLink, readHandoff } from './handoff.js?v=7da0760e';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=7a8fabd3';
+import { fingerprint } from './sync.js?v=cbdb4ea5';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=5806687e';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=d32577e8';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a0542f12';
+import { createCloud } from './cloud.js?v=39e6b155';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=eb12eb4d';
+import { lang, tr } from './i18n.js?v=3b66c6e7';
+import { loses, readPrevious, keepPrevious, PREV_KEY } from './backup.js?v=14bc34bd';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -106,12 +107,16 @@ const grid = new DrawingGrid($('grid'), {
   setCell: (key, strokes) => store.setCell(key, strokes),
 });
 
-// Ganze Handschrift austauschen (Datei, Link, Löschen, Google Drive). Die bisherige
-// lässt sich ein paar Sekunden lang zurückholen. false, solange gerade ein Strich läuft.
+// Ganze Handschrift austauschen (Datei, Link, Löschen, Google Drive). Ginge dabei etwas verloren,
+// bleibt die bisherige als vorige Handschrift im Browser (backup.js); „Vorige Handschrift
+// zurückholen“ im Fuß bringt sie wieder, auch Tage später. Die Meldung bietet kurz Rückgängig
+// an. false, solange gerade ein Strich läuft.
 function replaceProfile(profile, message) {
   if (grid.active) return false;
   const before = store.profile;
   store.replaceAll(profile);
+  keepPrevious(before, store.profile);
+  updatePrevious();
   grid.undoStack = [];
   resetSlots();
   updateProgress();
@@ -274,18 +279,79 @@ $('export-profile').addEventListener('click', async () => {
   }
 });
 
+// Laden: Liegt hier schon eine andere Handschrift, erst fragen, wie beim Mitnehmen-Link.
 $('import-profile').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   e.target.value = '';
   if (!file) return;
+  let profile;
   try {
-    const profile = parseProfile(await readFileText(file));
-    replaceProfile(profile, tr('{n} Felder geladen', { n: filledCount(profile) }));
-    grid.goToFirstEmpty();
+    profile = parseProfile(await readFileText(file));
   } catch (err) {
     toast(err.message || tr('Datei nicht lesbar'));
+    return;
   }
+  const load = () => {
+    if (replaceProfile(profile, tr('{n} Felder geladen', { n: filledCount(profile) }))) grid.goToFirstEmpty();
+  };
+  const mine = filledCount(store.profile);
+  if (!mine || !loses(store.profile, profile)) { load(); return; }
+  askDialog({
+    title: tr('Andere Handschrift laden?'),
+    text: [
+      tr('Die Datei bringt eine Handschrift mit {n} Feldern. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben?', { n: filledCount(profile), m: mine }),
+      tr('Nimmst du die aus der Datei, bleibt deine bisherige aufgehoben. Unten holt „Vorige Handschrift zurückholen“ sie wieder.'),
+    ],
+    choices: [
+      { label: tr('Die aus der Datei'), kind: 'primary', run: load },
+      { label: tr('Meine behalten'), run: () => toast(tr('Deine Handschrift bleibt')) },
+    ],
+  });
 });
+
+// Vorige Handschrift (backup.js): nach jedem Ersetzen, bei dem etwas verloren ging. Zurückholen
+// tauscht, die gerade aktuelle wird dabei zur vorigen; so geht keine verloren.
+function updatePrevious() {
+  const prev = readPrevious();
+  $('restore-prev').hidden = !prev;
+  $('restore-prev').title = prev ? tr('Handschrift mit {n} Feldern, ersetzt: {date}', { n: prev.count, date: dayLabel(prev.at) }) : '';
+}
+$('restore-prev').addEventListener('click', () => {
+  const prev = readPrevious();
+  if (!prev) { updatePrevious(); return; }
+  if (replaceProfile(prev.profile, tr('Vorige Handschrift zurückgeholt ({n} Felder)', { n: prev.count }))) grid.goToFirstEmpty();
+});
+
+// Tag in Worten: heute, gestern, sonst das Datum in der Sprache der Seite.
+function dayLabel(time) {
+  const day = (t) => new Date(t).toDateString();
+  if (day(time) === day(Date.now())) return tr('heute');
+  if (day(time) === day(Date.now() - 864e5)) return tr('gestern');
+  return new Date(time).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// Frage in einem Fenster (Laden, Löschen, Sichern): Titel, Absätze und Knöpfe
+// ({label, run, kind: 'primary' | 'danger' | 'text'}). Jeder Knopf schließt das Fenster, Esc auch
+// (dann passiert nichts). Leise Knöpfe stehen rechts; bei gefährlichen Wahlen liegt der Fokus dort.
+function askDialog({ title, text, choices }) {
+  const dialog = $('ask-dialog');
+  if (dialog.open) dialog.close();
+  $('ask-title').textContent = title;
+  $('ask-text').replaceChildren(...text.filter(Boolean).map((t) => Object.assign(document.createElement('p'), { textContent: t })));
+  const buttons = choices.map(({ label, run, kind }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = { primary: 'btn btn-primary', danger: 'btn btn-danger', text: 'btn btn-text' }[kind] ?? 'btn';
+    btn.textContent = label;
+    btn.addEventListener('click', () => { dialog.close(); run?.(); });
+    return btn;
+  });
+  const quiet = buttons.filter((b) => b.classList.contains('btn-text'));
+  const spacer = Object.assign(document.createElement('span'), { className: 'spacer' });
+  $('ask-actions').replaceChildren(...buttons.filter((b) => !quiet.includes(b)), spacer, ...quiet);
+  dialog.showModal();
+  if (choices.some((c) => c.kind === 'danger')) quiet[0]?.focus();
+}
 
 // Mitnehmen: Link mit Handschrift, Text und Einstellungen für ein anderes Gerät.
 // Der Link liegt schon bereit (scheduleOutput), damit Teilen-Menü bzw.
@@ -309,7 +375,9 @@ $('share-profile').addEventListener('click', async () => {
 // Zweiter Tab (etwa ein Text-Link aus dem Chatbot): Schreibt der andere Tab, dessen Stand
 // übernehmen. Sonst überschriebe der nächste Strich hier alles, was dort dazukam.
 addEventListener('storage', (e) => {
-  if (e.storageArea !== localStorage || (e.key !== null && e.key !== PROFILE_KEY)) return;
+  if (e.storageArea !== localStorage) return;
+  if (e.key === null || e.key === PREV_KEY) updatePrevious();
+  if (e.key !== null && e.key !== PROFILE_KEY) return;
   store.reload();
   grid.undoStack = [];
   resetSlots();
@@ -374,6 +442,11 @@ let sheet = null; // {id, name, pages}
 let sheetImages = []; // Bild je Seite für die Vorschau
 let sheetLoading = false;
 
+// „Nur ansehen“ (Mitnehmen-Link mit fremder Handschrift): {data, linked, table, text, settings}.
+// Die Vorschau zeigt dann den Text aus dem Link in dessen Handschrift; gespeichert wird nichts.
+let guest = null;
+const shown = () => guest?.settings ?? settings; // Einstellungen, die die Vorschau gerade zeigt
+
 // ----- Handschrift: eigene oder fertige -----
 
 let presetFonts = null; // Daten der fertigen Handschriften, erst bei Bedarf geladen
@@ -412,6 +485,7 @@ function ownChanged() {
 
 // Glyphen-Tabelle der gewählten Handschrift; null, solange die fertigen noch laden.
 function activeTable() {
+  if (guest) return { table: guest.table, preset: null };
   const preset = presetById(settings.hand);
   if (!preset) return { table: (ownTable ??= glyphTable(store.profile)), preset: null };
   if (!presetFonts) { needFonts(); return null; }
@@ -421,7 +495,7 @@ function activeTable() {
 
 // Satz-Einstellungen; fertige Handschriften setzen nach ihren Vorschüben (presets.js).
 function layoutOptions(preset, overrides = {}) {
-  return settingsLayout(settings, preset, overrides);
+  return settingsLayout(shown(), preset, overrides);
 }
 
 const presetName = (id) => tr({ cursive: 'Schreibschrift', elegant: 'Elegant', quill: 'Feder', print: 'Druckschrift', playful: 'Verspielt' }[id]);
@@ -673,14 +747,14 @@ function compose() {
   $('compose').hidden = empty;
   if (empty) { currentLayout = null; shareLink = null; return; }
 
-  if (mode === 'sheet') {
+  if (mode === 'sheet' && !guest) {
     // Felder ohne Linien nehmen den eigenen Zeilenabstand, nicht den des Papiers
     const res = sheet ? layoutSheet(sheet.pages, editor.fields, table, layoutOptions(preset, { lineSpacingMm: settings.lines })) : null;
     editor.setResults(res?.fields ?? new Map());
     updateOverflow();
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
   } else {
-    currentLayout = layoutText($('text').value, table, layoutOptions(preset));
+    currentLayout = layoutText(guest ? guest.text : $('text').value, table, layoutOptions(preset));
   }
   if (currentLayout) sheetPage = Math.min(sheetPage, currentLayout.pages.length - 1);
   renderSheet();
@@ -690,7 +764,7 @@ function compose() {
   // Namen ohne Hinweis falsch da, obwohl man é als eigenes Zeichen nachschreiben kann.
   const missing = currentLayout?.missing ?? [];
   const approx = currentLayout?.approx ?? [];
-  $('missing').hidden = missing.length + approx.length === 0;
+  $('missing').hidden = Boolean(guest) || missing.length + approx.length === 0;
   $('missing-chars').textContent = [
     missing.length ? tr('Fehlt: {chars}', { chars: missing.join(' ') }) : '',
     approx.length ? tr('Ohne Akzent: {chars}', { chars: approx.join(' ') }) : '',
@@ -702,18 +776,19 @@ function compose() {
 }
 
 // Papier der Ausgabe: auf Arbeitsblättern ist das Blatt selbst der Hintergrund.
-const outputPaper = () => (mode === 'sheet' ? 'blank' : settings.paper);
+const outputPaper = () => (mode === 'sheet' && !guest ? 'blank' : shown().paper);
 const backgroundOf = (page) => (page?.image ? sheetImages[currentLayout.pages.indexOf(page)] ?? null : null);
 
 function renderSheet() {
-  const isSheet = mode === 'sheet';
+  const isSheet = mode === 'sheet' && !guest;
   const waiting = isSheet && !sheet; // Arbeitsblatt-Modus, aber noch kein Blatt
   $('sheet-drop').hidden = !waiting;
   $('preview').hidden = waiting;
   $('sheet-layer').hidden = !isSheet || !sheet;
-  $('save-goodnotes').disabled = !currentLayout;
-  $('save-pdf').disabled = !currentLayout;
-  $('reshuffle').disabled = !currentLayout;
+  // Nur ansehen: nichts speichern, auch keine Datei
+  $('save-goodnotes').disabled = !currentLayout || Boolean(guest);
+  $('save-pdf').disabled = !currentLayout || Boolean(guest);
+  $('reshuffle').disabled = !currentLayout || Boolean(guest);
   if (!currentLayout) {
     $('sheet-info').textContent = '0/0';
     $('page-prev').disabled = true;
@@ -731,7 +806,7 @@ function renderSheet() {
   canvas.width = Math.round(page.width * pxPerPt);
   canvas.height = Math.round(page.height * pxPerPt);
   drawPage(canvas.getContext('2d'), page, pxPerPt, {
-    paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, background: backgroundOf(page),
+    paper: outputPaper(), ink: inkRgb(shown().ink), layout: currentLayout, background: backgroundOf(page),
   });
   if (isSheet) {
     editor.setPage(sheetPage);
@@ -744,6 +819,7 @@ function renderSheet() {
 
 // Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt.
 function updateGoodNotesNote() {
+  if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: Speichern geht erst, wenn du die Handschrift übernimmst.'); return; }
   const parts = [isTouch() ? tr('Im Teilen-Menü GoodNotes wählen.') : tr('Lädt die .goodnotes-Datei herunter.')];
   if (currentLayout?.pages.length > 1) parts.push(tr('Eine Datei pro Seite.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
@@ -813,7 +889,7 @@ function saveFailed(e) {
 }
 
 async function exportGoodNotes() {
-  if (!currentLayout) return;
+  if (!currentLayout || guest) return;
   try {
     // Vorbereitete Dateien nehmen: das Teilen-Menü muss kurz nach dem Tippen aufgehen.
     const { files, names } = prepared?.layout === currentLayout ? prepared : buildGoodNotes();
@@ -829,7 +905,7 @@ async function exportGoodNotes() {
 }
 
 async function exportPdf() {
-  if (!currentLayout) return;
+  if (!currentLayout || guest) return;
   try {
     const pdf = pagesToPdf(currentLayout.pages, { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout });
     await saveFile(`${fileBase()}.pdf`, pdf);
@@ -855,7 +931,7 @@ function scheduleOutput() {
   // Die Dateien zu bauen blockiert bei mehreren Seiten spürbar (LZ4, ZIP, Vorschaubilder je Seite).
   // Dann erst nach einer längeren Tipp-Pause, sonst hakt nach jedem Wort die nächste Taste.
   clearTimeout(prepareTimer);
-  if (currentLayout && !$('view-setzen').hidden && isTouch()) {
+  if (currentLayout && !guest && !$('view-setzen').hidden && isTouch()) {
     prepareTimer = setTimeout(() => {
       try { prepared = buildGoodNotes(); } catch { prepared = null; } // der Klick versucht es noch einmal und meldet den Fehler
     }, currentLayout.pages.length > 1 ? 1500 : 300);
@@ -974,8 +1050,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function applyMode() {
   const isSheet = mode === 'sheet';
   for (const input of document.querySelectorAll('input[name="mode"]')) input.checked = input.value === mode;
-  $('text-field').hidden = isSheet;
-  $('sheet-field').hidden = !isSheet;
+  $('text-field').hidden = isSheet || Boolean(guest);
+  $('sheet-field').hidden = !isSheet || Boolean(guest);
   $('format-field').hidden = isSheet; // das Blatt bringt Format und Papier mit
   $('paper-field').hidden = isSheet;
   syncLines();
@@ -1136,64 +1212,112 @@ async function receiveHandoff() {
   if (!hash.startsWith('#gn')) return;
   // Den langen Link aus Adresszeile und Verlauf nehmen.
   history.replaceState(null, '', `${location.pathname}${location.search}#${HASH.setzen}`);
+  endGuest();
   try {
     const data = await readHandoff(hash);
     if (!data) throw new Error(tr('Der Link ist unvollständig. Am besten neu erzeugen und ganz kopieren.'));
     // Ein Link ohne Kästchen (leer, neuere Version, nur Text) lässt die Handschrift stehen.
     const strokes = Object.keys(data.cells).length + Object.keys(data.custom).length > 0;
-    const profileBefore = store.profile;
-    const had = filledCount(profileBefore) > 0;
-    const textBefore = $('text').value;
     const linked = { ...createProfile(), cells: data.cells, custom: data.custom };
-    // Gibt es hier schon eine andere Handschrift, erst fragen: Ein alter oder fremder Link würde
-    // sie sonst ersetzen, nach 8 s endgültig und mit Google auf allen Geräten.
-    const ask = strokes && had && fingerprint(linked) !== fingerprint(profileBefore);
-    if (strokes && !ask) replaceProfile(linked, null);
-    Object.assign(settings, cleanSettings(data.settings));
-    writeJson(SETTINGS_KEY, settings);
-    $('text').value = data.text;
-    writeJson(TEXT_KEY, data.text);
-    updateTextClear();
-    syncControls();
-    if (settings.hand !== 'own') needFonts();
-    showView();
-    updateProgress();
+    const mine = filledCount(store.profile);
     const cut = data.cut ? ` ${cutNote()}` : '';
-    if (ask) {
-      showChoice(tr('Der Link bringt eine Handschrift mit {n} Feldern. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben?',
-        { n: filledCount(linked), m: filledCount(profileBefore) }) + cut, [
-        {
-          label: tr('Die aus dem Link'),
-          primary: true,
-          run: () => {
-            if (!replaceProfile(linked, tr('Bisherige Handschrift ersetzt'))) return; // gerade läuft ein Strich
-            showResult('ok', tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) }));
-          },
-        },
-        { label: tr('Meine behalten'), run: () => showResult('ok', tr('Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.')) },
+    // Gibt es hier schon eine andere Handschrift, erst fragen: Ein alter oder fremder Link würde
+    // sie sonst ersetzen, mit Google auf allen Geräten. Bis zur Antwort bleibt alles, wie es ist.
+    if (strokes && mine && loses(store.profile, linked)) {
+      showView();
+      showChoice(tr('Der Link bringt eine Handschrift mit {n} Feldern. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben? Du kannst sie auch erst nur ansehen.',
+        { n: filledCount(linked), m: mine }) + cut, [
+        { label: tr('Die aus dem Link'), primary: true, run: () => takeLink(data, linked, 'replace') },
+        { label: tr('Meine behalten'), run: () => takeLink(data, linked, 'keep') },
+        { label: tr('Nur ansehen'), run: () => viewGuest(data, linked) },
       ]);
-    } else {
-      showResult('ok', (strokes
-        ? tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) })
-        : tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.')) + cut);
+      return;
     }
-    // Ein Rückgängig für beides: bisherige Handschrift und bisherigen Text
-    const oldText = textBefore.trim() && textBefore !== data.text && textBefore !== EXAMPLE_TEXT ? textBefore : null;
-    const oldProfile = strokes && had && !ask ? profileBefore : null;
-    if (oldText !== null || oldProfile) {
-      toast(oldProfile ? tr('Bisherige Handschrift ersetzt') : tr('Text aus dem Link übernommen'), {
-        label: tr('Rückgängig'),
-        run: () => {
-          if (oldProfile) replaceProfile(oldProfile, tr('Zurückgeholt'));
-          if (oldText !== null) { setText(oldText); updateTextClear(); }
-        },
-      });
-    }
+    takeLink(data, linked, strokes ? 'replace' : 'text', cut);
   } catch (e) {
     showView();
     showResult('error', e?.message || tr('Der Link ließ sich nicht lesen.'));
   }
 }
+
+// Link übernehmen: Text und Einstellungen; how 'replace' auch die Handschrift, 'keep' behält die
+// eigene trotz anderer im Link, 'text' (Link ohne Kästchen) ebenso. Die Meldung holt Text und
+// Handschrift kurz zurück; die bisherige Handschrift bleibt außerdem als vorige aufgehoben.
+function takeLink(data, linked, how, cut = '') {
+  const profileBefore = store.profile;
+  const textBefore = $('text').value;
+  const swap = how === 'replace' && fingerprint(linked) !== fingerprint(profileBefore);
+  if (swap && !replaceProfile(linked, null)) return; // gerade läuft ein Strich: die Frage bleibt stehen
+  Object.assign(settings, cleanSettings(data.settings));
+  writeJson(SETTINGS_KEY, settings);
+  setText(data.text);
+  clearedText = null;
+  updateTextClear();
+  syncControls();
+  if (settings.hand !== 'own') needFonts();
+  showView();
+  updateProgress();
+  showResult('ok', {
+    replace: tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) }),
+    keep: tr('Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.'),
+    text: tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'),
+  }[how] + cut);
+  // Ein Rückgängig für beides: bisherige Handschrift und bisherigen Text
+  const oldText = textBefore.trim() && textBefore !== data.text && textBefore !== EXAMPLE_TEXT ? textBefore : null;
+  const oldProfile = swap && filledCount(profileBefore) ? profileBefore : null;
+  if (oldText !== null || oldProfile) {
+    toast(oldProfile ? tr('Bisherige Handschrift ersetzt') : tr('Text aus dem Link übernommen'), {
+      label: tr('Rückgängig'),
+      run: () => {
+        if (oldProfile) replaceProfile(oldProfile, tr('Zurückgeholt'));
+        if (oldText !== null) { setText(oldText); updateTextClear(); }
+      },
+    });
+  }
+}
+
+// Nur ansehen: die Vorschau zeigt den Text aus dem Link in dessen Handschrift und mit dessen
+// Einstellungen. Bedienfeld statt Einstellungen: was los ist, eigene schreiben, übernehmen.
+function viewGuest(data, linked) {
+  guest = { data, linked, table: glyphTable(linked), text: data.text, settings: { ...DEFAULT_SETTINGS, ...cleanSettings(data.settings), hand: 'own' } };
+  $('goodnotes-result').hidden = true;
+  sheetPage = 0;
+  applyGuest();
+  scheduleCompose();
+  // Die Erklärung steht oben im Setzen; die Frage stand unten (auf dem Handy weit unten)
+  requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+}
+
+function endGuest() {
+  if (!guest) return false;
+  guest = null;
+  sheetPage = 0;
+  applyGuest();
+  scheduleCompose();
+  return true;
+}
+
+function applyGuest() {
+  const on = Boolean(guest);
+  $('guest-field').hidden = !on;
+  $('mode-text').closest('.field').hidden = on;
+  $('hands').closest('.field').hidden = on;
+  document.querySelector('.settings').hidden = on;
+  // Sofort, nicht erst mit dem nächsten Satz: beim Ansehen wird nichts gespeichert
+  for (const id of ['save-goodnotes', 'save-pdf', 'reshuffle']) $(id).disabled = on || !currentLayout;
+  updateGoodNotesNote();
+  applyMode();
+}
+
+$('guest-take').addEventListener('click', () => {
+  const { data, linked } = guest ?? {};
+  if (!data) return;
+  endGuest();
+  takeLink(data, linked, 'replace');
+});
+$('guest-close').addEventListener('click', () => {
+  if (endGuest()) toast(tr('Nichts aus dem Link gespeichert'));
+});
 
 // Text aus einem Link (textlink.js): siebwrite.de/app/#text=…&hand=cursive. So schicken
 // Chatbots und KI-Agenten Text her. Gesetzt wird mit der Handschrift auf diesem Gerät oder
@@ -1201,6 +1325,7 @@ async function receiveHandoff() {
 function receiveTextLink() {
   const link = readTextLink(location.hash) ?? readTextLink(`#${location.search.slice(1)}`);
   if (!link) return false;
+  endGuest();
   // Text aus Adresszeile und Verlauf nehmen, wie beim Mitnehmen-Link.
   history.replaceState(null, '', `${location.pathname}#${HASH.setzen}`);
   const before = $('text').value;
@@ -1229,6 +1354,7 @@ function showView() {
   let view = VIEW_OF[location.hash.slice(1)] ?? location.hash.slice(1);
   if (view.startsWith('gn')) view = 'setzen';
   if (view !== 'schreiben' && view !== 'setzen') view = basisCount() >= REQUIRED.length ? 'setzen' : 'schreiben';
+  if (view === 'schreiben') endGuest(); // etwa „Eigene Handschrift schreiben“
   $('view-schreiben').hidden = view !== 'schreiben';
   $('view-setzen').hidden = view !== 'setzen';
   for (const a of document.querySelectorAll('.step')) {
@@ -1283,6 +1409,7 @@ grid.goToFirstEmpty();
 showView();
 updateProgress();
 updatePageInfo();
+updatePrevious();
 cloud.start();
 receiveHandoff();
 receiveTextLink();

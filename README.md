@@ -82,8 +82,16 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   über das Teilen-Menü, am PC in die Zwischenablage. Auf dem anderen Gerät öffnen, fertig. Die
   Daten stehen komprimiert hinter dem `#`; diesen Teil schickt der Browser nie an den Server, und
   die Seite nimmt ihn nach dem Laden aus der Adresszeile. Der Link ersetzt die Handschrift auf
-  dem Zielgerät.
-- **Sichern / Laden:** dasselbe als Datei `Handschrift-Profil.json`.
+  dem Zielgerät. Liegt dort schon eine andere, fragt die App erst: die aus dem Link, die eigene
+  behalten oder **nur ansehen** (die Vorschau zeigt den Text in der Schrift aus dem Link, nichts
+  wird gespeichert, dazu „Eigene Handschrift schreiben“).
+- **Sichern / Laden:** dasselbe als Datei `Handschrift-Profil.json`. Laden fragt wie der Link,
+  bevor es eine andere Handschrift ersetzt.
+
+Ginge beim Ersetzen etwas verloren (Datei, Link, Löschen, Stand aus Google Drive), bleibt die
+bisherige als vorige Handschrift im Browser (`handschrift.profile.prev.v1`, `src/backup.js`), bis
+sie wieder ersetzt wird. „Vorige Handschrift zurückholen“ im Fuß tauscht sie zurück, auch nach
+dem Neuladen. Kommen nur Kästchen dazu, wird nichts aufgehoben und nicht gefragt.
 
 Das Handschrift-Artifact auf claude.ai erzeugt dieselben Links (Format `v1` in `src/handoff.js`).
 Eigene Zeichen stehen im zusätzlichen Feld `u`, die Zusatz-Durchgänge hinter den bisherigen
@@ -115,7 +123,8 @@ Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes 
 abgefangen), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
-und Laden, ein Arbeitsblatt aus einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und
+und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen und Laden mit Rückfrage
+(`data.test.mjs`), ein Arbeitsblatt aus einem im Test erzeugten PDF mit Feld per Tipp, Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
@@ -229,6 +238,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/presets.js`, `src/presets-data.js` | Fertige Handschriften: Daten aus `tools/build-presets.mjs`, Varianten, Profil wie das eigene |
 | `src/i18n.js` | Sprache der Seite und Übersetzungen (`tr()`) |
 | `src/handoff.js` | Mitnehmen-Link |
+| `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“ |
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
 | `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |

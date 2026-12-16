@@ -3,9 +3,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, requestToken, revoke, whoAmI, appFile } from './drive.js?v=8f3e54ae';
-import { syncProfile, fingerprint } from './sync.js?v=b0afbb31';
-import { tr } from './i18n.js?v=eb12eb4d';
+import { configured, prepare, requestToken, revoke, whoAmI, appFile } from './drive.js?v=f44f039c';
+import { syncProfile, fingerprint } from './sync.js?v=cbdb4ea5';
+import { tr } from './i18n.js?v=3b66c6e7';
 
 const KEY = 'handschrift.google.v1';
 const DELAY = 2000; // nach der letzten Änderung, damit nicht jeder Strich hochgeladen wird
