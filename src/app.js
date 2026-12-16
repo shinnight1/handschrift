@@ -12,7 +12,7 @@ import { isTouch, saveFile, saveFiles, readFileText } from './save.js';
 import { handoffLink, readHandoff } from './handoff.js';
 import { readTextLink } from './textlink.js';
 import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js';
-import { layoutSheet, splitAnswers } from './worksheet.js';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js';
 import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js';
 import { createCloud } from './cloud.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js';
@@ -666,6 +666,7 @@ function compose() {
     // Felder ohne Linien nehmen den eigenen Zeilenabstand, nicht den des Papiers
     const res = sheet ? layoutSheet(sheet.pages, editor.fields, table, layoutOptions(preset, { lineSpacingMm: settings.lines })) : null;
     editor.setResults(res?.fields ?? new Map());
+    updateOverflow();
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
   } else {
     currentLayout = layoutText($('text').value, table, layoutOptions(preset));
@@ -759,6 +760,29 @@ function buildGoodNotes() {
   return { layout: currentLayout, files, names };
 }
 
+// Felder, deren Text auch klein nicht hineinpasst, mit ihrer Nummer aus der Liste.
+function overfullFields() {
+  if (mode !== 'sheet' || !sheet) return [];
+  return orderFields(editor.fields).flatMap((f, i) => (editor.results.get(f.id)?.overflow ? [{ id: f.id, n: i + 1 }] : []));
+}
+
+// Übervolle Felder laufen über gedruckte Aufgaben: sagen, welche, und wie es passt.
+function updateOverflow() {
+  const over = overfullFields();
+  $('sheet-over').hidden = !over.length;
+  $('sheet-over').textContent = over.length
+    ? tr('Zu viel Text in Feld {n}: Er läuft über das Blatt. Kürzer fassen, das Feld größer ziehen oder die Schrift kleiner stellen.', { n: over.map((o) => o.n).join(', ') })
+    : '';
+}
+
+// Nach dem Speichern: Läuft ein Feld über, nicht einfach „gespeichert“ sagen.
+function savedToast(message) {
+  const over = overfullFields();
+  if (!over.length) { toast(message); return; }
+  toast(tr('{saved}, aber Feld {n} läuft über das Blatt', { saved: message, n: over.map((o) => o.n).join(', ') }),
+    { label: tr('Zeigen'), run: () => editor.select(over[0].id, { focus: true }) });
+}
+
 async function exportGoodNotes() {
   if (!currentLayout) return;
   // Vorbereitete Dateien nehmen: das Teilen-Menü muss kurz nach dem Tippen aufgehen.
@@ -766,7 +790,7 @@ async function exportGoodNotes() {
   try {
     await saveFiles(files.map((bytes, i) => ({ name: names[i], bytes })));
     $('goodnotes-result').hidden = true;
-    toast(files.length > 1 ? tr('{n} Dateien gespeichert', { n: files.length }) : tr('Gespeichert'));
+    savedToast(files.length > 1 ? tr('{n} Dateien gespeichert', { n: files.length }) : tr('Gespeichert'));
   } catch (e) {
     if (e?.code !== 'declined') toast(e?.message ?? tr('Speichern fehlgeschlagen'));
   }
@@ -777,7 +801,7 @@ async function exportPdf() {
   const pdf = pagesToPdf(currentLayout.pages, { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout });
   try {
     await saveFile(`${fileBase()}.pdf`, pdf);
-    toast(tr('PDF gespeichert'));
+    savedToast(tr('PDF gespeichert'));
   } catch (e) {
     if (e?.code !== 'declined') toast(e?.message ?? tr('Speichern fehlgeschlagen'));
   }

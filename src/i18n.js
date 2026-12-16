@@ -135,6 +135,9 @@ const EN = {
   // Google Drive
   'Nicht gespeichert: Der Browser-Speicher ist voll oder gesperrt. Sichere die Handschrift als Datei.': 'Not saved: browser storage is full or blocked. Save your handwriting as a file.',
   'Sichern': 'Save',
+  'Zu viel Text in Feld {n}: Er läuft über das Blatt. Kürzer fassen, das Feld größer ziehen oder die Schrift kleiner stellen.': 'Too much text in field {n}: it runs over the worksheet. Shorten it, drag the field larger or make the writing smaller.',
+  '{saved}, aber Feld {n} läuft über das Blatt': '{saved}, but field {n} runs over the worksheet',
+  'Zeigen': 'Show',
   'Gleiche ab': 'Syncing',
   'Gleiche gleich ab': 'Syncing shortly',
   'Nicht abgeglichen': 'Not synced',

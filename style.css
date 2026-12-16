@@ -566,6 +566,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px 
   .export .btn-primary { flex: 2.2 1 0; }
 }
 .hint { font-size: 13px; color: var(--muted); margin: 0; }
+.hint-warn { color: #ff9b9e; }
 
 /* Papier: kleine Ausschnitte wie in GoodNotes' Vorlagenwahl. Breit (8,7 mm) und schmal
    (6,35 mm) stehen hier als 9 und 6,6 px Linienabstand, also im selben Verhältnis. */
