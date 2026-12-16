@@ -178,3 +178,19 @@ test('Kommandozeile: Grenze für sehr viele GoodNotes-Seiten, Textdatei mit BOM 
   const b = run([CLI, '--text-file', ansi, '--hand', 'print', '--pdf', '--out', dir, '--json']);
   assert.deepEqual(JSON.parse(b.stdout).missing, []);
 });
+
+test('Strich über den Kästchenrand: nur der sichtbare Teil wird gespeichert', async () => {
+  const { clipToRect } = await import('../src/geometry.js');
+  // ganz innen: bleibt
+  assert.deepEqual(clipToRect([[0.1, 0.1], [0.5, 0.2]], 0, 0, 1, 1), [[[0.1, 0.1], [0.5, 0.2]]]);
+  // rechts hinaus: endet am Rand
+  assert.deepEqual(clipToRect([[0.5, 0.5], [1.5, 0.5]], 0, 0, 1, 1), [[[0.5, 0.5], [1, 0.5]]]);
+  // hinaus und wieder hinein: zwei Teile, beide am Rand abgeschnitten
+  const parts = clipToRect([[0.5, 0.5], [1.5, 0.5], [1.5, 0.7], [0.5, 0.7]], 0, 0, 1, 1);
+  assert.deepEqual(parts, [[[0.5, 0.5], [1, 0.5]], [[1, 0.7], [0.5, 0.7]]]);
+  // ganz draußen: nichts
+  assert.deepEqual(clipToRect([[2, 2], [3, 3]], 0, 0, 1, 1), []);
+  // Kästchenmaße wie in draw.js: Breite 1,15, oben -0,7, unten 0,3 (Grundlinie bei 0)
+  const wide = clipToRect([[0.2, 0], [3, 0]], 0, -0.7, 1.15, 0.3);
+  assert.equal(Math.max(...wide.flat().map(([x]) => x)), 1.15, 'der Buchstabe wird nicht breiter als das Kästchen');
+});

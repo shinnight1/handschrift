@@ -61,4 +61,35 @@ function smooth(points) {
 
 const round4 = (v) => Math.round(v * 10000) / 10000;
 
-export { simplify, densify, smooth, round4 };
+// Schneidet einen Strich am Rechteck [x0, y0]–[x1, y1] ab. Was hinausragt, fällt weg; der Strich
+// endet genau am Rand und beginnt dort neu, wenn er zurückkommt. Ergebnis: die Teile im Inneren.
+function clipToRect(points, x0, y0, x1, y1) {
+  const inside = ([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  // Punkt auf dem Rand zwischen a (innen) und b (außen)
+  const edge = (a, b) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    let t = 1;
+    if (b[0] < x0) t = Math.min(t, (x0 - a[0]) / dx);
+    if (b[0] > x1) t = Math.min(t, (x1 - a[0]) / dx);
+    if (b[1] < y0) t = Math.min(t, (y0 - a[1]) / dy);
+    if (b[1] > y1) t = Math.min(t, (y1 - a[1]) / dy);
+    return [a[0] + t * dx, a[1] + t * dy];
+  };
+  const parts = [];
+  let part = null;
+  points.forEach((p, i) => {
+    if (inside(p)) {
+      if (!part) part = i > 0 ? [edge(p, points[i - 1])] : [];
+      part.push(p);
+    } else if (part) {
+      part.push(edge(points[i - 1], p));
+      parts.push(part);
+      part = null;
+    }
+  });
+  if (part) parts.push(part);
+  return parts;
+}
+
+export { simplify, densify, smooth, round4, clipToRect };

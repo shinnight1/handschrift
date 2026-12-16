@@ -5,7 +5,7 @@
 // Speicher und das Zeichen, das hineingehört.
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js';
-import { simplify, smooth, round4 } from './geometry.js';
+import { simplify, smooth, round4, clipToRect } from './geometry.js';
 import { tr } from './i18n.js';
 
 const SIMPLIFY_EPS = 0.002;
@@ -82,6 +82,10 @@ class DrawingGrid {
   }
 
   render() {
+    // Neue Kästchen mitten im Strich (Gerät gedreht, Fenster verkleinert): Der Strich gehört zu
+    // einer Leinwand, die es nicht mehr gibt. Er fällt weg, sonst landete er im falschen
+    // Kästchen oder bliebe für immer offen und sperrte jedes weitere Schreiben.
+    this.active = null;
     this.root.style.setProperty('--cols', this.cols ?? 4);
     this.root.replaceChildren();
     this.cells.clear();
@@ -241,20 +245,24 @@ class DrawingGrid {
       this.paint(key);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!this.active || this.active.pointerId !== e.pointerId) return;
+      if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
       e.preventDefault();
       const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
       for (const ev of events.length ? events : [e]) this.active.points.push(toGlyph(ev));
       this.paint(key);
     });
     const finish = (e) => {
-      if (!this.active || this.active.pointerId !== e.pointerId) return;
+      if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
       const { points } = this.active;
       this.active = null;
-      const clean = simplify(smooth(points), SIMPLIFY_EPS).map(([x, y]) => [round4(x), round4(y)]);
-      const strokes = [...(this.hooks.getCell(key) ?? []), clean];
-      this.hooks.setCell(key, strokes);
-      this.undoStack.push({ key, before: strokes.slice(0, -1) });
+      // Was über den Kästchenrand rutscht, zeigt das Kästchen nicht. Es wird auch nicht
+      // gespeichert: Sonst wäre der Buchstabe im Satz breiter, als man ihn geschrieben sieht.
+      const parts = clipToRect(points, 0, toGlyphY(0), BOX_ASPECT, toGlyphY(1));
+      const before = this.hooks.getCell(key) ?? [];
+      if (!parts.length) { this.paint(key); return; }
+      const clean = parts.map((part) => simplify(smooth(part), SIMPLIFY_EPS).map(([x, y]) => [round4(x), round4(y)]));
+      this.hooks.setCell(key, [...before, ...clean]);
+      this.undoStack.push({ key, before });
       this.paint(key);
       this.changed();
     };

@@ -132,6 +132,7 @@ function createCloud(hooks) {
         save();
         if (!state.photo) refreshWho();
       } catch (e) {
+        $('cloud-dialog').close(); // sonst liegt die Meldung hinter dem Fenster
         hooks.toast(e.code === 'blocked' ? tr('Das Google-Fenster wurde blockiert. Pop-ups erlauben.') : e.message);
         return null;
       }
@@ -162,13 +163,14 @@ function createCloud(hooks) {
   function open() {
     renderDialog();
     $('cloud-dialog').showModal();
-    if (state.on) return;
-    // Google-Skript erst jetzt laden; der Anmelde-Knopf wartet darauf, denn das
+    // Mit gültigem Token braucht der Abgleich Google nicht. Sonst das Google-Skript jetzt laden
+    // (auch angemeldet: beim Start war vielleicht kein Netz); der Knopf wartet darauf, denn das
     // Fenster von Google geht nur direkt aus einem Tipp heraus auf.
-    const btn = $('cloud-connect');
+    if (state.on && hasToken()) return;
+    const btn = state.on ? $('cloud-sync-now') : $('cloud-connect');
     btn.disabled = true;
     prepare()
-      .then(() => { btn.disabled = false; })
+      .then(() => { btn.disabled = busy && state.on; })
       .catch((e) => { $('cloud-dialog').close(); hooks.toast(e.message); });
   }
 
@@ -222,9 +224,8 @@ function createCloud(hooks) {
     get on() { return Boolean(state.on); },
     open,
     changed,
-    // Ergebnis vom Speichern im Browser (store.js); nur ein Fehler wird gemeldet
+    // Ergebnis vom Speichern im Browser (store.js); die Warnung zeigt app.js
     localStatus(s) {
-      if (s === 'error' && local !== 'error') hooks.toast(tr('Nicht gespeichert: Speicher gesperrt'));
       local = s;
     },
     start() {

@@ -2,7 +2,7 @@
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js';
 import { DrawingGrid } from './draw.js';
-import { ProfileStore } from './store.js';
+import { ProfileStore, PROFILE_KEY } from './store.js';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js';
 import { layoutText } from './layout.js';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js';
@@ -47,7 +47,19 @@ const OPTIONAL = new Set(lang === 'en' ? [...'äöüßÄÖÜ'] : []);
 const REQUIRED = FIRST_PASS.map((_, i) => i).filter((i) => !OPTIONAL.has(FIRST_PASS[i]));
 
 // Kann der Browser nicht speichern, meldet cloud.js das einmal.
-const store = new ProfileStore({ onStatus: (state) => cloud.localStatus(state) });
+const store = new ProfileStore({ onStatus: (state) => { cloud.localStatus(state); warnStorage(state); } });
+
+// Speichern im Browser schlägt fehl (voll, gesperrt, privates Fenster): Jeder weitere Strich ginge
+// beim Neuladen verloren. Darum nicht nur einmal kurz melden, sondern immer wieder, mit Sichern.
+let storageWarned = 0;
+function warnStorage(state) {
+  if (state !== 'error') { storageWarned = 0; return; }
+  const now = performance.now();
+  if (storageWarned && now - storageWarned < 30000) return;
+  storageWarned = now;
+  toast(tr('Nicht gespeichert: Der Browser-Speicher ist voll oder gesperrt. Sichere die Handschrift als Datei.'),
+    { label: tr('Sichern'), run: () => $('export-profile').click() });
+}
 
 // ---------- Hilfen ----------
 
@@ -291,6 +303,18 @@ $('share-profile').addEventListener('click', async () => {
   } catch (e) {
     if (e?.name !== 'AbortError') toast(tr('Link ging nicht, „Sichern“ geht immer'));
   }
+});
+
+// Zweiter Tab (etwa ein Text-Link aus dem Chatbot): Schreibt der andere Tab, dessen Stand
+// übernehmen. Sonst überschriebe der nächste Strich hier alles, was dort dazukam.
+addEventListener('storage', (e) => {
+  if (e.storageArea !== localStorage || (e.key !== null && e.key !== PROFILE_KEY)) return;
+  store.reload();
+  grid.undoStack = [];
+  resetSlots();
+  updateProgress();
+  updatePageInfo();
+  ownChanged();
 });
 
 function currentShareLink() {
@@ -768,9 +792,11 @@ let outputTimer = null;
 let outputToken = 0;
 function scheduleOutput() {
   clearTimeout(outputTimer);
+  // Der alte Link gilt nicht mehr; bis der neue bereitliegt, baut „Mitnehmen“ ihn selbst.
+  // Den Link immer erneuern, auch ohne Satz (Arbeitsblatt-Modus ohne Blatt).
+  shareLink = null;
   outputTimer = setTimeout(async () => {
-    if (!currentLayout) return;
-    if (!$('view-setzen').hidden && isTouch()) prepared = buildGoodNotes();
+    if (currentLayout && !$('view-setzen').hidden && isTouch()) prepared = buildGoodNotes();
     const token = ++outputToken;
     try {
       const link = await currentShareLink();

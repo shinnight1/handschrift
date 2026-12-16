@@ -133,7 +133,8 @@ const EN = {
   'Eigene Farbe wählen': 'Pick your own color',
 
   // Google Drive
-  'Nicht gespeichert: Speicher gesperrt': 'Not saved: storage blocked',
+  'Nicht gespeichert: Der Browser-Speicher ist voll oder gesperrt. Sichere die Handschrift als Datei.': 'Not saved: browser storage is full or blocked. Save your handwriting as a file.',
+  'Sichern': 'Save',
   'Gleiche ab': 'Syncing',
   'Gleiche gleich ab': 'Syncing shortly',
   'Nicht abgeglichen': 'Not synced',

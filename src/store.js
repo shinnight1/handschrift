@@ -55,6 +55,11 @@ class ProfileStore {
     this.save();
   }
 
+  // Ein anderer Tab hat gespeichert: dessen Stand übernehmen, ohne ihn zurückzuschreiben.
+  reload() {
+    this.profile = readLocal() ?? createProfile();
+  }
+
   replaceAll(profile) {
     this.profile = { ...createProfile(), cells: { ...profile.cells }, custom: { ...profile.custom } };
     this.save();
@@ -75,4 +80,4 @@ class ProfileStore {
   }
 }
 
-export { encodeStrokes, decodeStrokes, ProfileStore };
+export { encodeStrokes, decodeStrokes, ProfileStore, LOCAL_KEY as PROFILE_KEY };
