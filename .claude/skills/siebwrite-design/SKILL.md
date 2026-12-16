@@ -31,14 +31,14 @@ Kollidiert eine Regel mit 1 oder 2, gewinnt 1 oder 2. Halte die Abweichung in `d
 1. `ds/README.md` (Markenbuch) und diese Datei lesen. Betroffene Regel-Kennungen notieren.
 2. Plan in wenigen Zeilen: was sich ändert, welche Tokens, welche Texte (DE und EN).
 3. Gegenprobe: Würdest du das für jede ähnliche Seite genauso machen? Wenn ja, ist es ein Standardgriff. Ändern oder begründen (Quelle 1: „work through a similar prompt to see if you arrive somewhere similar“).
-4. Bauen. DE und EN zusammen ändern, Element-ids gleich lassen. Aus `design/final/src` nichts übernehmen, das ist älter als `src/`.
+4. Bauen. DE und EN zusammen ändern, Element-ids gleich lassen. Jeder sichtbare Text der App läuft über `tr()` mit englischem Eintrag in `src/i18n.js`. Nach Änderungen an Modulen oder Stylesheets `node tools/version.mjs` (Inhalts-Hashes `?v=`), nach Änderungen an Modulen, die `agent/` nutzt, `node tools/build-agent.mjs`.
 5. Prüfen:
    ```
    node .claude/skills/siebwrite-design/pruefen.mjs        # 0 FEHLER, PRÜFEN ansehen
-   npm test                                                 # ids, Übersetzungen, FAQ-JSON-LD
-   npm run test:e2e                                         # u. a. keine Anfrage nach draußen
+   node --test                                              # ids, Übersetzungen, FAQ-JSON-LD, mit Playwright auch die Browser-Tests
+   npm run test:e2e                                         # nur die Browser-Tests, u. a. keine Anfrage nach draußen
    ```
-   Nach FAQ-Änderungen vorher `node tools/structured-data.mjs`.
+   Nach FAQ-Änderungen vorher `node tools/structured-data.mjs`. Die Prüfung läuft auch in CI (`.github/workflows/test.yml`, Schritt „Gestaltungsregeln“ im Job `node --test`) und bricht bei einem FEHLER ab.
 6. Ansehen: Screenshots 390 × 844, 820 × 1180, 1024 × 1366, 1440 × 900, DE und EN; einmal ohne JavaScript, einmal mit `prefers-reduced-motion: reduce`; einmal mit Tab durch die Seite.
 7. Entscheidung in `ds/README.md` festhalten: was, warum, welche Regel, welche Ausnahme.
 
@@ -49,7 +49,7 @@ Kollidiert eine Regel mit 1 oder 2, gewinnt 1 oder 2. Halte die Abweichung in `d
 - Reduzierte Bewegung in jeder animierenden Datei. Was sich von selbst länger als 5 s bewegt, braucht einen Schalter zum Anhalten (WCAG 2.2.2, Stufe A).
 - Keine fremden Server. Schriften selbst gehostet. Google nur nach Anmelden (`drive.js`, `cloud.js`, `sync.js`).
 - Gleiche Element-ids in DE und EN (Landing, App). Ratgeber-Anker sind absichtlich übersetzt.
-- Ladegewicht: Schriften latin ≤ 75 KiB, Landing roh ≤ 176 KiB. Neue Schrift nur, wenn eine andere dafür geht; Lizenz OFL, Datei in `licenses/`, Eintrag in `THIRD_PARTY_NOTICES.md`.
+- Ladegewicht: Schriften latin ≤ 75 KiB, Landing roh ≤ 176 KiB. Neue Schrift nur, wenn eine andere dafür geht; Lizenz OFL, Copyright-Vermerk und Lizenztext in `fonts/LICENSE.txt`, Eintrag in `THIRD_PARTY_NOTICES.md` (Abschnitt „Schriften der Seite“), Name in beiden Datenschutzseiten.
 - Inhalt ohne JavaScript vollständig; CLS ≤ 0,1 und LCP ≤ 2,5 s gedrosselt.
 - Zoom nie sperren; Toasts mit `aria-live="polite"`.
 - Kein Manifest im Standalone-Modus und kein `apple-mobile-web-app-capable`, bevor auf dem iPad geprüft ist, dass die Handschrift aus Safari dort sichtbar bleibt.
@@ -115,7 +115,11 @@ Stimme: Du-Form, kurze ganze Sätze mit Subjekt und Verb. Beschreiben, was passi
 
 ## Ausnahmen
 
-Eine Ausnahme ist erlaubt, wenn sie einen Inhalt trägt. Kennzeichne sie in der CSS-Zeile mit `/* erlaubt: <Grund> */` (wirkt bei G02, G05, G13) und schreib sie ins Entscheidungsprotokoll in `ds/README.md`. Wortlisten änderst du mit Begründung im Commit; die Prüfung schaltest du nicht ab.
+Eine Ausnahme ist erlaubt, wenn sie einen Inhalt trägt. Kennzeichne sie in der CSS-Zeile mit `/* erlaubt: <Grund> */` (wirkt bei G02, G05, G13) und schreib sie ins Entscheidungsprotokoll in `ds/README.md` (Abschnitt „Entscheidungen“). Der Grund ist ein echter Satz, kein Platzhalter. Wortlisten änderst du mit Begründung im Commit; die Prüfung schaltest du nicht ab.
+
+Ausnahmen im Repo (Stand 16.12.2026): nur das Farbrad im „+“-Farbfeld der App (`style.css`, `conic-gradient`, G02). Weitere Ausnahmen, die nicht über das Zeichen laufen: Pfeile in Tastenkürzeln und Menüpfaden (T06), Endlos-Animationen in Wartezuständen mit `pending`, `loading` oder `busy` im Selektor (G05).
+
+`pruefen.mjs` liest HTML, CSS, JS und SVG der Seite. Es überspringt `.claude/`, `agent/`, `ds/`, `fonts/`, `licenses/`, `tests/`, `tools/` und `vendor/`, prüft aber `agent/SKILL.md` und `llms.txt` auf die Textregeln für Agenten.
 
 ## Übernommene Regeln und Herkunft
 

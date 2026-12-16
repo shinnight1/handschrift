@@ -270,13 +270,33 @@ Werkzeug selbst. Im ZIP für Agenten (`agent/siebwrite-skill.zip`) fallen die `?
 braucht sie nicht, und das ZIP ändert sich so nur mit dem Code.
 
 Bei GitHub prüft `.github/workflows/test.yml` jeden Push und jeden Pull Request: die Versionen
-(`node tools/version.mjs --check`) und `node --test` unter Node 22 und 24, die Browser-Tests in
+(`node tools/version.mjs --check`), die Gestaltungsregeln (`pruefen.mjs`, siehe „Gestaltung und
+Texte“) und `node --test` unter Node 22 und 24, die Browser-Tests in
 Chromium und die Kommandozeile aus dem ZIP unter Node 18, dem kleinsten Node, das die Anleitung für
 Agenten nennt. Die Tests selbst laufen dort nicht: Unter Node 18 fehlen ihnen `crypto` als globales
 Objekt und `CompressionStream('deflate-raw')`. GitHub Pages veröffentlicht `main` trotzdem sofort.
 Damit dort nur Geprüftes ankommt, in den Einstellungen des Repos unter „Rules“ bzw. „Branches“ für
 `main` Pull Requests verlangen und die vier Checks „node --test (Node 22)“, „node --test (Node 24)“,
 „Browser-Tests (Chromium)“ und „Agenten-Paket unter Node 18“ als Pflicht eintragen.
+
+## Gestaltung und Texte
+
+Die Regeln für Aussehen und sichtbare Texte, deutsch und englisch, stehen in
+`.claude/skills/siebwrite-design/`: `SKILL.md` ist die Kurzfassung (Claude Code lädt sie bei
+Änderungen an Gestaltung oder Text), `regeln.md` die ausführliche Fassung mit Belegen,
+Vorher-nachher-Texten und einer Prüfliste vor dem Veröffentlichen. Farben, Schriften, Bausteine und
+die getroffenen Entscheidungen stehen im Markenbuch `ds/README.md`. Prüfen:
+
+```
+node .claude/skills/siebwrite-design/pruefen.mjs          # --alle zeigt jede Fundstelle
+```
+
+Das Skript liest nur und braucht keine Pakete. Ein FEHLER (etwa farbiger Schein, Endlos-Animation,
+Versalien, Werbewörter, Pfeil am Linktext) beendet es mit Exit-Code 1, PRÜFEN heißt: Ein Mensch
+schaut hin. In CI ist es Pflicht (Schritt „Gestaltungsregeln“ im Job „node --test“). Eine Ausnahme
+steht mit `/* erlaubt: Grund */` in der CSS-Zeile und im Markenbuch. Was das Skript nicht sieht,
+prüfen die Browser-Tests (`tests/e2e/design.test.mjs`: Überschrift ohne JavaScript, Stillstand nach
+5 s, keine Anfrage nach draußen) oder die Prüfliste in `regeln.md` (Kontrast im Bild, 44-px-Ziele).
 
 ## KI-Assistenten und Agenten
 
@@ -321,15 +341,20 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 
 | Datei | Aufgabe |
 | --- | --- |
-| `index.html`, `landing/style.css` | Startseite, Farbwelt „Sternenhimmel“ (tiefe Nacht, Mondlicht, leuchtende Handschrift; Papier bleibt hell) |
-| `landing/glass.js` | Liquid Glass für alle Seiten: Glanzlicht unter Zeiger oder Finger, Glastropfen hinter der Wahl in Segmentschaltern und Schritten, Kopf wird beim Scrollen zur Glaskapsel, Abschnitte tauchen beim Hinscrollen auf, Zähler hüpft |
-| `landing/sky.js` | Sternenhimmel hinter allen Seiten: Sterne mit Funkeln und Tiefe beim Scrollen, Sternschnuppen, Sternbilder aus Buchstaben der Handschrift; in der App ruhig (`calm`) |
-| `landing/sheet.js` | Blatt im Hero: Getipptes schreibt ein Füller sofort von Hand, sonst Beispiele |
+| `index.html`, `landing/style.css` | Startseite, Farbwelt „Mondlicht“: flache Nacht, das Papier ist die hellste Fläche, Gold nur für Hauptaktion, Auswahl und Fokus, kein Schein. Titel in Brygada 1918, Text in IBM Plex Sans (Regeln: „Gestaltung und Texte“) |
+| `landing/glass.js` | Ruhige Bewegung für alle Seiten: Schieber hinter der Wahl in Segmentschaltern und Schritten, Kopf bekommt beim Scrollen eine Fläche, ein einziges Element blendet ein (auf der Startseite der Schreibtisch). Ohne das Modul ist alles da |
+| `landing/sky.js` | Sternenhimmel hinter allen Seiten: steht still, funkelt nach dem Laden höchstens 5 s, dann läuft keine Schleife mehr. Hinter Text stehen keine Sterne (Startseite: nur hinter dem Hero, Zeilen ausgespart; sonst bleibt die Textspalte frei); in der App ohne Funkeln (`calm`) |
+| `landing/sheet.js` | Blatt im Hero, wie die exportierte Seite (kühles Weiß, Linien, Kugelschreiber-Striche): Getipptes steht sofort in Handschrift da, sonst schreibt es einmal ein Beispiel |
 | `landing/note.js` | Haftnotiz: Buchstaben des Getippten selbst schreiben; landen auf dem Blatt und beim Weg in die App als Kästchen |
 | `landing/eraser.js` | „Radier ruhig“: eingefügter Text gegen Handschrift, die sich wegradieren lässt |
-| `landing/scribble.js` | Handgeschriebene Wörter, Ziffern und Zettel, die sich beim Hinscrollen schreiben |
+| `landing/scribble.js` | Handgeschriebene Wörter und kleine Zettel, sofort fertig, ohne Schreib-Animation |
 | `landing/film.js`, `landing/hand-font.js` | Film auf der Startseite: SVG-Szene, für jede Zeit berechnet; `Hand` schreibt Text in der Handschrift aus EMS Felix (`tools/build-hand-font.mjs`) |
 | `datenschutz/index.html` | Datenschutzerklärung (auch für den Google-Zustimmungsbildschirm) |
+| `404.html` | Seite für unbekannte Adressen, deutsch und englisch auf einer Seite, `noindex` |
+| `fonts/` | Schriften der Seite (Brygada 1918 500, IBM Plex Sans), selbst gehostet, mit `LICENSE.txt` |
+| `icon.svg`, `apple-touch-icon.png` | Zeichen: ein handgeschriebenes „e“ auf der Linie |
+| `ds/README.md`, `ds/tokens.json` | Markenbuch: Farben, Schriften, Bausteine, Kontraste, verbotene Paare und das Protokoll der Gestaltungsentscheidungen; Tokens als Daten |
+| `.claude/skills/siebwrite-design/` | Regeln gegen den KI-Einheitslook (`SKILL.md`, `regeln.md`) und die Prüfung `pruefen.mjs` |
 | `goodnotes-text-in-handschrift/`, `handschrift-als-schriftart/` (englisch unter `en/goodnotes-text-to-handwriting/`, `en/handwriting-font/`) | Ratgeber für die häufigsten Suchanfragen: Anleitung mit Vergleich der Wege, Schriftart oder echte Striche. Fakten zu fremden Angeboten mit Stand und Quelle |
 | `llms.txt`, `sitemap.xml`, `robots.txt` | Für Suchmaschinen und KI-Crawler. Neue Seiten in die Sitemap (mit `hreflang`) eintragen; `tools/version.mjs` findet sie selbst |
 | `tools/structured-data.mjs` | Zieht die FAQ in den strukturierten Daten (JSON-LD) aus den sichtbaren Fragen nach: nach jeder geänderten Frage `node tools/structured-data.mjs`. `tests/seo.test.mjs` prüft das, dazu Canonical, Sitemap und hreflang |
@@ -363,7 +388,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/save.js` | Teilen-Menü oder Download |
 | `src/goodnotes/*` | `.goodnotes`-Writer |
 | `tests/*.test.mjs` | Tests ohne Browser (`node --test`) |
-| `.github/workflows/test.yml` | Prüfung bei jedem Push und Pull Request (Tests, Browser-Tests, Agenten-Paket unter Node 18) |
+| `.github/workflows/test.yml` | Prüfung bei jedem Push und Pull Request (Versionen, Gestaltungsregeln, Tests, Browser-Tests, Agenten-Paket unter Node 18) |
 | `tools/version.mjs` | Cache-Versionen: Inhalts-Hash an jedem Modul und Stylesheet, auch in den Importen |
 | `tools/is-main.mjs` | Für die Werkzeuge in `tools/`: als Programm gestartet oder nur importiert? Vergleicht echte Pfade, so laufen sie auch über einen Symlink |
 | `tests/e2e/*.test.mjs`, `tests/e2e/harness.mjs` | Browser-Tests mit Playwright, siehe „Lokal starten und testen“ |

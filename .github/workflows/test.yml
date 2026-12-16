@@ -1,7 +1,7 @@
-# Prüft jeden Push und jeden Pull Request: Versionen, Tests ohne Browser, Browser-Tests mit
-# Playwright und das Agenten-Paket unter Node 18. GitHub Pages veröffentlicht main, ohne auf
-# diese Prüfung zu warten: Damit nichts Kaputtes live geht, die Jobs für main als Pflicht-Check
-# eintragen (README, „Lokal starten und testen“).
+# Prüft jeden Push und jeden Pull Request: Versionen, Gestaltungsregeln, Tests ohne Browser,
+# Browser-Tests mit Playwright und das Agenten-Paket unter Node 18. GitHub Pages veröffentlicht
+# main, ohne auf diese Prüfung zu warten: Damit nichts Kaputtes live geht, die Jobs für main als
+# Pflicht-Check eintragen (README, „Lokal starten und testen“).
 name: Tests
 
 on:
@@ -32,6 +32,10 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Versionen passen zum Inhalt (sonst node tools/version.mjs)
         run: node tools/version.mjs --check
+      # Regeln gegen den KI-Einheitslook und Qualitätsboden (.claude/skills/siebwrite-design/).
+      # Pflicht: Jeder FEHLER bricht ab. PRÜFEN-Fälle stehen im Protokoll und brechen nicht ab.
+      - name: Gestaltungsregeln
+        run: node .claude/skills/siebwrite-design/pruefen.mjs
       - name: Tests ohne Browser
         run: node --test
         env:

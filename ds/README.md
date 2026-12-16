@@ -279,7 +279,7 @@ Prüfung: `node .claude/skills/siebwrite-design/pruefen.mjs`. Regeln und Belege:
 | Papier der Landing kühles Weiß (`#f8f9fa`) statt Creme; keine Lochung, kein Füller, kein Klebeband. | Exportiert wird eine GoodNotes-Seite mit Kugelschreiber-Strichen; Creme, Lochung und Füller waren Schulrequisiten, die auf vielen generierten Seiten zum Thema „Schreiben“ stehen (eigene Einschätzung). | M8 |
 | IBM Plex Mono entfällt ganz. | Mono war nur für Labels, Kicker und Zahlen im Einsatz; Zahlen stehen jetzt in Plex Sans mit `tabular-nums`. Spart 20 KB je Seite. | G09 |
 | Goldenes Farbrad (`conic-gradient`) im „+“-Farbfeld bleibt. | Es ist ein Bedienelement für die Farbwahl, kein Dekor. Markiert mit `/* erlaubt: Farbrad */`. | G02 |
-| Leeres liniertes Blatt ohne JavaScript (`.sheet:empty`). | Ohne JS lag die Haftnotiz sonst im Kopf der Seite; zugleich ist die Größe des Blatts ab dem ersten Bild reserviert. Markiert mit `/* erlaubt: Grund */`. | Inhalt ohne JS |
+| Leeres liniertes Blatt ohne JavaScript (`.sheet:empty`). | Ohne JS lag die Haftnotiz sonst im Kopf der Seite; zugleich ist die Größe des Blatts ab dem ersten Bild reserviert. Die Lineatur ist ein linearer Verlauf und braucht keine Ausnahme in `pruefen.mjs`. | Inhalt ohne JS, CLS |
 | Mond-Siegel „echt von Hand“ gestrichen. | Irreführend (die Schrift ist gesetzt, nicht von Hand geschrieben) und eine Endlos-Drehung. Die Angaben aus dem Ring stehen schon in FAQ und Datenschutz-Abschnitt. | G25, G05 |
 
 ## Dateien

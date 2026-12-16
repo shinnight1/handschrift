@@ -2,16 +2,18 @@
 
 Stand 16.12.2026. Gilt für jede Änderung an Gestaltung und sichtbaren Texten von siebwrite.de, auf Deutsch und Englisch: Landing, App, Ratgeber, /ki/, Rechtstexte, Icons, Vorschaubilder, Texte für Agenten (`agent/SKILL.md`, `llms.txt`).
 
-Grundlage: das Gegengutachten `research_notes/Siebwrite ohne KI Look/pruefung.md`. Übernommen sind nur bestätigte und abgeschwächte Befunde in der Fassung des Gutachtens (V01–V27, T01–T23) sowie die neuen Befunde X01–X07. Kennzeichnung: **[Beleg]** mit URL (Liste am Ende), **[Einschätzung]** ohne Beleg, **[Messung]** in diesem Lauf gemessen.
+Grundlage: das Gegengutachten „Siebwrite ohne KI-Look“ (`pruefung.md`, liegt nicht im Repo). Übernommen sind nur bestätigte und abgeschwächte Befunde in der Fassung des Gutachtens (V01–V27, T01–T23) sowie die neuen Befunde X01–X07. Kennzeichnung: **[Beleg]** mit URL (Liste am Ende), **[Einschätzung]** ohne Beleg, **[Messung]** in diesem Lauf gemessen.
 
-Prüfwerkzeug: `skill-siebwrite-design/pruefen.mjs` (im Repo später `.claude/skills/siebwrite-design/pruefen.mjs`). Es liest nur, braucht keine Pakete und meldet jede Regel mit Kennung. `FEHLER` bricht ab (Exit 1), `PRÜFEN` heißt: ein Mensch schaut hin.
+Prüfwerkzeug: `.claude/skills/siebwrite-design/pruefen.mjs`. Es liest nur, braucht keine Pakete und meldet jede Regel mit Kennung. `FEHLER` bricht ab (Exit 1), `PRÜFEN` heißt: ein Mensch schaut hin.
 
 ```
-node .claude/skills/siebwrite-design/pruefen.mjs            # im Repo
-node .claude/skills/siebwrite-design/pruefen.mjs . --alle   # alle Fundstellen
+node .claude/skills/siebwrite-design/pruefen.mjs            # im Repo-Ordner
+node .claude/skills/siebwrite-design/pruefen.mjs . --alle   # alle Fundstellen statt der ersten acht
 ```
 
-Stand der Messung [Messung]: Mondlicht-Kopie (`design/final`) 20 Regeln mit FEHLER, Live (Repo, Commit 7afeeee, nur gelesen) 21. Ziel vor Veröffentlichung: 0 FEHLER, jeder PRÜFEN-Fall begründet.
+Ausgangslage [Messung]: Mondlicht-Kopie (`design/final`, außerhalb des Repos) 20 Regeln mit FEHLER, Live (Repo, Commit 7afeeee) 21. Darauf beziehen sich die Spalten „Stand“ unten.
+
+Stand im Repo seit der Übernahme von Weg A (16.12.2026): 0 Regeln mit FEHLER. Die Prüfung läuft in CI als Pflichtschritt („Gestaltungsregeln“ in `.github/workflows/test.yml`). Ziel bleibt: 0 FEHLER, jeder PRÜFEN-Fall begründet.
 
 ---
 
@@ -45,13 +47,13 @@ Keine Regel aus Abschnitt 2 oder 3 rechtfertigt, eine dieser Grenzen zu reißen.
 | Q11 | Texte zweisprachig vollständig: jedes `tr('…')` hat eine EN-Fassung, FAQ in JSON-LD wörtlich wie sichtbar (`node tools/structured-data.mjs`), keine Personennamen in strukturierten Daten. | `npm test` (u. a. `seo.test.mjs`) | grün im Repo |
 | Q12 | Zoom nie sperren (`user-scalable=no`, `maximum-scale=1` verboten), Toasts und Statusmeldungen mit `aria-live="polite"` [Beleg: V]. | grep | |
 | Q13 | Datenhaltung schützen: kein Manifest mit `display: standalone` und kein `apple-mobile-web-app-capable`, solange nicht auf einem iPad geprüft ist, ob die Handschrift aus Safari dort sichtbar bleibt [Einschätzung, Gutachten X03; betrifft R17/R23]. | grep | |
-| Q14 | Aus `design/final` nur CSS, HTML und Landing-Skripte übernehmen. `design/final/src` ist älter als Live und würde R01, R17, R23 verlieren [Messung, Gutachten Lücke 11]. | `git diff --stat src/` nach der Übernahme | |
+| Q14 | Aus `design/final` nur CSS, HTML und Landing-Skripte übernehmen. `design/final/src` ist älter als Live und würde R01, R17, R23 verlieren [Messung, Gutachten Lücke 11]. | `git diff --stat src/` nach der Übernahme | erledigt: Weg A ist übernommen, `src/` behielt den Code aus Live, nur Texte wurden angeglichen |
 
 ---
 
 ## 2. Gestaltung
 
-Spalte „Stand“: Fundstellen in Mondlicht / Live laut `pruefen.mjs` [Messung]. „manuell“ heißt: per Screenshot oder Durchsicht prüfen.
+Spalte „Stand“: Fundstellen in Mondlicht / Live laut `pruefen.mjs` vor der Übernahme [Messung]; heute 0 FEHLER. „manuell“ heißt: per Screenshot oder Durchsicht prüfen.
 
 ### 2.1 Layout
 
@@ -221,8 +223,8 @@ Fehlformulierungen (T07): siehe Tabelle 3.2. Wer ein Wort mit gutem Grund brauch
 | Sternenhimmel | bleibt, wird still (G26) | einmal gezeichnet, keine Sternschnuppen, Funkeln ≤ 5 s oder Schalter „Bewegung aus“ |
 | Lichtkegel, radiale Goldwaschungen, Korn | fallen (G02, G04) | das Demo-Blatt ist der einzige helle Punkt (G20) |
 | Gold-Schein auf Schrift, Knöpfen, Mond, Wortmarke | fällt (G01) | Gold als flache Fläche: Hauptaktion, Auswahl, Fokusring (G22) |
-| Instrument Serif | fällt (G11a) | App: nur Plex Sans. Landing und Ratgeber: H1 in Plex Sans 600 (die Kühnheit steckt in der Handschrift) oder eine Display-Schrift, die auf keiner geprüften Liste steht, gewählt durch Rendern (G11b). Grund in `ds/README.md`. |
-| Mono-Eyebrow und Mono-Versalien-Labels | fallen (G14, G08, G09) | Suchbegriff in den Lead; Labels in Satzschreibung; Mono nur für Zahlen und Dateinamen; Plex Mono 500 kann entfallen (−10 KB) |
+| Instrument Serif | fällt (G11a) | App: nur Plex Sans. Landing und Ratgeber: entschieden ist Brygada 1918 500, gewählt durch Rendern von vier Kandidaten (G11b), vom Besitzer gegen Plex Sans 600 verglichen. Grund in `ds/README.md`. |
+| Mono-Eyebrow und Mono-Versalien-Labels | fallen (G14, G08, G09) | Suchbegriff in den Lead; Labels in Satzschreibung; Mono nur für Zahlen und Dateinamen; Plex Mono ist entfallen, Code steht in der Systemschrift `ui-monospace` |
 | Goldwort „deiner“ | bleibt als Handschrift, ohne Schein, nur in der H1, ohne JS sichtbar (G12, G15) | später mit dem „e“ aus der Notiz (G30) |
 | „Radier ruhig.“ in Handschrift | wird normale H2 | „Radier ruhig“ / „Go ahead, erase it“ |
 | Mond-Siegel „echt von Hand“ | fällt (G25, T07) | nichts, oder ein wahrer Satz ohne Ring |
@@ -246,12 +248,12 @@ Abhaken, bevor eine Änderung an Gestaltung oder Text live geht.
 - [ ] Einmal mit Tab durch jede Seite: Fokus immer sichtbar (Q02). Alle Ziele ≥ 44 px (Q08).
 - [ ] Kontrast der neuen oder geänderten Paare gemessen, auch auf Papierkarten (Q01).
 - [ ] Gedrosselt geladen: CLS ≤ 0,1, LCP ≤ 2,5 s, kein Springen beim Tausch Text → Handschrift-SVG (Q10).
-- [ ] Schriften: höchstens zwei Familien plus Handschrift; neue Schrift unter OFL, Lizenz in `licenses/` und `THIRD_PARTY_NOTICES.md`, latin ≤ 75 KiB gesamt (G11, Q07).
+- [ ] Schriften: höchstens zwei Familien plus Handschrift; neue Schrift unter OFL, Copyright und Lizenztext in `fonts/LICENSE.txt`, Eintrag in `THIRD_PARTY_NOTICES.md`, Name in beiden Datenschutzseiten, latin ≤ 75 KiB gesamt (G11, Q07).
 - [ ] Texte laut gelesen, DE und EN getrennt: keine Wörter aus 3.4, kein Stakkato, keine Pointe „nicht X, sondern Y“, Glossar eingehalten, Knopf und Meldung benutzen dasselbe Wort.
 - [ ] Agenten-Texte (`agent/SKILL.md`, `llms.txt`, `/ki/`, `/en/ai/`) stimmen mit der App überein: Dateinamen, Knopfnamen, Schritte (T07, T08).
 - [ ] Gegenprobe: Würde ich diese Änderung für jede ähnliche Seite genauso machen? Wenn ja, ist sie ein Standardgriff; ändern oder im Protokoll begründen [Beleg: A, „work through a similar prompt to see if you arrive somewhere similar“].
 - [ ] Entscheidung in `ds/README.md` festgehalten: was, warum, welche Regel, welche Ausnahme.
-- [ ] Keine Datei aus `design/final/src` übernommen (Q14). Kein Manifest im Standalone-Modus (Q13).
+- [ ] Kein Manifest im Standalone-Modus (Q13).
 
 ---
 
@@ -286,7 +288,7 @@ Abhaken, bevor eine Änderung an Gestaltung oder Text live geht.
 | M14 | Ein echtes Beweisbild: kurze Aufnahme vom Radieren in GoodNotes am Abschnitt „Radier ruhig“; Film ohne gezeichneten Fensterrahmen | V22 | Landing DE/EN | Video mit Standbild, `prefers-reduced-motion`, ohne Ton, selbst gehostet, Größe prüfen (Q07) | gross | nein |
 | M15 | Die eigene Hand zeigen: zwei verschiedene „e“ der Engine im Demo-Satz, H1 schreibt „deiner“ mit dem „e“ aus der Notiz | V24, V03 | Landing | nur lokale Daten; kein Layout-Sprung | mittel | nein |
 | M16 | Absenderzeile mit Rolle und Grund (Platzhalter, Besitzer entscheidet) | T19 | Landing oder Über-Seite | kein Name in strukturierten Daten (Test); nichts erfinden | klein | nein |
-| M17 | Regeln verankern: Skill und `pruefen.mjs` nach `.claude/skills/siebwrite-design/`, Lauf in CI erst als Hinweis, nach M01–M11 als Pflicht; Entscheidungsprotokoll in `ds/README.md`; Zielgruppentest | Gutachten Lücken 1, 2 | Repo | liest nur, keine Pakete | klein | nein |
+| M17 | Regeln verankern: Skill und `pruefen.mjs` nach `.claude/skills/siebwrite-design/`, Lauf in CI erst als Hinweis, nach M01–M11 als Pflicht; Entscheidungsprotokoll in `ds/README.md`; Zielgruppentest | Gutachten Lücken 1, 2 | Repo | liest nur, keine Pakete. Stand: in CI als Pflicht (0 FEHLER), Zielgruppentest offen | klein | nein |
 
 ---
 

@@ -351,7 +351,7 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(96px, 14
 .sheet-svg { display: block; width: 100%; height: auto; border-radius: 10px; }
 /* Ohne JavaScript (oder bis sheet.js zeichnet) liegt ein leeres liniertes Blatt in derselben Größe da:
    Die Haftnotiz rutscht nicht in den Kopf, und beim Zeichnen springt nichts. */
-.sheet:empty { aspect-ratio: 1000 / 700; background: var(--paper) repeating-linear-gradient(180deg, transparent 0 calc(12% - 1px), var(--rule) calc(12% - 1px) 12%) 0 14% / 100% 86% no-repeat; } /* erlaubt: Grund */
+.sheet:empty { aspect-ratio: 1000 / 700; background: var(--paper) repeating-linear-gradient(180deg, transparent 0 calc(12% - 1px), var(--rule) calc(12% - 1px) 12%) 0 14% / 100% 86% no-repeat; } /* ohne JavaScript: leeres liniertes Blatt, Größe ab dem ersten Bild reserviert */
 .type {
   position: relative;
   display: flex;
