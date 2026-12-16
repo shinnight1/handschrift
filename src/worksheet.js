@@ -182,24 +182,80 @@ function detectLines(gray, width, height, scale, { level = 0.8 } = {}) {
     for (let y = Math.max(0, y0); y < y1; y++) n += across.count(y, a, b);
     return n;
   };
-  // In Pixeln; + 1: die mitgenommene Pixelzeile (thick) liegt über der Linie. fill: wie viel der
-  // Linie dunkel ist (durchgezogen fast alles, gepunktet etwa ein Drittel).
-  const found = across.groups.map((g) => ({
-    y0: g.y0 + 1, y1: g.y1, x0: g.x0, x1: g.x1,
-    fill: ink(g.y0, g.y1 + 1, g.x0, g.x1) / ((g.y1 + 1 - g.y0) * (g.x1 - g.x0)),
-  })).sort((p, q) => p.y0 - q.y0 || p.x0 - q.x0);
-  // Stücke derselben Linie wieder verbinden: bei kleiner Lücke immer; Punktlinien, die im Foto
-  // zerfallen sind, auch über größere Lücken, wenn darüber nichts gedruckt ist. Zwei Lücken in
-  // einer Zeile („Name: ____ Datum: ____“) trennt die Beschriftung dazwischen.
+  // In Pixeln; + 1: die mitgenommene Pixelzeile (thick) liegt über der Linie. fill: an wie vielen
+  // Stellen die Linie dunkel ist (durchgezogen fast überall, gepunktet etwa an einem Drittel; nach
+  // Spalten gezählt, weil eine dünne Linie mit Kantenglättung zwei Pixelzeilen halb füllt).
+  // holes: Unterbrechungen durchgezogener Linien ab 1,5 mm (scanLines überbrückt kurze Lücken
+  // für Punktlinien).
+  const pieces = across.groups.map((g) => {
+    const p = { y0: g.y0 + 1, y1: g.y1, x0: g.x0, x1: g.x1, holes: [] };
+    const holes = [];
+    let run = -1;
+    let lit = 0;
+    for (let x = p.x0; x <= p.x1; x++) {
+      let on = x === p.x1;
+      for (let y = p.y0 - 1; !on && y <= p.y1 + 1; y++) on = dark[y * width + x] === 1;
+      if (!on && run < 0) run = x;
+      if (!on) continue;
+      if (x < p.x1) lit++;
+      if (run >= 0 && x - run >= 1.5 * mm) holes.push({ a: run, b: x });
+      run = -1;
+    }
+    p.fill = lit / (p.x1 - p.x0);
+    if (p.fill >= 0.7) p.holes = holes;
+    return p;
+  });
+  // Anteil des Bereichs 3 mm über einer Lücke der Linie bei y0, auf dem etwas gedruckt ist
+  const above = (y0, a, b) => ink(y0 - Math.round(3 * mm), y0 - 1, a, b) / ((b - a) * 3 * mm);
   const dotted = (r) => r.fill < 0.7;
+  const row = 0.6 * mm;
+  // Alle Lücken der Seite: zwischen den Stücken einer Zeile und in einem Stück. Liegt eine Lücke ab
+  // 3,5 mm in einer anderen Zeile an derselben Stelle, ist sie der Abstand zwischen zwei Spalten mit
+  // Antwortlinien und bleibt offen. Nicht bei Zeilen mit mehr als zwei Lücken: Strichlinien und
+  // blasse Linien im Foto, deren Lücken zufällig übereinanderliegen.
+  pieces.sort((p, q) => p.y0 - q.y0 || p.x0 - q.x0);
+  const gaps = [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    let next = null;
+    for (let j = i - 1; j >= 0 && p.y0 - pieces[j].y0 <= row; j--) {
+      if (pieces[j].x0 >= p.x1 && (!next || pieces[j].x0 < next.x0)) next = pieces[j];
+    }
+    for (let j = i + 1; j < pieces.length && pieces[j].y0 - p.y0 <= row; j++) {
+      if (pieces[j].x0 >= p.x1 && (!next || pieces[j].x0 < next.x0)) next = pieces[j];
+    }
+    if (next) gaps.push({ y: p.y0, a: p.x1, b: next.x0 });
+    for (const h of p.holes) gaps.push({ y: p.y0, ...h });
+  }
+  const busy = (y) => gaps.filter((g) => Math.abs(g.y - y) <= row).length > 2;
+  const column = (y, a, b) => b - a >= 3.5 * mm && !busy(y) && gaps.some((g) => Math.abs(g.y - y) > 2 * row
+    && Math.abs(g.a - a) <= 1.5 * mm && Math.abs(g.b - b) <= 1.5 * mm && !busy(g.y));
+  // Durchgezogene Linie mit Unterbrechung, über der etwas steht („3 + ____ = ____“), oder an einem
+  // Spaltenabstand: auftrennen.
+  const found = [];
+  for (const p of pieces) {
+    let start = p.x0;
+    for (const { a, b } of p.holes) {
+      if (above(p.y0, a, b) <= 0.03 && !column(p.y0, a, b)) continue;
+      found.push({ ...p, x0: start, x1: a });
+      start = b;
+    }
+    found.push({ ...p, x0: start });
+  }
+  found.sort((p, q) => p.y0 - q.y0 || p.x0 - q.x0);
+  // Stücke derselben Linie wieder verbinden: kleine Lücken, wenn darüber nichts steht; Punktlinien,
+  // die im Foto zerfallen sind, auch über größere Lücken. Getrennt bleiben zwei Lücken in einer
+  // Zeile („Name: ____ Datum: ____“, „____ und ____“): Dazwischen steht etwas. Und Spalten.
   for (let i = 0; i < found.length; i++) {
     const r = found[i];
-    for (let j = i + 1; j < found.length && found[j].y0 - r.y0 <= 0.6 * mm; j++) {
+    for (let j = i + 1; j < found.length && found[j].y0 - r.y0 <= row; j++) {
       const o = found[j];
       const [a, b] = o.x0 >= r.x1 ? [r.x1, o.x0] : [o.x1, r.x0];
       const gap = b - a;
-      const empty = () => ink(r.y0 - Math.round(3 * mm), r.y0 - 1, a, b) <= 0.01 * gap * 3 * mm;
-      if (gap > 6 * mm && !(gap <= 30 * mm && dotted(r) && dotted(o) && empty())) continue;
+      if (gap > 0) {
+        if (gap > 30 * mm || column(r.y0, a, b)) continue;
+        if (gap > 6 * mm ? !(dotted(r) && dotted(o) && above(r.y0, a, b) <= 0.01) : above(r.y0, a, b) > 0.03) continue;
+      }
       const len = (q) => q.x1 - q.x0;
       Object.assign(r, {
         fill: (r.fill * len(r) + o.fill * len(o)) / (len(r) + len(o)),

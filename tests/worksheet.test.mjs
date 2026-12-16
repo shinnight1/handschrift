@@ -333,3 +333,43 @@ test('Arbeitsblatt: sehr helle Linien (Grau 15 %) werden im zweiten Durchlauf ge
   const { gray: g2, W: w2, H: h2, scale: s2 } = worksheetRaster();
   assert.deepEqual(findLines(g2, w2, h2, s2), detectLines(g2, w2, h2, s2));
 });
+
+test('Arbeitsblatt: zwei Spalten und zwei Lücken in einem Satz bleiben getrennt, Strichlinien ganz', () => {
+  const scale = 150 / 72;
+  const W = Math.round(595.28 * scale);
+  const H = Math.round(841.89 * scale);
+  const gray = new Uint8Array(W * H).fill(250);
+  const px = (mm) => mm * MM * scale;
+  const rect = (x0, y0, w, h, v = 20) => {
+    for (let y = Math.round(px(y0)); y < Math.max(Math.round(px(y0)) + 1, Math.round(px(y0 + h))); y++) {
+      for (let x = Math.round(px(x0)); x < Math.round(px(x0 + w)); x++) gray[y * W + x] = v;
+    }
+  };
+  // Zwei Spalten, durchgezogen mit 5 mm Abstand und gepunktet mit 8 mm
+  for (const y of [50, 59, 68]) { rect(20, y, 82.5, 0.3); rect(107.5, y, 82.5, 0.3); }
+  for (const y of [80, 90]) for (const [a, b] of [[20, 100], [108, 190]]) for (let x = a; x < b; x += 1.2) rect(x, y, 0.4, 0.4);
+  // „3 + ____ = ____“ und „____ und ____“
+  rect(30, 110, 30, 0.3); rect(61, 107, 2, 0.25); rect(61, 108, 2, 0.25); rect(64, 110, 30, 0.3);
+  rect(20, 125, 40, 0.3); for (let i = 0; i < 3; i++) rect(61 + i * 1.3, 123, 0.9, 2); rect(65.5, 125, 40, 0.3);
+  // Gegenproben: Strichlinien (Lücken übereinander) und eine Linie mit blasser Stelle
+  for (const y of [140, 150]) for (let x = 20; x < 186; x += 14) rect(x, y, 10, 0.3);
+  rect(20, 165, 80, 0.3); rect(103, 165, 87, 0.3);
+
+  const page = { width: 595.28, height: 841.89, ...detectLines(gray, W, H, scale) };
+  const mm = (v) => v / MM;
+  const at = (y) => page.rules.filter((r) => Math.abs(mm(r.y) - y) < 0.6);
+  for (const y of [50, 59, 68, 80, 90, 110, 125]) assert.equal(at(y).length, 2, `bei ${y} mm zwei Linien`);
+  near(mm(at(50)[0].x1), 102.5, 0.8, 'linke Spalte endet am Abstand');
+  near(mm(at(110)[1].x0), 64, 0.8, 'zweite Lücke beginnt nach dem =');
+  const tap = (x, y) => { const f = fieldAt(page, x * MM, y * MM); return [mm(f.x), mm(f.x + f.w)]; };
+  const right = tap(150, 46);
+  near(right[0], 107.5, 0.8, 'Tipp rechte Spalte: Feld beginnt rechts');
+  near(tap(150, 77)[0], 108, 1.5, 'Tipp rechte Punktspalte');
+  near(tap(80, 107)[0], 64, 0.8, 'Tipp zweite Lücke: nur die Lücke');
+  for (const y of [140, 150]) {
+    assert.equal(at(y).length, 1, `Strichlinie ${y} mm ganz`);
+    near(mm(at(y)[0].x0), 20, 0.6, 'Strichlinie beginnt');
+  }
+  assert.equal(at(165).length, 1, 'blasse Stelle ohne etwas darüber: eine Linie');
+  near(mm(at(165)[0].x1), 190, 0.6, 'Linie endet');
+});
