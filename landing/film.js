@@ -3,7 +3,7 @@
 // Dadurch gehen Spulen, Pause und Schleife ohne Zustand, und alles bleibt gestochen scharf.
 
 import { GLYPHS } from './hand-font.js?v=1629fd0b';
-import { lang, tr } from '../src/i18n.js?v=ace15803';
+import { lang, tr } from '../src/i18n.js?v=f39189fb';
 
 // Alle Texte des Films. Das vierte Wort des Satzes (fix ersetzt es) wird wegradiert und neu
 // geschrieben; widest ist die breiteste Fassung der ersten Zeile.

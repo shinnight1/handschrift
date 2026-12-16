@@ -4,7 +4,7 @@
 // steht hinter dem "#": diesen Teil schickt der Browser nie an den Server.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=3bf2d541';
+import { pickSettings } from './compose.js?v=0125afbf';
 
 const SITE = 'https://siebwrite.de/';
 

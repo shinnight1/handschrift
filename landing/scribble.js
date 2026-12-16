@@ -1,7 +1,7 @@
 // Handschrift für die Startseite: einzelne Wörter (scribble) und kleine Zettel mit Papier
 // (card). Beides schreibt sich einmal, sobald es ins Bild kommt.
 
-import { Hand, measure } from './film.js?v=1381ce31';
+import { Hand, measure } from './film.js?v=352c39b1';
 
 const NS = 'http://www.w3.org/2000/svg';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

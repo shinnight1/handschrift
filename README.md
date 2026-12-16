@@ -84,7 +84,9 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   die Seite nimmt ihn nach dem Laden aus der Adresszeile. Der Link ersetzt die Handschrift auf
   dem Zielgerät. Liegt dort schon eine andere, fragt die App erst: die aus dem Link, die eigene
   behalten oder **nur ansehen** (die Vorschau zeigt den Text in der Schrift aus dem Link, nichts
-  wird gespeichert, dazu „Eigene Handschrift schreiben“).
+  wird gespeichert, dazu „Eigene Handschrift schreiben“). „Rückgängig“ in der Meldung danach holt
+  Handschrift, Text und Einstellungen zurück. Der Fokus folgt der Wahl (aufs Bedienfeld beim
+  Ansehen, auf die Antwort danach), damit Tastatur und Screenreader nicht am Seitenanfang landen.
 - **Sichern / Laden:** dasselbe als Datei `Handschrift-Profil.json`. Laden fragt wie der Link,
   bevor es eine andere Handschrift ersetzt.
 

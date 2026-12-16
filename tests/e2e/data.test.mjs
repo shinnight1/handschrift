@@ -17,6 +17,8 @@ const storage = (page) => page.evaluate(() => Object.fromEntries(Object.keys(loc
 const prevCells = (page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('handschrift.profile.prev.v1') ?? '{"cells":{}}').cells).length);
 const toast = (page, text) => page.waitForSelector(`#toast:not([hidden]):has-text("${text}")`);
 const preview = (page) => page.evaluate(() => document.getElementById('preview').toDataURL());
+// Wo der Fokus steht: id oder Tag (BODY heißt: verloren, Tastatur und Screenreader am Seitenanfang)
+const focused = (page) => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
 // Satz und Vorschau laufen im nächsten Bild: zwei Bilder abwarten, dann ist die Vorschau aktuell
 const settled = async (page) => {
   await page.waitForFunction(() => !document.getElementById('reshuffle').disabled);
@@ -60,9 +62,13 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     assert.deepEqual(await storage(page), before, 'vor der Antwort nichts gespeichert');
     assert.equal(await page.inputValue('#text'), 'Mein Brief');
 
-    // Nur ansehen: Vorschau in der fremden Schrift, Bedienfeld erklärt, Speichern aus
-    await page.click('#goodnotes-result button:has-text("Nur ansehen")');
+    // Nur ansehen (mit der Tastatur): Vorschau in der fremden Schrift, Bedienfeld erklärt,
+    // Speichern aus. Der Fokus geht aufs Bedienfeld, das Name und Beschreibung hat
+    await page.focus('#goodnotes-result button:has-text("Nur ansehen")');
+    await page.keyboard.press('Enter');
     await page.waitForSelector('#guest-field:not([hidden])');
+    assert.equal(await focused(page), 'guest-field', 'Fokus aufs Bedienfeld, nicht an den Seitenanfang');
+    assert.equal(await page.getByRole('region', { name: 'Handschrift aus dem Link' }).isVisible(), true);
     assert.equal(await page.isHidden('.settings'), true);
     assert.equal(await page.isHidden('#text-field'), true);
     assert.equal(await page.isHidden('#goodnotes-result'), true);
@@ -76,9 +82,10 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     // Auf dem Handy liegt das Bedienfeld oben: die Erklärung ist zu sehen
     assert.equal(await page.locator('#guest-field').isVisible(), true);
 
-    // Schließen: wieder die eigene Ansicht, nichts übernommen
+    // Schließen: wieder die eigene Ansicht, nichts übernommen; Fokus auf den eigenen Einstellungen
     await page.click('#guest-close');
     await toast(page, 'Nichts aus dem Link gespeichert');
+    assert.equal(await focused(page), 'mode-text');
     assert.equal(await page.isHidden('#guest-field'), true);
     assert.equal(await page.isVisible('.settings'), true);
     assert.equal(await page.inputValue('#text'), 'Mein Brief');
@@ -102,6 +109,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     await page.click('#goodnotes-result button:has-text("Nur ansehen")');
     await page.click('#guest-take');
     await page.waitForFunction(() => document.getElementById('goodnotes-result').dataset.state === 'ok');
+    assert.equal(await focused(page), 'goodnotes-result', 'Fokus auf der Meldung, was passiert ist');
     assert.equal((await storedCells(page)).length, 4);
     assert.equal(await page.inputValue('#text'), 'Von der Freundin');
     assert.equal(await page.isChecked('#paper-grid'), true);
@@ -113,6 +121,41 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     assert.equal((await storedCells(page)).length, 3);
     assert.equal(await prevCells(page), 4, 'Zurückholen tauscht: die aus dem Link ist jetzt die vorige');
 
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+for (const device of ['desktop', 'phone']) {
+  test(`Mitnehmen-Link (${device}): Rückgängig holt Handschrift, Text und Einstellungen zurück`, { skip: site.skip }, async () => {
+    const link = await linkFrom(4, 'Von der Freundin');
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/`);
+    await writeCells(page, 3, { pointer: pointerOf(device) });
+    await page.click('a.step[data-view="setzen"]');
+    await page.fill('#text', 'Mein Brief');
+    await page.click('label:has(#paper-narrow)'); // eigene Einstellung: schmal liniert
+    await settled(page);
+    const before = await storage(page);
+    assert.match(before['handschrift.settings.v1'], /"paper":"narrow"/);
+
+    for (const choice of ['Die aus dem Link', 'Meine behalten']) {
+      await page.goto(link);
+      await page.focus(`#goodnotes-result button:has-text("${choice}")`);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.getElementById('goodnotes-result').dataset.state === 'ok');
+      assert.equal(await focused(page), 'goodnotes-result', `${choice}: Fokus auf der Antwort`);
+      assert.equal(await page.isChecked('#paper-grid'), true, `${choice}: Papier aus dem Link`);
+      assert.equal(await page.inputValue('#text'), 'Von der Freundin');
+      await page.click('#toast button:has-text("Rückgängig")');
+      await page.waitForFunction(() => document.getElementById('text').value === 'Mein Brief');
+      assert.equal(await page.isChecked('#paper-narrow'), true, `${choice}: eigenes Papier zurück`);
+      assert.equal((await storedCells(page)).length, 3, `${choice}: eigene Handschrift`);
+      const after = await storage(page);
+      for (const key of ['handschrift.profile.v1', 'handschrift.text.v1', 'handschrift.settings.v1']) {
+        assert.equal(after[key], before[key], `${choice}: ${key} wie vorher`);
+      }
+    }
     assert.deepEqual(errors, []);
     await context.close();
   });

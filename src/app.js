@@ -1,28 +1,28 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=bb5c3466';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=e3972a91';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=209a0b26';
-import { layoutText } from './layout.js?v=1d35fcd9';
+import { DrawingGrid } from './draw.js?v=646d0588';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=9de313bd';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=67a42132';
+import { layoutText } from './layout.js?v=cfa05a98';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=b5595da3';
-import { handoffLink, readHandoff } from './handoff.js?v=f5280d62';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=3f141155';
-import { fingerprint } from './sync.js?v=1ca6c536';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=3bf2d541';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=90eb7143';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=259572af';
-import { createCloud } from './cloud.js?v=0d0c7610';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=df8acb88';
+import { handoffLink, readHandoff } from './handoff.js?v=75bc3439';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=16429113';
+import { fingerprint } from './sync.js?v=3d405720';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=0125afbf';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=5cb8bb2c';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a79f0144';
+import { createCloud } from './cloud.js?v=90203344';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=ace15803';
+import { lang, tr } from './i18n.js?v=f39189fb';
 import {
   loses, readPrevious, keepPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=62b2669c';
+} from './backup.js?v=9135c6e8';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1330,6 +1330,12 @@ function showResult(state, message) {
   el.hidden = false;
 }
 
+// Fokus auf ein Element, das sonst keinen bekommt (tabindex="-1"), ohne zu scrollen: Wird das
+// fokussierte Element ausgeblendet, landen Tastatur und Screenreader sonst am Seitenanfang.
+function focusQuietly(el) {
+  el?.focus({ preventScroll: true });
+}
+
 // Frage mit Knöpfen an derselben Stelle; bleibt stehen, bis gewählt ist (anders als eine Meldung).
 function showChoice(message, choices) {
   const el = $('goodnotes-result');
@@ -1342,7 +1348,11 @@ function showChoice(message, choices) {
     btn.type = 'button';
     btn.className = primary ? 'btn btn-primary' : 'btn';
     btn.textContent = label;
-    btn.addEventListener('click', run);
+    btn.addEventListener('click', () => {
+      run();
+      // Die Antwort ersetzt die Knöpfe: Fokus auf die Antwort statt an den Seitenanfang
+      if (!el.hidden && !btn.isConnected) focusQuietly(el);
+    });
     row.append(btn);
   }
   el.append(row);
@@ -1393,6 +1403,7 @@ async function receiveHandoff() {
 function takeLink(data, linked, how, cut = '') {
   const profileBefore = store.profile;
   const textBefore = $('text').value;
+  const settingsBefore = { ...settings };
   const swap = how === 'replace' && fingerprint(linked) !== fingerprint(profileBefore);
   if (swap && !replaceProfile(linked, null)) return; // gerade läuft ein Strich: die Frage bleibt stehen
   // Die fertige Basis liegt schon auf dem Gerät, von dem der Link kommt: dort kam die Erinnerung.
@@ -1412,15 +1423,25 @@ function takeLink(data, linked, how, cut = '') {
     keep: tr('Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.'),
     text: tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'),
   }[how] + cut);
-  // Ein Rückgängig für beides: bisherige Handschrift und bisherigen Text
+  // Ein Rückgängig für alles: bisherige Handschrift, bisherigen Text und Einstellungen
   const oldText = textBefore.trim() && textBefore !== data.text && textBefore !== EXAMPLE_TEXT ? textBefore : null;
   const oldProfile = swap && filledCount(profileBefore) ? profileBefore : null;
-  if (oldText !== null || oldProfile) {
-    toast(oldProfile ? tr('Bisherige Handschrift ersetzt') : tr('Text aus dem Link übernommen'), {
+  const oldSettings = JSON.stringify(settingsBefore) !== JSON.stringify(settings) ? settingsBefore : null;
+  if (oldText !== null || oldProfile || oldSettings) {
+    const what = oldProfile ? tr('Bisherige Handschrift ersetzt')
+      : oldText !== null ? tr('Text aus dem Link übernommen') : tr('Einstellungen aus dem Link übernommen');
+    toast(what, {
       label: tr('Rückgängig'),
       run: () => {
         if (oldProfile) replaceProfile(oldProfile, tr('Zurückgeholt'));
-        if (oldText !== null) { setText(oldText); updateTextClear(); }
+        if ($('text').value !== textBefore) { setText(textBefore); updateTextClear(); }
+        if (oldSettings) {
+          Object.assign(settings, oldSettings);
+          writeJson(SETTINGS_KEY, settings);
+          syncControls();
+          if (settings.hand !== 'own') needFonts();
+          scheduleCompose();
+        }
       },
     });
   }
@@ -1434,7 +1455,9 @@ function viewGuest(data, linked) {
   sheetPage = 0;
   applyGuest();
   scheduleCompose();
-  // Die Erklärung steht oben im Setzen; die Frage stand unten (auf dem Handy weit unten)
+  // Die Erklärung steht oben im Setzen; die Frage stand unten (auf dem Handy weit unten). Der
+  // Fokus geht mit: Das Bedienfeld hat Namen und Beschreibung, ein Screenreader liest beides vor.
+  focusQuietly($('guest-field'));
   requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
 }
 
@@ -1464,9 +1487,14 @@ $('guest-take').addEventListener('click', () => {
   if (!data) return;
   endGuest();
   takeLink(data, linked, 'replace');
+  // Das Bedienfeld ist weg; unten steht, was passiert ist
+  focusQuietly($('goodnotes-result').hidden ? document.querySelector('input[name="mode"]:checked') : $('goodnotes-result'));
 });
 $('guest-close').addEventListener('click', () => {
-  if (endGuest()) toast(tr('Nichts aus dem Link gespeichert'));
+  if (!endGuest()) return;
+  toast(tr('Nichts aus dem Link gespeichert'));
+  // An derselben Stelle stehen jetzt wieder die eigenen Einstellungen: dort weiter
+  focusQuietly(document.querySelector('input[name="mode"]:checked'));
 });
 
 // Text aus einem Link (textlink.js): siebwrite.de/app/#text=…&hand=cursive. So schicken

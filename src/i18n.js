@@ -88,6 +88,7 @@ const EN = {
   'Dieser Link ist von einer anderen Version.': 'This link is from a different version.',
   'Bisherige Handschrift ersetzt': 'Previous handwriting replaced',
   'Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.': 'Handwriting received ({n} cells). It replaces the previous one on this device.',
+  'Einstellungen aus dem Link übernommen': 'Settings taken from the link',
   'Text aus dem Link übernommen': 'Text taken from the link',
   'Der Link ließ sich nicht lesen.': 'The link could not be read.',
   'Das ist keine Handschrift-Profildatei.': 'This is not a handwriting profile file.',
