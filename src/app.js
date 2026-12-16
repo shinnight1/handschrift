@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=433dc2a2';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=bbd0d7d6';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=6e779ba5';
-import { layoutText, missingChars, fillTable } from './layout.js?v=88bcb0d9';
+import { DrawingGrid } from './draw.js?v=6b240dd8';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=e9331f5e';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=3b45f31e';
+import { layoutText, missingChars, fillTable } from './layout.js?v=a490c7df';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=48fb6710';
-import { handoffLink, readHandoff } from './handoff.js?v=a4ee5fe1';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=77dce373';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=92265538';
+import { handoffLink, readHandoff } from './handoff.js?v=131d8f80';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=e6e2d202';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=2e6b8e0f';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=c45f6b0f';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=2bd8f693';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=93d5d3a1';
-import { createCloud } from './cloud.js?v=698dcddb';
+import { fingerprint, changes, contains } from './sync.js?v=d988e11f';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=f78796f7';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=3f3ccd34';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=078a7a58';
+import { createCloud } from './cloud.js?v=c3096c81';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=3cf2f376';
+import { lang, tr } from './i18n.js?v=f577ee81';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=71dea371';
+} from './backup.js?v=0e2dec8e';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -181,9 +181,9 @@ function chooseProfile({ local, theirs }) {
     askDialog({
       title: tr('Welche Handschrift soll bleiben?'),
       text: [
-        !n ? tr('Die Handschrift in deinem Google Drive ist leer. Wurde sie auf einem anderen Gerät gelöscht? Auf diesem Gerät liegt noch eine mit {m} Feldern.', { m })
-          : part ? tr('In deinem Google Drive liegt dieselbe Handschrift wie hier, aber mit weniger Feldern: {n} statt {m}.', { n, m })
-            : tr('In deinem Google Drive liegt eine Handschrift mit {n} Feldern, auf diesem Gerät eine andere mit {m}.', { n, m }),
+        !n ? tr('Die Handschrift in deinem Google Drive ist leer. Wurde sie auf einem anderen Gerät gelöscht? Auf diesem Gerät liegt noch eine mit {m} Kästchen.', { m })
+          : part ? tr('In deinem Google Drive liegt dieselbe Handschrift wie hier, aber mit weniger Kästchen: {n} statt {m}.', { n, m })
+            : tr('In deinem Google Drive liegt eine Handschrift mit {n} Kästchen, auf diesem Gerät eine andere mit {m}.', { n, m }),
         n && part ? tr('Fehlen sie dort, weil du sie auf einem anderen Gerät gelöscht hast? Dann nimm die aus Google Drive. Hast du hier nur weitergeschrieben, nimm die von diesem Gerät.') : null,
         tr('Die andere bleibt auf diesem Gerät als vorige Handschrift. „Vorige Handschrift zurückholen“ bringt sie wieder.'),
         part ? null : tr('„Beide zusammenlegen“ nimmt aus Google Drive nur, was hier fehlt.'),
@@ -296,11 +296,15 @@ function updateProgress() {
   $('total').textContent = basisDone ? total - fixed.filter((s) => s.key < FIRST_PASS.length).length : basisTotal;
   $('bar-fill').style.width = `${(100 * n) / total}%`;
   $('bar-tick').style.left = `${(100 * basisTotal) / total}%`;
+  // Die Zahl steht schon in der Fortschrittszeile; der Hinweis nennt stattdessen, was fehlt (M11)
+  const missing = REQUIRED.filter((i) => !store.getCell(i)).map((i) => FIRST_PASS[i]);
   $('phase-hint').textContent = n === total
     ? tr('Alles ausgefüllt.')
     : basisDone
       ? tr('Alle Zeichen da. Varianten sind freiwillig.')
-      : tr('Jedes Zeichen einmal. Noch {n}.', { n: basisTotal - basis });
+      : missing.length <= 12
+        ? tr('Es fehlen noch: {chars}', { chars: missing.join(' ') })
+        : tr('Jedes Zeichen einmal.');
   $('to-compose').classList.toggle('btn-primary', basisDone);
   // Ausblenden nur, solange in den Zusatz-Durchgängen noch nichts steht.
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
@@ -409,7 +413,7 @@ $('import-profile').addEventListener('change', async (e) => {
   // Schreibt man danach die Basis fertig, kommt die Erinnerung trotzdem (backup.js).
   const fileAt = file.lastModified > 0 ? Math.min(file.lastModified, Date.now()) : Date.now();
   const load = () => {
-    if (!replaceProfile(profile, tr('{n} Felder geladen', { n: filledCount(profile) }))) return;
+    if (!replaceProfile(profile, tr('{n} Kästchen geladen', { n: filledCount(profile) }))) return;
     noteBackup(fingerprint(store.profile), { basisDone: basisReady, at: fileAt });
     updateBackup();
     grid.goToFirstEmpty();
@@ -419,7 +423,7 @@ $('import-profile').addEventListener('change', async (e) => {
   askDialog({
     title: tr('Andere Handschrift laden?'),
     text: [
-      tr('Die Datei bringt eine Handschrift mit {n} Feldern. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben?', { n: filledCount(profile), m: mine }),
+      tr('Die Datei bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben?', { n: filledCount(profile), m: mine }),
       tr('Nimmst du die aus der Datei, bleibt deine bisherige aufgehoben. Unten holt „Vorige Handschrift zurückholen“ sie wieder.'),
     ],
     choices: [
@@ -434,12 +438,12 @@ $('import-profile').addEventListener('change', async (e) => {
 function updatePrevious() {
   const prev = readPrevious();
   $('restore-prev').hidden = !prev;
-  $('restore-prev').title = prev ? tr('Handschrift mit {n} Feldern, ersetzt: {date}', { n: prev.count, date: dayLabel(prev.at) }) : '';
+  $('restore-prev').title = prev ? tr('Handschrift mit {n} Kästchen, ersetzt: {date}', { n: prev.count, date: dayLabel(prev.at) }) : '';
 }
 $('restore-prev').addEventListener('click', () => {
   const prev = readPrevious();
   if (!prev) { updatePrevious(); return; }
-  if (replaceProfile(prev.profile, tr('Vorige Handschrift zurückgeholt ({n} Felder)', { n: prev.count }))) grid.goToFirstEmpty();
+  if (replaceProfile(prev.profile, tr('Vorige Handschrift zurückgeholt ({n} Kästchen)', { n: prev.count }))) grid.goToFirstEmpty();
 });
 
 // Tag in Worten: heute, gestern, sonst das Datum in der Sprache der Seite.
@@ -719,7 +723,7 @@ function needFonts() {
   }).catch(() => {
     fontsFailed = true;
     if (settings.hand !== 'own') chooseHand('own');
-    toast(tr('Fertige Handschriften ließen sich nicht laden. Ist das Netz da?'));
+    toast(tr('Fertige Handschriften ließen sich nicht laden. Prüf die Internetverbindung und lade die Seite neu.'));
   });
 }
 
@@ -1610,7 +1614,7 @@ async function receiveHandoff() {
     // sie sonst ersetzen, mit Google auf allen Geräten. Bis zur Antwort bleibt alles, wie es ist.
     if (strokes && mine && loses(store.profile, linked)) {
       showView();
-      showChoice(tr('Der Link bringt eine Handschrift mit {n} Feldern. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben? Du kannst sie auch erst nur ansehen.',
+      showChoice(tr('Der Link bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben? Du kannst sie auch erst nur ansehen.',
         { n: filledCount(linked), m: mine }) + cut, [
         { label: tr('Die aus dem Link'), primary: true, run: () => takeLink(data, linked, 'replace') },
         { label: tr('Meine behalten'), run: () => takeLink(data, linked, 'keep') },
@@ -1647,7 +1651,7 @@ function takeLink(data, linked, how, cut = '') {
   showView();
   updateProgress();
   showResult('ok', {
-    replace: tr('Handschrift übernommen ({n} Felder). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) }),
+    replace: tr('Handschrift übernommen ({n} Kästchen). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) }),
     keep: tr('Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.'),
     text: tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'),
   }[how] + cut);

@@ -21,7 +21,7 @@ for (const device of ['desktop', 'phone']) {
     const { page, errors, context } = await site.newPage(device);
     await openApp(page, `${site.url}app/`);
     await page.setInputFiles('#import-profile', upload);
-    await toast(page, '30 Felder geladen');
+    await toast(page, '30 Kästchen geladen');
     await page.evaluate(() => { location.hash = '#setzen'; });
     await page.click('label:has(input[name="hand"][value="own"])');
     await page.fill('#text', 'Hallo Welt, wie geht es dir.');

@@ -335,7 +335,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `tools/structured-data.mjs` | Zieht die FAQ in den strukturierten Daten (JSON-LD) aus den sichtbaren Fragen nach: nach jeder geänderten Frage `node tools/structured-data.mjs`. `tests/seo.test.mjs` prüft das, dazu Canonical, Sitemap und hreflang |
 | `impressum/index.html`, `en/legal/index.html` | Impressum nach § 5 DDG und § 18 Abs. 1 MStV; von jeder Seite klein im Footer verlinkt (Pflicht: „leicht erkennbar“), `noindex` und nicht in der Sitemap, damit die Anschrift nicht in Suchergebnissen steht. Der Test prüft die Links. |
 | `en/index.html`, `en/app/index.html`, `en/privacy/index.html`, `en/legal/index.html` | Englische Fassung der Seiten (siehe „Zwei Sprachen“) |
-| `og.png`, `og-en.png`, `tools/build-og-image.mjs` | Vorschaubild für geteilte Links (1200 × 630), ohne Abhängigkeiten gezeichnet: `node tools/build-og-image.mjs` (deutsch) bzw. `… en` (englisch) |
+| `og.png`, `og-en.png`, `tools/og.html`, `tools/build-og-image.mjs` | Vorschaubilder für geteilte Links (1200 × 630). `tools/og.html` setzt sie aus den Bausteinen der Startseite zusammen (Zeichen, Titel in Brygada 1918, Blatt aus `landing/sheet.js`); `node tools/build-og-image.mjs [Server-Adresse]` fotografiert beide Sprachen mit Playwright (nur zum Bauen nötig) |
 | `sitemap.xml`, `robots.txt` | Für Suchmaschinen: alle Seiten mit ihrer Fassung in der anderen Sprache |
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |

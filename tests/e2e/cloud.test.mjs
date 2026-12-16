@@ -361,7 +361,7 @@ test('Google Drive: Erstes Anmelden mit einer anderen Handschrift fragt; Abmelde
   await signIn(page);
   await page.waitForSelector('#ask-dialog[open]');
   assert.equal(await page.textContent('#ask-title'), 'Welche Handschrift soll bleiben?');
-  assert.match(await page.textContent('#ask-text'), /eine Handschrift mit 5 Feldern, auf diesem Gerät eine andere mit 3\./);
+  assert.match(await page.textContent('#ask-text'), /eine Handschrift mit 5 Kästchen, auf diesem Gerät eine andere mit 3\./);
   assert.equal(drive.text(), mias, 'vor der Wahl schreibt nichts nach Drive');
 
   // Esc: nichts passiert, der Abgleich wartet auf die Wahl
@@ -428,7 +428,7 @@ test('Google Drive: „Die von diesem Gerät“ ersetzt die Kopie, die aus Drive
   assert.deepEqual(drive.cells(), ['0', '1']);
   assert.deepEqual((await storedCells(page)).sort(), ['0', '1']);
   await page.waitForSelector('#restore-prev:visible');
-  assert.match(await page.getAttribute('#restore-prev', 'title'), /^Handschrift mit 4 Feldern/);
+  assert.match(await page.getAttribute('#restore-prev', 'title'), /^Handschrift mit 4 Kästchen/);
 
   // Abmelden, ohne hier zu löschen: die Handschrift bleibt
   await page.click('#cloud-btn');
@@ -566,7 +566,7 @@ test('Google Drive: Wieder anmelden, nachdem anderswo gelöscht wurde: fragt, st
   await signIn(page);
   await page.waitForSelector('#ask-dialog[open]');
   const texts = await dialogTexts(page);
-  assert.equal(texts[0], 'In deinem Google Drive liegt dieselbe Handschrift wie hier, aber mit weniger Feldern: 2 statt 4.');
+  assert.equal(texts[0], 'In deinem Google Drive liegt dieselbe Handschrift wie hier, aber mit weniger Kästchen: 2 statt 4.');
   assert.match(texts[1], /auf einem anderen Gerät gelöscht/);
   assert.deepEqual(await dialogButtons(page), ['Die aus Google Drive', 'Die von diesem Gerät', 'Später'], 'Zusammenlegen wäre dasselbe wie „Die von diesem Gerät“');
   assert.deepEqual(drive.cells(), ['0', '1'], 'vor der Wahl nichts hochgeladen');
@@ -582,7 +582,7 @@ test('Google Drive: Wieder anmelden, nachdem anderswo gelöscht wurde: fragt, st
   drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
   await signIn(page);
   await page.waitForSelector('#ask-dialog[open]');
-  assert.match((await dialogTexts(page))[0], /^Die Handschrift in deinem Google Drive ist leer\. .* noch eine mit 2 Feldern\.$/);
+  assert.match((await dialogTexts(page))[0], /^Die Handschrift in deinem Google Drive ist leer\. .* noch eine mit 2 Kästchen\.$/);
   assert.deepEqual(await dialogButtons(page), ['Leer, wie in Google Drive', 'Die von diesem Gerät', 'Später']);
   await page.click('#ask-actions button:has-text("Leer, wie in Google Drive")');
   await toastWith(page, 'Gelöscht, wie in Google Drive');

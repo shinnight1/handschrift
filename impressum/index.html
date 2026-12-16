@@ -6,29 +6,30 @@
   <title>Impressum · Siebwrite</title>
   <meta name="description" content="Anbieterkennzeichnung von Siebwrite.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#050506">
+  <meta name="theme-color" content="#040507">
   <meta name="color-scheme" content="dark">
   <link rel="alternate" hreflang="de" href="https://siebwrite.de/impressum/">
   <link rel="alternate" hreflang="en" href="https://siebwrite.de/en/legal/">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../landing/style.css?v=61b82c98">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="../landing/style.css?v=e329117a">
   <script type="importmap">{
     "imports": {
-      "../landing/eraser.js": "../landing/eraser.js?v=6e508a5d",
-      "../landing/film.js": "../landing/film.js?v=fdcc09f8",
-      "../landing/glass.js": "../landing/glass.js?v=e8f892ec",
+      "../landing/eraser.js": "../landing/eraser.js?v=e3117b0d",
+      "../landing/film.js": "../landing/film.js?v=863bd5bc",
+      "../landing/glass.js": "../landing/glass.js?v=2637dca5",
       "../landing/hand-font.js": "../landing/hand-font.js?v=1629fd0b",
-      "../landing/note.js": "../landing/note.js?v=89e2ee11",
-      "../landing/scribble.js": "../landing/scribble.js?v=68cff3bf",
-      "../landing/sheet.js": "../landing/sheet.js?v=eef057b1",
-      "../landing/sky.js": "../landing/sky.js?v=626e15d4",
-      "../src/app.js": "../src/app.js?v=1fe2e93b",
-      "../src/backup.js": "../src/backup.js?v=71dea371",
+      "../landing/note.js": "../landing/note.js?v=84f63102",
+      "../landing/scribble.js": "../landing/scribble.js?v=7aa11c90",
+      "../landing/sheet.js": "../landing/sheet.js?v=140bdb3d",
+      "../landing/sky.js": "../landing/sky.js?v=b27024df",
+      "../src/app.js": "../src/app.js?v=727253b0",
+      "../src/backup.js": "../src/backup.js?v=0e2dec8e",
       "../src/charset.js": "../src/charset.js?v=8188ef8f",
-      "../src/cloud.js": "../src/cloud.js?v=698dcddb",
-      "../src/compose.js": "../src/compose.js?v=c45f6b0f",
-      "../src/draw.js": "../src/draw.js?v=433dc2a2",
-      "../src/drive.js": "../src/drive.js?v=f65b143e",
+      "../src/cloud.js": "../src/cloud.js?v=c3096c81",
+      "../src/compose.js": "../src/compose.js?v=f78796f7",
+      "../src/draw.js": "../src/draw.js?v=6b240dd8",
+      "../src/drive.js": "../src/drive.js?v=e8464620",
       "../src/geometry.js": "../src/geometry.js?v=0028a34f",
       "../src/goodnotes/bytes.js": "../src/goodnotes/bytes.js?v=1d82511c",
       "../src/goodnotes/lz4.js": "../src/goodnotes/lz4.js?v=6c53a224",
@@ -37,63 +38,38 @@
       "../src/goodnotes/tpl.js": "../src/goodnotes/tpl.js?v=f179c92c",
       "../src/goodnotes/writer.js": "../src/goodnotes/writer.js?v=fcb09758",
       "../src/goodnotes/zip.js": "../src/goodnotes/zip.js?v=feb564bd",
-      "../src/handoff.js": "../src/handoff.js?v=a4ee5fe1",
-      "../src/i18n.js": "../src/i18n.js?v=3cf2f376",
+      "../src/handoff.js": "../src/handoff.js?v=131d8f80",
+      "../src/i18n.js": "../src/i18n.js?v=f577ee81",
       "../src/inflate.js": "../src/inflate.js?v=4b96f3e0",
-      "../src/layout.js": "../src/layout.js?v=88bcb0d9",
+      "../src/layout.js": "../src/layout.js?v=a490c7df",
       "../src/pdf.js": "../src/pdf.js?v=2fd5bb24",
       "../src/plaintext.js": "../src/plaintext.js?v=57467da8",
       "../src/presets-data.js": "../src/presets-data.js?v=169035bf",
       "../src/presets.js": "../src/presets.js?v=5f85c8a5",
-      "../src/profile.js": "../src/profile.js?v=6e779ba5",
+      "../src/profile.js": "../src/profile.js?v=3b45f31e",
       "../src/random.js": "../src/random.js?v=313e80d9",
       "../src/render.js": "../src/render.js?v=f1e75788",
-      "../src/save.js": "../src/save.js?v=48fb6710",
-      "../src/sheet.js": "../src/sheet.js?v=93d5d3a1",
-      "../src/store.js": "../src/store.js?v=bbd0d7d6",
-      "../src/sync.js": "../src/sync.js?v=2e6b8e0f",
-      "../src/textlink.js": "../src/textlink.js?v=77dce373",
-      "../src/worksheet.js": "../src/worksheet.js?v=2bd8f693"
+      "../src/save.js": "../src/save.js?v=92265538",
+      "../src/sheet.js": "../src/sheet.js?v=078a7a58",
+      "../src/store.js": "../src/store.js?v=e9331f5e",
+      "../src/sync.js": "../src/sync.js?v=d988e11f",
+      "../src/textlink.js": "../src/textlink.js?v=e6e2d202",
+      "../src/worksheet.js": "../src/worksheet.js?v=3f3ccd34"
     }
   }</script>
   <script type="module">
-    import { sky } from '../landing/sky.js?v=626e15d4';
-    import { glass } from '../landing/glass.js?v=e8f892ec';
-    sky();
+    import { sky } from '../landing/sky.js?v=b27024df';
+    import { glass } from '../landing/glass.js?v=2637dca5';
+    sky({ clear: '.legal', avoid: ['header.bar .word', 'header.bar .nav a'] });
     glass({ header: 'header.bar' });
   </script>
   <style>
-    /* Nur Fließtext: eine Spalte, ruhige Abstände */
-    /* Eine Glasscheibe zum Lesen; der Himmel bleibt verschwommen dahinter */
-    .legal {
-      position: relative;
-      max-width: 760px;
-      margin: 12px max(12px, calc((100% - 760px) / 2)) 56px;
-      padding: clamp(28px, 5vw, 52px) clamp(20px, 5vw, 52px);
-      border-radius: 32px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), rgba(8, 8, 10, 0.35);
-      box-shadow: var(--glass-rim), var(--glass-drop);
-      -webkit-backdrop-filter: blur(16px) saturate(160%);
-              backdrop-filter: blur(16px) saturate(160%);
-      animation: legal-in 0.8s var(--ease) both;
-    }
-    .legal::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      padding: 1px;
-      background: var(--rim);
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      -webkit-mask-composite: xor;
-              mask-composite: exclude;
-      opacity: 0.6;
-      pointer-events: none;
-    }
-    @keyframes legal-in { from { opacity: 0; translate: 0 20px; filter: blur(6px); } }
-    .legal h1 { margin: 0 0 6px; font: 400 clamp(32px, 5vw, 44px)/1.1 var(--serif); color: var(--bright); letter-spacing: -0.02em; }
-    .legal .date { margin: 0 0 32px; font: 400 13px/1 var(--mono); color: var(--muted); }
-    .legal h2 { margin: 36px 0 10px; font: 500 13px/1.6 var(--mono); color: var(--bright); text-transform: uppercase; letter-spacing: 0.08em; }
+    /* Nur Fließtext: eine Lesespalte wie in den Ratgebern, ohne Karte, ohne Glas, ohne Einblenden
+       und ohne Mono-Versalien (Nachbesserung, Regeln G03, G06, G08, G09) */
+    .legal { max-width: 760px; margin: 12px auto 56px; padding: clamp(20px, 4vw, 40px) var(--gutter) 0; box-sizing: content-box; }
+    .legal h1 { margin: 0 0 8px; font: 500 clamp(32px, 4.6vw, 46px)/1.08 var(--display); color: var(--bright); letter-spacing: var(--track-display); }
+    .legal .date { margin: 0 0 32px; font: 400 var(--fs-sm)/1.4 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+    .legal h2 { margin: 36px 0 10px; font: 600 18px/1.4 var(--sans); color: var(--bright); }
     .legal p, .legal li { margin: 0 0 12px; text-wrap: pretty; }
     .legal ul { padding-left: 1.2em; margin: 0 0 12px; }
     .legal a { text-decoration-color: var(--edge-hi); text-underline-offset: 3px; }
@@ -103,7 +79,7 @@
 </head>
 <body>
   <header class="bar">
-    <a class="word" href="../">Siebwrite</a>
+    <a class="word" href="../"><img class="word-mark" src="../icon.svg" alt="" width="28" height="28">Siebwrite</a>
     <nav class="nav" aria-label="Seite"><a class="nav-lang" href="../en/legal/" hreflang="en" lang="en" title="English">EN</a><a class="nav-app" href="../app/">App öffnen</a></nav>
   </header>
 

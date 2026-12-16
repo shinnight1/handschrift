@@ -6,7 +6,7 @@
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
 import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
-import { tr } from './i18n.js?v=3cf2f376';
+import { tr } from './i18n.js?v=f577ee81';
 
 const SIMPLIFY_EPS = 0.002;
 
@@ -106,13 +106,13 @@ class DrawingGrid {
       clear.type = 'button';
       clear.className = 'cell-clear';
       clear.setAttribute('aria-label', tr('Kästchen {n} ({char}) leeren', { n: p + 1, char }));
-      clear.title = tr('Feld leeren');
+      clear.title = tr('Kästchen leeren');
       clear.textContent = '×';
       clear.addEventListener('click', () => this.clearCell(key));
       head.append(label, num, clear);
       const canvas = document.createElement('canvas');
       canvas.className = 'cell-canvas';
-      canvas.setAttribute('aria-label', tr('Schreibfeld für {char}', { char }));
+      canvas.setAttribute('aria-label', tr('Kästchen für {char}', { char }));
       el.append(head, canvas);
       this.root.append(el);
       this.cells.set(key, { el, canvas, ctx: canvas.getContext('2d'), char });

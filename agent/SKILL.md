@@ -1,6 +1,6 @@
 ---
 name: siebwrite
-description: Turns text into handwriting with Siebwrite (siebwrite.de) and saves it as an erasable GoodNotes file (.goodnotes with real pen strokes) or a PDF. Use when the user wants notes, a letter, a summary, flashcards or any text handwritten, "in my handwriting", "in Handschrift", "handgeschrieben" or "for GoodNotes", or uploads a Handschrift-Profil.json.
+description: Turns text into handwriting with Siebwrite (siebwrite.de) and saves it as an erasable GoodNotes file (.goodnotes with real pen strokes) or a PDF. Use when the user wants notes, a letter, a summary, flashcards or any text handwritten, "in my handwriting", "in Handschrift", "handgeschrieben" or "for GoodNotes", or uploads a Handschrift-Profil.json (English app: Handwriting-Profile.json).
 ---
 
 # Siebwrite: text to handwriting for GoodNotes
@@ -25,7 +25,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 | Option | Values |
 | --- | --- |
 | `--hand` | ready-made: `cursive` (default), `elegant`, `quill`, `print`, `playful` |
-| `--profile <file>` | the user's own handwriting, a `Handschrift-Profil.json` |
+| `--profile <file>` | the user's own handwriting, a `Handschrift-Profil.json` (English app: `Handwriting-Profile.json`) |
 | `--paper` | `lined` wide ruled (default), `narrow` narrow ruled, `grid`, `blank` |
 | `--ink` | `blau` blue ballpoint (default), `schwarz` black, `dunkelblau` ink, `grau` pencil, a colour word (`rot`/`red`, `grün`/`green`, `lila`/`purple`, `orange`, `pink`, `braun`, `türkis`), or `#rrggbb` |
 | `--format` | `a4` (default), `a5`, `a3` or `standard` (GoodNotes' own page size) |
@@ -36,7 +36,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 
 ## Whose handwriting
 
-- **The user's own:** they write each character once at https://siebwrite.de/app/ (about five minutes), then save it with "Sichern" (English app: "Save"). That gives `Handschrift-Profil.json`. If they upload it, pass `--profile <path>`.
+- **The user's own:** they write each character once at https://siebwrite.de/app/ (about five minutes), then save it with "Sichern" (English app: "Save"). That gives `Handschrift-Profil.json` (English app: `Handwriting-Profile.json`); both are the same format. If they upload it, pass `--profile <path>`.
 - **Ready-made:** without a profile, pick one of the five. Ask if the user cares; `cursive` is a good default.
 - **Handwriting only in their browser:** use the link instead of a file (below).
 
@@ -57,8 +57,8 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 node agent/siebwrite.mjs --text-file /tmp/text.txt --link
 ```
 
-prints `https://siebwrite.de/app/#text=…`. Opening it shows the text in the Siebwrite app, set in the handwriting saved in that browser; one tap on "GoodNotes" imports it. The text sits behind `#` and is never sent to a server. Without Node, build it by hand: `https://siebwrite.de/app/#text=` plus the URL-encoded text (`encodeURIComponent`, and a final `.` as `%2E`, `!` as `%21`, `?` as `%3F`: chat apps cut trailing punctuation off links, and `encodeURIComponent` leaves `.` and `!` as they are), optionally `&hand=cursive&paper=lined&ink=blau&format=a4`. German names work too (`hand=schreibschrift`, `ink=rot`); the app says when it does not understand a value. English app: `https://siebwrite.de/en/app/#text=…`.
+prints `https://siebwrite.de/app/#text=…`. Opening it shows the text in the Siebwrite app, set in the handwriting saved in that browser; the user taps "Als GoodNotes importieren" (English app: "Import into GoodNotes") and opens the file in GoodNotes via the share sheet. The text sits behind `#` and is never sent to a server. Without Node, build it by hand: `https://siebwrite.de/app/#text=` plus the URL-encoded text (`encodeURIComponent`, and a final `.` as `%2E`, `!` as `%21`, `?` as `%3F`: chat apps cut trailing punctuation off links, and `encodeURIComponent` leaves `.` and `!` as they are), optionally `&hand=cursive&paper=lined&ink=blau&format=a4`. German names work too (`hand=schreibschrift`, `ink=rot`); the app says when it does not understand a value. English app: `https://siebwrite.de/en/app/#text=…`.
 
 ## As an MCP server
 
-`node agent/siebwrite.mjs mcp` serves the same over MCP (stdio) with the tools `create_handwriting` and `handwriting_link`. Optional environment: `SIEBWRITE_PROFILE` (path to the user's Handschrift-Profil.json) and `SIEBWRITE_OUT` (output folder, default Downloads).
+`node agent/siebwrite.mjs mcp` serves the same over MCP (stdio) with the tools `create_handwriting` and `handwriting_link`. Optional environment: `SIEBWRITE_PROFILE` (path to the user's Handschrift-Profil.json or Handwriting-Profile.json) and `SIEBWRITE_OUT` (output folder, default Downloads).

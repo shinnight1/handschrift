@@ -4,7 +4,7 @@
 // "drive.appdata" sieht nur den eigenen Ordner der App, keine anderen Dateien.
 // Neue Tokens gibt Google nur nach einem Tipp heraus (Anmeldefenster).
 
-import { tr } from './i18n.js?v=3cf2f376';
+import { tr } from './i18n.js?v=f577ee81';
 
 // OAuth-Client-ID aus der Google Cloud Console, Projekt "siebwrite" (öffentlich, kein Geheimnis).
 // Erlaubte Adressen dort: https://siebwrite.de, https://www.siebwrite.de, http://localhost:5190.
@@ -43,7 +43,7 @@ function loadGis() {
     s.onerror = () => {
       gisPromise = null;
       s.remove();
-      reject(new DriveError('load', tr('Google ließ sich nicht laden. Ist das Netz da?')));
+      reject(new DriveError('load', tr('Google ließ sich nicht laden. Prüf die Internetverbindung und lade die Seite neu.')));
     };
     document.head.append(s);
   });

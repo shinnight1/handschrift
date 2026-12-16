@@ -1,13 +1,23 @@
-// Sternenhimmel hinter der Seite, aus zwei festen Canvas-Ebenen. Hinten liegen Milchstraße und
-// Sternenstaub: einmal gezeichnet, beim Scrollen bewegt sich die Ebene kaum. Vorn liegen die
-// helleren Sterne: Sie funkeln und wandern beim Scrollen etwas schneller, das gibt Tiefe. Dazu
-// kommt ab und zu eine Sternschnuppe. Sternbilder aus Buchstaben der Handschrift schreiben sich
-// Strich für Strich, sobald sie ins Bild kommen.
-// calm: ein ruhiges Bild ohne Bewegung, für die App. Wer weniger Bewegung eingestellt hat,
-// bekommt es auch.
+// Sternenhimmel hinter der Seite, aus zwei Canvas-Ebenen: hinten Sternenstaub, vorn die helleren
+// Sterne. Der Himmel steht still (M04): keine Sternschnuppen, keine Sternbilder, kein Mitwandern
+// beim Scrollen. Nach dem Laden funkeln die Sterne höchstens 5 Sekunden, dann bleibt ein festes Bild
+// und es läuft keine Schleife mehr.
+//
+// Hinter Text stehen keine Sterne (Nachbesserung M2, Regel G26). Zwei Arten:
+// - area + avoid (Startseite): Der Himmel liegt nur hinter dem Bereich area (dem Hero), scrollt mit
+//   der Seite und spart die Zeilen von Titel, Text, Knöpfen und den Schreibtisch aus. Darunter ist
+//   die Nacht flach.
+// - clear (Ratgeber, Rechtstexte, App): Der Himmel steht fest im Fenster, aber über die ganze Höhe
+//   bleibt die Breite der Textspalte frei. Die Spalte bewegt sich beim Scrollen nicht seitlich,
+//   also steht auch beim Scrollen kein Stern hinter einer Zeile. Auf dem Handy bleibt kaum Rand,
+//   dann gibt es dort keine Sterne. avoid nennt hier Teile des klebenden Kopfs: Der bleibt beim
+//   Scrollen oben stehen, also genügt eine Aussparung im Fenster.
+// calm: sofort festes Bild. Wer weniger Bewegung eingestellt hat, bekommt es auch.
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FAR_EXTRA = 160; // so viel ist die hintere Ebene höher, damit sie beim Scrollen wandern kann
+const TWINKLE_MS = 5000; // so lange funkeln die Sterne nach dem Laden, dann steht das Bild
+const PAD = 14; // Abstand der Sterne zu Text in CSS-Pixeln
+const FEATHER = 56; // daneben dünnen die Sterne aus, damit keine harte Kante entsteht
 
 // Farben der Sterne: meist Weiß, einige leicht kühl, einige warm
 const TINTS = [[255, 255, 255], [238, 240, 246], [222, 227, 240], [255, 243, 226], [255, 228, 198]];
@@ -47,55 +57,58 @@ function layer(cls) {
   return c;
 }
 
-// Strich vereinfachen, bis nur die Knicke übrig sind: dort sitzen die Sterne (Ramer-Douglas-Peucker)
-function corners(pts, tol) {
-  if (pts.length <= 2) return pts;
-  const [ax, ay] = pts[0];
-  const [bx, by] = pts[pts.length - 1];
-  const len = Math.hypot(bx - ax, by - ay) || 1;
-  let far = 0;
-  let at = 0;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const d = Math.abs((bx - ax) * (ay - pts[i][1]) - (ax - pts[i][0]) * (by - ay)) / len;
-    if (d > far) { far = d; at = i; }
+// Zeilenkästen eines Elements (Text) oder sein Rechteck (Bild, Blatt); page: in Seitenkoordinaten
+function boxes(node, page) {
+  const out = [];
+  const textish = node.matches('h1, h2, h3, p, li, a, span, label, summary, figcaption');
+  if (textish) {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let t;
+    while ((t = walker.nextNode())) {
+      if (!t.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      for (const r of range.getClientRects()) out.push(r);
+    }
+    // Bilder und Formularfelder im Element (das Handschrift-Wort, das Eingabefeld im Label)
+    for (const inner of node.querySelectorAll('svg, img, input, textarea, select, button')) out.push(inner.getBoundingClientRect());
   }
-  if (far < tol) return [pts[0], pts[pts.length - 1]];
-  return [...corners(pts.slice(0, at + 1), tol).slice(0, -1), ...corners(pts.slice(at), tol)];
-}
-
-// Sternbild aus einer Glyphe (Font-Einheiten, 1000 je em, y nach unten, Grundlinie 0)
-function constellation(glyph, rand) {
-  const [adv, strokes] = glyph;
-  const segs = [];
-  const stars = [];
-  let total = 0;
-  for (const st of strokes) {
-    const pts = [];
-    for (let k = 0; k < st.length; k += 2) pts.push([st[k], st[k + 1]]);
-    const keep = corners(pts, 34);
-    keep.forEach(([x, y], i) => {
-      if (i > 0) {
-        const [px, py] = keep[i - 1];
-        const len = Math.hypot(x - px, y - py);
-        segs.push({ ax: px, ay: py, bx: x, by: y, at: total, len });
-        total += len;
-      }
-      stars.push({ x, y, at: total, r: 1.1 + rand() * 1.1, tint: pickTint(rand()) });
+  const r = node.getBoundingClientRect();
+  if (!textish || !out.length) out.push(r);
+  return out
+    .filter((b) => b.width > 0 && b.height > 0)
+    .map((b) => {
+      const ox = page ? scrollX : 0;
+      const oy = page ? scrollY : 0;
+      return { x0: b.left + ox - PAD, x1: b.right + ox + PAD, y0: b.top + oy - PAD, y1: b.bottom + oy + PAD };
     });
-  }
-  return { adv, segs, stars, total, p: 0 };
 }
 
-/**
- * Hängt den Himmel an den Anfang von body.
- * letters: Sternbilder, je { ch, x, y }: x als Anteil der Breite (Mitte des Buchstabens),
- * y als Stelle auf der Seite (0 oben, 1 unten): Dort steht das Sternbild im oberen Drittel des
- * Bildschirms. Beim Scrollen zieht es langsamer vorbei als der Text.
- */
-export function sky({ calm = false, letters = [] } = {}) {
+// 0 = Stern fällt weg, 1 = Stern bleibt; dazwischen weich ausdünnen
+function keep(x, y, holes, bands) {
+  let k = 1;
+  for (const h of holes) {
+    const dx = Math.max(h.x0 - x, 0, x - h.x1);
+    const dy = Math.max(h.y0 - y, 0, y - h.y1);
+    const d = Math.hypot(dx, dy);
+    if (d === 0) return 0;
+    if (d < FEATHER) k = Math.min(k, d / FEATHER);
+  }
+  for (const b of bands) {
+    const d = Math.max(b.x0 - x, 0, x - b.x1);
+    if (d === 0) return 0;
+    if (d < FEATHER) k = Math.min(k, d / FEATHER);
+  }
+  return k;
+}
+
+/** Hängt den Himmel an den Anfang von body. */
+export function sky({ calm = false, area = null, avoid = [], clear = null } = {}) {
   const still = calm || reduced;
+  const zone = area ? document.querySelector(area) : null;
   const far = layer('sky sky-far');
   const near = layer('sky sky-near');
+  if (zone) { far.classList.add('sky-area'); near.classList.add('sky-area'); }
   document.body.prepend(far, near);
   const fx = far.getContext('2d');
   const nx = near.getContext('2d');
@@ -104,46 +117,44 @@ export function sky({ calm = false, letters = [] } = {}) {
   let H = 0;
   let dpr = 1;
   let stars = [];
-  let signs = [];
-  let meteors = [];
-  let nextMeteor = performance.now() + 2600; // die erste kommt bald, die ersten Sekunden zählen
-  let maxScroll = 0;
-  const measure = () => { maxScroll = Math.max(0, document.documentElement.scrollHeight - innerHeight); };
-  new ResizeObserver(measure).observe(document.body);
+
+  function measure() {
+    if (zone) {
+      W = document.documentElement.clientWidth;
+      H = Math.ceil(zone.getBoundingClientRect().bottom + scrollY);
+      for (const c of [far, near]) { c.style.height = `${H}px`; c.style.width = `${W}px`; }
+    } else {
+      W = near.clientWidth;
+      H = near.clientHeight;
+    }
+  }
 
   function build() {
+    measure();
     dpr = Math.min(2, devicePixelRatio || 1);
-    W = near.clientWidth;
-    H = near.clientHeight;
-    for (const [c, h] of [[near, H], [far, H + FAR_EXTRA]]) {
+    for (const c of [near, far]) {
       c.width = Math.round(W * dpr);
-      c.height = Math.round(h * dpr);
+      c.height = Math.round(H * dpr);
     }
-    const rand = rng(1103);
-    const area = W * H;
+    // Freizuhaltende Flächen: Zeilen (area) oder senkrechte Bänder der Textspalte (clear)
+    const holes = avoid.flatMap((sel) => [...document.querySelectorAll(sel)].flatMap((node) => boxes(node, !!zone)));
+    const bands = clear ? [...document.querySelectorAll(clear)].map((n) => { const r = n.getBoundingClientRect(); return { x0: r.left - PAD * 2, x1: r.right + PAD * 2 }; }) : [];
+    // Am unteren Rand des Bereichs laufen die Sterne aus, statt an einer Linie zu enden
+    const fadeFrom = zone ? H * 0.72 : Infinity;
+    const allowed = (x, y, r) => {
+      const fade = y > fadeFrom ? Math.max(0, 1 - (y - fadeFrom) / (H - fadeFrom)) : 1;
+      return r < keep(x, y, holes, bands) * fade;
+    };
 
-    // Hinten: Milchstraße schräg von links unten nach rechts oben, darum Staub
+    const rand = rng(1103);
+    const area2 = W * H;
+
+    // Hinten: Sternenstaub, etwas dichter entlang eines schrägen Bands (ohne Lichtwolken, M02)
     fx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    fx.clearRect(0, 0, W, H + FAR_EXTRA);
-    fx.globalCompositeOperation = 'lighter';
-    const band = (t) => [W * (-0.1 + 1.2 * t), (H + FAR_EXTRA) * (0.98 - 0.9 * t)];
-    const diag = Math.hypot(W, H);
-    for (let i = 0; i < 46; i++) {
-      const t = rand();
-      const [bx, by] = band(t);
-      const off = (rand() - 0.5) * diag * 0.12;
-      const x = bx + off * 0.6;
-      const y = by + off * 0.8;
-      const r = diag * (0.05 + rand() * 0.11);
-      const warm = Math.abs(t - 0.55) < 0.18 && rand() < 0.45;
-      const [cr, cg, cb] = warm ? [255, 226, 196] : [210, 212, 222];
-      const g = fx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(${cr},${cg},${cb},${0.008 + rand() * 0.014})`);
-      g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-      fx.fillStyle = g;
-      fx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    const dust = Math.round(Math.min(2600, area / 650));
+    fx.clearRect(0, 0, W, H);
+    const band = (t) => [W * (-0.1 + 1.2 * t), H * (0.98 - 0.9 * t)];
+    const diag = Math.hypot(W, Math.min(H, 1200));
+    const dust = Math.round(Math.min(2600, area2 / 650));
     for (let i = 0; i < dust; i++) {
       let x;
       let y;
@@ -154,162 +165,94 @@ export function sky({ calm = false, letters = [] } = {}) {
         y = by + g * 0.8;
       } else {
         x = rand() * W;
-        y = rand() * (H + FAR_EXTRA);
+        y = rand() * H;
       }
       const [r, g, b] = pickTint(rand());
-      fx.fillStyle = `rgba(${r},${g},${b},${0.08 + rand() * 0.32})`;
+      const alpha = 0.08 + rand() * 0.32;
       const s = 0.5 + rand() * 0.6;
+      if (!allowed(x, y, rand())) continue;
+      fx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
       fx.fillRect(x, y, s, s);
     }
-    fx.globalCompositeOperation = 'source-over';
 
     // Vorn: wenige helle, viele kleine
-    const n = Math.round(Math.min(900, area / 2300));
-    stars = Array.from({ length: n }, () => {
+    const n = Math.round(Math.min(900, area2 / 2300));
+    stars = [];
+    for (let i = 0; i < n; i++) {
       const m = rand() ** 3;
-      return {
+      const s = {
         x: rand() * W,
         y: rand() * H,
         r: 0.4 + m * 1.6,
         a: 0.35 + rand() * 0.6,
         tint: pickTint(rand()),
-        f: m > 0.3 ? 0.09 : 0.05,
         tw: rand() < 0.5 ? 0.5 + rand() * 2.4 : 0,
         ph: rand() * Math.PI * 2,
       };
-    });
-  }
-
-  async function loadSigns() {
-    if (!letters.length) return;
-    const { GLYPHS } = await import('./hand-font.js?v=1629fd0b');
-    const rand = rng(77);
-    signs = letters.filter((l) => GLYPHS[l.ch]).map((l) => ({ ...l, ...constellation(GLYPHS[l.ch], rand), p: still ? 1 : 0 }));
-    if (still) draw(0, 0);
-  }
-
-  function drawSign(c, ox, oy, em) {
-    const k = em / 1000;
-    const upto = c.p * c.total;
-    nx.lineWidth = 1;
-    nx.strokeStyle = 'rgba(232, 232, 238, 0.18)';
-    nx.beginPath();
-    for (const s of c.segs) {
-      if (s.at >= upto) break;
-      const q = Math.min(1, (upto - s.at) / (s.len || 1));
-      nx.moveTo(ox + s.ax * k, oy + s.ay * k);
-      nx.lineTo(ox + (s.ax + (s.bx - s.ax) * q) * k, oy + (s.ay + (s.by - s.ay) * q) * k);
+      if (allowed(s.x, s.y, rand())) stars.push(s);
     }
-    nx.stroke();
-    for (const s of c.stars) {
-      if (s.at > upto + 1) continue;
-      const size = s.r * 9;
-      nx.globalAlpha = 0.95;
-      nx.drawImage(sprites[TINTS.indexOf(s.tint)], ox + s.x * k - size / 2, oy + s.y * k - size / 2, size, size);
-    }
-    nx.globalAlpha = 1;
   }
 
-  function draw(t, dt) {
-    const scroll = still ? 0 : scrollY;
-    far.style.transform = `translate3d(0, ${-Math.min(FAR_EXTRA, scroll * 0.02)}px, 0)`;
+  // Vordere Ebene zeichnen; t in Sekunden, nur fürs Funkeln. tw = 0 heißt: festes Bild.
+  function draw(t, tw = 1) {
     nx.setTransform(dpr, 0, 0, dpr, 0, 0);
     nx.clearRect(0, 0, W, H);
     for (const s of stars) {
-      const y = (((s.y - scroll * s.f) % H) + H) % H;
-      const a = s.tw ? s.a * (0.72 + 0.28 * Math.sin(t * s.tw + s.ph)) : s.a;
+      const a = s.tw && tw ? s.a * (1 - 0.28 * tw * (0.5 - 0.5 * Math.cos(t * s.tw + s.ph))) : s.a;
       if (s.r < 1) {
         const [r, g, b] = s.tint;
         nx.fillStyle = `rgba(${r},${g},${b},${a})`;
-        nx.fillRect(s.x - s.r, y - s.r, s.r * 2, s.r * 2);
+        nx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
       } else {
         const size = s.r * 8;
         nx.globalAlpha = a;
-        nx.drawImage(sprites[TINTS.indexOf(s.tint)], s.x - size / 2, y - size / 2, size, size);
+        nx.drawImage(sprites[TINTS.indexOf(s.tint)], s.x - size / 2, s.y - size / 2, size, size);
         nx.globalAlpha = 1;
       }
     }
-
-    const em = Math.max(130, Math.min(250, Math.min(W, H) * 0.24));
-    for (const c of signs) {
-      const ox = c.x * W - (c.adv * em) / 2000;
-      const oy = H * 0.3 + (c.y * maxScroll - scroll) * 0.25;
-      if (oy < -em * 0.4 || oy - em > H) continue;
-      if (c.p < 1 && oy < H * 0.85) c.p = Math.min(1, c.p + dt / 2.6); // schreibt sich, sobald es sichtbar ist
-      drawSign(c, ox, oy, em);
-    }
-
-    for (const m of meteors) {
-      m.t += dt;
-      const q = m.t / m.life;
-      const hx = m.x + m.dx * m.v * m.t;
-      const hy = m.y + m.dy * m.v * m.t;
-      const tail = m.len * Math.min(1, q * 3);
-      const a = Math.sin(Math.PI * Math.min(1, q));
-      const g = nx.createLinearGradient(hx, hy, hx - m.dx * tail, hy - m.dy * tail);
-      g.addColorStop(0, `rgba(246, 246, 250, ${0.9 * a})`);
-      g.addColorStop(1, 'rgba(246, 246, 250, 0)');
-      nx.strokeStyle = g;
-      nx.lineWidth = 1.4;
-      nx.lineCap = 'round';
-      nx.beginPath();
-      nx.moveTo(hx, hy);
-      nx.lineTo(hx - m.dx * tail, hy - m.dy * tail);
-      nx.stroke();
-      nx.globalAlpha = a;
-      nx.drawImage(sprites[1], hx - 7, hy - 7, 14, 14);
-      nx.globalAlpha = 1;
-    }
-    meteors = meteors.filter((m) => m.t < m.life);
   }
 
-  function meteor(now) {
-    const rand = Math.random;
-    const left = rand() < 0.5;
-    const ang = (left ? Math.PI - 0.55 : 0.55) + (rand() - 0.5) * 0.35;
-    meteors.push({
-      x: W * (0.15 + rand() * 0.7),
-      y: H * (0.04 + rand() * 0.4),
-      dx: Math.cos(ang),
-      dy: Math.sin(ang),
-      v: 650 + rand() * 450,
-      len: 110 + rand() * 150,
-      life: 0.55 + rand() * 0.45,
-      t: 0,
-    });
-    nextMeteor = now + 7000 + rand() * 13000;
-  }
+  let width = 0;
+  let height = 0;
+  const redraw = () => { build(); width = W; height = H; draw(0, 0); };
 
-  build();
-  loadSigns();
-  let width = W;
-  let height = H;
+  // Erst messen, wenn die Schriften da sind: sonst stimmen die Zeilen nicht
+  const ready = document.fonts?.ready ?? Promise.resolve();
+  ready.then(() => requestAnimationFrame(() => {
+    redraw();
+    if (!still) twinkle();
+  }));
+
   let wait = 0;
-  addEventListener('resize', () => {
+  const later = () => {
     clearTimeout(wait);
     wait = setTimeout(() => {
+      if (zone) { redraw(); return; }
       // Auf dem Handy ändert die Adressleiste ständig die Höhe: nur bei echter Änderung neu würfeln
       if (near.clientWidth === width && Math.abs(near.clientHeight - height) < 120) return;
-      build();
-      width = W;
-      height = H;
-      if (still) draw(0, 0);
+      redraw();
     }, 150);
-  });
-
-  if (still) { draw(0, 0); return; }
-
-  let last = performance.now();
-  let lastScroll = -1;
-  const frame = (now) => {
-    requestAnimationFrame(frame);
-    // Funkeln braucht nur etwa 30 Bilder pro Sekunde, beim Scrollen jedes Bild
-    if (now - last < 32 && scrollY === lastScroll) return;
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    lastScroll = scrollY;
-    if (now > nextMeteor) meteor(now);
-    draw(now / 1000, dt);
   };
-  requestAnimationFrame(frame);
+  addEventListener('resize', later);
+  // Die Startseite ändert ihre Höhe noch (Handschrift, Blatt): dann die Aussparungen neu messen
+  if (zone && 'ResizeObserver' in window) {
+    let seen = 0;
+    new ResizeObserver(() => { const h = Math.round(zone.getBoundingClientRect().height); if (seen && Math.abs(h - seen) > 2) later(); seen = h; }).observe(zone);
+  }
+
+  // Kurzes Funkeln nach dem Laden, etwa 30 Bilder pro Sekunde; es setzt weich ein, klingt in der
+  // letzten Sekunde aus und endet mit dem festen Bild. Danach keine Schleife mehr.
+  function twinkle() {
+    const start = performance.now();
+    let last = 0;
+    const frame = (now) => {
+      const age = now - start;
+      if (age >= TWINKLE_MS) { draw(0, 0); return; }
+      requestAnimationFrame(frame);
+      if (now - last < 32) return;
+      last = now;
+      draw(age / 1000, Math.min(1, age / 600, (TWINKLE_MS - age) / 1000));
+    };
+    requestAnimationFrame(frame);
+  }
 }

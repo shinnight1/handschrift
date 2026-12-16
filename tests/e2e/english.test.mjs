@@ -18,9 +18,10 @@ test('Englisch: Schreiben ohne Pflicht-Umlaute, Setzen, Meldungen und Dateinamen
   assert.equal(await page.textContent('h1'), 'Write your alphabet');
   const required = FIRST_PASS.filter((c) => !'äöüßÄÖÜ'.includes(c)).length;
   assert.equal(await page.textContent('#total'), String(required), 'Umlaute sind freiwillig');
-  assert.equal(await page.textContent('#phase-hint'), `Every character once. ${required} to go.`);
+  assert.equal(await page.textContent('#phase-hint'), 'Every character once.');
+  assert.equal(await page.textContent('.progress-row'), `Main set: 0 of ${required}`);
   assert.match(await page.textContent('#page-info'), /^Page 1 of \d+$/);
-  assert.equal(await page.getAttribute('#grid .cell canvas >> nth=0', 'aria-label'), 'Writing cell for a');
+  assert.equal(await page.getAttribute('#grid .cell canvas >> nth=0', 'aria-label'), 'Box for a');
   assert.doesNotMatch(await visibleText(page), GERMAN);
 
   // Nach z kommt gleich A: kein ä-Kästchen
@@ -28,7 +29,8 @@ test('Englisch: Schreiben ohne Pflicht-Umlaute, Setzen, Meldungen und Dateinamen
   assert.ok(!chars.some((c) => 'äöüß'.includes(c)), chars.join(''));
 
   await writeCells(page, 3);
-  assert.equal(await page.textContent('#phase-hint'), `Every character once. ${required - 3} to go.`);
+  assert.equal(await page.textContent('#phase-hint'), 'Every character once.');
+  assert.equal(await page.textContent('.progress-row'), `Main set: 3 of ${required}`);
   await page.click('#share-profile');
   assert.ok((await lastCopied(page)).startsWith(`${site.url}en/app/#gn`), 'Mitnehmen-Link auf die englische App');
   await page.waitForSelector('#toast:has-text("Link copied. Open it on your other device.")');

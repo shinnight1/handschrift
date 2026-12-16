@@ -3,27 +3,27 @@
 // Dadurch gehen Spulen, Pause und Schleife ohne Zustand, und alles bleibt gestochen scharf.
 
 import { GLYPHS } from './hand-font.js?v=1629fd0b';
-import { lang, tr } from '../src/i18n.js?v=3cf2f376';
+import { lang, tr } from '../src/i18n.js?v=f577ee81';
 
 // Alle Texte des Films. Das vierte Wort des Satzes (fix ersetzt es) wird wegradiert und neu
 // geschrieben; widest ist die breiteste Fassung der ersten Zeile.
 const TXT = lang === 'en' ? {
-  chapters: ['Problem', 'Solution'],
+  chapters: ['Pasted', 'With Siebwrite'],
   heading: 'Biology', topic: 'Respiration',
   sent: ['Mitochondria are the powerhouses', 'of the cell.'], copy: 'Mitochondria', fix: 'engines',
   widest: 'Mitochondria are the powerhouses',
-  problem: '01 · Problem', solution: '02 · Siebwrite',
-  captions: ['Notes in GoodNotes.', 'Pasted text looks off.', "And it won't erase.", 'Copying takes ages.', 'First, your alphabet.', 'Then you just type.', 'Erases like your own.'],
-  notes: ['Handwriting', 'Typed text'], basis: 'BASICS', field: 'TEXT',
+  // Untertitel als ganze Sätze mit Subjekt, ohne Kicker darüber (Nachbesserung M6)
+  captions: ['Your notes live in GoodNotes.', 'Pasted text looks like a keyboard wrote it.', "The eraser can't get at a text box.", 'Writing it all out by hand takes ages.', 'With Siebwrite, you write your alphabet once.', 'After that, you just type the text.', 'The strokes erase like your own writing.'],
+  notes: ['Handwriting', 'Typed text'], basis: 'Main set', field: 'Text', of: 'of',
   cells: 'abcdefghijklmnopqrstuvwxyz.,!?', total: 80,
 } : {
-  chapters: ['Problem', 'Lösung'],
+  chapters: ['Eingefügt', 'Mit Siebwrite'],
   heading: 'Biologie', topic: 'Zellatmung',
   sent: ['Mitochondrien sind die Kraftwerke', 'der Zelle.'], copy: 'Mitochondrien', fix: 'Energiequellen',
   widest: 'Mitochondrien sind die Energiequellen',
-  problem: '01 · Problem', solution: '02 · Siebwrite',
-  captions: ['Notizen in GoodNotes.', 'Eingefügt wirkt es fremd.', 'Radieren? Fehlanzeige.', 'Abschreiben dauert ewig.', 'Erst einmal das Alphabet.', 'Dann nur noch tippen.', 'Radierbar wie von Hand.'],
-  notes: ['Handschrift', 'Tippschrift'], basis: 'BASIS', field: 'TEXT',
+  // Untertitel als ganze Sätze mit Subjekt, ohne Kicker darüber (Nachbesserung M6)
+  captions: ['Deine Notizen liegen in GoodNotes.', 'Eingefügter Text sieht nach Tastatur aus.', 'Der Radierer kommt an ein Textfeld nicht ran.', 'Alles von Hand zu schreiben dauert lange.', 'Mit Siebwrite schreibst du einmal dein Alphabet.', 'Danach tippst du den Text einfach ein.', 'Die Striche radierst du wie deine eigenen.'],
+  notes: ['Handschrift', 'Tippschrift'], basis: 'Basis', field: 'Text', of: 'von',
   cells: 'abcdefghijklmnopqrstuvwxyzäöüß', total: 87,
 };
 
@@ -124,12 +124,7 @@ export class Hand {
             const gx = st[i], gy = st[i + 1];
             pts.push((gx * cos - gy * sin) * s + cx, (gx * sin + gy * cos) * s + base + dy);
           }
-          let len = 0;
-          for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
-          len = Math.max(len, 0.5);
-          let d = `M${pts[0].toFixed(1)} ${pts[1].toFixed(1)}`;
-          for (let i = 2; i < pts.length; i += 2) d += `L${pts[i].toFixed(1)} ${pts[i + 1].toFixed(1)}`;
-          if (pts.length === 2) d += `l0.1 0`;
+          const [d, len] = smooth(pts);
           const node = el('path', { d, 'stroke-dasharray': `${len.toFixed(1)} ${(len + 2).toFixed(1)}`, 'stroke-dashoffset': len.toFixed(1), visibility: 'hidden' }, this.group);
           const path = { node, pts, len, glyph };
           glyph.paths.push(path);
@@ -203,15 +198,68 @@ const LINE = (k) => 214 + 46 * k;
 const PX = SCR.x + 46;
 const PAGE_W = SCR.w - 92;
 const INK = '#16338f';
-const BG = '#050506'; // wie --night der Seite
+const BG = '#040507'; // wie --night der Seite
 const SILVER = '#eef0f3';
 const MUTED = '#80858e';
+// Strich als weiche Kurve statt Vieleck: Die Vorlage hat nur wenige Punkte je Strich, groß
+// gezeigt sähe man sonst die Ecken. Kurve durch alle Punkte (Catmull-Rom), aber spitze Wenden
+// (über 100 Grad) bleiben spitz, und kein Bogen schießt über den kürzeren Nachbarn hinaus.
+// Liefert Pfad und Länge der Kurve (für das Schreiben per stroke-dashoffset).
+function smooth(pts) {
+  const n = pts.length / 2;
+  const P = (i) => [pts[2 * i], pts[2 * i + 1]];
+  const f = (v) => v.toFixed(1);
+  if (n < 3) {
+    let len = 0;
+    let d = `M${f(pts[0])} ${f(pts[1])}`;
+    for (let i = 2; i < pts.length; i += 2) {
+      d += `L${f(pts[i])} ${f(pts[i + 1])}`;
+      len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
+    }
+    if (n === 1) d += 'l0.1 0';
+    return [d, Math.max(len, 0.5)];
+  }
+  // Tangente je Punkt; an Enden und spitzen Wenden null
+  const tan = [];
+  for (let i = 0; i < n; i++) {
+    if (i === 0 || i === n - 1) { tan.push([0, 0]); continue; }
+    const [ax, ay] = P(i - 1), [bx, by] = P(i), [cx, cy] = P(i + 1);
+    const ux = bx - ax, uy = by - ay, vx = cx - bx, vy = cy - by;
+    const lu = Math.hypot(ux, uy) || 1, lv = Math.hypot(vx, vy) || 1;
+    const cos = (ux * vx + uy * vy) / (lu * lv);
+    if (cos < -0.17) { tan.push([0, 0]); continue; }
+    let tx = (cx - ax) / 2, ty = (cy - ay) / 2;
+    const cap = 1.5 * Math.min(lu, lv) / (Math.hypot(tx, ty) || 1);
+    if (cap < 1) { tx *= cap; ty *= cap; }
+    tan.push([tx, ty]);
+  }
+  let d = `M${f(pts[0])} ${f(pts[1])}`;
+  let len = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = P(i), [x3, y3] = P(i + 1);
+    const x1 = x0 + tan[i][0] / 3, y1 = y0 + tan[i][1] / 3;
+    const x2 = x3 - tan[i + 1][0] / 3, y2 = y3 - tan[i + 1][1] / 3;
+    d += `C${f(x1)} ${f(y1)} ${f(x2)} ${f(y2)} ${f(x3)} ${f(y3)}`;
+    let px = x0, py = y0;
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 8, u = 1 - t;
+      const qx = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
+      const qy = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
+      len += Math.hypot(qx - px, qy - py);
+      px = qx; py = qy;
+    }
+  }
+  // Sehnen sind etwas kürzer als der Bogen: ein wenig Zugabe, damit kein Strichende fehlt
+  return [d, Math.max(len * 1.02 + 0.5, 0.5)];
+}
+
+const DISPLAY = '"Brygada 1918", Georgia, serif'; // Display-Schrift der Seite (M06)
+const SANS = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
+const MOON = '#f3c66e'; // Mondgold der Seite: nur für den Fortschritt
 
 function build(svg) {
   const defs = el('defs', {}, svg);
   defs.innerHTML = `
-    <radialGradient id="f-sky" cx="0.9" cy="-0.1" r="0.9"><stop offset="0" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="f-lamp" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff" stop-opacity="0.05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <linearGradient id="f-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3c42"/><stop offset="0.45" stop-color="#1b1c20"/><stop offset="1" stop-color="#2b2d32"/></linearGradient>
     <linearGradient id="f-edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0.18"/></linearGradient>
     <linearGradient id="f-key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#222327"/><stop offset="1" stop-color="#151619"/></linearGradient>
@@ -223,7 +271,6 @@ function build(svg) {
     <clipPath id="f-screen"><rect x="${SCR.x}" y="${SCR.y}" width="${SCR.w}" height="${SCR.h}" rx="30"/></clipPath>`;
 
   el('rect', { width: 1600, height: 900, fill: BG }, svg);
-  el('rect', { width: 1600, height: 900, fill: 'url(#f-sky)' }, svg);
   // Sterne wie auf der Seite, fest verteilt
   let seed = 41;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -232,7 +279,6 @@ function build(svg) {
     const m = rnd() ** 3;
     el('circle', { cx: (rnd() * 1600).toFixed(1), cy: (rnd() * 900).toFixed(1), r: (0.6 + m * 1.8).toFixed(2), opacity: (0.25 + rnd() * 0.6).toFixed(2) }, stars);
   }
-  el('circle', { cx: 1200, cy: 450, r: 620, fill: 'url(#f-lamp)' }, svg);
 
   // ----- iPad (folgt der Kamera) -----
   const cam = el('g', {}, svg);
@@ -281,7 +327,7 @@ function build(svg) {
   }
   const boxCx = PX - 12 + boxW / 2, boxCy = LINE(4) + 16;
 
-  // Abschreiben von Hand: mühsam, wird nie fertig
+  // Alles von Hand schreiben: mühsam, wird nie fertig
   const copy = new Hand(page, TXT.copy, { x: PX, y: LINE(7), em: 44, color: INK, width: 2.4, seed: 5 });
 
   // Ergebnis aus Siebwrite: gleiche Stelle, echte Striche
@@ -314,41 +360,56 @@ function build(svg) {
   // ----- Vordergrund ohne Kamera: Titel, Tasten, Stoppuhr, Raster, Textfeld, Schluss -----
   const hud = el('g', {}, svg);
 
-  function caption(kicker, title, a, b) {
+  // Untertitel: ein ganzer Satz, höchstens zwei Zeilen links neben dem iPad (bis x = 840)
+  function caption(title, a, b) {
     const g = el('g', {}, hud);
-    const k = kicker ? el('text', { x: 110, y: 150, 'font-family': '"IBM Plex Mono", monospace', 'font-size': 17, 'letter-spacing': 3.4, fill: MUTED }, g) : null;
-    if (k) k.textContent = kicker.toUpperCase();
     const line = el('g', {}, g);
+    const SIZE = 52;
+    const LEAD = 62;
     const words = title.split(' ').map((w) => {
-      const n = el('text', { 'font-family': 'Newsreader, Georgia, serif', 'font-size': 60, fill: SILVER, 'letter-spacing': -1 }, line);
+      const n = el('text', { 'font-family': DISPLAY, 'font-size': SIZE, 'font-weight': 500, fill: SILVER, 'letter-spacing': -0.4 }, line);
       n.textContent = w;
       return n;
     });
-    let x = 110;
-    const space = 15;
-    const placed = words.map((n) => { const at = x; x += n.getComputedTextLength() + space; return at; });
+    // Zwei Zeilen etwa gleich lang, damit kein einzelnes Wort allein in der zweiten steht
+    const space = 13;
+    const widths = words.map((n) => n.getComputedTextLength());
+    const total = widths.reduce((sum, w) => sum + w, 0) + space * (widths.length - 1);
+    const wrap = (max) => {
+      let x = 110;
+      let r = 0;
+      return widths.map((w) => {
+        if (x > 110 && x + w > 110 + max) { x = 110; r++; }
+        const at = [x, r];
+        x += w + space;
+        return at;
+      });
+    };
+    let max = total <= 730 ? 730 : Math.min(730, total / 2 + 40);
+    let placed = wrap(max);
+    while (placed.at(-1)[1] > 1 && max < 730) placed = wrap((max += 20));
+    const row = placed.at(-1)[1];
     const id = `f-clip-${a}`.replace('.', '-');
-    el('clipPath', { id }, defs).append(el('rect', { x: 0, y: 160, width: 900, height: 96 }));
+    el('clipPath', { id }, defs).append(el('rect', { x: 0, y: 160, width: 900, height: 96 + row * LEAD }));
     set(line, 'clip-path', `url(#${id})`);
     return (t) => {
       const out = ease.inOut(span(t, b - 0.4, b));
       fade(g, t > a - 0.01 && t < b ? 1 : 0);
-      if (k) { const p = ease.expo(span(t, a, a + 0.8)); fade(k, p * (1 - out)); move(k, (1 - p) * -12, 0); }
       words.forEach((n, i) => {
-        const p = ease.expo(span(t, a + 0.12 + i * 0.07, a + 0.95 + i * 0.07));
-        move(n, placed[i], 232 + (1 - p) * 70 - out * 18);
+        const p = ease.expo(span(t, a + 0.12 + i * 0.05, a + 0.95 + i * 0.05));
+        move(n, placed[i][0], 228 + placed[i][1] * LEAD + (1 - p) * 70 - out * 18);
         set(n, 'opacity', p * (1 - out));
       });
     };
   }
   const captions = [
-    caption(TXT.problem, TXT.captions[0], 0.45, 3.95),
-    caption(TXT.problem, TXT.captions[1], 4.15, 9.3),
-    caption(TXT.problem, TXT.captions[2], 9.5, 14.4),
-    caption(TXT.problem, TXT.captions[3], 14.6, 18.35),
-    caption(TXT.solution, TXT.captions[4], 19.0, 23.4),
-    caption(TXT.solution, TXT.captions[5], 23.6, 28.3),
-    caption(TXT.solution, TXT.captions[6], 28.45, 31.45),
+    caption(TXT.captions[0], 0.45, 3.95),
+    caption(TXT.captions[1], 4.15, 9.3),
+    caption(TXT.captions[2], 9.5, 14.4),
+    caption(TXT.captions[3], 14.6, 18.35),
+    caption(TXT.captions[4], 19.0, 23.4),
+    caption(TXT.captions[5], 23.6, 28.3),
+    caption(TXT.captions[6], 28.45, 31.45),
   ];
 
   // ⌘ und V
@@ -368,8 +429,8 @@ function build(svg) {
     const g = el('g', {}, hud);
     const ln = el('path', { fill: 'none', stroke: 'rgba(238,240,243,0.55)', 'stroke-width': 1.2, pathLength: 1, 'stroke-dasharray': '1 2' }, g);
     const dot = el('circle', { r: 3.5, fill: SILVER }, g);
-    const txt = el('text', { 'text-anchor': 'end', 'font-family': '"IBM Plex Mono", monospace', 'font-size': 16, 'letter-spacing': 2.6, fill: SILVER }, g);
-    txt.textContent = label.toUpperCase();
+    const txt = el('text', { 'text-anchor': 'end', 'font-family': SANS, 'font-size': 20, 'font-weight': 500, fill: SILVER }, g);
+    txt.textContent = label;
     return { g, ln, dot, txt, py, at };
   });
 
@@ -384,7 +445,7 @@ function build(svg) {
   const sweep = el('path', { fill: 'none', stroke: 'rgba(238,240,243,0.18)', 'stroke-width': 10 }, watch);
   const hand = el('line', { x1: 0, y1: 16, x2: 0, y2: -92, stroke: SILVER, 'stroke-width': 2.5, 'stroke-linecap': 'round' }, watch);
   el('circle', { r: 6, fill: SILVER }, watch);
-  const digits = el('text', { y: 205, 'text-anchor': 'middle', 'font-family': 'Newsreader, Georgia, serif', 'font-size': 64, fill: SILVER, 'font-variant-numeric': 'tabular-nums' }, watch);
+  const digits = el('text', { y: 205, 'text-anchor': 'middle', 'font-family': SANS, 'font-size': 64, 'font-weight': 600, fill: SILVER, 'font-variant-numeric': 'tabular-nums' }, watch);
 
   // Alphabet-Raster wie in der App
   const grid = el('g', {}, hud);
@@ -399,35 +460,33 @@ function build(svg) {
     const glyph = new Hand(g, ch, { x: cx + (CELL.w - measure(ch, em)) / 2, y: cy + CELL.h * 0.7, em, color: SILVER, width: 1.8, seed: 40 + i, jitter: 0.4 });
     return { g, rect, glyph, i };
   });
-  const countLabel = el('text', { x: 110, y: 572, 'font-family': '"IBM Plex Mono", monospace', 'font-size': 15, 'letter-spacing': 3, fill: MUTED }, grid);
+  const countLabel = el('text', { x: 110, y: 586, 'font-family': SANS, 'font-size': 20, 'font-weight': 500, fill: MUTED }, grid);
   countLabel.textContent = TXT.basis;
-  const count = el('text', { x: 110, y: 640, 'font-family': 'Newsreader, Georgia, serif', 'font-size': 64, fill: SILVER }, grid);
-  const countBar = el('rect', { x: 110, y: 662, height: 3, width: 0, fill: SILVER }, grid);
+  const count = el('text', { x: 110, y: 636, 'font-family': SANS, 'font-size': 40, 'font-weight': 600, fill: SILVER, 'font-variant-numeric': 'tabular-nums' }, grid);
+  const countBar = el('rect', { x: 110, y: 662, height: 3, width: 0, fill: MOON }, grid);
   el('rect', { x: 110, y: 662, height: 3, width: 712, fill: 'rgba(255,255,255,0.08)' }, grid);
 
   // Textfeld
   const field = el('g', {}, hud);
   el('rect', { x: 110, y: 340, width: 690, height: 176, rx: 10, fill: '#08090a', stroke: 'rgba(255,255,255,0.1)' }, field);
   el('line', { x1: 120, x2: 790, y1: 340.6, y2: 340.6, stroke: 'rgba(255,255,255,0.05)' }, field);
-  const fieldLabel = el('text', { x: 134, y: 378, 'font-family': '"IBM Plex Mono", monospace', 'font-size': 14, 'letter-spacing': 3, fill: MUTED }, field);
+  const fieldLabel = el('text', { x: 134, y: 378, 'font-family': SANS, 'font-size': 18, 'font-weight': 500, fill: MUTED }, field);
   fieldLabel.textContent = TXT.field;
   const lines = SENT.map((_, i) => el('text', { x: 134, y: 432 + i * 44, 'font-family': '"IBM Plex Sans", sans-serif', 'font-size': 29, fill: SILVER }, field));
   const caret = el('rect', { width: 2, height: 32, fill: SILVER }, field);
   const flow = el('path', { fill: 'none', stroke: 'rgba(238,240,243,0.6)', 'stroke-width': 1.4, pathLength: 1, 'stroke-dasharray': '1 2' }, hud);
   const flowDot = el('circle', { r: 4, fill: SILVER }, hud);
 
-  // Schluss: Name in Handschrift über dem Horizon Grid
+  // Schluss: Name in Handschrift auf einer Grundlinie, wie im Zeichen (icon.svg). Früher lag darunter
+  // ein perspektivisches Gitter bis zum Horizont; das ist ein verbreitetes Tech-Motiv und fällt weg
+  // (Nachbesserung, übrige KI-Merkmale).
   const end = el('g', {}, hud);
-  const floor = el('g', { stroke: '#d6dae0', fill: 'none' }, end);
-  const HZ = 650;
-  const rays = [];
-  for (let i = -12; i <= 12; i++) rays.push(el('line', { x1: 800, y1: HZ, x2: 800 + i * 150, y2: 900, 'stroke-width': 1, pathLength: 1, 'stroke-dasharray': '1 2' }, floor));
-  const rungs = Array.from({ length: 18 }, () => el('line', { x1: 0, x2: 1600, 'stroke-width': 1 }, floor));
-  const horizon = el('line', { x1: 200, x2: 1400, y1: HZ + 0.5, y2: HZ + 0.5, stroke: 'rgba(238,240,243,0.5)' }, end);
   const nameEm = 250;
-  const name = new Hand(end, 'Siebwrite', { x: 800 - measure('Siebwrite', nameEm) / 2, y: 470, em: nameEm, color: SILVER, width: 4.2, seed: 9, jitter: 0.5, gap: 0.25 });
-  const url = el('text', { x: 800, y: 566, 'text-anchor': 'middle', 'font-family': '"IBM Plex Mono", monospace', 'font-size': 26, 'letter-spacing': 6, fill: MUTED }, end);
-  url.textContent = 'SIEBWRITE.DE';
+  const nameW = measure('Siebwrite', nameEm);
+  const name = new Hand(end, 'Siebwrite', { x: 800 - nameW / 2, y: 470, em: nameEm, color: SILVER, width: 4.2, seed: 9, jitter: 0.5, gap: 0.25 });
+  const baseline = el('line', { x1: 800 - nameW / 2 - 30, x2: 800 + nameW / 2 + 30, y1: 474, y2: 474, stroke: MUTED, 'stroke-width': 2, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1' }, end);
+  const url = el('text', { x: 800, y: 566, 'text-anchor': 'middle', 'font-family': SANS, 'font-size': 30, 'font-weight': 500, fill: MUTED }, end);
+  url.textContent = 'siebwrite.de';
 
   // Blenden
   const wipe = el('g', {}, svg);
@@ -555,7 +614,7 @@ function build(svg) {
       set(c.rect, 'stroke', wp >= 1 ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.08)');
     }
     const n87 = Math.round(TXT.total * ease.inOut(span(t, 19.45, 22.95)));
-    const ct = `${n87}/${TXT.total}`;
+    const ct = `${n87} ${TXT.of} ${TXT.total}`;
     if (count.textContent !== ct) count.textContent = ct;
     set(countBar, 'width', (712 * n87) / TXT.total);
 
@@ -588,17 +647,7 @@ function build(svg) {
     // Schluss
     const endOn = shown(t, 31.9, 37, 0.4, 0.01);
     fade(end, endOn);
-    const rayP = ease.out(span(t, 32.0, 33.1));
-    rays.forEach((r, i) => { set(r, 'stroke-dashoffset', 1 - rayP); set(r, 'opacity', 0.22 * (1 - Math.abs(i - 12) / 14)); });
-    const phase = (t * 0.3) % 1;
-    rungs.forEach((r, k) => {
-      const z = k + 1 - phase;
-      const y = HZ + (900 - HZ) / z;
-      const near = (y - HZ) / (900 - HZ);
-      set(r, 'y1', y); set(r, 'y2', y);
-      set(r, 'opacity', 0.26 * near * near * span(t, 32.4, 33.2));
-    });
-    set(horizon, 'opacity', 0.6 * ease.out(span(t, 32.0, 32.8)));
+    set(baseline, 'stroke-dashoffset', 1 - ease.out(span(t, 32.0, 32.9)));
     name.draw(ease.inOut(span(t, 32.25, 34.0)));
     const uP = ease.expo(span(t, 34.0, 34.8));
     set(url, 'opacity', uP);
@@ -631,7 +680,6 @@ export async function film(root) {
   await document.fonts.ready;
   const svg = root.querySelector('.stage-svg');
   const render = build(svg);
-  const grain = root.querySelector('.grain');
   const bigPlay = root.querySelector('.big-play');
   const btn = root.querySelector('.ctl-play');
   const track = root.querySelector('.ctl-track');
@@ -646,7 +694,6 @@ export async function film(root) {
   let visible = false;
   let last = 0;
   let raf = 0;
-  let frame = 0;
 
   const label = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -661,19 +708,20 @@ export async function film(root) {
     root.classList.toggle('is-playing', playing);
     btn.setAttribute('aria-label', playing ? tr('Pause') : tr('Abspielen'));
     bigPlay.hidden = playing || (t > 0.05 && !still && !userPaused);
-    if (playing && ++frame % 2 === 0) grain.style.backgroundPosition = `${(Math.random() * 160) | 0}px ${(Math.random() * 160) | 0}px`;
   }
 
   function tick(now) {
     t += Math.min(now - last, 100) / 1000;
     last = now;
-    if (t >= DURATION) t -= DURATION;
+    // Am Ende bleibt der Film stehen, statt von vorn zu laufen (M04: keine Endlos-Bewegung)
+    if (t >= DURATION) { t = DURATION - 0.001; userPaused = true; pause(); return; }
     paint();
     raf = requestAnimationFrame(tick);
   }
 
   function play() {
     if (playing) return;
+    if (t >= DURATION - 0.05) t = 0;
     playing = true;
     started = true;
     last = performance.now();
@@ -717,15 +765,17 @@ export async function film(root) {
   });
   for (const b of root.querySelectorAll('[data-chapter]')) b.addEventListener('click', () => { seek(Number(b.dataset.chapter)); if (!playing) { userPaused = false; play(); } });
 
-  // Läuft nur, solange er zu sehen ist; wer selbst pausiert, behält die Pause
+  // Startet nur auf Knopfdruck (M04). Wer wegscrollt oder den Tab wechselt, hält ihn an; kommt er
+  // zurück, läuft er dort weiter, wo er war.
+  let resume = false;
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    if (visible && !userPaused && !document.hidden) play();
-    else if (!visible) pause();
+    if (!visible && playing) { resume = true; pause(); }
+    else if (visible && resume && !document.hidden) { resume = false; play(); }
   }, { threshold: 0.35 }).observe(root);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause();
-    else if (visible && !userPaused) play();
+    if (document.hidden && playing) { resume = true; pause(); }
+    else if (!document.hidden && visible && resume) { resume = false; play(); }
   });
 
   paint();

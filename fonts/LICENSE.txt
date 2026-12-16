@@ -1,8 +1,9 @@
 Schriften dieser Seite / Fonts used on this site
 
-IBM Plex Sans und IBM Plex Mono (Dateien ibm-plex-*.woff2) und Newsreader (newsreader-*.woff2),
-als woff2-Untermengen latin und latin-ext, wie Google Fonts sie ausliefert. Beide stehen unter der
-SIL Open Font License 1.1. Die Lizenztexte folgen unverändert.
+Brygada 1918 (Dateien brygada-1918-*.woff2, Schnitt 500, Display-Schrift der Startseite und der
+Ratgeber) und IBM Plex Sans (Dateien ibm-plex-sans-*.woff2), als woff2-Untermengen latin und
+latin-ext, wie Google Fonts sie ausliefert. Beide stehen unter der SIL Open Font License 1.1.
+Die Lizenztexte folgen unverändert.
 
 ==============================================================================
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
@@ -100,11 +101,11 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ==============================================================================
-Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+Copyright 2020 The Brygada 1918 Project Authors (https://github.com/kosmynkab/Brygada-1918)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------

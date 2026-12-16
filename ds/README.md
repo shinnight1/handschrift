@@ -1,0 +1,290 @@
+# Mondlicht · Markenbuch von Siebwrite (Fassung „ohne Schein“, Weg A)
+
+Stand: Dezember 2026 · Werte als Daten: `ds/tokens.json` · Quelle der Wahrheit: `style.css` (App) und `landing/style.css` (Landing, Ratgeber, Rechtliches).
+
+## Die Idee in drei Sätzen
+
+Siebwrite ist ein Schreibtisch bei Nacht. Das Hellste im Raum ist das Blatt mit deiner Handschrift.
+Gold markiert nur, was du jetzt tun kannst oder gewählt hast: die Hauptaktion, die Auswahl, den Fokus.
+Am Ende bleibt nur das Papier mit blauer Tinte übrig, denn das Ergebnis ist deine Handschrift und nicht die Oberfläche.
+
+## Prinzipien
+
+1. **Helligkeit statt Lichteffekt.** Licht entsteht über Stufen: Himmel (dunkel), Glas und Flächen (etwas heller), Papier (am hellsten). Es gibt keinen Lichtkegel, keine Waschung, keinen Lichtsaum und kein Glanzlicht unter dem Zeiger. Schatten sind dunkel und körperlich und fallen nach unten links.
+2. **Eine Farbe, eine Bedeutung.** Mondgold `#f3c66e` ist eine flache Farbe und heißt immer „Hauptaktion, gewählt, Fokus“. Tinte `#1e3a9b` heißt immer „Ergebnis“ und steht nur auf Papier. Beides wird nie zur Dekoration.
+3. **Drei Ebenen.** Himmel (Canvas mit Sternen), Rauchglas (Bedienung), Papier (Inhalt). Eine Fläche gehört immer zu genau einer Ebene.
+4. **Kein Schein.** Nichts leuchtet: kein `text-shadow` mit Unschärfe, kein farbiger Hof, keine Glanzkugel, kein Korn. Auswahl ist ein klarer Goldrand, Fokus ein Goldring mit Nachtspalt. Das Handschrift-Wort „deiner“ steht in der Farbe der Überschrift; es unterscheidet sich nur durch seine Form.
+5. **Papier bleibt Papier.** Die Seitenvorschau ist immer hell, die Zeichenfläche liest `--guide`, `--guide-strong`, `--ghost` und `--ink`. Dunkle Tinte auf hellem Grund, auch im Nachtmodus.
+6. **Ruhig bewegen.** Bewegung antwortet auf eine Handlung oder zeigt echtes Warten. Nichts bewegt sich von selbst länger als 5 Sekunden (WCAG 2.2.2). Animiert werden nur `transform` und `opacity`, ohne Überschwingen.
+
+## Farben
+
+Ein Thema: **Nacht** (`dark`). Es gibt keinen hellen Modus der Oberfläche; Papier ist bereits die helle Ebene.
+
+### Rollen
+
+| Rolle | Token | Wert | Wofür |
+|---|---|---|---|
+| Himmel | `bg` (App), `night` (Landing) | `#040507` | Seitengrund. Nie `#000`. |
+| Gehobene Nacht | `night-2`, `raise`, `raise-2` | `#0b0d12`, `#0c0e13`, `#151820` | Deckende Ersatzflächen unter Glas, Kontrastreferenz |
+| Haarlinie | `edge`, `edge-hi` | `rgba(245,236,214,.09)`, `.2` | Trenner, Ringe, Ruhezustände |
+| Überschrift | `bright` | `#f5f1e8` | Titel, große Zahlen |
+| Text | `text` | `#cfcbc2` | Fließtext, Beschriftungen |
+| Nebentext | `muted` | `#9a968d` | Labels, Hinweise |
+| Gold | `moon` | `#f3c66e` | Hauptknopf (flach gefüllt), Auswahl, nächstes Kästchen, aktiver Schritt, Fokus |
+| Schrift auf Gold | `on-moon` | `#1b1406` | Buchstabe im Gold-Chip |
+| Tastenkante | `key-edge` | `#9b7631` | 3 px Unterkante der Haupttaste |
+| Leeres Papier | `paper-cool`, `paper-dim`, `paper-shade` | `#eef0f2`, `#e7e9ec`, `#dcdfe3` | Leeres Schreibkästchen (kühl, wartet) |
+| Beschienenes Papier | `paper-lit`, `paper-warm`, `paper-warm-shade` | `#fffaf0`, `#f5eee0`, `#ebe1cd` | Gefülltes und nächstes Kästchen (warm) |
+| Text auf Papier | `paper-text`, `paper-muted` | `#22242c`, `#4a463f` | Buchstabe, Nummer im Kästchen |
+| Tinte | `ink`, `paper-ink` | `#1e3a9b` | Ergebnis, Häkchen, Fokus auf Papier |
+| Schulheft | `paper-rule`, `rule`, `margin` | `rgba(205,92,80,.42)`, `#bccbe8`, `#e39a90` | Kopflinie, Zeilen, Rand (dekorativ) |
+| Zeichenhilfe | `guide`, `guide-strong`, `ghost` | `rgba(30,58,155,.26)`, `.55`, `rgba(34,36,44,.13)` | Hilfslinien und Vorlage im Canvas |
+| Fehler | `danger` | `#ff7a7d` | Fehlerpunkt, Löschen-Knopf |
+| Google | `google.bg/text/border` | `#131314`, `#e3e3e3`, `#8e918f` | Nur der Google-Knopf, Vorgabe von Google |
+
+### Erlaubte Paare (gemessen, WCAG-Kontrast)
+
+| Vordergrund | Hintergrund | Kontrast | Einsatz |
+|---|---|---|---|
+| `bright` | `bg` | 18,1:1 | Titel |
+| `text` | `bg` / `raise` | 12,6:1 / 11,9:1 | Fließtext |
+| `muted` | `bg` / `raise` | 6,9:1 / 6,6:1 | Labels ab 11 px |
+| `moon` | `bg` / `raise` | 12,7:1 / 12,1:1 | Ringe, Fokus, Ziffer des aktiven Schritts |
+| `danger` | `bg` | 8,1:1 | Fehler |
+| `on-moon` | `moon` | 11,4:1 | Hauptknopf, gewähltes Segment, Chip im nächsten Kästchen |
+| `ink` | `paper-cool` / `paper-dim` / `paper-shade` | 8,6 / 8,1 / 7,4:1 | Häkchen, Tinte |
+| `ink` | `paper-warm` / `paper-warm-shade` | 8,5 / 7,6:1 | Tinte auf warmem Papier |
+| `paper-text` | `paper-shade` / `paper-warm-shade` | 11,6 / 11,9:1 | Buchstabe im Kästchen |
+| `paper-muted` | `paper-dim` / `paper-shade` / `paper-warm-shade` | 7,7 / 7,0 / 7,2:1 | Nummer im Kästchen |
+| `google.text` | `google.bg` | 14,5:1 | Google-Knopf |
+| `google.border` | `bg` | 6,1:1 | Rand des Google-Knopfs |
+| `key-edge` | `bg` | 4,9:1 | Tastenkante (Form, kein Text) |
+
+### Verbotene Paare
+
+- `moon` auf Papier (1,2:1 auf `paper-shade`): Gold auf Papier nur als Fläche mit `on-moon`-Schrift oder als Rand, nie als Text.
+- `ink` auf der Nacht: Tinte gehört aufs Papier.
+- `paper-rule`, `rule`, `margin`, `guide` als Textfarbe: sie sind Linien (1,6:1 bis 2,8:1), keine Schrift.
+- `muted` unter 11 px oder auf Papier.
+
+## Typografie
+
+Zwei Familien, selbst gehostet unter `fonts/` (woff2, getrennt nach latin und latin-ext, OFL, Lizenz in `fonts/LICENSE.txt`). Die Handschrift ist Produktausgabe und zählt nicht als Schrift der Oberfläche.
+
+| Familie | Rolle | Schnitte | Gewicht latin |
+|---|---|---|---|
+| **Brygada 1918** | Display, nur Landing und Ratgeber: H1, H2, Schlusssatz | 500 | 14,4 KB |
+| **IBM Plex Sans** | Text, Bedienung, Beschriftungen, Zahlen (`tabular-nums`), Wortmarke, alle Titel der App | 400, 500, 600 (eine variable Datei) | 40,2 KB |
+
+Entfallen: Instrument Serif (15 KB, steht auf mehreren Listen gesättigter Display-Schriften) und IBM Plex Mono 400/500 (je 10 KB). Code auf `/ki/` steht in der Systemschrift (`ui-monospace`), ohne eigene Webschrift.
+
+Ersatzschriften: `"Brygada Ersatz"` (Times New Roman, Liberation Serif oder Tinos per `local()`, mit `size-adjust: 116.5%` auf die Breite von Brygada gebracht, damit der Titel beim Tausch nicht springt), dann `Georgia, "Times New Roman", serif` · `"Helvetica Neue", Arial, sans-serif`. Vorgeladen wird auf Landing und Ratgeber nur `brygada-1918-normal-500-latin.woff2`.
+
+### Skala
+
+| Stil | Größe | Zeilenhöhe | Gewicht | Laufweite |
+|---|---|---|---|---|
+| Hero (Landing) `--fs-hero` | clamp(38px, 5.6vw, 84px), Handy clamp(38px, 9.6vw, 64px) | 1.04 | 500 | −0.012em |
+| Abschnitt (Landing) `--fs-h2` | clamp(32px, 4.4vw, 60px) | 1.06 | 500 | −0.012em |
+| Nebenabschnitt (Fragen) `--fs-h2-sm` | clamp(28px, 3vw, 42px) | 1.06 | 500 | −0.012em |
+| Seitentitel (Ratgeber) | clamp(34px, 4.6vw, 52px) | 1.06 | 500 | −0.012em |
+| Abschnitt (Ratgeber) | clamp(26px, 3vw, 34px); Fragen clamp(24px, 2.6vw, 30px) | 1.12 | 500 | −0.01em |
+| Schritt-Titel (App) `--fs-title` | clamp(28px, 3.2vw, 40px), Plex Sans | 1.1 | 600 | −0.015em |
+| Fortschritt (App) `--fs-num` | 19px, Plex Sans, „Basis: 64 von 87“ | 1.3 | 500, Zahl 600 | Tabellenziffern |
+| Fenstertitel (App) `--fs-h2` | 24px, Plex Sans | 1.2 | 600 | −0.01em |
+| Einleitung `--fs-lead` | clamp(18px, 1.5vw, 21px) | 1.55 | 400 | 0, max. 32em |
+| Text Landing `--fs-body` | 16px | 1.6 | 400 | 0 |
+| Text App `--fs-body` | 15px | 1.5 | 400/500 | 0 |
+| Klein `--fs-sm` | 14px | 1.4 | 500 | 0 |
+| Hinweis, Namen von Händen und Papieren `--fs-xs` | 13px | 1.25–1.4 | 400/500 | 0 |
+| Beschriftung (App) `--fs-label` | 14px Plex Sans, Satzschreibung | 1.2 | 600 | 0 |
+
+### Regeln
+
+- Display-Schrift nur auf Landing und Ratgeber, nur Schnitt 500, nie kursiv, nie unter 22 px. Die App hat keine Display-Schrift.
+- Kein Akzentwort: H2 bis H6 ohne farbiges, kursives oder leuchtendes Wort. In der H1 der Landing steht genau ein Wort als Handschrift („deiner“ / „your“), in der Farbe der Überschrift. Ohne JavaScript steht es als Text da (`.plain-word`); `scribble()` tauscht erst, wenn das SVG fertig ist (Klasse `is-drawn`), die Breite ist über `--ar` reserviert.
+- Keine Versalien, keine Kapitälchen, keine Sperrung über 0,05em bei Labels, Navigation, Tags oder Tabellenköpfen.
+- Kein Eyebrow und kein Kicker über Überschriften. Was dort stand, gehört in die Überschrift oder den Lead.
+- Titel mit `text-wrap: balance`, Fließtext mit `text-wrap: pretty`.
+- Der Hero ist in zwei Zeilen gesetzt (`.hl-1`, `.hl-2`). Die Tipp-Eingabe muss auf 820 × 1180 und 1024 × 1366 im ersten Bild liegen (gemessen: Unterkante 1078 px bzw. 601 px).
+- Zahlen stehen in Plex Sans mit `tabular-nums`. Eine Mono-Schrift gibt es nur für Code.
+
+## Abstände und Raster
+
+- **4er-Raster.** `--sp-1` bis `--sp-7`: 4, 8, 12, 16, 24, 32, 48 px. Landing zusätzlich `--sp-8` 72, `--sp-9` 112, `--sp-10` 168 px.
+- **Seitenrand** `--gutter`: clamp(18px, 5vw, 64px). **Breite** `--wide`: 1320px (Landing), App bis 1240px.
+- **Abschnitte** der Landing: oben clamp(96px, 14vw, 190px).
+- **Hero-Spalten** `--hero-gap`: clamp(36px, 5vw, 88px); das Blatt nimmt 84 % seiner Spalte.
+- **Schreibkästchen**: Raster mit 12px Lücke, Spaltenzahl aus `--cols`.
+- **Fokus-Abstand** `--focus-gap`: 3px.
+- **Ziele** sind mindestens 44 × 44 px, auch Mini-Knöpfe (`.btn-mini`), Farbfelder und der Löschen-Knopf im Kästchen (Trefferfläche größer als das Zeichen).
+
+## Radien
+
+Papier ist scharf, Flächen sind sanft gerundet. Die Kapsel gibt es nur für den Hauptknopf, Segmentschalter, runde Farbfelder und runde Symbolknöpfe. Steht ein Grundknopf als Paar neben dem Hauptknopf (Exportleiste, leere Ansicht, Rückfragen, Dialogzeilen), ist er ebenfalls eine Kapsel; der Rang zeigt sich nur an der Füllung.
+
+| Token | App | Landing | Für |
+|---|---|---|---|
+| `--r-paper` | 10px | — | Schreibkästchen |
+| `--r-xs` | 8px | 8px | Chips, Tags |
+| `--r-sm` | 12px | 12px | Grundknopf, Kopfleiste-Elemente, Schritte, „Mehr Einstellungen“ |
+| `--r-md` | 18px | 20px | Kopfleiste, Karten, Textfeld, Hinweise, Meldung, Exportleiste |
+| `--r-lg` | 28px | 30px | Panels, Fenster, Bühne |
+| `--r-pill` | 999px | 999px | Hauptknopf, Segmente, runde Farbfelder |
+
+Das Blatt im Hero hat 10px (`rx` in `landing/sheet.js`), das Blatt im Radierer 8px (`landing/eraser.js`).
+
+## Ebenen und Licht
+
+1. **Himmel.** `--bg` bzw. `--night`, flach, ohne Lichtkegel, Waschung, Vignette oder Korn. Darauf der Sternenhimmel (`.sky`, `landing/sky.js`): einmal gezeichnet, keine Sternschnuppen, keine Sternbilder, kein Mitwandern beim Scrollen. Auf Landing und Ratgeber funkeln die Sterne nach dem Laden höchstens 5 Sekunden, dann steht das Bild; in der App und bei weniger Bewegung steht es sofort.
+2. **Glas und Flächen.** Echte Unschärfe (`backdrop-filter`) nur, wo etwas über Inhalt gleitet: App 5 Stellen (Kopfleiste, Fenster, Exportleiste auf dem Handy, Feld-Editor im Arbeitsblatt, Meldung), Landing und Ratgeber 1 (klebende Leiste). Alle anderen Flächen sind flache, fast deckende Nachtflächen (`--surface`, `--glass`, `--glass-hi`) mit einer feinen Haarlinie (`--glass-rim`) und einem dunklen Schatten (`--glass-drop`). Kein Verlauf, kein Lichtsaum.
+3. **Papier.** Die hellste Fläche jeder Ansicht. Leeres Kästchen kühl (`paper-cool` → `paper-shade`), gefülltes und nächstes warm (`paper-lit` → `paper-warm-shade`), ohne Lichtfleck und ohne Korn. Schatten `--paper-drop`. Die Hero-Eingabe ist ein Streifen Papier mit Tintenschrift.
+
+**Gold an Elementen**
+
+- Hauptknopf: flache Goldfläche mit `on-moon`-Schrift, Kapselform, dunkle Tastenkante (`--key-edge`, 3 px), dunkler Schatten. Kein Verlauf, kein Glanzlicht, kein Hof.
+- Gewählt: `--selected` = `inset 0 0 0 1.5px #f3c66e`. Segmentschalter: gewählte Kapsel flach gold.
+- Nächstes Kästchen: fester 2 px Goldrand (atmet nicht), Buchstabe auf Gold-Chip.
+- Aktiver Schritt in der App: helle Fläche, Ziffer in Gold. Kein Federstrich, kein Goldpunkt.
+
+**Fokus ist nicht Auswahl.** Fokus ist ein Ring außen mit Nachtspalt (`outline: 2px solid #f3c66e; outline-offset: 3px`), Auswahl ein Rand innen ohne Spalt. Auf Papier wird der Fokus zu Tinte. Am Regler: `0 0 0 3px #040507, 0 0 0 5px #f3c66e`.
+
+## Bewegung
+
+| Token | App | Landing | Für |
+|---|---|---|---|
+| `--t-1` | 0.16s | 0.16s | Farbe, Hover |
+| `--t-2` | 0.3s | 0.32s | Ränder, Schatten |
+| `--t-3` | 0.5s | 0.5s | das eine Einblenden |
+
+| Kurve | Wert | Für |
+|---|---|---|
+| `--ease` | cubic-bezier(0.2, 0.8, 0.2, 1) | alles: schnell los, weich aus, ohne Überschwingen |
+
+Kein `--spring`, kein `linear()`-Federn, kein `transition: all`.
+
+**Bewegungen mit Bedeutung**
+
+- **Taste:** Hauptknopf sinkt beim Drücken 2 px ein, die Unterkante schrumpft von 3 px auf 1 px (`scaleY(.3333)`, 0.12s).
+- **Auswahl gleitet:** Im Segment und in den Schritten gleitet eine Fläche (`.lg-thumb`, 260 ms, `--ease`) unter die gewählte Option, ohne sich zu verformen.
+- **Ein Einblenden je Seite:** Landing das Blatt im Hero (`.desk`), App das Blatt beim Öffnen von „Setzen“ (`page-in`, 0.4s). Alles andere steht beim Laden schon da; Abschnitte, Karten und Fragen blenden nicht ein und heben sich nicht.
+- **Antwort auf Handlung:** Fenster (`dialog-in` 0.25s), Meldung (`toast-in` 0.25s), aufgeklappte Einstellungen, neues Arbeitsblatt-Feld.
+- **Echtes Warten:** Der Statuspunkt pulsiert, solange abgeglichen wird („Wird abgeglichen …“).
+- **Hinweis „weiter“:** Ist die Seite voll, stupst der Pfeil dreimal nach rechts und ruht dann.
+- **Handschrift** auf der Landing wird Strich für Strich gezeichnet (Demo-Blatt, Radierer, Film). Der Film läuft nur auf Knopfdruck.
+
+**Weniger Bewegung** (`prefers-reduced-motion: reduce`): alle Animationen aus, Übergänge 0.01ms, keine Verzögerungen, kein weiches Scrollen. Film, Radierer, Kritzeleien und Blatt zeigen sofort ihren Endzustand, der Sternenhimmel funkelt nicht. Der Gleiter springt.
+
+## Ikonografie
+
+- Eigene Linien-Icons als SVG-Sprite im HTML (`<symbol id="i-…">`), Raster 20 × 20, Strich 1.5–1.6 px, runde Enden und Ecken, `stroke="currentColor"`, keine Füllung.
+- Angezeigt mit 18 × 18 px (im Chip für fehlende Zeichen 15 px). Sie erben die Textfarbe; gewählt werden sie golden, auf Papier Tinte.
+- Ausnahmen: das Google-G in Originalfarben (nur im Google-Knopf) und das Abwurf-Symbol des Arbeitsblatts (44 px).
+- Häkchen im Kästchen ist das Zeichen „✓“ in Tinte. Keine Emoji, keine gefüllten Icon-Sets.
+- **Zeichen der Marke:** ein von Hand geschriebenes „e“ (Glyphe aus `landing/hand-font.js`) in `bright` auf einer Grundlinie in `muted`, auf einer Kachel in `night` (`icon.svg`, 64 × 64, Radius 14). Dasselbe Zeichen steht vor dem Namen in der Wortmarke (28 px App, 30 px Landing), als `apple-touch-icon.png` (180 × 180, deckend, ohne Rundung, iOS rundet selbst) und in `og.png`/`og-en.png`. Kein Gold im Zeichen: Gold heißt Aktion.
+
+## Komponenten
+
+Alle Klassen stehen in `style.css` (App) bzw. `landing/style.css` (Landing, Ratgeber, Rechtliches).
+
+### App
+
+| Komponente | Klassen | Kurz |
+|---|---|---|
+| Kopfleiste | `.top`, `.word`, `.top-end`, `.sep`, `.lang` | Glasleiste mit `--r-md`, klebt oben; Wortmarke in Plex Sans 600 |
+| Schritte | `.steps`, `.step`, `.step-n` (+ `.lg-thumb`) | Aktiver Schritt: helle Fläche, Ziffer in Gold |
+| Konto | `.account`, `.account-signin`, `.account-face`, `.account-who`, `.account-card` | Google-Anmeldung in Googles dunkler Variante |
+| Knöpfe | `.btn`, `.btn-primary`, `.btn-text`, `.btn-quiet`, `.btn-icon`, `.btn-mini`, `.btn-more`, `.btn-danger`, `.btn-google` | Dunkle Fläche mit `--r-sm`; Hauptknopf flach gold, Kapsel, Tastenkante |
+| Titel und Fortschritt | `.intro`, `.title`, `.sub`, `.progress`, `.progress-row`, `.num`, `.of`, `.bar`, `.bar-fill`, `.bar-tick` | „Basis: 0 von 87“ als Satz, flache Goldleiste; der Hinweis nennt fehlende Zeichen |
+| Hinweis | `.tips`, `kbd` | Glas-Leiste mit Tastenkürzeln, schließbar |
+| Schreibkästchen | `.grid`, `.cell`, `.cell-head`, `.cell-char`, `.cell-num`, `.cell-clear`, `.cell-canvas`, Zustände `.filled`, `.next` | Kühles leeres Papier, warmes gefülltes, nächstes mit Gold-Chip |
+| Panel und Felder | `.panel`, `.compose`, `.field`, `.field-row`, `.field-actions`, `.label`, `.label-value`, `.settings`, `.more`, `.more-grid`, `.hint`, `.hint-warn` | Dunkle Fläche, Beschriftungen in Plex Sans 600, 14 px, Satzschreibung |
+| Segment | `.seg` (+ `.lg-thumb`) | Rinne mit gleitender, flacher Goldkapsel |
+| Handschrift-Wahl | `.hands`, `.hand`, `.hand-own`, `.hand-sample`, `.hand-name` | Probe plus sichtbarer Name (13 px); gewählt: Goldrand innen |
+| Papier-Wahl | `.papers`, `.paper`, `.paper-sheet`, `.paper-name`, `.paper-lined`, `.paper-grid`, `.paper-narrow` | Miniaturen der Lineaturen, Name 13 px |
+| Farben | `.swatches`, `.swatch`, `.swatch-add`, `.swatch-plus` | Runde Felder, gewählt mit 2px Goldring |
+| Regler und Textfeld | `input[type=range]`, `textarea` | Spur und Feld als Mulde, Fokus golden |
+| Vorschau und Export | `.sheet`, `.sheet-bar`, `.sheet-layer`, `.page-frame`, `.pager`, `.pager-label`, `.toolbar`, `.export`, `.file-actions`, `.gn-choices`, `.gn-result` | Immer helles Papier, nur dunkler Schatten |
+| Arbeitsblatt | `.sheet-drop`, `.sheet-drop-icon`, `.sheet-drop-title`, `.sheet-drop-sub`, `.sheet-drop-status`, `.sbox`, `.sbox-*`, `.sedit`, `.sedit-bar`, `.sfields`, `.sfield`, `.sfield-num`, `.sfield-del` | Felder auf dem Blatt, Bearbeitung in Glas |
+| Fenster | `.dialog`, `.dialog-actions`, `.confirm` | Rauchglas mit Unschärfe, blendet kurz ein |
+| Meldung | `.toast` | Glasfläche mit `--r-md` unten mittig, auf dem Handy über der Export-Leiste |
+| Chips | `.chip`, `.chip-warn`, `.chip-action` | Kleine Statusanzeigen, Aktion mit 44px |
+| Leerer Zustand | `.empty`, `.empty-actions`, `.boot-fail` | Ruhiger Text mit Taste |
+| Fuß | `.foot`, `.foot-end`, `.legal-links`, `.status` | Haarlinie oben, Statuspunkt |
+
+### Landing, Ratgeber, Rechtliches
+
+| Komponente | Klassen | Kurz |
+|---|---|---|
+| Leiste | `.bar`, `.word`, `.nav`, `.nav-app` | Klebt oben, wird beim Scrollen zu Glas |
+| Taste | `.btn`, `.btn-small`, `.cta`, `.cta-more`, `.link` | Flaches Gold, Kapsel, Tastenkante |
+| Texte | `.lead`, `.section-head`, `.hw`, `.plain-word` | Einleitung mit Suchbegriff, „geschriebenes“ Wort mit Textfassung |
+| Hero | `.hero`, `.hero-text`, `.hl`, `.desk`, `.sheet`, `.sheet-svg`, `.type`, `.type-label`, `.note` | Zweizeilige Überschrift, Blatt mit Tipp-Feld und Haftnotiz |
+| Radierer | `.erase-pair`, `.erase-panel`, `.erase-typed`, `.erase-hand`, `.erase-rubber`, `.erase-restore`, `.erase-status`, `.tag`, `.tag-ink` | Getippt gegen geschrieben |
+| Ablauf | `.road`, `.road-stop`, `.road-time` | Drei Schritte mit schlichten Ziffern |
+| Film | `.player`, `.stage`, `.stage-svg`, `.big-play`, `.controls`, `.ctl-play`, `.ctl-rail`, `.ctl-track`, `.ctl-fill`, `.ctl-mark`, `.ctl-time`, `.ctl-chapters`, `.film-caption` | Bühne auf der Nacht, Kapitel „Eingefügt“ und „Mit Siebwrite“ |
+| Einsatzorte | `.board`, `.card`, `.card-a` … `.card-d` | Papierkarten auf der Nacht |
+| Datenschutz-Abschnitt | `.mine`, `.mine-text` | Text ohne Siegel |
+| Fragen | `.faq`, `.faq-list`, `details` | Haarlinien-Liste |
+| Ratgeber | `.guide`, `.crumbs`, `.answer`, `.howto`, `.compare`, `.compare-wrap`, `.copy-box`, `.more-guides`, `.guide-cta`, `.aside` | Lesespalte ohne Karte; Antwort als erster, größerer Absatz; eigener Schluss je Seite |
+| Abschluss | `.end` | Ein Satz und der Knopf |
+| Fuß | `.foot` | Links mit 44px Trefferfläche |
+
+## Ton der Texte
+
+- Kurze deutsche Sätze. Ein Gedanke pro Satz.
+- Wir sagen **du**. Nie „Sie“, nie „man“.
+- Verben vorn: „Schreib dein Alphabet.“ „Fehlende Zeichen jetzt schreiben.“
+- Sagen, was ist, ohne Vorwurf und ohne Ausrufezeichen: „Noch nichts geschrieben“, „Feld gelöscht“. Wenn es weitergeht, den nächsten Schritt nennen.
+- Keine Werbesprache, keine Ausrufezeichen-Ketten, keine Fachwörter ohne Not. „Handschrift“ statt „Font“, „Kästchen“ statt „Zelle“.
+- Zahlen als Ziffern: „1 von 11“.
+
+## Do und Don't
+
+**Do**
+
+- Gold nur als flache Farbe für Hauptaktion, Auswahl, nächstes Kästchen, aktiven Schritt und Fokus.
+- Tinte nur auf Papier.
+- Schatten dunkel und nach unten links. Helligkeit über Ebenen, nicht über Effekte.
+- Auswahl als klarer Rand, Fokus als Ring mit Nachtspalt.
+- Neue Flächen einer der drei Ebenen zuordnen und deren Tokens nutzen.
+- Neue Bewegung nur mit `transform`/`opacity` und mit Abschaltung bei weniger Bewegung.
+- Trefferflächen ab 44px, Text ab 4,5:1.
+
+**Don't**
+
+- Kein Schein: kein `text-shadow` mit Unschärfe, kein farbiger Hof, kein Lichtkegel, keine Glanzkugel, kein Korn, kein Glanzlicht unter dem Zeiger.
+- Keine Versalien-Labels, kein Eyebrow, keine Mittelpunkt-Ketten, kein Siegel mit Ringtext.
+- Keine Endlos-Animation; nichts bewegt sich länger als 5 Sekunden von selbst.
+- Keine blau-violetten Verläufe, keine bunten Akzente, keine Emoji.
+- Keine Karten mit farbigem Rand links.
+- Kein Glas mit Unschärfe als Dekoration. Neue `backdrop-filter` nur, wenn etwas über Inhalt gleitet.
+- Gold nicht als Schrift auf Papier, Tinte nicht auf der Nacht.
+- Keine zweite Display-Schrift, keine Display-Schrift in der App, kein Kursiv-Akzent. Keine Schrift von einer Sättigungsliste (Instrument Serif, Playfair, Fraunces, DM Serif, Cormorant, Newsreader, Space Grotesk …).
+- Kein „warmer“ Ausweg über Creme, Pergament, Korn oder Handschrift als Display-Schrift.
+- Keine Schriften von fremden Servern.
+
+## Entscheidungen (Dezember 2026, Weg A „ohne Schein“)
+
+Prüfung: `node .claude/skills/siebwrite-design/pruefen.mjs`. Regeln und Belege: `.claude/skills/siebwrite-design/regeln.md`.
+
+| Was | Warum | Regel |
+|---|---|---|
+| Lichtkegel, Goldwaschungen, Glanzkugeln, Cursor-Glanzlicht, Lichtsaum (`--rim`), `--glow-text` und das Korn sind entfernt. | Ungefragter Glow ist das Merkmal, das Laien am häufigsten als „KI“ nennen; der Lichtkegel steht bei Impeccable als `radial-spotlight-glow`. Das Korn war nur gegen Banding der Verläufe da. | G01, G02, G04 |
+| Display-Schrift ist Brygada 1918 500 statt Instrument Serif. | Instrument Serif steht auf mehreren Sättigungslisten. Gewählt durch Rendern von vier Kandidaten mit echtem DE/EN-Text (Brygada 1918 500, Castoro 400, Rethink Sans 600, IBM Plex Sans 600): Nach den Probebildern (eigene Einschätzung) trägt Brygada die langen deutschen Wörter („Handschrift“, „abschreibst“) ruhig, hat klare Umlaute und ß und wirkt in 500 nicht modisch schmal; mit 14,4 KB ist sie leichter als Instrument Serif (15 KB). Sie steht auf keiner geprüften Liste. Name, Ruf oder Themenbezug waren kein Grund. | G11 |
+| Weg 1 bleibt als Vorschau: `?schrift=plex` setzt die Titel in IBM Plex Sans 600 (0 KB zusätzlich). | Der Besitzer entscheidet zwischen beiden Wegen anhand der Bilder. Weg 1 braucht eine schriftliche Begründung, weil Impeccable IBM Plex für werbende Flächen als Standardgriff führt; dafür wäre die Handschrift dann die einzige kühne Sache der Seite. Der Schalter ist nur für die Vorschau und wird vor dem Veröffentlichen entfernt. | G11 |
+| `@font-face "Brygada Ersatz"` (nur `local()`, `size-adjust`). | Verhindert den Sprung des Titels beim Schrifttausch. Lädt keine Datei. Die Fassung von `pruefen.mjs` in `.claude/skills/siebwrite-design/` zählt `@font-face` ohne `url()` nicht mehr mit. | Q07, CLS |
+| Zeichen: handgeschriebenes „e“ auf der Linie (Nachbesserung M1). | Vorher war die Wortmarke nur gesetzter Name, das Favicon ein anderes Motiv und `og.png` noch in Instrument Serif auf cremefarbenem Papier. Das „e“ ist der Buchstabe, den Besucher auf der Startseite zuerst selbst schreiben; es kommt aus dem Produkt, nicht aus einer Bildsprache für Schreib-Apps (Feder, Stift). | G16, G22, G24 |
+| Papier der Landing kühles Weiß (`#f8f9fa`) statt Creme; keine Lochung, kein Füller, kein Klebeband. | Exportiert wird eine GoodNotes-Seite mit Kugelschreiber-Strichen; Creme, Lochung und Füller waren Schulrequisiten, die auf vielen generierten Seiten zum Thema „Schreiben“ stehen (eigene Einschätzung). | M8 |
+| IBM Plex Mono entfällt ganz. | Mono war nur für Labels, Kicker und Zahlen im Einsatz; Zahlen stehen jetzt in Plex Sans mit `tabular-nums`. Spart 20 KB je Seite. | G09 |
+| Goldenes Farbrad (`conic-gradient`) im „+“-Farbfeld bleibt. | Es ist ein Bedienelement für die Farbwahl, kein Dekor. Markiert mit `/* erlaubt: Farbrad */`. | G02 |
+| Leeres liniertes Blatt ohne JavaScript (`.sheet:empty`). | Ohne JS lag die Haftnotiz sonst im Kopf der Seite; zugleich ist die Größe des Blatts ab dem ersten Bild reserviert. Markiert mit `/* erlaubt: Grund */`. | Inhalt ohne JS |
+| Mond-Siegel „echt von Hand“ gestrichen. | Irreführend (die Schrift ist gesetzt, nicht von Hand geschrieben) und eine Endlos-Drehung. Die Angaben aus dem Ring stehen schon in FAQ und Datenschutz-Abschnitt. | G25, G05 |
+
+## Dateien
+
+- `style.css` – App, alle Tokens im `:root`-Block oben.
+- `landing/style.css` – Landing, Ratgeber, Rechtliches.
+- `ds/tokens.json` – Werte als Daten. Namen entsprechen den CSS-Variablen ohne `--`. Werte, die in beiden Stylesheets verschieden sind, tragen in der Landing das Präfix `landing.` (z. B. `landing.paper` für `--paper` in `landing/style.css`). Namen mit Punkt ohne Präfix (`metal.top`, `google.bg`) sind Teilwerte ohne eigene Variable. Schatten sind mit festen Farben aufgelöst.
+- `fonts/` – Schriften und `LICENSE.txt`.

@@ -57,7 +57,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     // Link öffnen: Rückfrage mit drei Wegen, bis dahin ändert sich nichts
     await page.goto(link);
     await page.waitForSelector('#goodnotes-result[data-state="ask"]');
-    assert.match(await page.textContent('#goodnotes-result'), /mit 4 Feldern\. Auf diesem Gerät gibt es schon eine mit 3\..*nur ansehen/);
+    assert.match(await page.textContent('#goodnotes-result'), /mit 4 Kästchen\. Auf diesem Gerät gibt es schon eine mit 3\..*nur ansehen/);
     assert.deepEqual(await page.$$eval('#goodnotes-result button', (b) => b.map((x) => x.textContent)), ['Die aus dem Link', 'Meine behalten', 'Nur ansehen']);
     assert.deepEqual(await storage(page), before, 'vor der Antwort nichts gespeichert');
     assert.equal(await page.inputValue('#text'), 'Mein Brief');
@@ -125,7 +125,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     await reloadApp(page);
     assert.equal(await page.isVisible('#restore-prev'), true, 'nach dem Neuladen noch zurückholbar');
     await page.click('#restore-prev');
-    await toast(page, 'Vorige Handschrift zurückgeholt (3 Felder)');
+    await toast(page, 'Vorige Handschrift zurückgeholt (3 Kästchen)');
     assert.equal((await storedCells(page)).length, 3);
     assert.equal(await prevCells(page), 4, 'Zurückholen tauscht: die aus dem Link ist jetzt die vorige');
 
@@ -137,9 +137,10 @@ for (const device of ['desktop', 'ipad', 'phone']) {
 for (const device of ['desktop', 'phone']) {
   test(`Mitnehmen-Link (${device}): Rückgängig holt Handschrift, Text und Einstellungen zurück`, { skip: site.skip }, async () => {
     const link = await linkFrom(4, 'Von der Freundin');
+    // B schreibt anders als A (shape: 1); gleiche Striche wären nur ein Teil der Handschrift aus dem Link
     const { page, errors, context } = await site.newPage(device);
     await openApp(page, `${site.url}app/`);
-    await writeCells(page, 3, { pointer: pointerOf(device) });
+    await writeCells(page, 3, { pointer: pointerOf(device), shape: 1 });
     await page.click('a.step[data-view="setzen"]');
     await page.fill('#text', 'Mein Brief');
     await page.click('label:has(#paper-narrow)'); // eigene Einstellung: schmal liniert
@@ -185,7 +186,7 @@ test('Laden fragt, bevor eine andere Handschrift ersetzt wird; die bisherige ble
     await page.setInputFiles('#import-profile', upload);
     await page.waitForSelector('#ask-dialog[open]');
     assert.equal(await page.textContent('#ask-title'), 'Andere Handschrift laden?');
-    assert.match(await page.textContent('#ask-text'), /mit 4 Feldern\. Auf diesem Gerät gibt es schon eine mit 2\./);
+    assert.match(await page.textContent('#ask-text'), /mit 4 Kästchen\. Auf diesem Gerät gibt es schon eine mit 2\./);
     // Tippziele im Fenster mindestens 44 px
     for (const box of await page.$$eval('#ask-actions .btn', (b) => b.map((x) => x.offsetHeight))) assert.ok(box >= 44, `Knopf ${box}px hoch`);
     await page.click('#ask-actions button:has-text("Meine behalten")');
@@ -194,14 +195,14 @@ test('Laden fragt, bevor eine andere Handschrift ersetzt wird; die bisherige ble
 
     await page.setInputFiles('#import-profile', upload);
     await page.click('#ask-actions button:has-text("Die aus der Datei")');
-    await toast(page, '4 Felder geladen');
+    await toast(page, '4 Kästchen geladen');
     assert.equal((await storedCells(page)).length, 4);
     assert.equal(await page.isVisible('#restore-prev'), true);
     assert.equal(await prevCells(page), 2);
 
     // Dieselbe Datei noch einmal: nichts ginge verloren, also keine Frage
     await page.setInputFiles('#import-profile', upload);
-    await toast(page, '4 Felder geladen');
+    await toast(page, '4 Kästchen geladen');
     assert.equal(await page.isVisible('#ask-dialog'), false);
 
     await page.click('#restore-prev');
@@ -474,7 +475,7 @@ test('Erinnerung auch, wenn schon mittendrin gesichert wurde; eine geladene fert
   await fakePersist(other.page, { granted: false });
   await openApp(other.page, `${site.url}app/`);
   await other.page.setInputFiles('#import-profile', { name: file.name, mimeType: 'application/json', buffer: Buffer.from(file.bytes) });
-  await toast(other.page, `${FIRST_PASS.length} Felder geladen`);
+  await toast(other.page, `${FIRST_PASS.length} Kästchen geladen`);
   await other.page.waitForSelector('#backup-text[data-state="cloud"]');
   assert.equal(await backupText(other.page), 'Zuletzt gesichert: heute');
   await noDialogFor(other.page, 1500);

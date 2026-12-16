@@ -4,8 +4,8 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js?v=2bd8f693';
-import { tr } from './i18n.js?v=3cf2f376';
+import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js?v=3f3ccd34';
+import { tr } from './i18n.js?v=f577ee81';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -91,7 +91,7 @@ async function pdfToPages(bytes, onProgress) {
   try {
     lib = await loadPdfjs();
   } catch {
-    throw new Error(tr('Der PDF-Leser ließ sich nicht laden. Ist das Netz da?'));
+    throw new Error(tr('Der PDF-Leser ließ sich nicht laden. Prüf die Internetverbindung und lade die Seite neu.'));
   }
   const task = lib.getDocument({ data: bytes, wasmUrl: `${PDFJS}wasm/`, isEvalSupported: false, enableXfa: false });
   let doc;

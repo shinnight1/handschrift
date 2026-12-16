@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Convert Text to Your Own Handwriting, Erasable in GoodNotes · Siebwrite</title>
   <meta name="description" content="Turn typed text into your own handwriting: write the alphabet once, then any text becomes an erasable GoodNotes file or a PDF. Free, no sign-up.">
-  <meta name="theme-color" content="#050506">
+  <meta name="theme-color" content="#040507">
   <meta name="color-scheme" content="dark">
   <meta property="og:title" content="Siebwrite: Type, and it appears in your handwriting">
   <meta property="og:description" content="Write the alphabet once, then any text becomes an erasable GoodNotes file. Free, no account needed.">
@@ -20,11 +20,18 @@
   <meta property="og:image" content="https://siebwrite.de/og-en.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Siebwrite: a sheet of paper with &quot;Type, and it appears in your handwriting.&quot; written on it">
+  <meta property="og:image:alt" content="Siebwrite: the line “Type, and it appears in your handwriting.” next to a ruled sheet with a history note in handwriting">
   <meta name="twitter:card" content="summary_large_image">
   <script>
     // Links aus dem Artifact und alte Lesezeichen zeigen noch auf die Startseite: weiter in die App
     if (/^#(gn|schreiben|setzen|write|compose|text=)|^#.*&text=/i.test(location.hash)) location.replace('app/' + location.hash);
+    // Mit JavaScript ersetzt die Handschrift das Wort in der H1; der Platz ist ab dem ersten Bild reserviert (M05).
+    // Kommt die Handschrift nicht, steht nach 4 s wieder das Textwort da.
+    // has-js bleibt, js fällt weg, wenn die Handschrift nicht kommt. Ohne JavaScript fehlen Tipp-Feld und Notizzettel, weil sie dann nichts tun (M12).
+    document.documentElement.classList.add('js', 'has-js');
+    setTimeout(() => { if (!document.querySelector('.hw.is-drawn')) document.documentElement.classList.remove('js'); }, 4000);
+    // NUR VORSCHAU (M06, Weg 1): ?schrift=plex setzt die Titel in IBM Plex Sans 600. Vor dem Veröffentlichen entfernen.
+    if (/[?&]schrift=plex\b/.test(location.search)) document.documentElement.dataset.schrift = 'plex';
   </script>
   <script type="application/ld+json">
   {
@@ -80,7 +87,7 @@
             "name": "Can GoodNotes turn typed text into handwriting by itself?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. GoodNotes converts handwriting to text and tidies messy writing with Restyle, but it doesn't turn typed text into your handwriting (as of November 2026). That's exactly what Siebwrite does. Step-by-step guide"
+              "text": "No. GoodNotes converts handwriting to text and tidies messy writing with Restyle, but it doesn't turn typed text into your handwriting (as of November 2026). The guide shows step by step how to do it with Siebwrite."
             }
           },
           {
@@ -88,7 +95,7 @@
             "name": "Does it cost anything?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. No subscription, no ads, no watermark and no limit on how many pages you export."
+              "text": "No. You can export as many pages as you like, and you don't need an account. There's no watermark on the pages either."
             }
           },
           {
@@ -96,7 +103,7 @@
             "name": "Can I really erase it in GoodNotes?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes, really. The file contains ballpoint strokes, not pictures, so the eraser and the lasso work the same as on anything you write yourself."
+              "text": "Yes. The file contains ballpoint strokes, not pictures, so the eraser and the lasso work the same as on anything you write yourself."
             }
           },
           {
@@ -120,7 +127,7 @@
             "name": "How long does the alphabet take?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "About five minutes with a pen, for 80 characters. You can add variants later so it looks more natural, but you don't have to."
+              "text": "About five minutes with a pen, for 80 characters. You can add variants later, then the same letter looks different more often. You don't have to."
             }
           },
           {
@@ -169,24 +176,26 @@
   }
   </script>
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../landing/style.css?v=61b82c98">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/brygada-1918-normal-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../landing/style.css?v=e329117a">
   <script type="importmap">{
     "imports": {
-      "../landing/eraser.js": "../landing/eraser.js?v=6e508a5d",
-      "../landing/film.js": "../landing/film.js?v=fdcc09f8",
-      "../landing/glass.js": "../landing/glass.js?v=e8f892ec",
+      "../landing/eraser.js": "../landing/eraser.js?v=e3117b0d",
+      "../landing/film.js": "../landing/film.js?v=863bd5bc",
+      "../landing/glass.js": "../landing/glass.js?v=2637dca5",
       "../landing/hand-font.js": "../landing/hand-font.js?v=1629fd0b",
-      "../landing/note.js": "../landing/note.js?v=89e2ee11",
-      "../landing/scribble.js": "../landing/scribble.js?v=68cff3bf",
-      "../landing/sheet.js": "../landing/sheet.js?v=eef057b1",
-      "../landing/sky.js": "../landing/sky.js?v=626e15d4",
-      "../src/app.js": "../src/app.js?v=1fe2e93b",
-      "../src/backup.js": "../src/backup.js?v=71dea371",
+      "../landing/note.js": "../landing/note.js?v=84f63102",
+      "../landing/scribble.js": "../landing/scribble.js?v=7aa11c90",
+      "../landing/sheet.js": "../landing/sheet.js?v=140bdb3d",
+      "../landing/sky.js": "../landing/sky.js?v=b27024df",
+      "../src/app.js": "../src/app.js?v=727253b0",
+      "../src/backup.js": "../src/backup.js?v=0e2dec8e",
       "../src/charset.js": "../src/charset.js?v=8188ef8f",
-      "../src/cloud.js": "../src/cloud.js?v=698dcddb",
-      "../src/compose.js": "../src/compose.js?v=c45f6b0f",
-      "../src/draw.js": "../src/draw.js?v=433dc2a2",
-      "../src/drive.js": "../src/drive.js?v=f65b143e",
+      "../src/cloud.js": "../src/cloud.js?v=c3096c81",
+      "../src/compose.js": "../src/compose.js?v=f78796f7",
+      "../src/draw.js": "../src/draw.js?v=6b240dd8",
+      "../src/drive.js": "../src/drive.js?v=e8464620",
       "../src/geometry.js": "../src/geometry.js?v=0028a34f",
       "../src/goodnotes/bytes.js": "../src/goodnotes/bytes.js?v=1d82511c",
       "../src/goodnotes/lz4.js": "../src/goodnotes/lz4.js?v=6c53a224",
@@ -195,57 +204,59 @@
       "../src/goodnotes/tpl.js": "../src/goodnotes/tpl.js?v=f179c92c",
       "../src/goodnotes/writer.js": "../src/goodnotes/writer.js?v=fcb09758",
       "../src/goodnotes/zip.js": "../src/goodnotes/zip.js?v=feb564bd",
-      "../src/handoff.js": "../src/handoff.js?v=a4ee5fe1",
-      "../src/i18n.js": "../src/i18n.js?v=3cf2f376",
+      "../src/handoff.js": "../src/handoff.js?v=131d8f80",
+      "../src/i18n.js": "../src/i18n.js?v=f577ee81",
       "../src/inflate.js": "../src/inflate.js?v=4b96f3e0",
-      "../src/layout.js": "../src/layout.js?v=88bcb0d9",
+      "../src/layout.js": "../src/layout.js?v=a490c7df",
       "../src/pdf.js": "../src/pdf.js?v=2fd5bb24",
       "../src/plaintext.js": "../src/plaintext.js?v=57467da8",
       "../src/presets-data.js": "../src/presets-data.js?v=169035bf",
       "../src/presets.js": "../src/presets.js?v=5f85c8a5",
-      "../src/profile.js": "../src/profile.js?v=6e779ba5",
+      "../src/profile.js": "../src/profile.js?v=3b45f31e",
       "../src/random.js": "../src/random.js?v=313e80d9",
       "../src/render.js": "../src/render.js?v=f1e75788",
-      "../src/save.js": "../src/save.js?v=48fb6710",
-      "../src/sheet.js": "../src/sheet.js?v=93d5d3a1",
-      "../src/store.js": "../src/store.js?v=bbd0d7d6",
-      "../src/sync.js": "../src/sync.js?v=2e6b8e0f",
-      "../src/textlink.js": "../src/textlink.js?v=77dce373",
-      "../src/worksheet.js": "../src/worksheet.js?v=2bd8f693"
+      "../src/save.js": "../src/save.js?v=92265538",
+      "../src/sheet.js": "../src/sheet.js?v=078a7a58",
+      "../src/store.js": "../src/store.js?v=e9331f5e",
+      "../src/sync.js": "../src/sync.js?v=d988e11f",
+      "../src/textlink.js": "../src/textlink.js?v=e6e2d202",
+      "../src/worksheet.js": "../src/worksheet.js?v=3f3ccd34"
     }
   }</script>
   <script type="module">
-    import { sheet } from '../landing/sheet.js?v=eef057b1';
-    import { note } from '../landing/note.js?v=89e2ee11';
-    import { eraser } from '../landing/eraser.js?v=6e508a5d';
-    import { scribble, card } from '../landing/scribble.js?v=68cff3bf';
-    import { film } from '../landing/film.js?v=fdcc09f8';
-    import { sky } from '../landing/sky.js?v=626e15d4';
-    import { glass } from '../landing/glass.js?v=e8f892ec';
+    import { sheet } from '../landing/sheet.js?v=140bdb3d';
+    import { note } from '../landing/note.js?v=84f63102';
+    import { eraser } from '../landing/eraser.js?v=e3117b0d';
+    import { scribble, card } from '../landing/scribble.js?v=7aa11c90';
+    import { film } from '../landing/film.js?v=863bd5bc';
+    import { sky } from '../landing/sky.js?v=b27024df';
+    import { glass } from '../landing/glass.js?v=2637dca5';
 
-    // Sternbilder aus Buchstaben der Handschrift, verteilt über die Seite
-    sky({ letters: [{ ch: 'S', x: 0.93, y: 0 }, { ch: 'w', x: 0.065, y: 0.36 }, { ch: 'e', x: 0.935, y: 0.68 }, { ch: 'b', x: 0.07, y: 1 }] });
+    // Sternenhimmel: einmal gezeichnet, dann still (M04); nur hinter dem Hero und nie hinter Text (M2)
+    sky({ area: '.hero', avoid: ['header.bar .word', 'header.bar .nav a', '.hero h1', '.hero .lead', '.hero .cta', '.hero .trust', '.hero .cta-more', '.sheet', '.type', '.note'] });
 
     const $ = (s) => document.querySelector(s);
     const demo = sheet($('#sheet'), $('#type'));
-    const pad = note($('#note'), { clear: $('#note-clear'), title: $('#note-title'), count: $('#note-count'), label: $('#note-done'), onGlyph: (ch, g) => demo.setGlyph(ch, g) });
+    // Ein selbst geschriebener Buchstabe steht danach auf dem Blatt und, falls er vorkommt, auch im
+    // Wort der Überschrift: Dort steht dann die Hand des Besuchers statt der Vorlage (Nachbesserung M15)
+    const own = {};
+    const pad = note($('#note'), { clear: $('#note-clear'), title: $('#note-title'), count: $('#note-count'), label: $('#note-done'), onGlyph: (ch, g) => {
+      demo.setGlyph(ch, g);
+      own[ch] = g;
+      if ('your'.includes(ch)) scribble($('#h-deiner'), 'your', { em: 100, width: 7.5, color: 'var(--ink-light)', seed: 2, glyphs: own });
+    } });
     // Wer etwas tippt, schreibt dessen Buchstaben selbst: am besten den eigenen Namen
     let asked = 0;
     $('#type').addEventListener('input', () => { clearTimeout(asked); asked = setTimeout(() => pad.ask($('#type').value), 400); });
     eraser($('#erase'));
     film($('#film'));
 
-    scribble($('#h-deiner'), 'your', { em: 100, width: 6.5, color: 'var(--ink-light)', seed: 2, delay: 350 });
-    scribble($('#h-ruhig'), 'away.', { em: 100, width: 6.5, color: 'var(--ink-light)', seed: 6 });
-    document.querySelectorAll('.step-n').forEach((svg, i) => scribble(svg, String(i + 1), { em: 100, width: 6, color: 'var(--bright)', seed: 20 + i, delay: i * 180 }));
-    document.querySelectorAll('.card svg').forEach((svg, i) => card(svg, svg.dataset.text.replace(/\\n/g, '\n'), svg.dataset.kind, { delay: i * 220, seed: 30 + i }));
-    scribble($('#h-name'), 'Siebwrite', { em: 250, width: 5, color: 'var(--bright)', seed: 9 });
+    // Das Wort in der H1 in Handschrift: sofort gezeichnet, ersetzt dann das Textwort (M05)
+    scribble($('#h-deiner'), 'your', { em: 100, width: 7.5, color: 'var(--ink-light)', seed: 2 });
+    document.querySelectorAll('.card svg').forEach((svg, i) => card(svg, svg.dataset.text.replace(/\\n/g, '\n'), svg.dataset.kind, { seed: 30 + i }));
 
-    // Glas: Kopf wird beim Scrollen zur Kapsel, Abschnitte tauchen beim Hinscrollen auf
-    glass({
-      header: 'header.bar',
-      reveal: '.hero-text > *, .desk, .section-head, .erase-panel, .road li, .player, .board .card, .mine-text, .moon, .faq-list details, .end',
-    });
+    // Kopf wird beim Scrollen zur Glasleiste; nur das Blatt im Hero blendet ein (M04)
+    glass({ header: 'header.bar', reveal: '.desk' });
 
     // Wer schon geschrieben hat, kommt direkt weiter
     try {
@@ -256,7 +267,7 @@
 </head>
 <body>
   <header class="bar">
-    <a class="word" href="./">Siebwrite</a>
+    <a class="word" href="./"><img class="word-mark" src="../icon.svg" alt="" width="28" height="28">Siebwrite</a>
     <nav class="nav" aria-label="Page">
       <a href="#radieren">Erasing</a>
       <a href="#ablauf">How it works</a>
@@ -269,13 +280,12 @@
   <main>
     <section class="hero">
       <div class="hero-text">
-        <p class="kicker">Text to handwriting · for GoodNotes and PDF</p>
-        <h1>Type, and it appears in <span class="hw"><span class="sr-only">your</span><svg id="h-deiner" aria-hidden="true"></svg></span> handwriting.</h1>
-        <p class="lead">Write the alphabet once. After that, whatever you type turns into handwriting you can erase in GoodNotes.</p>
+        <h1><span class="hl hl-1">Type, and it appears in <span class="hw" style="--ar: 1.2192"><span class="plain-word">your</span><svg id="h-deiner" aria-hidden="true"></svg></span></span> <span class="hl hl-2">handwriting.</span></h1>
+        <p class="lead">Write the alphabet once. After that, Siebwrite turns any text you type or paste into your handwriting, which you can erase in GoodNotes, or into a PDF.</p>
         <div class="cta">
           <a class="btn" href="app/" data-cta>Write your alphabet</a>
-          <span class="aside">Free · no account · no watermark</span>
         </div>
+        <p class="aside trust">Siebwrite is free, and you don't need an account.</p>
         <p class="aside cta-more">No time? <a href="app/?hand=cursive#compose">Start with one of five ready-made handwritings</a></p>
       </div>
 
@@ -293,14 +303,14 @@
             <button class="note-clear" id="note-clear" type="button" hidden>Again</button>
           </figcaption>
           <canvas id="note" aria-label="Sticky note: write an e on the line"></canvas>
-          <p class="note-done" id="note-done" hidden>Now it's in every word.</p>
+          <p class="note-done" id="note-done" hidden>Your e is now in every word on the sheet.</p>
         </figure>
       </div>
     </section>
 
     <section class="erase" id="radieren" aria-labelledby="erase-title">
       <div class="section-head">
-        <h2 id="erase-title">Erase <span class="hw"><span class="sr-only">away.</span><svg id="h-ruhig" aria-hidden="true"></svg></span></h2>
+        <h2 id="erase-title">Go ahead, erase it</h2>
         <p>Pasted text looks typed, and the eraser can't touch it. Siebwrite writes strokes that GoodNotes handles just like your own.</p>
       </div>
       <div class="erase-pair" id="erase">
@@ -309,7 +319,7 @@
           <svg class="erase-typed" role="img" aria-label="Pasted text in Arial on lined paper"></svg>
         </figure>
         <figure class="erase-panel">
-          <figcaption><span class="tag tag-ink">Siebwrite</span><span class="erase-status" aria-live="polite"></span></figcaption>
+          <figcaption><span class="tag tag-ink">With Siebwrite</span><span class="erase-status" aria-live="polite"></span></figcaption>
           <svg class="erase-hand" role="img" aria-label="The same text in handwriting; swiping over it erases whole strokes"></svg>
           <button class="erase-restore" type="button" hidden>Write it again</button>
         </figure>
@@ -320,31 +330,31 @@
       <h2 class="sr-only" id="steps-title">How it works</h2>
       <ol class="road">
         <li>
-          <span class="road-stop"><svg class="step-n" aria-hidden="true"></svg></span>
+          <span class="road-stop"><span class="step-n" aria-hidden="true">1</span></span>
           <h3>Write your alphabet</h3>
           <p>Each character once. A pen works best, but a finger or a mouse is fine too.</p>
           <span class="road-time">about 5 minutes</span>
         </li>
         <li>
-          <span class="road-stop"><svg class="step-n" aria-hidden="true"></svg></span>
+          <span class="road-stop"><span class="step-n" aria-hidden="true">2</span></span>
           <h3>Type your text</h3>
           <p>Or paste it in. Then pick the paper and a color.</p>
           <span class="road-time">a few seconds</span>
         </li>
         <li>
-          <span class="road-stop"><svg class="step-n" aria-hidden="true"></svg></span>
+          <span class="road-stop"><span class="step-n" aria-hidden="true">3</span></span>
           <h3>Into GoodNotes</h3>
-          <p>Open the file and you're done. It erases just like your own writing.</p>
-          <span class="road-time">one tap</span>
+          <p>You open the file in GoodNotes. There it erases just like your own writing.</p>
+          <span class="road-time">on iPad, via the share sheet</span>
         </li>
       </ol>
 
       <figure class="player" id="film" tabindex="-1">
         <div class="stage">
           <svg class="stage-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
-          <div class="grain" aria-hidden="true"></div>
-          <button class="big-play" type="button" aria-label="Play film" hidden>
-            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M9 5.5v17l14-8.5z" fill="currentColor"/></svg>
+          <button class="big-play" type="button" hidden>
+            <svg width="18" height="18" viewBox="0 0 28 28" aria-hidden="true"><path d="M9 5.5v17l14-8.5z" fill="currentColor"/></svg>
+            <span>Play film</span>
           </button>
         </div>
         <div class="controls">
@@ -358,21 +368,21 @@
             <span class="ctl-mark" style="left: 49.7%"></span>
           </div>
           <span class="ctl-chapters">
-            <button type="button" data-chapter="0">Problem</button>
-            <button type="button" data-chapter="18.4">Solution</button>
+            <button type="button" data-chapter="0">Pasted</button>
+            <button type="button" data-chapter="18.4">With Siebwrite</button>
           </span>
         </div>
         <figcaption class="film-caption">The whole thing in 37 seconds.</figcaption>
-        <p class="sr-only">A short film: pasted text looks out of place in GoodNotes and won't erase, and copying it out by hand takes forever. With Siebwrite you write your alphabet once and then just type. What you get are strokes in your handwriting that you can erase.</p>
+        <p class="sr-only">A short film: pasted text looks typed in GoodNotes and won't erase, and writing it all out by hand takes ages. With Siebwrite you write your alphabet once and then just type. What you get are strokes in your handwriting that you can erase.</p>
       </figure>
     </section>
 
     <section class="uses" aria-labelledby="uses-title">
       <div class="section-head">
-        <h2 id="uses-title">For everything you'd otherwise copy out by hand.</h2>
+        <h2 id="uses-title">What it's good for</h2>
       </div>
       <div class="board">
-        <figure class="card card-a"><svg role="img" aria-label="Study notes on squared paper" data-kind="grid" data-text="Mitosis: prophase, metaphase, anaphase, telophase"></svg><figcaption>Study notes</figcaption></figure>
+        <figure class="card card-a"><svg role="img" aria-label="Study notes on squared paper" data-kind="grid" data-text="Grammar: a comma before but, so and yet"></svg><figcaption>Study notes</figcaption></figure>
         <figure class="card card-b"><svg role="img" aria-label="Flashcard" data-kind="index" data-text="la mer = the sea\nle ciel = the sky"></svg><figcaption>Flashcards</figcaption></figure>
         <figure class="card card-c"><svg role="img" aria-label="Letter on lined paper" data-kind="lined" data-text="Dear Grandma, thanks for the parcel! The cookies were gone at once."></svg><figcaption>Letters and cards</figcaption></figure>
         <figure class="card card-d"><svg role="img" aria-label="Sticky note" data-kind="sticky" data-text="Math test on Thursday!"></svg><figcaption>Notes</figcaption></figure>
@@ -381,43 +391,10 @@
 
     <section class="mine" aria-labelledby="mine-title">
       <div class="mine-text">
-        <h2 id="mine-title">Your handwriting stays with you.</h2>
-        <p>Siebwrite doesn't run a server, and you don't need an account. Your handwriting lives in your browser. Want it on your phone or a second iPad too? Sign in with Google and a copy goes into your Google Drive.</p>
+        <h2 id="mine-title">Your handwriting stays in your browser</h2>
+        <p>Siebwrite has no server of its own where your handwriting is kept, and you don't need an account. Want your handwriting on your phone or a second iPad too? Sign in with Google and a copy goes into your Google Drive.</p>
         <p class="aside">More: <a href="privacy/">Privacy</a></p>
       </div>
-      <svg class="moon" viewBox="0 0 240 240" role="img" aria-label="Moon reading: real, by hand. Circling it: free, no account, no server">
-        <defs>
-          <path id="moon-ring" d="M120 120 m-99 0 a99 99 0 1 1 198 0 a99 99 0 1 1 -198 0"/>
-          <radialGradient id="moon-light" cx="0.36" cy="0.32" r="0.8">
-            <stop offset="0" stop-color="#fbf8ef"/>
-            <stop offset="0.55" stop-color="#e8e3d4"/>
-            <stop offset="1" stop-color="#a7a8ab"/>
-          </radialGradient>
-          <clipPath id="moon-clip"><circle cx="120" cy="120" r="64"/></clipPath>
-          <filter id="moon-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter>
-        </defs>
-        <g class="moon-face">
-          <circle cx="120" cy="120" r="64" fill="url(#moon-light)"/>
-          <g clip-path="url(#moon-clip)">
-            <g fill="#8d8f9c" opacity="0.26" filter="url(#moon-blur)">
-              <ellipse cx="94" cy="94" rx="21" ry="14"/>
-              <ellipse cx="142" cy="86" rx="13" ry="10"/>
-              <ellipse cx="154" cy="136" rx="17" ry="23"/>
-              <ellipse cx="100" cy="156" rx="12" ry="8"/>
-            </g>
-            <g fill="none" stroke="#999aa4" stroke-opacity="0.4">
-              <circle cx="78" cy="130" r="5"/>
-              <circle cx="134" cy="164" r="3.5"/>
-              <circle cx="164" cy="104" r="4"/>
-            </g>
-          </g>
-        </g>
-        <text x="120" y="117" text-anchor="middle" font-family="Newsreader, serif" font-size="28" fill="#1e3a9b">real</text>
-        <text x="120" y="142" text-anchor="middle" font-family="Newsreader, serif" font-style="italic" font-size="20" fill="#1e3a9b">by hand</text>
-        <g class="moon-orbit">
-          <text font-family="IBM Plex Mono, monospace" font-size="15" font-weight="500" letter-spacing="3" fill="var(--ink-light)"><textPath href="#moon-ring" textLength="606" lengthAdjust="spacing">FREE · NO ACCOUNT · NO SERVER ·</textPath></text>
-        </g>
-      </svg>
     </section>
 
     <section class="faq" id="fragen" aria-labelledby="faq-title">
@@ -427,15 +404,15 @@
       <div class="faq-list">
         <details>
           <summary>Can GoodNotes turn typed text into handwriting by itself?</summary>
-          <p>No. GoodNotes converts handwriting to text and tidies messy writing with Restyle, but it doesn't turn typed text into your handwriting (as of November 2026). That's exactly what Siebwrite does. <a href="goodnotes-text-to-handwriting/">Step-by-step guide</a></p>
+          <p>No. GoodNotes converts handwriting to text and tidies messy writing with Restyle, but it doesn't turn typed text into your handwriting (as of November 2026). The <a href="goodnotes-text-to-handwriting/">guide</a> shows step by step how to do it with Siebwrite.</p>
         </details>
         <details>
           <summary>Does it cost anything?</summary>
-          <p>No. No subscription, no ads, no watermark and no limit on how many pages you export.</p>
+          <p>No. You can export as many pages as you like, and you don't need an account. There's no watermark on the pages either.</p>
         </details>
         <details>
           <summary>Can I really erase it in GoodNotes?</summary>
-          <p>Yes, really. The file contains ballpoint strokes, not pictures, so the eraser and the lasso work the same as on anything you write yourself.</p>
+          <p>Yes. The file contains ballpoint strokes, not pictures, so the eraser and the lasso work the same as on anything you write yourself.</p>
         </details>
         <details>
           <summary>Is it a font?</summary>
@@ -447,7 +424,7 @@
         </details>
         <details>
           <summary>How long does the alphabet take?</summary>
-          <p>About five minutes with a pen, for 80 characters. You can add variants later so it looks more natural, but you don't have to.</p>
+          <p>About five minutes with a pen, for 80 characters. You can add variants later, then the same letter looks different more often. You don't have to.</p>
         </details>
         <details>
           <summary>Is it only for German?</summary>
@@ -473,8 +450,7 @@
     </section>
 
     <section class="end" aria-label="Get started">
-      <svg class="end-name" id="h-name" role="img" aria-label="Siebwrite in handwriting"></svg>
-      <p>Five minutes of writing, then you just type.</p>
+      <p>Start with your alphabet. With a stylus it takes about five minutes.</p>
       <a class="btn" href="app/" data-cta>Write your alphabet</a>
     </section>
   </main>

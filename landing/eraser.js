@@ -2,11 +2,12 @@
 // Zeilen in Handschrift. Wer mit Maus oder Finger darüberwischt, radiert ganze Striche
 // weg wie der Strich-Radierer in GoodNotes. Auf dem Handy waagerecht wischen, senkrecht scrollt.
 
-import { Hand } from './film.js?v=fdcc09f8';
-import { lang, tr } from '../src/i18n.js?v=3cf2f376';
+import { Hand } from './film.js?v=863bd5bc';
+import { lang, tr } from '../src/i18n.js?v=f577ee81';
 
 const NS = 'http://www.w3.org/2000/svg';
-const LINES = lang === 'en' ? ['Respiration:', 'glucose + oxygen', 'turns into energy.'] : ['Zellatmung:', 'Glucose + Sauerstoff', 'wird zu Energie.'];
+// Ein Satz aus Erdkunde: Die Beispiele der Seite kommen aus verschiedenen Fächern (Nachbesserung)
+const LINES = lang === 'en' ? ['Geography:', 'The Danube flows', 'into the Black Sea.'] : ['Erdkunde:', 'Die Donau mündet', 'ins Schwarze Meer.'];
 const W = 620;
 const H = 400;
 const FIRST = 124; // erste Grundlinie

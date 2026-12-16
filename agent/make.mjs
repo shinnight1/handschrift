@@ -68,7 +68,7 @@ async function makeHandwriting(o) {
   }
   const hand = picked.hand ?? (profile ? 'own' : 'cursive');
   if (hand === 'own' && !profile) {
-    throw new UsageError(`hand "own" needs the user's handwriting file (Handschrift-Profil.json, saved with "Sichern"/"Save" in the Siebwrite app). Without it use a ready-made one: ${PRESETS.map((p) => p.id).join(', ')}.`);
+    throw new UsageError(`hand "own" needs the user's handwriting file (Handschrift-Profil.json, or Handwriting-Profile.json from the English app, saved with "Sichern"/"Save" in the Siebwrite app). Without it use a ready-made one: ${PRESETS.map((p) => p.id).join(', ')}.`);
   }
   const seed = o.seed === undefined || o.seed === null || o.seed === '' ? DEFAULT_SETTINGS.seed : Math.round(Number(o.seed));
   if (!Number.isFinite(seed)) throw new UsageError('seed must be a number.');

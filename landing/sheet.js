@@ -1,9 +1,11 @@
-// Blatt im Hero: Was man tippt, schreibt ein Füller sofort von Hand aufs Papier.
-// Solange niemand tippt, schreibt es Beispiele. Ein selbst geschriebenes Zeichen
+// Blatt im Hero: Was man tippt, steht sofort in Handschrift auf dem Papier, Strich für Strich.
+// Solange niemand tippt, schreibt es einmal ein Beispiel. Ein selbst geschriebenes Zeichen
 // (Notizzettel, note.js) ersetzt das der Vorlage.
+// Das Blatt sieht aus wie die exportierte Seite: kühles Weiß, Linien, ein Rand. Kein Füller und
+// keine Lochung, denn exportiert werden Kugelschreiber-Striche auf einer GoodNotes-Seite (Nachbesserung).
 
-import { Hand, measure } from './film.js?v=fdcc09f8';
-import { lang, tr } from '../src/i18n.js?v=3cf2f376';
+import { Hand, measure } from './film.js?v=863bd5bc';
+import { lang, tr } from '../src/i18n.js?v=f577ee81';
 
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1000;
@@ -17,14 +19,11 @@ const EM = 74;
 const SPEED = 1700; // Einheiten pro Sekunde
 const INK = '#1e3a9b';
 
+// Ein Beispiel aus dem Schulalltag, kein Biologie-Satz (der steht schon im Film)
 const EXAMPLES = lang === 'en' ? [
-  'Bio: Mitochondria are the powerhouses of the cell.',
-  'Dear Grandma, thanks for the parcel! The cookies were gone on the first evening.',
-  'Vocab: la mer = the sea, le ciel = the sky',
+  'History, 12 Nov: The French Revolution begins in 1789 with the storming of the Bastille.',
 ] : [
-  'Bio: Die Mitochondrien sind die Kraftwerke der Zelle.',
-  'Liebe Oma, danke für das Paket! Die Plätzchen waren am ersten Abend weg.',
-  'Vokabeln: la mer = das Meer, le ciel = der Himmel',
+  'Geschichte, 12.11.: 1789 beginnt die Französische Revolution mit dem Sturm auf die Bastille.',
 ];
 
 // Zeichen, die die Vorlage nicht hat, auf ähnliche abbilden
@@ -56,33 +55,16 @@ function paper(svg) {
   el('rect', { width: W, height: H, rx: 10, fill: 'url(#sheet-light)' }, svg);
   for (let k = 0; k < LINES + 1; k++) el('line', { x1: 0, x2: W, y1: FIRST + k * GAP, y2: FIRST + k * GAP, stroke: 'var(--rule)', 'stroke-width': 1.4 }, svg);
   el('line', { x1: 118, x2: 118, y1: 0, y2: H, stroke: 'var(--margin)', 'stroke-width': 1.6 }, svg);
-  for (const y of [150, 350, 550]) el('circle', { cx: 52, cy: y, r: 15, fill: 'var(--night)' }, svg);
-}
-
-// Füller, Spitze bei (0, 0)
-function pen(svg) {
-  const g = el('g', { class: 'sheet-pen', visibility: 'hidden' }, svg);
-  const tilt = el('g', { transform: 'rotate(32)' }, g);
-  el('ellipse', { cx: 30, cy: -6, rx: 26, ry: 7, fill: '#000', opacity: 0.12, transform: 'rotate(-32)' }, tilt);
-  el('path', { d: 'M0 0 L-7 -30 Q-8 -40 -6 -46 L6 -46 Q8 -40 7 -30 Z', fill: 'url(#sheet-nib)' }, tilt);
-  el('path', { d: 'M0 -2 L0 -30', stroke: '#2b2f38', 'stroke-width': 1.2 }, tilt);
-  el('circle', { cx: 0, cy: -31, r: 2, fill: '#2b2f38' }, tilt);
-  el('rect', { x: -9, y: -84, width: 18, height: 40, rx: 4, fill: '#12193a' }, tilt);
-  el('rect', { x: -11, y: -250, width: 22, height: 170, rx: 9, fill: 'url(#sheet-barrel)' }, tilt);
-  el('rect', { x: -11, y: -132, width: 22, height: 6, fill: '#c9b48a' }, tilt);
-  return g;
 }
 
 export function sheet(root, input) {
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'sheet-svg', role: 'img', 'aria-label': tr('Blatt Papier, auf dem der getippte Text in Handschrift erscheint') }, root);
+  // Leichte Schattierung für die Tiefe: oben links Weiß, unten rechts ein Hauch Grau (M8)
   svg.innerHTML = `<defs>
-    <radialGradient id="sheet-light" cx="0.15" cy="0" r="1.1"><stop offset="0" stop-color="#fffaf0" stop-opacity="0.7"/><stop offset="1" stop-color="#d8cdb6" stop-opacity="0.25"/></radialGradient>
-    <linearGradient id="sheet-nib" x1="0" x2="1"><stop offset="0" stop-color="#9aa0aa"/><stop offset="0.5" stop-color="#eef0f3"/><stop offset="1" stop-color="#a3a9b3"/></linearGradient>
-    <linearGradient id="sheet-barrel" x1="0" x2="1"><stop offset="0" stop-color="#0e1530"/><stop offset="0.35" stop-color="#2a3a7a"/><stop offset="1" stop-color="#0b1026"/></linearGradient>
+    <linearGradient id="sheet-light" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.6"/><stop offset="1" stop-color="#d9dde3" stop-opacity="0.35"/></linearGradient>
   </defs>`;
   paper(svg);
   const ink = el('g', {}, svg);
-  const nib = pen(svg);
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const glyphs = {};
@@ -97,30 +79,23 @@ export function sheet(root, input) {
   function build(text) {
     cancelAnimationFrame(raf);
     ink.replaceChildren();
-    nib.setAttribute('visibility', 'hidden');
     shown = wrap(text, glyphs);
     hand = shown.replace(/\s/g, '')
       ? new Hand(ink, shown, { x: LEFT, y: FIRST, em: EM, color: INK, width: 3.1, lineGap: GAP, seed: 11, jitter: 0.9, gap: 0.35, glyphs })
       : null;
   }
 
-  // Schreibt ab dem Anteil from bis zum Ende, der Füller folgt der Spitze
-  function animate(from = 0, done) {
+  // Schreibt ab dem Anteil from bis zum Ende
+  function animate(from = 0, done, max = 6500) {
     if (!hand || still) { hand?.draw(1); done?.(); return; }
     const start = performance.now();
     const length = hand.total * (1 - from);
-    const ms = Math.min(6500, (length / SPEED) * 1000);
+    const ms = Math.min(max, (length / SPEED) * 1000);
     const tick = (now) => {
       const p = ms ? Math.min(1, (now - start) / ms) : 1;
-      const at = hand.draw(from + (1 - from) * p);
-      if (p < 1) {
-        nib.setAttribute('visibility', 'visible');
-        nib.setAttribute('transform', `translate(${at.x.toFixed(1)} ${(at.y - (at.down ? 0 : 6)).toFixed(1)})`);
-        raf = requestAnimationFrame(tick);
-      } else {
-        nib.setAttribute('visibility', 'hidden');
-        done?.();
-      }
+      hand.draw(from + (1 - from) * p);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else done?.();
     };
     raf = requestAnimationFrame(tick);
   }
@@ -136,15 +111,12 @@ export function sheet(root, input) {
     return Math.min(1, acc / hand.total);
   }
 
-  // Beispiele, solange niemand tippt
+  // Ein Beispiel, einmal geschrieben in höchstens 4,5 Sekunden; danach steht das Blatt still,
+  // bis jemand tippt (M04, WCAG 2.2.2: nichts bewegt sich von selbst länger als 5 Sekunden)
   function playExample() {
     if (!auto) return;
     build(EXAMPLES[example]);
-    animate(0, () => {
-      if (!auto) return;
-      example = (example + 1) % EXAMPLES.length;
-      timer = setTimeout(playExample, 2600);
-    });
+    animate(0, null, 4500);
   }
 
   let typed = 0;

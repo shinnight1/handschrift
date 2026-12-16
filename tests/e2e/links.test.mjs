@@ -70,7 +70,7 @@ test('Mitnehmen-Link: hin, zurück und Rückfrage bei anderer Handschrift', { sk
   const b = await site.newPage('phone');
   await openApp(b.page, there);
   await b.page.waitForSelector('#goodnotes-result:not([hidden])');
-  assert.equal(await b.page.textContent('#goodnotes-result'), 'Handschrift übernommen (5 Felder). Sie ersetzt die bisherige auf diesem Gerät.');
+  assert.equal(await b.page.textContent('#goodnotes-result'), 'Handschrift übernommen (5 Kästchen). Sie ersetzt die bisherige auf diesem Gerät.');
   assert.equal(await b.page.evaluate(() => location.hash), '#setzen', 'langer Link aus der Adresszeile genommen');
   assert.equal(await b.page.inputValue('#text'), 'Hin und zurück');
   assert.equal(await b.page.isChecked('#paper-grid'), true);
@@ -92,7 +92,7 @@ test('Mitnehmen-Link: hin, zurück und Rückfrage bei anderer Handschrift', { sk
   await writeCells(c.page, 3, { pointer: 'touch', shape: 1 });
   await c.page.goto(back);
   await c.page.waitForSelector('#goodnotes-result[data-state="ask"]');
-  assert.match(await c.page.textContent('#goodnotes-result'), /mit 5 Feldern\. Auf diesem Gerät gibt es schon eine mit 3\./);
+  assert.match(await c.page.textContent('#goodnotes-result'), /mit 5 Kästchen\. Auf diesem Gerät gibt es schon eine mit 3\./);
   await c.page.click('#goodnotes-result button:has-text("Meine behalten")');
   const kept = 'Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.';
   assert.equal(await textOf(c.page, '#goodnotes-result', kept), kept);
@@ -127,7 +127,7 @@ test('Sichern und Laden als Datei; eine falsche Datei gibt eine verständliche M
   await toast(b.page, 'Das ist keine Handschrift-Profildatei.');
   assert.equal((await storedCells(b.page)).length, 0);
   await b.page.setInputFiles('#import-profile', { name: file.name, mimeType: 'application/json', buffer: Buffer.from(file.bytes) });
-  await toast(b.page, '4 Felder geladen');
+  await toast(b.page, '4 Kästchen geladen');
   assert.equal((await storedCells(b.page)).length, 4);
   assert.equal(await b.page.textContent('#count'), '4');
 

@@ -1,10 +1,10 @@
 // Handschrift für die Startseite: einzelne Wörter (scribble) und kleine Zettel mit Papier
-// (card). Beides schreibt sich einmal, sobald es ins Bild kommt.
+// (card). Beides steht sofort fertig da, ohne Schreib-Animation (M04): Bewegung hat auf der
+// Seite nur das Blatt im Hero, das auf Eingaben antwortet.
 
-import { Hand, measure } from './film.js?v=fdcc09f8';
+import { Hand, measure } from './film.js?v=863bd5bc';
 
 const NS = 'http://www.w3.org/2000/svg';
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const INK = '#1e3a9b';
 
 const el = (tag, attrs, parent) => {
@@ -13,28 +13,6 @@ const el = (tag, attrs, parent) => {
   parent?.append(n);
   return n;
 };
-
-// Schreibt hand beim ersten Sichtbarwerden von target; Dauer nach Länge des Textes.
-function writeOnView(target, hand, em, { delay = 0, threshold = 0.6 } = {}) {
-  if (still) { hand.draw(1); return; }
-  hand.draw(0);
-  const ms = Math.min(3600, Math.max(700, (hand.total / em) * 95));
-  const io = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
-    setTimeout(() => {
-      const start = performance.now();
-      const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
-      const tick = (now) => {
-        const p = Math.min(1, (now - start) / ms);
-        hand.draw(ease(p));
-        if (p < 1) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    }, delay);
-  }, { threshold });
-  io.observe(target);
-}
 
 // Zeilenumbruch nach Wörtern für eine Breite
 export function wrapText(text, em, width) {
@@ -54,17 +32,23 @@ export function wrapText(text, em, width) {
  * Wort oder Zeilen in Handschrift, ohne Papier; viewBox liegt eng um den Text.
  * Höhe per CSS setzen (z. B. 1.1em), die Breite folgt dem Seitenverhältnis.
  */
-export function scribble(svg, text, { em = 100, width = 5, color = 'currentColor', lineGap = em * 1.15, seed = 3, delay = 0 } = {}) {
+export function scribble(svg, text, { em = 100, width = 5, color = 'currentColor', lineGap = em * 1.15, seed = 3, glyphs } = {}) {
+  svg.replaceChildren();
   const lines = text.split('\n');
-  const w = Math.max(...lines.map((l) => measure(l, em)));
+  const w = Math.max(...lines.map((l) => measure(l, em, glyphs)));
   const pad = em * 0.12;
   const top = em * 0.86;
   const height = top + em * 0.34 + (lines.length - 1) * lineGap;
   svg.setAttribute('viewBox', `${-pad} ${-top} ${w + 2 * pad} ${height}`);
   // Seitenverhältnis für CSS: Inline-SVG mit nur einer festen Seite fällt sonst zusammen
-  svg.style.setProperty('--ar', ((w + 2 * pad) / height).toFixed(4));
-  const hand = new Hand(el('g', {}, svg), text, { x: 0, y: 0, em, color, width, lineGap, seed, jitter: 0.6, gap: 0.3 });
-  writeOnView(svg, hand, em, { delay });
+  const ar = ((w + 2 * pad) / height).toFixed(4);
+  svg.style.setProperty('--ar', ar);
+  // Eigene Buchstaben (glyphs) können breiter sein als die der Vorlage: dann wächst der Platz im Satz mit
+  if (glyphs) svg.closest('.hw')?.style.setProperty('--ar', ar);
+  const hand = new Hand(el('g', {}, svg), text, { x: 0, y: 0, em, color, width, lineGap, seed, jitter: 0.6, gap: 0.3, ...(glyphs && { glyphs }) });
+  hand.draw(1);
+  // Erst jetzt gilt das Wort als gezeichnet (Sicherung im Kopf der Seite, siehe .hw im CSS)
+  svg.closest('.hw')?.classList.add('is-drawn');
 }
 
 // Papiersorten der Zettel: Zeilenabstand, erste Grundlinie, linker Rand
@@ -76,12 +60,12 @@ const PAPER = {
 };
 
 /** Zettel mit Papier und handgeschriebenem Text (viewBox 400 × 300). */
-export function card(svg, text, kind = 'lined', { delay = 0, seed = 5 } = {}) {
+export function card(svg, text, kind = 'lined', { seed = 5 } = {}) {
   const W = 400;
   const H = 300;
   const p = PAPER[kind];
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const fill = { lined: 'var(--paper)', grid: '#f7f6f1', index: '#fbfaf6', sticky: 'var(--sticky)' }[kind];
+  const fill = { lined: 'var(--paper)', grid: 'var(--paper)', index: 'var(--paper-lit)', sticky: 'var(--sticky)' }[kind]; // kühles Weiß wie die exportierte Seite (M8)
   el('rect', { width: W, height: H, rx: kind === 'sticky' ? 2 : 6, fill }, svg);
   if (kind === 'lined') {
     for (let y = p.first; y < H; y += p.gap) el('line', { x1: 0, x2: W, y1: y, y2: y, stroke: 'var(--rule)', 'stroke-width': 1.2 }, svg);
@@ -95,5 +79,5 @@ export function card(svg, text, kind = 'lined', { delay = 0, seed = 5 } = {}) {
   }
   const wrapped = wrapText(text, p.em, W - p.left - 26);
   const hand = new Hand(el('g', {}, svg), wrapped, { x: p.left, y: p.first, em: p.em, color: INK, width: 2.3, lineGap: p.gap, seed, jitter: 0.9, gap: 0.3 });
-  writeOnView(svg, hand, p.em, { delay, threshold: 0.5 });
+  hand.draw(1);
 }

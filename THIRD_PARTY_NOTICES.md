@@ -66,7 +66,8 @@ Lizenztexte liegen daneben in `vendor/pdfjs-6.4.299/wasm/LICENSE_*`.
 ## Google-Knopf — https://uiverse.io/Yaya12085/sharp-quail-80
 
 Aussehen des Knopfs „Weiter mit Google“ in der App (`.btn-google` in `style.css`, Logo in
-`app/index.html`), auf eine eigene Klasse bezogen und um einen gesperrten Zustand ergänzt.
+`app/index.html`), auf eine eigene Klasse bezogen, um einen gesperrten Zustand ergänzt und in
+Googles dunkler Variante eingefärbt.
 
 MIT License
 
@@ -89,6 +90,15 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Schriften der Seite (`fonts/`)
+
+Brygada 1918, Schnitt 500 (Display-Schrift: Überschriften der Startseite und der Ratgeber;
+Copyright 2020 The Brygada 1918 Project Authors, https://github.com/kosmynkab/Brygada-1918) und
+IBM Plex Sans (Fließtext, Bedienung, Beschriftungen, Zahlen, Wortmarke; Copyright 2017 IBM Corp.).
+Beide unter der SIL Open Font License 1.1, als woff2-Untermengen latin und latin-ext selbst gehostet.
+Die Lizenztexte stehen unverändert in `fonts/LICENSE.txt`, der allgemeine OFL-Text zusätzlich in
+`licenses/OFL-1.1.txt`.
 
 ## EMS Felix — Schrift im Film der Startseite (`landing/hand-font.js`)
 

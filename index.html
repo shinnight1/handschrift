@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Text in eigene Handschrift umwandeln, radierbar in GoodNotes · Siebwrite</title>
   <meta name="description" content="Getippten Text in deine eigene Handschrift umwandeln: Alphabet einmal schreiben, dann wird jeder Text zur radierbaren GoodNotes-Datei oder zum PDF. Kostenlos, ohne Anmeldung.">
-  <meta name="theme-color" content="#050506">
+  <meta name="theme-color" content="#040507">
   <meta name="color-scheme" content="dark">
   <meta property="og:title" content="Siebwrite: Tippen, und es steht in deiner Handschrift da">
   <meta property="og:description" content="Einmal das Alphabet schreiben, danach wird jeder Text zur radierbaren GoodNotes-Datei. Kostenlos und ohne Konto.">
@@ -20,11 +20,18 @@
   <meta property="og:image" content="https://siebwrite.de/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Siebwrite: ein Blatt Papier mit dem Satz „Tippen, und es steht in deiner Handschrift da.“ in Handschrift">
+  <meta property="og:image:alt" content="Siebwrite: der Satz „Tippen, und es steht in deiner Handschrift da.“, daneben ein liniertes Blatt mit einer Geschichtsnotiz in Handschrift">
   <meta name="twitter:card" content="summary_large_image">
   <script>
     // Links aus dem Artifact und alte Lesezeichen zeigen noch auf die Startseite: weiter in die App
     if (/^#(gn|schreiben|setzen|write|compose|text=)|^#.*&text=/i.test(location.hash)) location.replace('app/' + location.hash);
+    // Mit JavaScript ersetzt die Handschrift das Wort in der H1; der Platz ist ab dem ersten Bild reserviert (M05).
+    // Kommt die Handschrift nicht, steht nach 4 s wieder das Textwort da.
+    // has-js bleibt, js fällt weg, wenn die Handschrift nicht kommt. Ohne JavaScript fehlen Tipp-Feld und Notizzettel, weil sie dann nichts tun (M12).
+    document.documentElement.classList.add('js', 'has-js');
+    setTimeout(() => { if (!document.querySelector('.hw.is-drawn')) document.documentElement.classList.remove('js'); }, 4000);
+    // NUR VORSCHAU (M06, Weg 1): ?schrift=plex setzt die Titel in IBM Plex Sans 600. Vor dem Veröffentlichen entfernen.
+    if (/[?&]schrift=plex\b/.test(location.search)) document.documentElement.dataset.schrift = 'plex';
   </script>
   <script type="application/ld+json">
   {
@@ -80,7 +87,7 @@
             "name": "Kann GoodNotes selbst Text in Handschrift umwandeln?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Nein. GoodNotes wandelt Handschrift in Text um und glättet mit „Restyle“ unordentliche Schrift, aber getippten Text macht es nicht zu deiner Handschrift (Stand November 2026). Genau das macht Siebwrite. So geht's Schritt für Schritt"
+              "text": "Nein. GoodNotes wandelt Handschrift in Text um und glättet mit „Restyle“ unordentliche Schrift, aber getippten Text macht es nicht zu deiner Handschrift (Stand November 2026). Wie du es mit Siebwrite machst, steht Schritt für Schritt in der Anleitung."
             }
           },
           {
@@ -88,7 +95,7 @@
             "name": "Kostet das etwas?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Nein. Kein Abo, keine Werbung, kein Wasserzeichen und keine Grenze, wie viele Seiten du exportierst."
+              "text": "Nein. Du kannst so viele Seiten exportieren, wie du willst, und brauchst dafür kein Konto. Auf den Seiten steht auch kein Wasserzeichen."
             }
           },
           {
@@ -96,7 +103,7 @@
             "name": "Lässt sich das in GoodNotes wirklich radieren?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Ja, wirklich. In der Datei stecken Kugelschreiber-Striche, keine Bilder. Radierer und Lasso gehen deshalb genauso wie bei allem, was du selbst schreibst."
+              "text": "Ja. In der Datei stecken Kugelschreiber-Striche, keine Bilder. Radierer und Lasso gehen deshalb genauso wie bei allem, was du selbst schreibst."
             }
           },
           {
@@ -120,7 +127,7 @@
             "name": "Wie lange dauert das Alphabet?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Mit Stift etwa fünf Minuten, es sind 87 Zeichen. Später kannst du Varianten dazuschreiben, dann wirkt die Schrift lebendiger. Musst du aber nicht."
+              "text": "Mit Stift etwa fünf Minuten, es sind 87 Zeichen. Später kannst du Varianten dazuschreiben, dann sehen gleiche Buchstaben öfter verschieden aus. Musst du aber nicht."
             }
           },
           {
@@ -161,24 +168,26 @@
   }
   </script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="landing/style.css?v=61b82c98">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/brygada-1918-normal-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="landing/style.css?v=e329117a">
   <script type="importmap">{
     "imports": {
-      "./landing/eraser.js": "./landing/eraser.js?v=6e508a5d",
-      "./landing/film.js": "./landing/film.js?v=fdcc09f8",
-      "./landing/glass.js": "./landing/glass.js?v=e8f892ec",
+      "./landing/eraser.js": "./landing/eraser.js?v=e3117b0d",
+      "./landing/film.js": "./landing/film.js?v=863bd5bc",
+      "./landing/glass.js": "./landing/glass.js?v=2637dca5",
       "./landing/hand-font.js": "./landing/hand-font.js?v=1629fd0b",
-      "./landing/note.js": "./landing/note.js?v=89e2ee11",
-      "./landing/scribble.js": "./landing/scribble.js?v=68cff3bf",
-      "./landing/sheet.js": "./landing/sheet.js?v=eef057b1",
-      "./landing/sky.js": "./landing/sky.js?v=626e15d4",
-      "./src/app.js": "./src/app.js?v=1fe2e93b",
-      "./src/backup.js": "./src/backup.js?v=71dea371",
+      "./landing/note.js": "./landing/note.js?v=84f63102",
+      "./landing/scribble.js": "./landing/scribble.js?v=7aa11c90",
+      "./landing/sheet.js": "./landing/sheet.js?v=140bdb3d",
+      "./landing/sky.js": "./landing/sky.js?v=b27024df",
+      "./src/app.js": "./src/app.js?v=727253b0",
+      "./src/backup.js": "./src/backup.js?v=0e2dec8e",
       "./src/charset.js": "./src/charset.js?v=8188ef8f",
-      "./src/cloud.js": "./src/cloud.js?v=698dcddb",
-      "./src/compose.js": "./src/compose.js?v=c45f6b0f",
-      "./src/draw.js": "./src/draw.js?v=433dc2a2",
-      "./src/drive.js": "./src/drive.js?v=f65b143e",
+      "./src/cloud.js": "./src/cloud.js?v=c3096c81",
+      "./src/compose.js": "./src/compose.js?v=f78796f7",
+      "./src/draw.js": "./src/draw.js?v=6b240dd8",
+      "./src/drive.js": "./src/drive.js?v=e8464620",
       "./src/geometry.js": "./src/geometry.js?v=0028a34f",
       "./src/goodnotes/bytes.js": "./src/goodnotes/bytes.js?v=1d82511c",
       "./src/goodnotes/lz4.js": "./src/goodnotes/lz4.js?v=6c53a224",
@@ -187,57 +196,59 @@
       "./src/goodnotes/tpl.js": "./src/goodnotes/tpl.js?v=f179c92c",
       "./src/goodnotes/writer.js": "./src/goodnotes/writer.js?v=fcb09758",
       "./src/goodnotes/zip.js": "./src/goodnotes/zip.js?v=feb564bd",
-      "./src/handoff.js": "./src/handoff.js?v=a4ee5fe1",
-      "./src/i18n.js": "./src/i18n.js?v=3cf2f376",
+      "./src/handoff.js": "./src/handoff.js?v=131d8f80",
+      "./src/i18n.js": "./src/i18n.js?v=f577ee81",
       "./src/inflate.js": "./src/inflate.js?v=4b96f3e0",
-      "./src/layout.js": "./src/layout.js?v=88bcb0d9",
+      "./src/layout.js": "./src/layout.js?v=a490c7df",
       "./src/pdf.js": "./src/pdf.js?v=2fd5bb24",
       "./src/plaintext.js": "./src/plaintext.js?v=57467da8",
       "./src/presets-data.js": "./src/presets-data.js?v=169035bf",
       "./src/presets.js": "./src/presets.js?v=5f85c8a5",
-      "./src/profile.js": "./src/profile.js?v=6e779ba5",
+      "./src/profile.js": "./src/profile.js?v=3b45f31e",
       "./src/random.js": "./src/random.js?v=313e80d9",
       "./src/render.js": "./src/render.js?v=f1e75788",
-      "./src/save.js": "./src/save.js?v=48fb6710",
-      "./src/sheet.js": "./src/sheet.js?v=93d5d3a1",
-      "./src/store.js": "./src/store.js?v=bbd0d7d6",
-      "./src/sync.js": "./src/sync.js?v=2e6b8e0f",
-      "./src/textlink.js": "./src/textlink.js?v=77dce373",
-      "./src/worksheet.js": "./src/worksheet.js?v=2bd8f693"
+      "./src/save.js": "./src/save.js?v=92265538",
+      "./src/sheet.js": "./src/sheet.js?v=078a7a58",
+      "./src/store.js": "./src/store.js?v=e9331f5e",
+      "./src/sync.js": "./src/sync.js?v=d988e11f",
+      "./src/textlink.js": "./src/textlink.js?v=e6e2d202",
+      "./src/worksheet.js": "./src/worksheet.js?v=3f3ccd34"
     }
   }</script>
   <script type="module">
-    import { sheet } from './landing/sheet.js?v=eef057b1';
-    import { note } from './landing/note.js?v=89e2ee11';
-    import { eraser } from './landing/eraser.js?v=6e508a5d';
-    import { scribble, card } from './landing/scribble.js?v=68cff3bf';
-    import { film } from './landing/film.js?v=fdcc09f8';
-    import { sky } from './landing/sky.js?v=626e15d4';
-    import { glass } from './landing/glass.js?v=e8f892ec';
+    import { sheet } from './landing/sheet.js?v=140bdb3d';
+    import { note } from './landing/note.js?v=84f63102';
+    import { eraser } from './landing/eraser.js?v=e3117b0d';
+    import { scribble, card } from './landing/scribble.js?v=7aa11c90';
+    import { film } from './landing/film.js?v=863bd5bc';
+    import { sky } from './landing/sky.js?v=b27024df';
+    import { glass } from './landing/glass.js?v=2637dca5';
 
-    // Sternbilder aus Buchstaben der Handschrift, verteilt über die Seite
-    sky({ letters: [{ ch: 'S', x: 0.93, y: 0 }, { ch: 'w', x: 0.065, y: 0.36 }, { ch: 'e', x: 0.935, y: 0.68 }, { ch: 'b', x: 0.07, y: 1 }] });
+    // Sternenhimmel: einmal gezeichnet, dann still (M04); nur hinter dem Hero und nie hinter Text (M2)
+    sky({ area: '.hero', avoid: ['header.bar .word', 'header.bar .nav a', '.hero h1', '.hero .lead', '.hero .cta', '.hero .trust', '.hero .cta-more', '.sheet', '.type', '.note'] });
 
     const $ = (s) => document.querySelector(s);
     const demo = sheet($('#sheet'), $('#type'));
-    const pad = note($('#note'), { clear: $('#note-clear'), title: $('#note-title'), count: $('#note-count'), label: $('#note-done'), onGlyph: (ch, g) => demo.setGlyph(ch, g) });
+    // Ein selbst geschriebener Buchstabe steht danach auf dem Blatt und, falls er vorkommt, auch im
+    // Wort der Überschrift: Dort steht dann die Hand des Besuchers statt der Vorlage (Nachbesserung M15)
+    const own = {};
+    const pad = note($('#note'), { clear: $('#note-clear'), title: $('#note-title'), count: $('#note-count'), label: $('#note-done'), onGlyph: (ch, g) => {
+      demo.setGlyph(ch, g);
+      own[ch] = g;
+      if ('deiner'.includes(ch)) scribble($('#h-deiner'), 'deiner', { em: 100, width: 7.5, color: 'var(--ink-light)', seed: 2, glyphs: own });
+    } });
     // Wer etwas tippt, schreibt dessen Buchstaben selbst: am besten den eigenen Namen
     let asked = 0;
     $('#type').addEventListener('input', () => { clearTimeout(asked); asked = setTimeout(() => pad.ask($('#type').value), 400); });
     eraser($('#erase'));
     film($('#film'));
 
-    scribble($('#h-deiner'), 'deiner', { em: 100, width: 6.5, color: 'var(--ink-light)', seed: 2, delay: 350 });
-    scribble($('#h-ruhig'), 'ruhig.', { em: 100, width: 6.5, color: 'var(--ink-light)', seed: 6 });
-    document.querySelectorAll('.step-n').forEach((svg, i) => scribble(svg, String(i + 1), { em: 100, width: 6, color: 'var(--bright)', seed: 20 + i, delay: i * 180 }));
-    document.querySelectorAll('.card svg').forEach((svg, i) => card(svg, svg.dataset.text.replace(/\\n/g, '\n'), svg.dataset.kind, { delay: i * 220, seed: 30 + i }));
-    scribble($('#h-name'), 'Siebwrite', { em: 250, width: 5, color: 'var(--bright)', seed: 9 });
+    // Das Wort in der H1 in Handschrift: sofort gezeichnet, ersetzt dann das Textwort (M05)
+    scribble($('#h-deiner'), 'deiner', { em: 100, width: 7.5, color: 'var(--ink-light)', seed: 2 });
+    document.querySelectorAll('.card svg').forEach((svg, i) => card(svg, svg.dataset.text.replace(/\\n/g, '\n'), svg.dataset.kind, { seed: 30 + i }));
 
-    // Glas: Kopf wird beim Scrollen zur Kapsel, Abschnitte tauchen beim Hinscrollen auf
-    glass({
-      header: 'header.bar',
-      reveal: '.hero-text > *, .desk, .section-head, .erase-panel, .road li, .player, .board .card, .mine-text, .moon, .faq-list details, .end',
-    });
+    // Kopf wird beim Scrollen zur Glasleiste; nur das Blatt im Hero blendet ein (M04)
+    glass({ header: 'header.bar', reveal: '.desk' });
 
     // Wer schon geschrieben hat, kommt direkt weiter
     try {
@@ -248,7 +259,7 @@
 </head>
 <body>
   <header class="bar">
-    <a class="word" href="./">Siebwrite</a>
+    <a class="word" href="./"><img class="word-mark" src="icon.svg" alt="" width="28" height="28">Siebwrite</a>
     <nav class="nav" aria-label="Seite">
       <a href="#radieren">Radieren</a>
       <a href="#ablauf">So geht's</a>
@@ -261,13 +272,12 @@
   <main>
     <section class="hero">
       <div class="hero-text">
-        <p class="kicker">Text in Handschrift umwandeln · für GoodNotes und PDF</p>
-        <h1>Tippen, und es steht in <span class="hw"><span class="sr-only">deiner</span><svg id="h-deiner" aria-hidden="true"></svg></span> Handschrift da.</h1>
-        <p class="lead">Du schreibst einmal das Alphabet. Danach wird alles, was du tippst, zu Handschrift, die du in GoodNotes radieren kannst.</p>
+        <h1><span class="hl hl-1">Tippen, und es steht in <span class="hw" style="--ar: 1.7517"><span class="plain-word">deiner</span><svg id="h-deiner" aria-hidden="true"></svg></span></span> <span class="hl hl-2">Handschrift da.</span></h1>
+        <p class="lead">Du schreibst einmal das Alphabet. Danach wandelt Siebwrite jeden Text, den du tippst oder einfügst, in deine Handschrift um: als GoodNotes-Datei, in der du radieren kannst, oder als PDF.</p>
         <div class="cta">
           <a class="btn" href="app/" data-cta>Alphabet schreiben</a>
-          <span class="aside">Kostenlos · ohne Konto · ohne Wasserzeichen</span>
         </div>
+        <p class="aside trust">Siebwrite kostet nichts, und du brauchst kein Konto.</p>
         <p class="aside cta-more">Keine Zeit? <a href="app/?hand=cursive#setzen">Nimm erst mal eine von fünf fertigen Handschriften</a></p>
       </div>
 
@@ -285,14 +295,14 @@
             <button class="note-clear" id="note-clear" type="button" hidden>Nochmal</button>
           </figcaption>
           <canvas id="note" aria-label="Notizzettel: schreib ein e auf die Linie"></canvas>
-          <p class="note-done" id="note-done" hidden>Steckt jetzt in jedem Wort.</p>
+          <p class="note-done" id="note-done" hidden>Dein e steht jetzt in jedem Wort auf dem Blatt.</p>
         </figure>
       </div>
     </section>
 
     <section class="erase" id="radieren" aria-labelledby="erase-title">
       <div class="section-head">
-        <h2 id="erase-title">Radier <span class="hw"><span class="sr-only">ruhig.</span><svg id="h-ruhig" aria-hidden="true"></svg></span></h2>
+        <h2 id="erase-title">Radier ruhig</h2>
         <p>Eingefügter Text sieht nach Tastatur aus, und der Radierer kommt nicht ran. Siebwrite schreibt Striche, die GoodNotes genauso behandelt wie deine eigenen.</p>
       </div>
       <div class="erase-pair" id="erase">
@@ -301,7 +311,7 @@
           <svg class="erase-typed" role="img" aria-label="Eingefügter Text in Arial auf liniertem Papier"></svg>
         </figure>
         <figure class="erase-panel">
-          <figcaption><span class="tag tag-ink">Siebwrite</span><span class="erase-status" aria-live="polite"></span></figcaption>
+          <figcaption><span class="tag tag-ink">Mit Siebwrite</span><span class="erase-status" aria-live="polite"></span></figcaption>
           <svg class="erase-hand" role="img" aria-label="Derselbe Text in Handschrift; darüberwischen radiert ganze Striche"></svg>
           <button class="erase-restore" type="button" hidden>Nochmal schreiben</button>
         </figure>
@@ -312,31 +322,31 @@
       <h2 class="sr-only" id="steps-title">So geht's</h2>
       <ol class="road">
         <li>
-          <span class="road-stop"><svg class="step-n" aria-hidden="true"></svg></span>
+          <span class="road-stop"><span class="step-n" aria-hidden="true">1</span></span>
           <h3>Alphabet schreiben</h3>
           <p>Jedes Zeichen einmal. Am schönsten mit Stift, Finger und Maus gehen auch.</p>
           <span class="road-time">ca. 5 Minuten</span>
         </li>
         <li>
-          <span class="road-stop"><svg class="step-n" aria-hidden="true"></svg></span>
+          <span class="road-stop"><span class="step-n" aria-hidden="true">2</span></span>
           <h3>Text tippen</h3>
           <p>Oder reinkopieren. Papier und Farbe suchst du dir aus.</p>
           <span class="road-time">ein paar Sekunden</span>
         </li>
         <li>
-          <span class="road-stop"><svg class="step-n" aria-hidden="true"></svg></span>
+          <span class="road-stop"><span class="step-n" aria-hidden="true">3</span></span>
           <h3>Ab in GoodNotes</h3>
-          <p>Datei öffnen, fertig. Radieren geht wie bei deiner eigenen Schrift.</p>
-          <span class="road-time">ein Tipp</span>
+          <p>Du öffnest die Datei in GoodNotes. Radieren geht dort wie bei deiner eigenen Schrift.</p>
+          <span class="road-time">am iPad übers Teilen-Menü</span>
         </li>
       </ol>
 
       <figure class="player" id="film" tabindex="-1">
         <div class="stage">
           <svg class="stage-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
-          <div class="grain" aria-hidden="true"></div>
-          <button class="big-play" type="button" aria-label="Film abspielen" hidden>
-            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M9 5.5v17l14-8.5z" fill="currentColor"/></svg>
+          <button class="big-play" type="button" hidden>
+            <svg width="18" height="18" viewBox="0 0 28 28" aria-hidden="true"><path d="M9 5.5v17l14-8.5z" fill="currentColor"/></svg>
+            <span>Film abspielen</span>
           </button>
         </div>
         <div class="controls">
@@ -350,21 +360,21 @@
             <span class="ctl-mark" style="left: 49.7%"></span>
           </div>
           <span class="ctl-chapters">
-            <button type="button" data-chapter="0">Problem</button>
-            <button type="button" data-chapter="18.4">Lösung</button>
+            <button type="button" data-chapter="0">Eingefügt</button>
+            <button type="button" data-chapter="18.4">Mit Siebwrite</button>
           </span>
         </div>
         <figcaption class="film-caption">Der ganze Weg in 37 Sekunden.</figcaption>
-        <p class="sr-only">Ein kurzer Film: Eingefügter Text sieht in GoodNotes fremd aus und lässt sich nicht radieren, Abschreiben dauert ewig. Mit Siebwrite schreibst du einmal dein Alphabet und tippst danach einfach. Raus kommen Striche in deiner Schrift, die sich radieren lassen.</p>
+        <p class="sr-only">Ein kurzer Film: Eingefügter Text sieht in GoodNotes nach Tastatur aus und lässt sich nicht radieren, und alles von Hand zu schreiben dauert lange. Mit Siebwrite schreibst du einmal dein Alphabet und tippst danach einfach. Raus kommen Striche in deiner Schrift, die sich radieren lassen.</p>
       </figure>
     </section>
 
     <section class="uses" aria-labelledby="uses-title">
       <div class="section-head">
-        <h2 id="uses-title">Für alles, was du sonst abschreibst.</h2>
+        <h2 id="uses-title">Wofür es sich eignet</h2>
       </div>
       <div class="board">
-        <figure class="card card-a"><svg role="img" aria-label="Lernzettel auf kariertem Papier" data-kind="grid" data-text="Mitose: Prophase, Metaphase, Anaphase, Telophase"></svg><figcaption>Lernzettel</figcaption></figure>
+        <figure class="card card-a"><svg role="img" aria-label="Lernzettel auf kariertem Papier" data-kind="grid" data-text="Deutsch: Komma vor dass, weil und obwohl"></svg><figcaption>Lernzettel</figcaption></figure>
         <figure class="card card-b"><svg role="img" aria-label="Karteikarte" data-kind="index" data-text="la mer = das Meer\nle ciel = der Himmel"></svg><figcaption>Karteikarten</figcaption></figure>
         <figure class="card card-c"><svg role="img" aria-label="Brief auf liniertem Papier" data-kind="lined" data-text="Liebe Oma, danke für das Paket! Die Plätzchen waren sofort weg."></svg><figcaption>Briefe und Karten</figcaption></figure>
         <figure class="card card-d"><svg role="img" aria-label="Haftnotiz" data-kind="sticky" data-text="Mathe-Arbeit am Donnerstag!"></svg><figcaption>Notizen</figcaption></figure>
@@ -373,43 +383,10 @@
 
     <section class="mine" aria-labelledby="mine-title">
       <div class="mine-text">
-        <h2 id="mine-title">Deine Handschrift bleibt bei dir.</h2>
-        <p>Siebwrite hat keinen eigenen Server, und ein Konto brauchst du nicht. Deine Handschrift liegt in deinem Browser. Willst du sie auch auf dem Handy oder einem zweiten iPad haben, meldest du dich mit Google an. Dann liegt eine Kopie in deinem Google Drive.</p>
+        <h2 id="mine-title">Deine Handschrift liegt in deinem Browser</h2>
+        <p>Siebwrite hat keinen eigenen Server, auf dem deine Handschrift liegt, und ein Konto brauchst du nicht. Willst du deine Handschrift auch auf dem Handy oder einem zweiten iPad haben, meldest du dich mit Google an. Dann liegt eine Kopie in deinem Google Drive.</p>
         <p class="aside">Mehr dazu: <a href="datenschutz/">Datenschutz</a></p>
       </div>
-      <svg class="moon" viewBox="0 0 240 240" role="img" aria-label="Mond mit der Aufschrift: echt von Hand. Um ihn kreist: kostenlos, ohne Konto, ohne Server">
-        <defs>
-          <path id="moon-ring" d="M120 120 m-99 0 a99 99 0 1 1 198 0 a99 99 0 1 1 -198 0"/>
-          <radialGradient id="moon-light" cx="0.36" cy="0.32" r="0.8">
-            <stop offset="0" stop-color="#fbf8ef"/>
-            <stop offset="0.55" stop-color="#e8e3d4"/>
-            <stop offset="1" stop-color="#a7a8ab"/>
-          </radialGradient>
-          <clipPath id="moon-clip"><circle cx="120" cy="120" r="64"/></clipPath>
-          <filter id="moon-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter>
-        </defs>
-        <g class="moon-face">
-          <circle cx="120" cy="120" r="64" fill="url(#moon-light)"/>
-          <g clip-path="url(#moon-clip)">
-            <g fill="#8d8f9c" opacity="0.26" filter="url(#moon-blur)">
-              <ellipse cx="94" cy="94" rx="21" ry="14"/>
-              <ellipse cx="142" cy="86" rx="13" ry="10"/>
-              <ellipse cx="154" cy="136" rx="17" ry="23"/>
-              <ellipse cx="100" cy="156" rx="12" ry="8"/>
-            </g>
-            <g fill="none" stroke="#999aa4" stroke-opacity="0.4">
-              <circle cx="78" cy="130" r="5"/>
-              <circle cx="134" cy="164" r="3.5"/>
-              <circle cx="164" cy="104" r="4"/>
-            </g>
-          </g>
-        </g>
-        <text x="120" y="117" text-anchor="middle" font-family="Newsreader, serif" font-size="28" fill="#1e3a9b">echt</text>
-        <text x="120" y="142" text-anchor="middle" font-family="Newsreader, serif" font-style="italic" font-size="20" fill="#1e3a9b">von Hand</text>
-        <g class="moon-orbit">
-          <text font-family="IBM Plex Mono, monospace" font-size="15" font-weight="500" letter-spacing="3" fill="var(--ink-light)"><textPath href="#moon-ring" textLength="606" lengthAdjust="spacing">KOSTENLOS · OHNE KONTO · OHNE SERVER ·</textPath></text>
-        </g>
-      </svg>
     </section>
 
     <section class="faq" id="fragen" aria-labelledby="faq-title">
@@ -419,15 +396,15 @@
       <div class="faq-list">
         <details>
           <summary>Kann GoodNotes selbst Text in Handschrift umwandeln?</summary>
-          <p>Nein. GoodNotes wandelt Handschrift in Text um und glättet mit „Restyle“ unordentliche Schrift, aber getippten Text macht es nicht zu deiner Handschrift (Stand November 2026). Genau das macht Siebwrite. <a href="goodnotes-text-in-handschrift/">So geht's Schritt für Schritt</a></p>
+          <p>Nein. GoodNotes wandelt Handschrift in Text um und glättet mit „Restyle“ unordentliche Schrift, aber getippten Text macht es nicht zu deiner Handschrift (Stand November 2026). Wie du es mit Siebwrite machst, steht Schritt für Schritt in der <a href="goodnotes-text-in-handschrift/">Anleitung</a>.</p>
         </details>
         <details>
           <summary>Kostet das etwas?</summary>
-          <p>Nein. Kein Abo, keine Werbung, kein Wasserzeichen und keine Grenze, wie viele Seiten du exportierst.</p>
+          <p>Nein. Du kannst so viele Seiten exportieren, wie du willst, und brauchst dafür kein Konto. Auf den Seiten steht auch kein Wasserzeichen.</p>
         </details>
         <details>
           <summary>Lässt sich das in GoodNotes wirklich radieren?</summary>
-          <p>Ja, wirklich. In der Datei stecken Kugelschreiber-Striche, keine Bilder. Radierer und Lasso gehen deshalb genauso wie bei allem, was du selbst schreibst.</p>
+          <p>Ja. In der Datei stecken Kugelschreiber-Striche, keine Bilder. Radierer und Lasso gehen deshalb genauso wie bei allem, was du selbst schreibst.</p>
         </details>
         <details>
           <summary>Ist das eine Schriftart?</summary>
@@ -439,7 +416,7 @@
         </details>
         <details>
           <summary>Wie lange dauert das Alphabet?</summary>
-          <p>Mit Stift etwa fünf Minuten, es sind 87 Zeichen. Später kannst du Varianten dazuschreiben, dann wirkt die Schrift lebendiger. Musst du aber nicht.</p>
+          <p>Mit Stift etwa fünf Minuten, es sind 87 Zeichen. Später kannst du Varianten dazuschreiben, dann sehen gleiche Buchstaben öfter verschieden aus. Musst du aber nicht.</p>
         </details>
         <details>
           <summary>Gibt es fertige Handschriften?</summary>
@@ -461,8 +438,7 @@
     </section>
 
     <section class="end" aria-label="Loslegen">
-      <svg class="end-name" id="h-name" role="img" aria-label="Siebwrite in Handschrift"></svg>
-      <p>Fünf Minuten schreiben, danach nur noch tippen.</p>
+      <p>Fang mit dem Alphabet an. Mit Stift dauert es etwa fünf Minuten.</p>
       <a class="btn" href="app/" data-cta>Alphabet schreiben</a>
     </section>
   </main>

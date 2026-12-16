@@ -3,9 +3,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=f65b143e';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=2e6b8e0f';
-import { lang, tr } from './i18n.js?v=3cf2f376';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=e8464620';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=d988e11f';
+import { lang, tr } from './i18n.js?v=f577ee81';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -78,7 +78,7 @@ function syncStatus({ busy = false, error = null, asking = false, dirty = false,
   if (busy) return [tr('Gleiche ab'), 'pending'];
   if (error) return [error, 'error'];
   if (asking) return [tr('Wähle, welche Handschrift bleibt'), 'pending'];
-  if (token) return dirty ? [tr('Gleiche gleich ab'), 'pending'] : [tr('Auf allen Geräten'), 'cloud'];
+  if (token) return dirty ? [tr('Wird abgeglichen …'), 'pending'] : [tr('Auf allen Geräten'), 'cloud'];
   if (dirty || !syncedAt) return [tr('Nicht abgeglichen'), 'pending'];
   return [tr('Zuletzt abgeglichen: {when}', { when: whenLabel(syncedAt, now) }), 'pending'];
 }

@@ -368,7 +368,7 @@ test('APP-04: Ohne gültiges Token nie „Auf allen Geräten“, sondern wann zu
   assert.deepEqual(syncStatus({ token: false, syncedAt: at }, now), ['Zuletzt abgeglichen: heute, 09:05', 'pending']);
   assert.deepEqual(syncStatus({ token: false, syncedAt: at, dirty: true }, now), ['Nicht abgeglichen', 'pending']);
   assert.deepEqual(syncStatus({ token: false, syncedAt: null }, now), ['Nicht abgeglichen', 'pending']);
-  assert.deepEqual(syncStatus({ token: true, dirty: true }, now), ['Gleiche gleich ab', 'pending']);
+  assert.deepEqual(syncStatus({ token: true, dirty: true }, now), ['Wird abgeglichen …', 'pending']);
   assert.deepEqual(syncStatus({ token: true, asking: true }, now), ['Wähle, welche Handschrift bleibt', 'pending']);
   assert.deepEqual(syncStatus({ token: true, error: 'Kein Zugriff bei Google' }, now), ['Kein Zugriff bei Google', 'error']);
   assert.equal(whenLabel(at - 864e5, now), 'gestern, 09:05');

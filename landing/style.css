@@ -1,64 +1,100 @@
 /* Schriften liegen auf siebwrite.de selbst (SIL Open Font License, fonts/LICENSE.txt): kein Abruf bei Google,
    keine IP-Adresse an Dritte, kein Warten auf fremde Server. Nur latin und latin-ext; die Browser laden
    je Seite nur die Dateien, deren Zeichen vorkommen. */
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-mono-normal-400-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-mono-normal-400-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/ibm-plex-mono-normal-500-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/ibm-plex-mono-normal-500-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-sans-normal-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-sans-normal-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/ibm-plex-sans-normal-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/ibm-plex-sans-normal-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-sans-normal-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-sans-normal-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 400; font-display: swap; src: url("../fonts/newsreader-italic-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 400; font-display: swap; src: url("../fonts/newsreader-italic-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/newsreader-normal-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/newsreader-normal-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/newsreader-normal-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/newsreader-normal-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Brygada 1918"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/brygada-1918-normal-500-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Brygada 1918"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/brygada-1918-normal-500-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Ersatz bis die Schrift da ist: Times-Metrik auf Brygada-Breite gebracht, damit der Titel beim Tausch nicht springt (M06) */
+@font-face { font-family: "Brygada Ersatz"; src: local("Times New Roman"), local("Liberation Serif"), local("Tinos"); size-adjust: 116.5%; ascent-override: 79%; descent-override: 21.5%; line-gap-override: 0%; }
 
-/* Sternenhimmel: fast Schwarz ohne Blaustich, weißes Mondlicht oben rechts, darin Sterne,
-   Milchstraße und Sternbilder aus der Handschrift (landing/sky.js). Handgeschriebene Wörter
-   leuchten silbern wie Sternenlicht. Hell ist nur, was man beschreibt: Papier, Haftnotiz und
-   der Mond. Blau ist nur die Tinte auf dem Papier. */
+/* ==========================================================================
+   MONDLICHT, ohne Schein · Design System der Startseite und der Ratgeber
+   Drei Ebenen: hinten der Nachthimmel (sky.js, still), in der Mitte wenig Rauchglas nur für
+   Kopfzeile und Dialoge, vorn Papier. Papier ist die hellste Fläche der Seite.
+
+   EINE FARBE, EINE BEDEUTUNG (Markenbuch: ds/README.md)
+   - Mondgold ist eine flache Farbe für die Hauptaktion, die Auswahl und den Fokus. Es leuchtet
+     nicht: kein Schein, kein Lichtkegel, kein Verlauf, kein Korn (M02).
+   - Tinte heißt „Ergebnis“ und steht nur auf Papier.
+   ========================================================================== */
 :root {
-  --night: #050506;
-  --night-2: #0d0d10;
-  --night-3: #16161a;
-  --edge: rgba(255, 255, 255, 0.08);
-  --edge-hi: rgba(255, 255, 255, 0.18);
-  --text: #d3d2ce;
-  --bright: #f4f2ec;
-  --muted: #8b8a8f;
-  --paper: #f6f1e6;
+  /* ---- Farbe: Rollen ---- */
+  --night: #040507;              /* Ebene 0: Himmel */
+  --night-2: #0b0d12;            /* Ebene 1: Flächen ohne Glas */
+  --night-3: #141820;            /* Ebene 1: gehoben */
+  --bright: #f5f1e8;             /* Text hoch: Überschriften, Wahl       18.1:1 auf --night */
+  --text: #cfcbc2;               /* Fließtext                             12.6:1 */
+  --muted: #9a968d;              /* leise Angaben, Beschriftung           6.9:1 */
+  --edge: rgba(245, 236, 214, 0.09);
+  --edge-hi: rgba(245, 236, 214, 0.2);
+  --moon: #f3c66e;               /* Mondgold: Hauptaktion, Auswahl, Fokus  12.7:1 */
+  --on-moon: #1b1406;            /* Schrift auf Gold                       11.6:1 */
+  --moon-rgb: 243, 198, 110;
+  --paper: #f8f9fa;              /* Ebene 2: Papier, kühles Weiß wie die exportierte Seite (M8, G23) */
+  --paper-lit: #ffffff;          /* Papier im Licht */
+  --paper-shade: #e2e5e9;        /* Papier im Schatten */
+  --paper-label: #4b5260;        /* Beschriftung auf Papier        7.4:1 auf --paper */
+  --paper-hint: #646a75;         /* Platzhalter auf Papier         5.2:1 auf --paper */
   --rule: #bccbe8;
   --margin: #e39a90;
-  --ink: #1e3a9b;
-  --ink-light: #dcdde3;
+  --ink: #1e3a9b;                /* Tinte: das einzige Blau, nur auf Papier  9.3:1 */
+  --ink-light: var(--bright);    /* Handschrift auf der Nacht („deiner“): Farbe der Überschrift, ohne Schein; Gold bleibt Aktion, Auswahl, Fokus (M02, M05) */
   --sticky: #f3e3a0;
-  --moon: 238, 238, 242;
-  --serif: "Newsreader", Georgia, serif;
+  --danger: #ff7a7d;
+
+  /* ---- Schrift ---- */
+  /* Display: Brygada 1918 (500), nur für H1 und H2 der Startseite und der Ratgeber (M06).
+     Alles andere in IBM Plex Sans. Code auf /ki/ in der Systemschrift, keine dritte Webschrift. */
+  --display: "Brygada 1918", "Brygada Ersatz", Georgia, "Times New Roman", serif;
   --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --gutter: clamp(16px, 5vw, 56px);
-  --wide: 1180px;
-  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  /* Liquid Glass: Bedienflächen aus dunklem Glas über dem Himmel, Licht an der gewölbten
-     Kante, Bewegung mit Nachfedern. Inhalt (Papier, Notiz, Karten) bleibt Papier. */
-  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.025));
-  --glass-hi: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05));
-  --glass-blur: blur(20px) saturate(170%);
-  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.03), inset 0 0 0 1px rgba(255, 255, 255, 0.045);
-  --glass-drop: 0 1px 2px rgba(0, 0, 0, 0.45), 0 22px 44px -24px rgba(0, 0, 0, 0.95);
-  --rim: linear-gradient(155deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1) 24%, transparent 46%, transparent 60%, rgba(255, 255, 255, 0.07) 80%, rgba(255, 255, 255, 0.3));
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  /* Typo-Skala: Titel so groß, dass das Tipp-Feld auf dem iPad noch im ersten Bild liegt (M09);
+     H2 gestaffelt: Hauptabschnitte groß, Fragen und Nebenabschnitte kleiner. */
+  --fs-hero: clamp(38px, 5.6vw, 84px);
+  --fs-h1: clamp(36px, 4.8vw, 64px);
+  --fs-h2: clamp(32px, 4.4vw, 60px);
+  --fs-h2-sm: clamp(28px, 3vw, 42px);
+  --fs-h3: clamp(20px, 1.7vw, 23px);
+  --fs-lead: clamp(18px, 1.5vw, 21px);
+  --fs-body: 16px;
+  --fs-sm: 14px;
+  --fs-xs: 13px;
+  --lh-display: 1.04;
+  --lh-body: 1.6;
+  --track-display: -0.012em;
+
+  /* ---- Abstände (4er-Raster) ---- */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --sp-6: 32px; --sp-7: 48px; --sp-8: 72px; --sp-9: 112px; --sp-10: 168px;
+  --gutter: clamp(18px, 5vw, 64px);
+  --wide: 1320px;
+
+  /* ---- Radien: Papier ist scharf, Glas ist rund; Kapsel nur für Hauptknopf, Segmente, Farbfelder (M08) ---- */
+  --r-paper: 6px; --r-xs: 8px; --r-sm: 12px; --r-md: 20px; --r-lg: 30px; --r-pill: 999px;
+
+  /* ---- Ebenen: Flächen und Schatten. Schatten sind dunkel und körperlich, nie farbig. ---- */
+  --glass: rgba(255, 248, 232, 0.05);
+  --glass-hi: rgba(255, 248, 232, 0.1);
+  --glass-solid: rgba(14, 16, 21, 0.92);
+  --glass-blur: blur(18px) saturate(150%);
+  --glass-rim: inset 0 1px 0 rgba(255, 246, 226, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.045);
+  --glass-drop: 0 1px 2px rgba(0, 0, 0, 0.5), -12px 26px 50px -26px rgba(0, 0, 0, 0.95);
+  --paper-drop: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 2px 3px rgba(0, 0, 0, 0.4), -34px 46px 70px -30px rgba(0, 0, 0, 0.95);
+  --picked: 0 0 0 1.5px var(--moon);          /* gewählt: klarer Goldrand */
+  --focus: var(--moon);
+  --focus-gap: 3px;
+  --key-edge: #9b7631;                         /* Unterkante der Taste */
+  --hero-gap: clamp(36px, 5vw, 88px);
+
+  /* ---- Bewegung: nur transform und opacity ---- */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-1: 0.16s; --t-2: 0.32s; --t-3: 0.5s;
   color-scheme: dark;
-}
-/* Feder mit sanftem Nachschwingen, wo der Browser linear() kann */
-@supports (transition-timing-function: linear(0, 1)) {
-  :root { --spring: linear(0, 0.009, 0.037 1.7%, 0.153 3.6%, 0.776 10.3%, 1.001 13.5%, 1.1 15.8%, 1.141 18%, 1.144 19.6%, 1.122 21.6%, 1.05 25.6%, 1.005 29.4%, 0.983 33.3%, 0.981 37.4%, 1.003 49.8%, 1); }
 }
 
 * { box-sizing: border-box; }
@@ -70,44 +106,23 @@ body {
   min-height: 100svh;
   background: var(--night);
   color: var(--text);
-  font: 400 16px/1.6 var(--sans);
+  font: 400 var(--fs-body)/var(--lh-body) var(--sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-/* Licht: Mondschein oben rechts, ein schwacher Schimmer links und am unteren Rand.
-   Fest, damit es beim Scrollen wie ein Himmel wirkt; als eigene Ebene, weil
-   background-attachment: fixed auf iOS ruckelt. Die Sterne liegen darüber (.sky). */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(42% 46% at 90% -10%, rgba(var(--moon), 0.1), transparent 70%),
-    radial-gradient(50% 55% at -8% 42%, rgba(var(--moon), 0.03), transparent 72%),
-    radial-gradient(75% 38% at 50% 114%, rgba(var(--moon), 0.05), transparent 70%);
-}
-.sky { position: fixed; left: 0; top: 0; z-index: -1; width: 100%; height: 100vh; height: 100lvh; pointer-events: none; }
-.sky-far { height: calc(100vh + 160px); height: calc(100lvh + 160px); will-change: transform; }
-/* Körnung gegen Banding im Verlauf */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image: var(--noise);
-  opacity: 0.04;
-  z-index: 100;
-}
+.sky { position: fixed; left: 0; top: 0; z-index: -2; width: 100%; height: 100vh; height: 100lvh; pointer-events: none; }
+/* Startseite: der Himmel liegt nur hinter dem Hero und scrollt mit; Höhe setzt sky.js (M2) */
+.sky.sky-area { position: absolute; height: 0; }
+
 
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--ink-light); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: var(--focus-gap); border-radius: 4px; }
+::selection { background: rgba(var(--moon-rgb), 0.35); color: var(--bright); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- Kopf ---------- */
 
-/* Oben offen; sobald gescrollt wird, legt sich eine Glaskapsel darunter (glass.js: is-stuck) */
+/* Oben offen; sobald gescrollt wird, legt sich eine Rauchglaskapsel darunter (glass.js: is-stuck) */
 .bar {
   position: sticky;
   top: 0;
@@ -115,251 +130,308 @@ a { color: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--sp-4);
   max-width: var(--wide);
   margin: 0 auto;
-  padding: 22px var(--gutter);
-  transition: padding 0.5s var(--ease);
+  padding: 26px var(--gutter);
+  transition: padding var(--t-3) var(--ease);
 }
 .bar::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 8px max(6px, calc(var(--gutter) - 16px));
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(20, 20, 24, 0.86), rgba(10, 10, 12, 0.8));
+  inset: 8px max(6px, calc(var(--gutter) - 18px));
+  border-radius: var(--r-md);
+  background: rgba(10, 11, 15, 0.82);
   -webkit-backdrop-filter: var(--glass-blur);
           backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-drop);
   opacity: 0;
-  scale: 0.96 0.8;
-  transition: opacity 0.45s var(--ease), scale 0.7s var(--spring);
+  transition: opacity 0.3s var(--ease);
   pointer-events: none;
 }
 .bar.is-stuck { padding-block: 16px; }
-.bar.is-stuck::before { opacity: 1; scale: 1; }
+.bar.is-stuck::before { opacity: 1; }
+/* Wortmarke: das Zeichen (ein von Hand geschriebenes e auf der Linie, icon.svg) und der Name in
+   Plex Sans 600, wie in der App. Dasselbe Zeichen steht im Favicon, im apple-touch-icon und in
+   den og-Bildern (M1). Kein Schein, kein Mondpunkt. */
 .word {
-  font: 500 23px/1 var(--serif);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 600 21px/1 var(--sans);
   color: var(--bright);
   text-decoration: none;
   letter-spacing: -0.01em;
-  transition: text-shadow 0.4s var(--ease);
 }
-.word:hover { text-shadow: 0 0 18px rgba(var(--moon), 0.55); }
-.nav { display: flex; align-items: center; gap: clamp(14px, 2.4vw, 28px); font-size: 14px; }
-.nav a { position: relative; color: var(--muted); text-decoration: none; transition: color 0.25s; }
+.word-mark { display: block; flex: none; width: 30px; height: 30px; border-radius: 7px; }
+.nav { display: flex; align-items: center; gap: clamp(14px, 2.4vw, 30px); font-size: var(--fs-sm); }
+.nav a { position: relative; color: var(--muted); text-decoration: none; transition: color var(--t-2); }
 .nav a:hover { color: var(--bright); }
-/* Unterstrich wächst aus der Mitte */
-.nav a:not(.nav-app)::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -5px;
-  height: 1px;
-  background: currentColor;
-  scale: 0 1;
-  transition: scale 0.4s var(--ease);
-}
-.nav a:not(.nav-app):hover::after { scale: 1 1; }
+.nav a:not(.nav-app):hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+/* Q08: Textlinks im Kopf bekommen eine 44 px hohe Trefferfläche, ohne die Zeile zu verschieben */
+.nav a:not(.nav-app):not(.nav-lang) { padding: 11px 6px; margin: -11px -6px; }
 .nav .nav-app {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--bright);
-  padding: 9px 18px;
-  border-radius: 999px;
+  padding: 0 18px;
+  border-radius: var(--r-sm);
   background: var(--glass-hi);
-  -webkit-backdrop-filter: var(--glass-blur);
-          backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-rim), 0 8px 20px -10px rgba(0, 0, 0, 0.9);
-  transition: box-shadow 0.35s var(--ease), scale 0.6s var(--spring), color 0.25s;
+  box-shadow: inset 0 0 0 1px var(--edge-hi);
+  transition: box-shadow var(--t-2) var(--ease), transform var(--t-2) var(--ease), color var(--t-2);
 }
-.nav .nav-app:hover { box-shadow: var(--glass-rim), 0 0 26px -6px rgba(var(--moon), 0.5), 0 8px 20px -10px rgba(0, 0, 0, 0.9); }
-.nav .nav-app:active { scale: 0.95; transition-duration: 0.12s; }
+.nav .nav-app:hover { box-shadow: inset 0 0 0 1px var(--moon); }
+.nav .nav-app:active { transform: scale(0.95); transition-duration: 0.12s; }
 @media (max-width: 640px) { .nav a:not(.nav-app):not(.nav-lang) { display: none; } }
 /* Sprache wechseln: leise Kürzel, bleibt auch auf dem Handy */
-.nav .nav-lang { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; padding: 16px 12px; margin: -16px -12px; }
-.nav .nav-lang::after { display: none; }
+.nav .nav-lang { font: 500 var(--fs-sm)/1 var(--sans); min-width: 44px; text-align: center; padding: 15px 12px; margin: -15px -12px; }
 .link {
-  font-size: 14px;
+  font-size: var(--fs-sm);
   color: var(--text);
   text-decoration: underline;
   text-decoration-color: var(--edge-hi);
   text-underline-offset: 4px;
-  transition: color 0.25s, text-decoration-color 0.25s;
+  transition: color var(--t-2), text-decoration-color var(--t-2);
 }
-.link:hover { color: var(--bright); text-decoration-color: currentColor; }
+.link:hover { color: var(--bright); text-decoration-color: var(--moon); }
 
 /* ---------- Typo ---------- */
 
-h1, h2, h3 { color: var(--bright); font-weight: 400; margin: 0; text-wrap: balance; }
-h1 { font: 400 clamp(42px, 5.8vw, 76px)/1.02 var(--serif); letter-spacing: -0.028em; }
-h2 { font: 400 clamp(32px, 4.6vw, 54px)/1.05 var(--serif); letter-spacing: -0.022em; }
-h3 { font: 500 21px/1.2 var(--serif); letter-spacing: -0.01em; }
-/* Ein Wort der Überschrift ist von Hand geschrieben */
-.hw { display: inline-block; white-space: nowrap; }
-.hw svg { display: inline-block; height: 1.12em; width: calc(1.12em * var(--ar, 3)); vertical-align: -0.2em; overflow: visible; margin: 0 0.04em; filter: drop-shadow(0 0 0.14em rgba(var(--moon), 0.55)); }
-/* Kleine Zeile über der Überschrift: sagt in Suchbegriffen, was die Seite kann */
-.kicker { margin: 0 0 20px; font: 500 12px/1.5 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.lead { max-width: 30em; margin: 26px 0 34px; font-size: clamp(17px, 1.9vw, 19px); line-height: 1.55; text-wrap: pretty; }
-.aside { font: 400 13px/1.4 var(--mono); color: var(--muted); }
+/* H1 und H2 in Brygada 1918 500, H3 in Plex Sans 600 (M06). Kein Kursiv-Akzent. */
+h1, h2, h3 { color: var(--bright); margin: 0; text-wrap: balance; }
+h1 { font: 500 var(--fs-h1)/var(--lh-display) var(--display); letter-spacing: var(--track-display); }
+h2 { font: 500 var(--fs-h2)/1.06 var(--display); letter-spacing: var(--track-display); }
+h3 { font: 600 var(--fs-h3)/1.25 var(--sans); letter-spacing: -0.005em; }
+/* Ein Wort der H1 ist von Hand geschrieben (M05). Ohne JavaScript steht es als Text da.
+   Mit JavaScript (html.js, gesetzt vor dem ersten Bild) ist ab dem ersten Bild genau die Breite
+   der Handschrift reserviert (--ar steht im HTML); scribble.js zeichnet sie sofort, ohne Schein.
+   Das Textwort bleibt für Screenreader im Baum, das SVG ist aria-hidden: gelesen wird es einmal.
+   Größe und Lage gemessen (Nachbesserung M3): Die viewBox der Handschrift ist 1,2 Handschrift-em
+   hoch, die Grundlinie liegt 0,34 em über der Unterkante. Bei 1,236em Höhe ist ein Handschrift-em
+   1,03em der Brygada; die x-Höhe der Hand (0,455) trifft dann die der Brygada (0,46 bis 0,475).
+   Die Unterkante sitzt 0,35em unter der Grundlinie (vertical-align −0,17em plus Rand −0,18em),
+   also steht das Wort auf derselben Linie wie die Serif. Die Ränder oben und unten halten die
+   Zeile so hoch wie ohne Handschrift. */
+.hw { display: inline-block; white-space: nowrap; color: var(--ink-light); }
+.hw svg { display: none; height: 1.236em; width: calc(1.236em * var(--ar, 3)); vertical-align: -0.17em; overflow: visible; margin: -0.05em 0.02em -0.18em; }
+.js .hw { width: calc(1.236em * var(--ar, 3) + 0.04em); }
+.js .hw .plain-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.js .hw svg { display: inline-block; }
+/* NUR VORSCHAU (M06, Weg 1): ?schrift=plex setzt alle Titel in IBM Plex Sans 600. Vor dem Veröffentlichen entfernen. */
+html[data-schrift="plex"] { --display: var(--sans); }
+html[data-schrift="plex"] :is(h1, h2, .end p, .guide-cta p) { font-weight: 600; letter-spacing: -0.02em; }
+.lead { max-width: 32em; margin: 0 0 var(--sp-6); font-size: var(--fs-lead); line-height: 1.55; color: var(--text); text-wrap: pretty; }
+.aside { font: 400 var(--fs-sm)/1.5 var(--sans); color: var(--muted); text-wrap: pretty; }
 .aside a { color: var(--text); }
 
-/* Knopf aus hellem, beleuchtetem Glas mit Tintenschrift: eine Kapsel, die beim Drücken
-   nachgibt und zurückfedert; ein Lichtstreif zieht beim Darüberfahren einmal durch */
+/* ---------- Knopf: flaches Gold, eine Taste ---------- */
+
+/* Der Hauptknopf ist eine flache Goldfläche mit dunkler Schrift (M08): kein Verlauf, kein Schein,
+   kein Glanz unter dem Zeiger. Er bleibt eine Taste: Die dunkle Unterkante (::before, eine um
+   3 px versetzte Kopie der Form, sichtbar nur unter dem Knopf) bleibt stehen, der Knopf sinkt
+   beim Drücken 2 px ein. Nur transform. */
 .btn {
   position: relative;
   isolation: isolate;
   display: inline-flex;
   align-items: center;
-  height: 54px;
+  justify-content: center;
+  min-height: 52px;
   padding: 0 30px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 253, 247, 0.97), rgba(234, 226, 210, 0.93));
-  color: var(--ink);
-  font: 600 16px/1 var(--sans);
+  border-radius: var(--r-pill);
+  background: var(--moon);
+  color: var(--on-moon);
+  font: 600 16.5px/1 var(--sans);
   text-decoration: none;
-  overflow: hidden;
-  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(30, 58, 155, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.22), 0 16px 40px -14px rgba(var(--moon), 0.55), 0 2px 6px rgba(0, 0, 0, 0.5);
-  transition: translate 0.45s var(--ease), scale 0.6s var(--spring), box-shadow 0.35s var(--ease);
+  box-shadow: -8px 16px 28px -16px rgba(0, 0, 0, 0.9);
+  transition: transform var(--t-2) var(--ease), background-color var(--t-2) var(--ease);
 }
-.btn::after {
+.btn::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 3px 0 -3px;
   z-index: -1;
   border-radius: inherit;
+  background: var(--key-edge);
+  clip-path: inset(calc(100% - 3px) 0 0 0);
+  transform-origin: 50% calc(100% - 3px);
+  transition: transform 0.12s var(--ease);
   pointer-events: none;
-  background:
-    radial-gradient(90px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.95), transparent 70%),
-    linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.85) 50%, transparent 62%) no-repeat;
-  background-size: 100% 100%, 260% 100%;
-  background-position: 0 0, 170% 0;
-  opacity: 0;
-  transition: opacity 0.35s var(--ease);
 }
 @media (hover: hover) {
-  .btn:hover { translate: 0 -2px; box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(30, 58, 155, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.3), 0 22px 50px -14px rgba(var(--moon), 0.7), 0 3px 8px rgba(0, 0, 0, 0.5); }
-  .btn:hover::after { opacity: 1; animation: sweep 1.1s var(--ease); }
+  .btn:hover { background: #f6d185; }
 }
-.btn:active { scale: 0.95; translate: 0 0; transition-duration: 0.12s; }
-.btn:active::after { opacity: 1; }
-@keyframes sweep { from { background-position: 0 0, 170% 0; } to { background-position: 0 0, -70% 0; } }
+.btn:active { transform: translateY(2px); transition-duration: 0.12s; }
+.btn:active::before { transform: scaleY(0.3333); }
+.btn:focus-visible { outline-offset: 5px; border-radius: var(--r-pill); }
 
-/* Abschnitte */
-main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(72px, 12vw, 150px) var(--gutter) 0; }
-.section-head { display: grid; gap: 18px; max-width: 44em; margin-bottom: clamp(32px, 5vw, 56px); }
-.section-head p { margin: 0; font-size: 18px; color: var(--text); text-wrap: pretty; }
+/* ---------- Abschnitte ---------- */
+
+main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(96px, 14vw, 190px) var(--gutter) 0; }
+.section-head { display: grid; gap: var(--sp-5); max-width: 50em; margin-bottom: clamp(36px, 5vw, 64px); }
+.section-head p { margin: 0; max-width: 38em; font-size: var(--fs-lead); line-height: 1.55; color: var(--text); text-wrap: pretty; }
 
 /* ---------- Hero ---------- */
 
+/* Titel über die volle Breite, darunter links Text, rechts der Schreibtisch. */
 .hero {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: clamp(36px, 5vw, 72px);
-  align-items: center;
-  padding-top: clamp(28px, 6vh, 64px) !important;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  column-gap: var(--hero-gap);
+  align-items: start;
+  padding-top: clamp(20px, 5vh, 56px) !important;
 }
-@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } }
-.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
-.cta-more { margin: 14px 0 0; }
-.cta-more a { text-underline-offset: 3px; text-decoration-color: var(--edge-hi, rgba(255, 255, 255, 0.25)); }
-.cta-more a:hover { color: var(--bright); text-decoration-color: currentColor; }
+.hero-text { display: contents; }
+.hero h1 { grid-column: 1 / -1; }
+.hero h1 {
+  max-width: 15em;
+  margin-bottom: clamp(24px, 3vw, 44px);
+  font-size: var(--fs-hero);
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.hero .lead { grid-column: 1; grid-row: 2; }
+.hero .cta { grid-column: 1; grid-row: 3; }
+.hero .trust { grid-column: 1; grid-row: 4; }
+.hero .cta-more { grid-column: 1; grid-row: 5; }
+.desk { grid-column: 2; grid-row: 2 / span 5; }
+/* Am Desktop rückt das Blatt neben die letzte Titelzeile: Papier liegt vorn, vor der Schrift.
+   Abgesichert: Die Titelzeilen sind eigene Blöcke (.hl), und die letzte ist höchstens so breit
+   wie der Platz links vom Blatt (Spalte 1 + Abstand + 16 % von Spalte 2, weniger Drehung und Luft).
+   Bricht sie doch um (andere Sprache, Ersatzschrift), steht das Blatt neben dem Rest, und das
+   Wort darüber liegt über dem Blatt: es kann nichts verdecken. Ohne .hl kein Hochrücken. */
+@media (min-width: 901px) {
+  .hero h1 { text-wrap: wrap; }
+  .hero h1 .hl { display: block; }
+  .hero h1 .hl-2 { max-width: calc((100% - var(--hero-gap)) * 0.52 + var(--hero-gap) - 0.1em); }
+  .hero:has(h1 .hl-2) .desk { z-index: 1; margin-top: calc(var(--fs-hero) * -1.2); }
+}
+@media (max-width: 900px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero .lead, .hero .cta, .hero .trust, .hero .cta-more, .desk { grid-column: 1; grid-row: auto; }
+  .hero h1 { font-size: clamp(38px, 9.6vw, 64px); }
+  .desk { width: 100%; max-width: 640px; margin: var(--sp-6) auto 0; }
+}
+/* Handy: Blatt und Tipp-Feld stehen im ersten Bildschirm (G17, Nachbesserung M4). Dafür rücken
+   Kosten-Satz und Zweitweg unter das Feld, der Notizzettel ans Ende; Abstände etwas enger.
+   Gemessen bei 390 × 844 (DE und EN), siehe CHANGES.md. */
+@media (max-width: 600px) {
+  .hero { padding-top: 12px !important; }
+  .hero h1 { margin-bottom: 18px; }
+  .hero .lead { margin-bottom: var(--sp-5); font-size: 17px; }
+  .desk { display: contents; }
+  .hero h1, .hero .lead, .hero .cta { order: 0; }
+  .sheet { order: 1; margin-top: var(--sp-5); }
+  .type { order: 2; }
+  .hero .trust { order: 3; margin-top: var(--sp-4); }
+  .hero .cta-more { order: 4; margin-top: var(--sp-2); }
+  .note { order: 5; }
+}
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-5); }
+/* Ein ganzer Satz statt Dreierreihe, eine Zeile auf dem Desktop (Nachbesserung M10c) */
+.trust { margin: var(--sp-4) 0 0; }
+.cta-more { margin: var(--sp-3) 0 0; }
+/* Der Zweitweg ist ein eigenes Ziel mit mindestens 44 px Höhe (Nachbesserung M11) */
+.cta-more a { display: inline-block; padding-block: 12px; text-underline-offset: 3px; text-decoration-color: var(--edge-hi); transition: color var(--t-2), text-decoration-color var(--t-2); }
+.cta-more a:hover { color: var(--bright); text-decoration-color: var(--moon); }
 
 /* Schreibtisch: Blatt, Eingabe, Notizzettel */
 .desk { position: relative; padding-bottom: 28px; }
 .sheet {
-  width: 88%;
-  transform: rotate(-1.4deg);
+  position: relative;
+  width: 84%;
+  margin-left: auto;
+  transform: rotate(-1.6deg);
   border-radius: 10px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 3px rgba(0, 0, 0, 0.35), 0 34px 70px -28px rgba(0, 0, 0, 0.9), 0 0 140px -30px rgba(var(--moon), 0.3);
+  box-shadow: var(--paper-drop);
 }
 .sheet-svg { display: block; width: 100%; height: auto; border-radius: 10px; }
+/* Ohne JavaScript (oder bis sheet.js zeichnet) liegt ein leeres liniertes Blatt in derselben Größe da:
+   Die Haftnotiz rutscht nicht in den Kopf, und beim Zeichnen springt nichts. */
+.sheet:empty { aspect-ratio: 1000 / 700; background: var(--paper) repeating-linear-gradient(180deg, transparent 0 calc(12% - 1px), var(--rule) calc(12% - 1px) 12%) 0 14% / 100% 86% no-repeat; } /* erlaubt: Grund */
 .type {
   position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 22px 0 0 clamp(0px, 4vw, 40px);
-  padding: 4px 6px 4px 22px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(26, 26, 30, 0.62), rgba(12, 12, 14, 0.5));
-  box-shadow: var(--glass-rim), var(--glass-drop);
-  -webkit-backdrop-filter: var(--glass-blur);
-          backdrop-filter: var(--glass-blur);
-  transition: box-shadow 0.4s var(--ease), scale 0.6s var(--spring);
+  margin: var(--sp-5) 0 0 clamp(0px, 3vw, 40px);
+  padding: 4px 8px 4px 18px;
+  border-radius: var(--r-paper);
+  background: var(--paper);
+  box-shadow: inset 0 -1px 0 var(--rule), 0 2px 3px rgba(0, 0, 0, 0.4), -14px 22px 34px -18px rgba(0, 0, 0, 0.9);
+  transition: box-shadow var(--t-2) var(--ease);
 }
-.type:focus-within { box-shadow: var(--glass-rim), 0 0 0 4px rgba(var(--moon), 0.07), 0 0 34px -8px rgba(var(--moon), 0.45), var(--glass-drop); }
-.type-label { flex: none; font: 500 12px/1 var(--mono); color: var(--ink-light); text-transform: uppercase; letter-spacing: 0.1em; }
+/* Ohne JavaScript tun Tipp-Feld und Notizzettel nichts: dann fehlen sie (Nachbesserung M12) */
+html:not(.has-js) :is(.type, .note) { display: none; }
+/* Das Tipp-Feld ist ein Streifen Papier (M08): Tinte statt Glas */
+.type:focus-within { outline: 2px solid var(--focus); outline-offset: var(--focus-gap); }
+.type-label { flex: none; font: 600 var(--fs-sm)/1 var(--sans); color: var(--paper-label); }
 .type input {
   flex: 1;
   min-width: 0;
-  height: 46px;
+  height: 48px;
   border: 0;
   background: transparent;
-  color: var(--bright);
+  color: var(--ink);
   font: 400 17px/1 var(--sans);
-  caret-color: var(--ink-light);
+  caret-color: var(--ink);
   outline: none;
 }
-.type input::placeholder { color: var(--muted); }
+.type input::placeholder { color: var(--paper-hint); }
 
 /* Haftnotiz zum Selberschreiben, schräg auf der Ecke des Blatts */
 .note {
   position: absolute;
-  right: 0;
-  bottom: 74px;
-  width: clamp(150px, 15vw, 186px);
+  right: -2%;
+  bottom: 112px;
+  width: clamp(150px, 14vw, 190px);
   margin: 0;
   padding: 10px 10px 12px;
-  background: var(--sticky);
+  background: linear-gradient(200deg, #fbefb8, var(--sticky) 50%, #e6d18a);
   border-radius: 2px;
   transform: rotate(4deg);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 18px 30px -12px rgba(0, 0, 0, 0.7), 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, -16px 24px 34px -14px rgba(0, 0, 0, 0.85), 0 2px 4px rgba(0, 0, 0, 0.3);
   color: #4d4220;
 }
-.note::before {
-  /* Klebestreifen */
-  content: "";
-  position: absolute;
-  top: -11px;
-  left: 50%;
-  width: 70px;
-  height: 22px;
-  margin-left: -35px;
-  transform: rotate(-3deg);
-  background: rgba(255, 250, 235, 0.55);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
-}
-.note-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 6px; font: 500 11px/1 var(--mono); letter-spacing: 0.06em; }
+.note-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 6px; font: 600 13px/1.2 var(--sans); }
 .note-head #note-title { flex: 1; }
-.note-count { opacity: 0.7; }
-.note-clear { border: 0; background: rgba(77, 66, 32, 0.12); border-radius: 4px; color: inherit; font: 500 11px/1 var(--sans); padding: 5px 8px; cursor: pointer; }
+.note-count { font-variant-numeric: tabular-nums; }
+.note-clear { border: 0; background: rgba(77, 66, 32, 0.12); border-radius: 4px; color: inherit; font: 500 13px/1 var(--sans); padding: 5px 8px; cursor: pointer; }
 #note { display: block; width: 100%; aspect-ratio: 1.15; touch-action: none; cursor: crosshair; }
-.note-done { margin: 6px 0 0; font: 500 12px/1.3 var(--sans); }
+.note-done { margin: 6px 0 0; font: 500 13px/1.3 var(--sans); }
 @media (max-width: 900px) {
   .desk { padding-bottom: 0; }
   .sheet { width: 100%; }
+  .type { margin-right: 0; }
   .note { position: relative; right: auto; bottom: auto; width: min(210px, 56vw); margin: 26px 0 0 auto; }
 }
 
-/* ---------- Radier ruhig ---------- */
+/* ---------- Radieren ---------- */
 
-.erase-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); }
+.erase-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 44px); }
 @media (max-width: 760px) { .erase-pair { grid-template-columns: minmax(0, 1fr); } }
 .erase-panel { position: relative; margin: 0; }
 .erase-panel:first-child { transform: rotate(-0.8deg); }
 .erase-panel:last-child { transform: rotate(0.6deg); }
-.erase-panel figcaption { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
-.tag { font: 500 12px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text); padding: 7px 12px; border-radius: 999px; background: var(--glass); box-shadow: var(--glass-rim); }
-.tag-ink { color: var(--night); background: linear-gradient(180deg, #f4f5f8, #cfd1d9); box-shadow: inset 0 1px 0 #fff, 0 0 18px -4px rgba(var(--moon), 0.45); }
-.erase-status { transition: opacity 0.3s; }
+.erase-panel figcaption { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 14px; font-size: var(--fs-sm); color: var(--muted); }
+.tag { font: 600 var(--fs-sm)/1 var(--sans); color: var(--text); padding: 7px 10px; border-radius: var(--r-xs); box-shadow: inset 0 0 0 1px var(--edge-hi); }
+.tag-ink { color: var(--bright); box-shadow: inset 0 0 0 1.5px var(--text); } /* hell statt Gold: Gold heißt Aktion oder Auswahl (M7, G22) */
+.erase-status { transition: opacity var(--t-2); }
 .erase-typed, .erase-hand {
   display: block;
   width: 100%;
   height: auto;
   border-radius: 8px;
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3), 0 26px 50px -24px rgba(0, 0, 0, 0.85);
+  box-shadow: var(--paper-drop);
 }
-.erase-typed { filter: saturate(0.85); }
+/* Eingefügt liegt im Schatten: kühler und matter (statischer Filter, keine Animation) */
+.erase-typed { filter: saturate(0.7) brightness(0.84); }
 .erase-hand { cursor: none; touch-action: pan-y; }
 .erase-hand path { transition: opacity 0.25s ease, transform 0.25s ease; }
 .erase-hand path.erased { opacity: 0 !important; }
@@ -373,129 +445,81 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(72px, 12
   position: absolute;
   right: 14px;
   bottom: 14px;
+  min-height: 44px;
   border: 0;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(58, 90, 205, 0.94), rgba(30, 58, 155, 0.94));
+  border-radius: var(--r-xs);
+  background: var(--ink);
   color: #fff;
-  font: 500 13px/1 var(--sans);
-  padding: 10px 16px;
+  font: 500 14px/1 var(--sans);
+  padding: 0 18px;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 10px 22px -8px rgba(30, 58, 155, 0.9);
-  -webkit-backdrop-filter: blur(8px);
-          backdrop-filter: blur(8px);
-  transition: scale 0.6s var(--spring);
-  animation: pop-in 0.6s var(--spring);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.8);
+  transition: transform var(--t-2) var(--ease);
 }
-.erase-restore:active { scale: 0.94; transition-duration: 0.12s; }
-@keyframes pop-in { from { opacity: 0; scale: 0.6; } }
+.erase-restore:active { transform: translateY(1px); transition-duration: 0.12s; }
 
-/* ---------- So geht's: eine Roadmap, drei Stationen auf einem Weg ---------- */
+/* ---------- So geht's: drei Schritte ---------- */
 
+/* Drei Spalten mit schlichter Ziffer, ohne Lichtweg, Mondpunkt oder Glas (M11) */
 .road {
-  --stop: 64px;
-  position: relative;
   list-style: none;
-  margin: 0 0 clamp(48px, 8vw, 88px);
-  padding: 0 34px 0 0;
+  margin: 0 0 clamp(56px, 9vw, 104px);
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(24px, 4vw, 56px);
+  gap: clamp(24px, 4vw, 64px);
 }
-/* Der Weg: gestrichelt wie eine Mittellinie, von der ersten Station bis zur Fahne */
-.road::before {
-  content: "";
-  position: absolute;
-  left: calc(var(--stop) / 2);
-  right: 10px;
-  top: calc(var(--stop) / 2 - 1px);
-  border-top: 2px dashed rgba(var(--moon), 0.3);
-}
-/* Ziel: eine kleine Fahne am Ende */
-.road::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: calc(var(--stop) / 2 - 27px);
-  width: 22px;
-  height: 28px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 28'%3E%3Cpath d='M3 27V2' stroke='%23eeeef2' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M4 3h14l-3.5 4.5L18 12H4z' fill='%23eeeef2' fill-opacity='.85'/%3E%3C/svg%3E") no-repeat center / contain;
-}
-.road li { position: relative; display: grid; gap: 8px; align-content: start; }
-.road-stop {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: var(--stop);
-  height: var(--stop);
-  margin-bottom: 10px;
-  border-radius: 50%;
-  background: var(--glass), var(--night-2);
-  box-shadow: var(--glass-rim), 0 0 0 8px var(--night), var(--glass-drop);
-  transition: box-shadow 0.4s var(--ease);
-}
-.road .step-n { display: block; height: 40px; width: calc(40px * var(--ar, 0.6)); overflow: visible; filter: drop-shadow(0 0 8px rgba(var(--moon), 0.45)); }
+.road li { display: grid; gap: 10px; align-content: start; padding-top: 18px; border-top: 1px solid var(--edge-hi); }
+.road-stop { display: block; }
+.road .step-n { display: block; font: 600 28px/1 var(--sans); color: var(--bright); font-variant-numeric: tabular-nums; }
+.road h3 { font-size: clamp(21px, 1.9vw, 25px); }
 .road p { margin: 0; color: var(--text); max-width: 24em; }
-.road-time { font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-@media (hover: hover) {
-  .road li:hover .road-stop { box-shadow: var(--glass-rim), 0 0 0 8px var(--night), 0 0 28px -4px rgba(var(--moon), 0.45); }
-}
-/* Handy: der Weg läuft senkrecht links an den Stationen entlang, Text rechts daneben */
+.road-time { font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
 @media (max-width: 800px) {
-  .road { grid-template-columns: minmax(0, 1fr); gap: 30px; padding: 0 0 40px; }
-  .road::before { left: calc(var(--stop) / 2 - 1px); right: auto; top: calc(var(--stop) / 2); bottom: 30px; border-top: 0; border-left: 2px dashed rgba(var(--moon), 0.3); }
-  .road::after { right: auto; left: calc(var(--stop) / 2 - 2px); top: auto; bottom: 0; }
-  .road li { grid-template-columns: var(--stop) minmax(0, 1fr); column-gap: 18px; row-gap: 6px; }
-  .road-stop { grid-row: 1 / span 3; margin-bottom: 0; }
-  .road h3 { padding-top: 8px; }
+  .road { grid-template-columns: minmax(0, 1fr); gap: 30px; }
 }
 
-/* Film: 16:9-Bühne mit Lichtkante, Steuerleiste darunter */
+/* Film: 16:9-Bühne, Steuerleiste darunter */
 .player { margin: 0; outline: none; }
 .stage {
   position: relative;
   aspect-ratio: 16 / 9;
-  border-radius: 24px;
+  border-radius: var(--r-lg);
   overflow: hidden;
   background: var(--night);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 0 0 7px rgba(255, 255, 255, 0.025), 0 40px 80px -40px rgba(0, 0, 0, 0.9), 0 0 120px -50px rgba(var(--moon), 0.3);
+  box-shadow: 0 0 0 1px rgba(255, 246, 226, 0.08), -30px 50px 90px -40px rgba(0, 0, 0, 0.95);
   cursor: pointer;
   isolation: isolate;
 }
 .stage-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.grain { position: absolute; inset: 0; pointer-events: none; background-image: var(--noise); opacity: 0.07; mix-blend-mode: overlay; }
-.stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 80% at 50% 45%, transparent 60%, rgba(0, 0, 0, 0.32)); }
+/* Start des Films: eine flache dunkle Taste mit Beschriftung, links unten in der leeren Ecke der
+   Szene. Nicht gold und nicht rund: Sie soll nicht wie ein zweiter Hauptknopf oder wie der
+   Senden-Knopf des Textfelds im Bild wirken (M7). */
 .big-play {
   position: absolute;
   z-index: 2;
-  left: 50%;
-  top: 50%;
-  width: 84px;
-  height: 84px;
-  margin: -42px 0 0 -42px;
-  border-radius: 50%;
+  left: 6.9%;
+  bottom: 9%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px 0 16px;
   border: 0;
-  background: linear-gradient(180deg, rgba(255, 253, 247, 0.9), rgba(232, 224, 208, 0.82));
-  -webkit-backdrop-filter: blur(10px);
-          backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(30, 58, 155, 0.18), 0 20px 40px rgba(0, 0, 0, 0.6);
-  color: var(--ink);
-  display: grid;
-  place-items: center;
+  border-radius: var(--r-sm);
+  background: var(--night-3);
+  box-shadow: inset 0 0 0 1px var(--edge-hi), 0 12px 24px -12px rgba(0, 0, 0, 0.8);
+  color: var(--bright);
+  font: 600 var(--fs-sm)/1 var(--sans);
   cursor: pointer;
-  padding: 0 0 0 4px;
-  transition: scale 0.6s var(--spring);
-  animation: halo 2.6s var(--ease) infinite;
+  transition: transform var(--t-2) var(--ease), box-shadow var(--t-2);
 }
-.big-play:hover { scale: 1.06; }
-.big-play:active { scale: 0.92; transition-duration: 0.12s; }
+.big-play svg { width: 18px; height: 18px; }
+.big-play:hover { box-shadow: inset 0 0 0 1px var(--bright), 0 12px 24px -12px rgba(0, 0, 0, 0.8); }
+@media (max-width: 600px) { .big-play { left: 4%; bottom: 6%; min-height: 44px; } }
+.big-play:active { transform: translateY(2px); transition-duration: 0.12s; }
 .big-play[hidden] { display: none; }
-/* Lichtring, der vom Abspielknopf wegläuft */
-@keyframes halo {
-  0% { box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(30, 58, 155, 0.18), 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 0 0 rgba(var(--moon), 0.4); }
-  70%, 100% { box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(30, 58, 155, 0.18), 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 0 26px rgba(var(--moon), 0); }
-}
-/* Steuerleiste als Glaskapsel */
+/* Steuerleiste: dunkle Fläche, kein Glas */
 .controls {
   position: relative;
   display: flex;
@@ -503,39 +527,33 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(72px, 12
   gap: 14px;
   margin-top: 14px;
   padding: 6px 12px 6px 6px;
-  border-radius: 999px;
-  background: var(--glass);
-  box-shadow: var(--glass-rim), var(--glass-drop);
-  -webkit-backdrop-filter: var(--glass-blur);
-          backdrop-filter: var(--glass-blur);
-  font: 400 12px/1 var(--mono);
+  border-radius: var(--r-md);
+  background: var(--night-2);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: 500 var(--fs-sm)/1 var(--sans);
   color: var(--muted);
 }
 .ctl-play {
   position: relative;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 0;
   background: var(--glass-hi);
-  box-shadow: var(--glass-rim), 0 4px 12px -4px rgba(0, 0, 0, 0.8);
   color: var(--bright);
   cursor: pointer;
   flex: none;
-  transition: scale 0.6s var(--spring), box-shadow 0.3s;
+  transition: box-shadow var(--t-2);
 }
-.ctl-play:hover { box-shadow: var(--glass-rim), 0 0 20px -6px rgba(var(--moon), 0.55), 0 4px 12px -4px rgba(0, 0, 0, 0.8); }
-.ctl-play:active { scale: 0.9; transition-duration: 0.12s; }
-.ctl-play svg { transition: scale 0.5s var(--spring); }
-.is-playing .ctl-play .i-pause, .ctl-play .i-play { animation: pop-in 0.45s var(--spring); }
+.ctl-play:hover { box-shadow: inset 0 0 0 1.5px var(--moon); }
 .ctl-play .i-pause, .is-playing .ctl-play .i-play { display: none; }
 .is-playing .ctl-play .i-pause { display: block; }
 .ctl-time { min-width: 3.2em; font-variant-numeric: tabular-nums; }
-.ctl-track { position: relative; flex: 1; height: 28px; cursor: pointer; touch-action: none; outline: none; }
+.ctl-track { position: relative; flex: 1; height: 44px; cursor: pointer; touch-action: none; outline: none; }
 .ctl-rail { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-.ctl-fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, var(--ink-light), var(--paper)); }
+.ctl-fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: var(--moon); }
 .ctl-track::after {
   content: "";
   position: absolute;
@@ -545,246 +563,162 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(72px, 12
   height: 12px;
   margin: -6px 0 0 -6px;
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--moon);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
   opacity: 0;
   transition: opacity 0.15s;
 }
 .ctl-track:hover::after, .ctl-track:focus-visible::after { opacity: 1; }
-.ctl-track:focus-visible .ctl-rail { outline: 1px solid var(--bright); outline-offset: 4px; }
+.ctl-track:focus-visible .ctl-rail { outline: 1px solid var(--moon); outline-offset: 4px; }
 .ctl-mark { position: absolute; top: 50%; width: 1px; height: 10px; margin-top: -5px; background: var(--muted); }
 .ctl-chapters { display: flex; gap: 2px; }
-.ctl-chapters button { border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; letter-spacing: 0.08em; text-transform: uppercase; padding: 9px 12px; cursor: pointer; transition: background-color 0.25s, color 0.25s, scale 0.5s var(--spring); }
+.ctl-chapters button { min-height: 44px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted); font: inherit; padding: 0 12px; cursor: pointer; transition: color var(--t-2), background-color var(--t-2); }
 .ctl-chapters button:hover { color: var(--bright); background: rgba(255, 255, 255, 0.07); }
-.ctl-chapters button:active { scale: 0.93; transition-duration: 0.12s; }
-.ctl-track::after { transition: opacity 0.15s, scale 0.4s var(--spring); }
-.ctl-track:active::after { scale: 1.35; }
-.ctl-fill { box-shadow: 0 0 10px rgba(var(--moon), 0.5); }
 @media (max-width: 600px) { .ctl-chapters { display: none; } }
-.film-caption { margin-top: 10px; font: 400 13px/1.4 var(--mono); color: var(--muted); }
+.film-caption { margin-top: 12px; font: 400 var(--fs-sm)/1.5 var(--sans); color: var(--muted); }
 
 /* ---------- Pinnwand ---------- */
 
 .board {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: clamp(18px, 3vw, 34px);
+  gap: clamp(18px, 3vw, 38px);
   align-items: start;
 }
-.card { position: relative; margin: 0; transition: transform 0.35s cubic-bezier(.2, .8, .2, 1); }
-.card svg { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3), 0 26px 44px -22px rgba(0, 0, 0, 0.85); }
-.card figcaption { margin-top: 12px; font: 500 12px/1 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
-.card::before {
-  /* Klebestreifen */
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: -10px;
-  left: 50%;
-  width: 84px;
-  height: 22px;
-  margin-left: -42px;
-  background: rgba(255, 250, 235, 0.42);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transform: rotate(-4deg);
-}
+.card { position: relative; margin: 0; }
+.card svg { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: var(--paper-drop); }
+.card figcaption { margin-top: 14px; font: 500 var(--fs-sm)/1.3 var(--sans); color: var(--muted); }
 .card-a { grid-column: 1 / span 5; transform: rotate(-2.2deg); }
 .card-b { grid-column: 7 / span 5; transform: rotate(1.8deg) translateY(36px); }
 .card-c { grid-column: 2 / span 5; transform: rotate(1.2deg) translateY(-8px); }
 .card-d { grid-column: 8 / span 4; transform: rotate(-3deg) translateY(30px); }
-.card-d::before { display: none; }
-.card:hover { transform: rotate(0deg) translateY(-4px); z-index: 2; }
 @media (max-width: 760px) {
-  .board { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .board { grid-template-columns: minmax(0, 1fr); gap: 38px; }
   .card-a, .card-b, .card-c, .card-d { grid-column: auto; transform: rotate(var(--r, -1.5deg)); }
   .card-b, .card-d { --r: 1.5deg; }
 }
 
 /* ---------- Deine Schrift bleibt deine ---------- */
 
-/* Nachtblatt: ein liniertes Blatt über die ganze Breite, nur in Dunkel; rechts der Mond,
-   um den der Stempeltext kreist */
-.mine {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
-  gap: clamp(32px, 6vw, 80px);
-  align-items: center;
-  margin-top: clamp(72px, 12vw, 150px) !important;
-  padding: clamp(64px, 9vw, 110px) var(--gutter) !important;
-}
-.mine::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 100vw;
-  transform: translateX(-50%);
-  /* Roter Rand links neben dem Text, wie auf einem echten Blatt */
-  --rand: max(6px, calc((100vw - min(100vw, var(--wide))) / 2 + var(--gutter) - 22px));
-  background:
-    linear-gradient(90deg, transparent var(--rand), rgba(227, 154, 144, 0.32) 0 calc(var(--rand) + 1px), transparent 0),
-    repeating-linear-gradient(to bottom, transparent 0 39px, rgba(255, 255, 255, 0.05) 39px 40px),
-    radial-gradient(40% 80% at 84% 50%, rgba(var(--moon), 0.1), transparent 70%),
-    linear-gradient(180deg, rgba(15, 15, 18, 0.92), rgba(8, 8, 10, 0.92));
-  border-block: 1px solid var(--edge);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 40px 80px -40px rgba(0, 0, 0, 0.9);
-}
-@media (max-width: 760px) { .mine { grid-template-columns: minmax(0, 1fr); } }
-.mine h2 { margin-bottom: 22px; }
+/* Ein Abschnitt wie die anderen: ohne Siegel (M01), ohne liniertes Nachtblatt mit rotem Rand
+   über die ganze Breite (Nachbesserung: Heft-Requisite ohne Produktbezug). */
+.mine { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+.mine h2 { margin-bottom: var(--sp-5); }
 .mine-text p { max-width: 34em; font-size: 18px; text-wrap: pretty; }
-.moon { width: min(300px, 74vw); height: auto; justify-self: center; overflow: visible; }
-.moon-face { filter: drop-shadow(0 0 34px rgba(var(--moon), 0.4)) drop-shadow(0 0 90px rgba(var(--moon), 0.18)); }
-.moon-orbit { transform-box: view-box; transform-origin: 50% 50%; animation: orbit 90s linear infinite; }
-@keyframes orbit { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .moon-orbit { animation: none; } }
+.mine-text { max-width: 46em; }
 
 /* ---------- Fragen ---------- */
 
-/* Jede Frage eine Glasscheibe; offen wird sie heller, die Antwort taucht weich auf */
-.faq-list { display: grid; gap: 12px; max-width: 820px; }
+/* Eine ruhige Liste mit Haarlinien. Kein Lichtsaum, kein Verschieben beim Zeigen (M10). */
+.faq h2 { font-size: var(--fs-h2-sm); }
+.faq-list { display: grid; max-width: 900px; border-bottom: 1px solid var(--edge); }
 .faq details {
   position: relative;
-  padding: 0 clamp(18px, 3vw, 28px);
-  border-radius: 22px;
-  background: var(--glass);
-  box-shadow: var(--glass-rim), var(--glass-drop);
-  -webkit-backdrop-filter: var(--glass-blur);
-          backdrop-filter: var(--glass-blur);
-  transition: background-color 0.35s, box-shadow 0.4s var(--ease), scale 0.6s var(--spring);
+  padding: 0 4px;
+  border-top: 1px solid var(--edge);
 }
-.faq details[open] { background-color: rgba(255, 255, 255, 0.04); box-shadow: var(--glass-rim), 0 0 46px -20px rgba(var(--moon), 0.4), var(--glass-drop); }
-.faq details:has(summary:active) { scale: 0.99; transition-duration: 0.15s; }
 .faq summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 22px 0;
+  gap: var(--sp-5);
+  min-height: 44px;
+  padding: 26px 0;
   cursor: pointer;
   list-style: none;
-  font: 400 clamp(20px, 2.4vw, 24px)/1.25 var(--serif);
+  font: 600 clamp(18px, 1.7vw, 21px)/1.35 var(--sans);
   color: var(--bright);
+  transition: color var(--t-2);
 }
+.faq summary:hover::after { border-color: var(--bright); }
+.faq summary:hover { color: #fff; text-decoration: underline; text-decoration-color: var(--edge-hi); text-underline-offset: 5px; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after {
   content: "";
   flex: none;
   width: 12px;
   height: 12px;
-  border-right: 1.5px solid var(--ink-light);
-  border-bottom: 1.5px solid var(--ink-light);
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
   transform: rotate(45deg) translateY(-3px);
-  transition: transform 0.6s var(--spring);
+  transition: transform var(--t-2) var(--ease);
 }
 .faq details[open] summary::after { transform: rotate(-135deg) translateY(-3px); }
-.faq details p { margin: -6px 0 24px; max-width: 40em; color: var(--text); }
-.faq details[open] p { animation: rise 0.5s var(--ease); }
-@keyframes rise { from { opacity: 0; translate: 0 -6px; filter: blur(3px); } }
+.faq details p { margin: -10px 0 26px; max-width: 42em; font-size: 17px; color: var(--text); }
+.faq details p a { color: var(--bright); text-decoration-color: rgba(var(--moon-rgb), 0.6); text-underline-offset: 3px; }
 /* Wo der Browser es kann, klappt die Antwort auch in der Höhe weich auf */
 @supports (interpolate-size: allow-keywords) {
   .faq details { interpolate-size: allow-keywords; }
-  .faq details::details-content { height: 0; overflow: clip; transition: height 0.45s var(--ease), content-visibility 0.45s allow-discrete; }
+  .faq details::details-content { height: 0; overflow: clip; transition: height 0.3s var(--ease), content-visibility 0.3s allow-discrete; }
   .faq details[open]::details-content { height: auto; }
 }
 
 /* ---------- Ratgeber ---------- */
 
-/* Eine Glasscheibe zum Lesen wie beim Datenschutz, nur mit Erzählstimme: oben die Antwort in zwei
-   Sätzen, dann Schritte, Vergleich und Fragen. Suchmaschinen und Chatbots lesen genau diese
-   Reihenfolge am liebsten. */
+/* Eine Lesespalte ohne Karte (M10): Text direkt auf der Nacht, wie die Startseite. Oben die
+   Antwort als erster, größerer Absatz, dann Schritte, Vergleich und Fragen. */
 .guide {
-  position: relative;
-  max-width: 800px;
-  margin: 12px max(12px, calc((100% - 800px) / 2)) 56px;
-  padding: clamp(28px, 5vw, 56px) clamp(20px, 5vw, 56px);
-  border-radius: 32px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), rgba(8, 8, 10, 0.4);
-  box-shadow: var(--glass-rim), var(--glass-drop);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-          backdrop-filter: blur(16px) saturate(160%);
+  max-width: 760px;
+  margin: 12px auto 56px;
+  padding: clamp(20px, 4vw, 40px) var(--gutter) 0;
+  box-sizing: content-box;
 }
-.guide::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: var(--rim);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  opacity: 0.6;
-  pointer-events: none;
-}
-.crumbs { margin: 0 0 22px; font: 400 12px/1.4 var(--mono); color: var(--muted); }
+.crumbs { margin: 0 0 22px; font: 400 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
 .crumbs a { color: var(--muted); text-decoration: none; }
 .crumbs a:hover { color: var(--bright); }
-.guide h1 { font: 400 clamp(34px, 5.4vw, 54px)/1.05 var(--serif); letter-spacing: -0.024em; }
-.guide .date { margin: 14px 0 0; font: 400 12px/1 var(--mono); color: var(--muted); }
-.guide h2 { margin: clamp(40px, 6vw, 56px) 0 14px; font: 400 clamp(26px, 3.4vw, 32px)/1.15 var(--serif); letter-spacing: -0.015em; }
+.guide h1 { font: 500 clamp(34px, 4.6vw, 52px)/1.06 var(--display); letter-spacing: var(--track-display); }
+.guide .date { margin: 14px 0 0; font: 400 var(--fs-sm)/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.guide h2 { margin: clamp(44px, 6vw, 64px) 0 14px; font: 500 clamp(26px, 3vw, 34px)/1.12 var(--display); letter-spacing: -0.01em; }
+.guide h2:is(#fragen, #questions) { font-size: clamp(24px, 2.6vw, 30px); }
 .guide h3 { margin: 26px 0 8px; font-size: 20px; }
 .guide p, .guide li { text-wrap: pretty; }
 .guide > p, .guide li { font-size: 17px; line-height: 1.65; }
-.guide a:not(.btn) { color: var(--bright); text-decoration: underline; text-decoration-color: var(--edge-hi); text-underline-offset: 3px; }
-.guide a:not(.btn):hover { text-decoration-color: currentColor; }
-.guide strong { color: var(--bright); font-weight: 500; }
-/* Die Antwort zuerst, als helle Karte */
-.answer {
-  margin: 28px 0 8px;
-  padding: 20px 24px;
-  border-radius: 20px;
-  background: var(--glass-hi);
-  box-shadow: var(--glass-rim), 0 0 40px -18px rgba(var(--moon), 0.4);
-  color: var(--bright);
-  font-size: 18px;
-  line-height: 1.6;
-}
-.answer b { display: block; margin-bottom: 6px; font: 500 12px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.answer p { margin: 0; }
-/* Schritte mit großen Ziffern */
-.howto { counter-reset: step; list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.howto li { counter-increment: step; position: relative; padding: 2px 0 2px 52px; }
+.guide a:not(.btn) { color: var(--bright); text-decoration: underline; text-decoration-color: rgba(var(--moon-rgb), 0.5); text-underline-offset: 3px; }
+.guide a:not(.btn):hover { text-decoration-color: var(--moon); }
+.guide strong { color: var(--bright); font-weight: 600; }
+/* Die Antwort zuerst: ein größerer erster Absatz, ohne Kasten und ohne Etikett (M10) */
+.answer { margin: 28px 0 8px; color: var(--bright); font-size: clamp(19px, 1.7vw, 21px); line-height: 1.55; text-wrap: pretty; }
+/* Schritte mit schlichten Ziffern */
+.howto { counter-reset: step; list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.howto li { counter-increment: step; position: relative; padding: 0 0 0 40px; }
 .howto li::before {
   content: counter(step);
   position: absolute;
   left: 0;
   top: 0;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--glass-hi);
-  box-shadow: var(--glass-rim);
-  font: 500 14px/1 var(--mono);
+  font: 600 18px/1.65 var(--sans);
+  font-variant-numeric: tabular-nums;
   color: var(--bright);
 }
-/* Vergleich: auf dem Handy seitlich wischbar statt gequetscht */
-.compare-wrap { margin: 18px 0 8px; overflow-x: auto; border-radius: 18px; box-shadow: var(--glass-rim); background: rgba(255, 255, 255, 0.025); }
+/* Vergleich: auf dem Handy seitlich wischbar statt gequetscht. Der Bereich ist mit der Tastatur
+   erreichbar (tabindex, Pfeiltasten scrollen) und hat einen Namen; über der Tabelle steht, dass man
+   wischen kann. Keine Silbentrennung mitten im Wort (Nachbesserung M14). */
+.compare-wrap { margin: 18px 0 8px; overflow-x: auto; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--edge); }
+.compare-wrap:focus-visible { outline-offset: 2px; border-radius: var(--r-sm); }
 .compare { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
 .compare:has(thead th:nth-child(5)) { min-width: 620px; } /* nur die breiten Vergleiche werden gewischt */
-@media (max-width: 480px) { .compare th, .compare td { padding: 10px; font-size: 13.5px; hyphens: auto; } }
+.compare-hint { display: none; margin: 10px 0 0; font: 400 var(--fs-sm)/1.45 var(--sans); color: var(--muted); }
+@media (max-width: 680px) { .compare-hint { display: block; } }
+@media (max-width: 480px) { .compare th, .compare td { padding: 10px; font-size: 13.5px; } }
 .compare th, .compare td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--edge); }
-.compare thead th { font: 500 12px/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.compare tbody th { color: var(--bright); font-weight: 500; }
+.compare thead th { font: 600 var(--fs-sm)/1.3 var(--sans); color: var(--muted); }
+.compare tbody th { color: var(--bright); font-weight: 600; }
 .compare tr:last-child > * { border-bottom: 0; }
-.compare .us { background: rgba(255, 255, 255, 0.045); }
+.compare .us { background: rgba(255, 255, 255, 0.04); }
 .guide .faq-list { margin-top: 18px; }
+.guide .faq summary { font-size: 18px; padding: 18px 0; }
 .guide .erase-pair { margin: 22px 0 6px; }
-.guide-cta { display: grid; justify-items: start; gap: 14px; margin-top: clamp(40px, 6vw, 56px); padding-top: 28px; border-top: 1px solid var(--edge); }
-.guide-cta p { margin: 0; font-size: 18px; color: var(--bright); }
-.more-guides { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: 14px; }
+.guide-cta { display: grid; justify-items: start; gap: 16px; margin-top: clamp(40px, 6vw, 60px); padding-top: 30px; border-top: 1px solid var(--edge); }
+.guide-cta p { margin: 0; font: 500 clamp(22px, 2.2vw, 26px)/1.25 var(--display); color: var(--bright); }
+.more-guides { display: flex; flex-wrap: wrap; gap: 16px 22px; margin-top: 18px; font-size: var(--fs-sm); }
+.more-guides a { padding-block: 8px; margin-block: -8px; }
 /* Vorlagen und Befehle zum Kopieren (Seite /ki/) */
 .guide pre {
   margin: 14px 0 18px;
   padding: 16px 18px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: var(--glass-rim);
+  border-radius: var(--r-sm);
+  background: rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 0 0 1px var(--edge);
   color: var(--bright);
   font: 400 13.5px/1.6 var(--mono);
   overflow-x: auto; /* Befehle und JSON behalten ihre Zeilen und lassen sich seitlich wischen */
@@ -792,13 +726,13 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(72px, 12
 .guide code { color: var(--bright); font: 400 0.88em var(--mono); overflow-wrap: anywhere; }
 .copy-box { display: grid; justify-items: start; gap: 12px; margin: 14px 0 22px; }
 .copy-box pre { justify-self: stretch; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } /* Fließtext zum Kopieren */
-.btn.btn-small { height: 42px; padding: 0 22px; font-size: 14px; }
+.btn.btn-small { min-height: 46px; padding: 0 24px; font-size: var(--fs-sm); }
 
 /* ---------- Schluss ---------- */
 
-.end { display: grid; justify-items: center; text-align: center; padding-bottom: clamp(72px, 10vw, 120px) !important; }
-.end-name { display: block; width: min(620px, 82vw); height: auto; overflow: visible; filter: drop-shadow(0 0 6px rgba(var(--moon), 0.7)) drop-shadow(0 0 30px rgba(var(--moon), 0.35)); }
-.end p { margin: clamp(10px, 2vw, 18px) 0 30px; font-size: 19px; }
+/* Ohne Unterschrift und ohne Lichtkegel (M02): ein Satz und der Knopf */
+.end { display: grid; justify-items: center; text-align: center; padding-bottom: clamp(88px, 12vw, 150px) !important; }
+.end p { margin: 0 0 30px; font: 500 clamp(26px, 3vw, 38px)/1.2 var(--display); color: var(--bright); text-wrap: balance; }
 
 .foot {
   display: flex;
@@ -806,60 +740,26 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(72px, 12
   gap: 8px 28px;
   max-width: var(--wide);
   margin: 0 auto;
-  padding: 26px var(--gutter) 40px;
+  padding: 28px var(--gutter) 44px;
   border-top: 1px solid var(--edge);
   color: var(--muted);
   font-size: 13px;
 }
-.foot a { color: var(--text); text-decoration: none; transition: color 0.25s; }
-.foot a:hover { color: var(--bright); }
+.foot a { color: var(--text); text-decoration: none; transition: color var(--t-2); padding: 12px 5px; margin: -12px -5px; }
+.foot a:hover { color: var(--moon); }
 .foot span:last-child { margin-left: auto; }
 @media (max-width: 600px) { .foot span:last-child { margin-left: 0; } }
 
-/* ---------- Licht und Bewegung (glass.js) ---------- */
+/* ---------- Bewegung (glass.js) ---------- */
 
-/* Glanzlicht unter Zeiger oder Finger auf den Glasflächen */
-.nav-app::after, .type::after, .faq details::after, .controls::after, .ctl-play::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(160px circle at var(--mx, 50%) var(--my, -40px), rgba(255, 255, 255, 0.1), transparent 70%);
-  opacity: 0;
-  transition: opacity 0.4s var(--ease);
-}
-.ctl-play::after, .nav-app::after { background: radial-gradient(60px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.25), transparent 70%); }
-@media (hover: hover) {
-  .nav-app:hover::after, .type:hover::after, .faq details:hover::after, .controls:hover::after, .ctl-play:hover::after { opacity: 1; }
-}
-.type:focus-within::after { opacity: 1; }
-/* Lichtkante: oben links hell, unten rechts ein Gegenlicht wie bei gewölbtem Glas */
-.nav-app::before, .type::before, .faq details::before, .controls::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: var(--rim);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  opacity: 0.7;
-  pointer-events: none;
-  transition: opacity 0.4s var(--ease);
-}
-.type:focus-within::before, .faq details[open]::before { opacity: 1; }
-
-/* Auftauchen beim Hinscrollen: nur wenn glass.js läuft, sonst steht alles gleich da */
-.lg-reveal {
-  transition: opacity 0.9s var(--ease) var(--d, 0s), translate 0.9s var(--ease) var(--d, 0s), filter 0.9s var(--ease) var(--d, 0s), transform 0.35s var(--ease), box-shadow 0.4s var(--ease), background-color 0.35s, scale 0.6s var(--spring);
-}
-.lg-reveal:not(.in) { opacity: 0; translate: 0 26px; filter: blur(8px); }
-@media print { .lg-reveal:not(.in) { opacity: 1; translate: none; filter: none; } }
+/* Ein einziges Element blendet ein: das Blatt im Hero (M04).
+   Nur wenn glass.js läuft; sonst steht alles gleich da. Kein Überschwingen. */
+.lg-reveal { transition: opacity 0.6s var(--ease), translate 0.6s var(--ease); }
+.lg-reveal:not(.in) { opacity: 0; translate: 0 16px; }
+@media print { .lg-reveal:not(.in) { opacity: 1; translate: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
 
 /* Wenig Höhe (400 % Zoom, Handy quer): Der klebende Kopf nähme fast die halbe Höhe weg */
