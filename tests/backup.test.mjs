@@ -139,23 +139,23 @@ test('Zuletzt gesichert: mittendrin gesichert, dann die Basis fertig geschrieben
   assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'fast', basisDone: false }), { at: 1000, current: true, state: 'cloud' });
   // Das letzte Zeichen: die fertige Basis liegt nur hier. Rot, und die Erinnerung kommt
   assert.deepEqual(backupState({ file: readBackup(), cloud: null, print: 'fertig', basisDone: true }), { at: 1000, current: false, state: 'error' });
-  assert.equal(wantsReminder({ basisDone: true, cloudOn: false, file: readBackup(), print: 'fertig' }), true);
+  assert.equal(wantsReminder({ basisDone: true, inCloud: false, file: readBackup(), print: 'fertig' }), true);
   // Fertig gesichert: nicht mehr rot, auch nicht nach weiteren Varianten
   noteBackup('fertig', { basisDone: true, at: 2000 });
   assert.equal(backupState({ file: readBackup(), cloud: null, print: 'fertig', basisDone: true }).state, 'cloud');
   assert.equal(backupState({ file: readBackup(), cloud: null, print: 'mehr', basisDone: true }).state, '');
-  assert.equal(wantsReminder({ basisDone: true, cloudOn: false, file: readBackup(), print: 'mehr' }), false);
+  assert.equal(wantsReminder({ basisDone: true, inCloud: false, file: readBackup(), print: 'mehr' }), false);
   // Mit Google abgeglichen zählt wie gesichert
   localStorage.map.clear();
   assert.equal(backupState({ file: readBackup(), cloud: { at: 500, print: 'x' }, print: 'y', basisDone: true }).state, '');
 });
 
-test('Erinnerung ans Sichern: einmal, nur mit fertiger Basis, nicht mit Google, nicht schon gesichert', () => {
+test('Erinnerung ans Sichern: einmal, nur mit fertiger Basis, nicht schon in Google Drive, nicht schon gesichert', () => {
   localStorage.map.clear();
-  const ask = (o) => wantsReminder({ basisDone: true, cloudOn: false, file: readBackup(), print: 'abc', ...o });
+  const ask = (o) => wantsReminder({ basisDone: true, inCloud: false, file: readBackup(), print: 'abc', ...o });
   assert.equal(ask(), true);
   assert.equal(ask({ basisDone: false }), false, 'Basis noch nicht fertig');
-  assert.equal(ask({ cloudOn: true }), false, 'mit Google angemeldet');
+  assert.equal(ask({ inCloud: true }), false, 'mit Google: gleicht gerade ab oder liegt schon in Drive');
   noteReminded(100);
   assert.equal(ask(), false, 'schon erinnert');
   localStorage.map.clear();

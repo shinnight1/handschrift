@@ -5,8 +5,8 @@
 // dürfen den Speicher einer Seite von selbst löschen. Und das Gegenteil: „Alle Daten löschen“
 // entfernt alles, was die App im localStorage hat (Schlüssel handschrift.*).
 
-import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=5b4ece21';
-import { filledCount } from './profile.js?v=2d3963b4';
+import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=6117954a';
+import { filledCount } from './profile.js?v=98000f73';
 
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';
@@ -122,9 +122,13 @@ function backupState({ file, cloud, print, basisDone }) {
   return { at, current, state };
 }
 
-/** Einmal ans Sichern erinnern: Basis fertig, ohne Google, noch nie erinnert, nicht schon gesichert. */
-function wantsReminder({ basisDone, cloudOn, file, print }) {
-  return basisDone && !cloudOn && !file.reminded && file.print !== print;
+/**
+ * Einmal ans Sichern erinnern: Basis fertig, noch nie erinnert, nicht schon als Datei gesichert und
+ * nicht in Google Drive. inCloud: Google gleicht gerade ab, oder der Stand liegt schon in Drive.
+ * Angemeldet allein reicht nicht: Mit abgelaufenem Token oder offener Wahl kommt nichts dort an.
+ */
+function wantsReminder({ basisDone, inCloud, file, print }) {
+  return basisDone && !inCloud && !file.reminded && file.print !== print;
 }
 
 // Alle Schlüssel der App im localStorage (auch künftige: alles mit handschrift. vorn).

@@ -1,28 +1,28 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=184e0e91';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=5b4ece21';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=2d3963b4';
-import { layoutText } from './layout.js?v=994de66f';
+import { DrawingGrid } from './draw.js?v=4830854d';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=6117954a';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=98000f73';
+import { layoutText } from './layout.js?v=e2c6ac0b';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=85404336';
-import { handoffLink, readHandoff } from './handoff.js?v=4b4e674c';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=b4a661f5';
-import { fingerprint, changes } from './sync.js?v=c0374b43';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=5f7da921';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=4fec6a5b';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=511d2a2d';
-import { createCloud } from './cloud.js?v=13487504';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=6f56ccab';
+import { handoffLink, readHandoff } from './handoff.js?v=68d1202e';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=ec0bc754';
+import { fingerprint, changes, contains } from './sync.js?v=a07a1edc';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=bc9d3075';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=2f63a343';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=fb5eb06d';
+import { createCloud } from './cloud.js?v=90dcffff';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=23979804';
+import { lang, tr } from './i18n.js?v=255d2118';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=73f830a0';
+} from './backup.js?v=1b4c0ac6';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -147,7 +147,7 @@ const cloud = createCloud({
   applyProfile: (profile, action) => {
     const n = changes(store.profile, profile);
     return replaceProfile(profile, !filledCount(store.profile) ? tr('Handschrift geladen')
-      : action === 'choice' ? tr('Handschrift aus Google Drive geladen')
+      : action === 'choice' ? (filledCount(profile) ? tr('Handschrift aus Google Drive geladen') : tr('Gelöscht, wie in Google Drive'))
         : !n.changed && !n.removed ? tr('{n} Kästchen von deinen anderen Geräten dazu', { n: n.added })
           : tr('Neuer Stand von einem anderen Gerät'));
   },
@@ -155,8 +155,8 @@ const cloud = createCloud({
   onChange: () => { updateProgress(); updateBackup(); },
   onSynced: () => updateBackup(),
   choose: chooseProfile,
-  keep: (theirs) => {
-    const kept = keepPrevious(theirs, store.profile);
+  keep: (theirs, next) => {
+    const kept = keepPrevious(theirs, next);
     updatePrevious();
     return kept;
   },
@@ -166,21 +166,30 @@ const cloud = createCloud({
 // Erster Abgleich mit Google, und hier wie in Drive liegt je eine andere Handschrift (etwa ein
 // geteiltes iPad oder ein altes Handy): nicht still mischen, sondern fragen. Die andere bleibt
 // hier als vorige Handschrift. Esc oder „Später“: Der Abgleich wartet auf die Wahl.
+// Fehlt in Drive nur etwas von hier (oder ist die Kopie dort leer), kann es dort gelöscht worden
+// sein, etwa auf einem anderen Gerät. Dann sagt die Frage das; zusammenlegen wäre dasselbe wie
+// „Die von diesem Gerät“ und fällt weg.
 function chooseProfile({ local, theirs }) {
+  const n = filledCount(theirs);
+  const m = filledCount(local);
+  const part = contains(local, theirs);
   return new Promise((resolve) => {
     askDialog({
       title: tr('Welche Handschrift soll bleiben?'),
       text: [
-        tr('In deinem Google Drive liegt eine Handschrift mit {n} Feldern, auf diesem Gerät eine andere mit {m}.', { n: filledCount(theirs), m: filledCount(local) }),
+        !n ? tr('Die Handschrift in deinem Google Drive ist leer. Wurde sie auf einem anderen Gerät gelöscht? Auf diesem Gerät liegt noch eine mit {m} Feldern.', { m })
+          : part ? tr('In deinem Google Drive liegt dieselbe Handschrift wie hier, aber mit weniger Feldern: {n} statt {m}.', { n, m })
+            : tr('In deinem Google Drive liegt eine Handschrift mit {n} Feldern, auf diesem Gerät eine andere mit {m}.', { n, m }),
+        n && part ? tr('Fehlen sie dort, weil du sie auf einem anderen Gerät gelöscht hast? Dann nimm die aus Google Drive. Hast du hier nur weitergeschrieben, nimm die von diesem Gerät.') : null,
         tr('Die andere bleibt auf diesem Gerät als vorige Handschrift. „Vorige Handschrift zurückholen“ bringt sie wieder.'),
-        tr('„Beide zusammenlegen“ nimmt aus Google Drive nur, was hier fehlt.'),
+        part ? null : tr('„Beide zusammenlegen“ nimmt aus Google Drive nur, was hier fehlt.'),
       ],
       choices: [
-        { label: tr('Die aus Google Drive'), kind: 'primary', run: () => resolve('remote') },
+        { label: n ? tr('Die aus Google Drive') : tr('Leer, wie in Google Drive'), kind: 'primary', run: () => resolve('remote') },
         { label: tr('Die von diesem Gerät'), run: () => resolve('local') },
-        { label: tr('Beide zusammenlegen'), run: () => resolve('merge') },
+        part ? null : { label: tr('Beide zusammenlegen'), run: () => resolve('merge') },
         { label: tr('Später'), kind: 'text', run: () => resolve(null) },
-      ],
+      ].filter(Boolean),
       onDismiss: () => resolve(null),
     });
   });
@@ -188,19 +197,20 @@ function chooseProfile({ local, theirs }) {
 
 // Abmelden: Auf einem geteilten Gerät (Schule) soll die Handschrift nicht für die Nächste
 // liegen bleiben. Darum anbieten, sie auch hier zu löschen. Fehlt in Drive noch etwas von hier,
-// erst abgleichen anbieten.
-function askSignOut() {
+// erst abgleichen anbieten; danach fragt das Fenster wieder (synced), denn abgemeldet ist dann
+// noch niemand.
+function askSignOut(synced = false) {
   const cells = filledCount(store.profile);
   const unsynced = cells > 0 && !cloud.current;
   askDialog({
     title: tr('Von Google abmelden?'),
     text: [
-      tr('Deine Handschrift bleibt in Google Drive.'),
+      synced && !unsynced ? tr('Abgeglichen. Deine Handschrift bleibt in Google Drive.') : tr('Deine Handschrift bleibt in Google Drive.'),
       unsynced ? tr('Die letzten Änderungen sind aber noch nicht dort. Gleiche erst ab, sonst fehlen sie in Google Drive.') : null,
       cells ? tr('Ist das ein geteiltes Gerät, etwa in der Schule? Dann lösche die Handschrift auch hier. Sonst kann jemand anderes mit ihr schreiben.') : null,
     ],
     choices: [
-      unsynced ? { label: tr('Erst abgleichen'), kind: 'primary', run: () => cloud.syncNow() } : null,
+      unsynced ? { label: tr('Erst abgleichen'), kind: 'primary', run: async () => { if (await cloud.syncNow() && cloud.on) askSignOut(true); } } : null,
       { label: tr('Abmelden'), kind: unsynced ? undefined : 'primary', run: () => cloud.disconnect() },
       cells ? { label: tr('Abmelden und hier löschen'), kind: 'danger', run: () => { cloud.disconnect(null); removeHandwriting(); } } : null,
       { label: tr('Abbrechen'), kind: 'text' },
@@ -511,11 +521,15 @@ function laterBackup() {
 function askBackup(auto = false) {
   const { at, current } = currentBackup();
   const google = cloud.available && !cloud.on;
-  const where = cloud.on
+  // Angemeldet, aber es wird gerade nicht abgeglichen (Token abgelaufen, Wahl offen, Fehler)
+  const paused = cloud.on && !cloud.live;
+  const where = cloud.live
     ? tr('Du bist mit Google angemeldet. Jede Änderung landet nach ein paar Sekunden auch in deinem Google Drive.')
-    : persisted
-      ? tr('Deine Handschrift liegt nur in diesem Browser. Er hat zugesagt, sie dauerhaft aufzubewahren. Löschst du die Browserdaten oder verlierst du das Gerät, ist sie trotzdem weg.')
-      : tr('Deine Handschrift liegt nur in diesem Browser. Der darf sie von selbst löschen. Safari etwa tut das, wenn du Siebwrite 7 Tage lang nicht öffnest.');
+    : paused
+      ? tr('Du bist mit Google angemeldet, gerade wird aber nicht abgeglichen. Neues kommt erst mit dem nächsten Abgleich in dein Google Drive.')
+      : persisted
+        ? tr('Deine Handschrift liegt nur in diesem Browser. Er hat zugesagt, sie dauerhaft aufzubewahren. Löschst du die Browserdaten oder verlierst du das Gerät, ist sie trotzdem weg.')
+        : tr('Deine Handschrift liegt nur in diesem Browser. Der darf sie von selbst löschen. Safari etwa tut das, wenn du Siebwrite 7 Tage lang nicht öffnest.');
   const when = at
     ? [tr('Zuletzt gesichert: {when}.', { when: dayLabel(at) }), current ? '' : tr('Seitdem hast du weitergeschrieben.')].join(' ').trim()
     : auto ? null : tr('Du hast sie noch nie gesichert.');
@@ -529,6 +543,7 @@ function askBackup(auto = false) {
     ],
     choices: [
       { label: tr('Als Datei sichern'), kind: 'primary', run: () => $('export-profile').click() },
+      paused ? { label: tr('Abgleichen'), run: () => cloud.resume() } : null,
       google ? { label: tr('Mit Google anmelden'), run: () => cloud.open() } : null,
       { label: auto ? tr('Später') : tr('Schließen'), kind: 'text' },
     ].filter(Boolean),
@@ -546,7 +561,8 @@ function remindBackup(delay = 700) {
     if (grid.active) { remindBackup(); return; }
     const asking = $('goodnotes-result').dataset.state === 'ask' && !$('goodnotes-result').hidden;
     if (guest || asking || document.querySelector('dialog[open]')) return;
-    if (!wantsReminder({ basisDone: basisReady, cloudOn: cloud.on, file: readBackup(), print: fingerprint(store.profile) })) return;
+    // Mit Google genügt es, wenn gerade abgeglichen wird oder der Stand schon in Drive liegt
+    if (!wantsReminder({ basisDone: basisReady, inCloud: cloud.live || cloud.current, file: readBackup(), print: fingerprint(store.profile) })) return;
     noteReminded();
     askBackup(true);
   }, delay);

@@ -76,8 +76,10 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   Dateien). Kein eigener Server: Der Browser holt sich ein Token (gilt etwa eine Stunde) und spricht
   direkt mit der Drive-API. Abgleich 2 s nach jeder Änderung, solange das Token gilt, danach auf
   einen Tipp. Ohne gültiges Token fragt die App Drive nicht; am Profilbild steht dann „Zuletzt
-  abgeglichen: heute, 09:05“ statt „Auf allen Geräten“, und beim Öffnen bietet eine Meldung
-  „Abgleichen“ an. Regeln in `src/sync.js`, Google in `src/drive.js`, Ablauf und Anzeige in
+  abgeglichen: heute, 09:05“ statt „Auf allen Geräten“, und eine Meldung bietet „Abgleichen“ an:
+  beim Öffnen, bei der Rückkehr nach mindestens 15 Minuten im Hintergrund (auf dem iPad bleibt der
+  Tab wochenlang offen) und einmal, wenn das Token bei offener Seite abläuft. Das Fenster
+  „Handschrift sichern“ sagt dann, dass gerade nicht abgeglichen wird, und bietet es an. Regeln in `src/sync.js`, Google in `src/drive.js`, Ablauf und Anzeige in
   `src/cloud.js`. Ohne Client-ID in `src/drive.js` bleibt der Knopf ausgeblendet.
   - **Je Kästchen, in drei Wegen:** Jedes Gerät hebt den Stand des letzten Abgleichs auf
     (`handschrift.google.base.v1`, gilt nur, solange sein Fingerabdruck zu `base` in
@@ -95,14 +97,27 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
     gerade geändert“. Genauso, wenn ein anderes Gerät die Datei gerade erst angelegt hat. Bedingtes
     Schreiben (If-Match) kennt die Drive-API v3 nicht; zwischen Prüfen und Schreiben bleibt das
     Fenster einer Anfrage.
+  - **Weiterschreiben während des Abgleichs:** Der Abgleich rechnet mit einer Kopie des Stands von
+    seinem Beginn. Kam inzwischen ein Strich dazu oder liegt der Stift noch auf, übernimmt dieses
+    Gerät das Ergebnis erst im nächsten Durchgang, 2 s später. Dessen Basis ist der Stand vom
+    Beginn (`behind` in `handschrift.google.v1` merkt, dass hier noch etwas aus Drive fehlt): Was
+    hier seitdem gleich blieb, kommt aus Drive, was neu ist, von hier. So gehen weder der Strich
+    noch eine gerade getroffene Wahl verloren, und wurde Drive dabei schon ersetzt, liegt die
+    Handschrift von dort trotzdem als vorige hier.
   - **Erstes Anmelden:** Liegen hier und in Drive zwei verschiedene Handschriften (geteiltes
     Schul-iPad, altes Handy), fragt die App: die aus Google Drive, die von diesem Gerät oder beide
     zusammenlegen. Die andere bleibt als vorige Handschrift. Bis zur Wahl wird nichts geschrieben;
-    Esc oder „Später“ lässt sie offen, „Jetzt abgleichen“ fragt wieder. Ist eine Seite leer oder
-    ganz in der anderen enthalten, fragt sie nicht.
+    Esc oder „Später“ lässt sie offen, „Jetzt abgleichen“ fragt wieder. Fehlt nur hier etwas (auch:
+    hier leer), lädt sie ohne Frage; dabei geht nichts verloren. Gibt es in Drive noch keine Kopie,
+    legt sie eine an. Fehlt dagegen in Drive etwas von hier, oder ist die Kopie dort leer, fragt sie
+    auch: Es kann dort gelöscht worden sein, auf einem anderen Gerät oder mit „Handschrift
+    löschen“, und Hochladen holte es auf alle Geräte zurück. Das gilt auch nach Ab- und wieder
+    Anmelden, denn die Basis gilt nur für eine Anmeldung (sonst hielte der Abgleich „Abmelden und
+    hier löschen“ für eine Löschung in Drive). „Beide zusammenlegen“ fällt dann weg, es wäre
+    dasselbe wie „Die von diesem Gerät“.
   - **Abmelden** fragt, ob die Handschrift auch von diesem Gerät soll (samt voriger, ohne
     Rückgängig), für geteilte Geräte. Fehlt in Drive noch etwas von hier, steht „Erst abgleichen“
-    dabei.
+    dabei; danach fragt das Fenster wieder, abgemeldet ist dann noch niemand.
   - **Kopie in Drive kaputt** oder fremd: Die Meldung sagt das, und das Fenster bietet „Kopie in
     Drive durch diese ersetzen“ an (ersetzt nur, wenn sie dann immer noch unlesbar ist). Stammt sie
     von einer neueren Siebwrite-Version, gibt es stattdessen „Seite neu laden“; überschrieben wird
@@ -149,7 +164,8 @@ gesichert: nie/heute/Datum“ (Datei oder Google Drive; der Punkt leuchtet, wenn
 gesichert ist, und ist rot, solange die fertige Basis nur im Browser liegt, auch wenn vorher eine
 unfertige gesichert wurde). Antippen erklärt es und bietet Sichern an. Ist die Basis fertig (oder
 beim Start schon fertig), erinnert ein Fenster einmal ans Sichern als Datei oder mit Google; der
-Text sagt, ob der Browser dauerhaften Speicher zugesagt hat. Nicht mit Google, nicht beim Öffnen
+Text sagt, ob der Browser dauerhaften Speicher zugesagt hat. Nicht, solange mit Google abgeglichen
+wird oder der Stand schon in Drive liegt (mit abgelaufenem Token also doch), nicht beim Öffnen
 eines Links, nicht nach einem Link mit fertiger Basis (die liegt schon auf dem anderen Gerät) und
 nicht, solange der Stand als Datei gesichert ist. Laden einer Datei zählt als gesichert, mit dem
 Datum der Datei. Sichern, Laden oder Link mit unfertiger Basis erledigen die Erinnerung nicht: Sie
@@ -196,7 +212,10 @@ Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn si
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; Korrektur und Löschen über ein Gerät mit abgelaufenem
 Token, erste Anmeldung mit einer anderen Handschrift, Abmelden auf einem geteilten Gerät, ein
-anderes Gerät schreibt mitten im Abgleich, kaputte und neuere Kopie) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
+anderes Gerät schreibt mitten im Abgleich, hier kommt ein Strich dazu, während der Abgleich schreibt,
+der Stift liegt auf, wenn die Wahl ankommt, wieder anmelden nach Löschen auf einem anderen Gerät,
+Token läuft bei offener Seite ab (Uhr der Seite vorgespult), Erinnerung ans Sichern mit Google,
+kaputte und neuere Kopie) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
 Modul mit Version, keins doppelt). Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link

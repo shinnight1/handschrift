@@ -30,6 +30,9 @@ function makeDrive(name) {
     // Läuft einmal, nachdem jemand das nächste Mal den Inhalt gelesen hat: So schreibt ein
     // anderes Gerät genau zwischen Lesen und Schreiben dieses Geräts.
     afterRead: null,
+    // Läuft einmal, bevor das nächste Mal eine Datei ersetzt wird (PATCH), und hält die Antwort so
+    // lange auf: So schreibt jemand auf dem Gerät weiter, während dessen Abgleich gerade schreibt.
+    beforeWrite: null,
   };
   /** Text der Kopie (die neueste Datei), null ohne Datei. */
   drive.text = () => [...drive.files.values()].at(-1)?.text ?? null;
@@ -105,6 +108,9 @@ export function fakeGoogle() {
     }
     m = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
     if (m && method === 'PATCH') {
+      const before = drive.beforeWrite;
+      drive.beforeWrite = null;
+      await before?.(drive);
       const file = drive.files.get(m[1]);
       if (!file) return json(404, { error: { code: 404 } });
       file.text = body;

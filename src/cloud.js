@@ -3,9 +3,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=bbe3a709';
-import { syncProfile, fingerprint, deserialize, hashText } from './sync.js?v=c0374b43';
-import { lang, tr } from './i18n.js?v=23979804';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=e31c31e4';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=a07a1edc';
+import { lang, tr } from './i18n.js?v=255d2118';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -13,6 +13,8 @@ const KEY = 'handschrift.google.v1';
 // `base` in KEY passt.
 const BASE_KEY = 'handschrift.google.base.v1';
 const DELAY = 2000; // nach der letzten Änderung, damit nicht jeder Strich hochgeladen wird
+// So lange im Hintergrund (andere App, anderer Tab), dann gilt die Rückkehr wie neu öffnen
+const AWAY = 15 * 60000;
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,6 +39,10 @@ function readBase(print) {
     return null;
   }
 }
+// Eine Kopie des Profils (Kästchen und eigene Zeichen): Striche ändern store.profile an Ort
+// und Stelle, ein Abgleich soll aber mit dem Stand rechnen, den er zu Beginn gesehen hat.
+const copyOf = (p) => ({ ...p, cells: { ...p.cells }, custom: { ...p.custom } });
+
 function writeBase(text) {
   try {
     if (text) localStorage.setItem(BASE_KEY, text);
@@ -87,13 +93,15 @@ function syncStatus({ busy = false, error = null, asking = false, dirty = false,
  * @param {() => void} [hooks.onSynced]  nach jedem Abgleich (auch einem gescheiterten)
  * @param {(o: {local: object, theirs: object}) => Promise<'remote'|'local'|'merge'|null>} hooks.choose
  *   Erster Abgleich mit zwei verschiedenen Handschriften: welche bleibt? null: später
- * @param {(theirs: object) => boolean} hooks.keep  die Handschrift aus Drive, die gleich ersetzt
- *   wird, als vorige aufheben; true, wenn sie aufgehoben ist
+ * @param {(theirs: object, next: object) => boolean} hooks.keep  die Handschrift aus Drive, die dort
+ *   gerade durch `next` ersetzt wurde, als vorige aufheben; true, wenn sie aufgehoben ist
  * @param {() => void} hooks.askSignOut  Abmelden: fragen, ob die Handschrift auch hier weg soll
  */
 function createCloud(hooks) {
   let seen = readRaw(); // so stand die Anmeldung zuletzt im localStorage (gelesen oder gespeichert)
-  let state = parseState(seen); // {on, email, name, photo, token, expires, base, fileId, syncedAt}
+  // {on, email, name, photo, token, expires, base, fileId, syncedAt, behind}. behind: Der letzte
+  // Abgleich ergab einen neuen Stand, den dieses Gerät noch nicht übernommen hat (Strich lief).
+  let state = parseState(seen);
   let epoch = 0; // zählt hoch, wenn `state` von außen ersetzt wird: laufende Abgleiche gelten nicht mehr
   let local = 'idle'; // Speichern im Browser: 'idle' | 'saved' | 'error'
   let busy = false;
@@ -104,6 +112,10 @@ function createCloud(hooks) {
   let dirty = false;
   let timer = null;
   let expiryTimer = null;
+  let running = null; // Ende des laufenden Abgleichs (Promise), solange busy
+  let chosen = false; // „Die aus Google Drive“ gewählt, kommt aber erst im nächsten Durchgang an
+  let nudged = false; // Hinweis „Abgleichen“ seit dem Ablauf des Tokens schon gezeigt
+  let hiddenAt = 0; // seit wann die Seite im Hintergrund ist
   let stopped = false; // nach forget() und stop(): nichts mehr speichern, kein Abgleich mehr
 
   // Ein anderer Tab hat sich an- oder abgemeldet, abgeglichen oder alle Daten gelöscht: dessen
@@ -121,7 +133,8 @@ function createCloud(hooks) {
     error = null;
     fix = null;
     asking = false;
-    dirty = Boolean(state.on) && fingerprint(hooks.getProfile()) !== state.base;
+    chosen = false;
+    dirty = Boolean(state.on) && unsynced();
     render();
     hooks.onChange();
     return true;
@@ -139,6 +152,10 @@ function createCloud(hooks) {
   };
   const hasToken = () => Boolean(state.token) && state.expires - 60000 > Date.now();
   const status = () => syncStatus({ busy, error, asking, dirty, token: hasToken(), syncedAt: state.syncedAt ?? null });
+  // Fehlt in Drive etwas von hier, oder hier etwas aus Drive?
+  const unsynced = () => Boolean(state.behind) || fingerprint(hooks.getProfile()) !== state.base;
+  // Gleicht gerade von selbst ab: Jede Änderung landet nach ein paar Sekunden in Drive.
+  const live = () => Boolean(state.on) && !stopped && hasToken() && !asking && !error;
 
   // Profilbild von Google, sonst der erste Buchstabe des Namens
   function face(img, initial) {
@@ -163,8 +180,12 @@ function createCloud(hooks) {
       btn.setAttribute('aria-label', tr('Mit Google anmelden'));
       return;
     }
-    // Läuft das Token ab, während die Seite offen ist: dann nicht mehr „Auf allen Geräten“
-    if (hasToken()) expiryTimer = setTimeout(render, state.expires - 60000 - Date.now() + 500);
+    // Läuft das Token ab, während die Seite offen ist: dann nicht mehr „Auf allen Geräten“, und
+    // einmal der Hinweis, dass ab jetzt nur noch auf Tipp abgeglichen wird
+    if (hasToken()) {
+      nudged = false;
+      expiryTimer = setTimeout(() => { render(); if (!nudged) nudge(); }, state.expires - 60000 - Date.now() + 500);
+    }
     const [text, dot] = status();
     const who = state.name || state.email || tr('dein Google-Konto');
     btn.dataset.state = dot;
@@ -186,7 +207,7 @@ function createCloud(hooks) {
     dirty = true; // bis zum Nachsehen: lieber "gleich" als zu früh "auf allen Geräten"
     render();
     timer = setTimeout(() => {
-      dirty = fingerprint(hooks.getProfile()) !== state.base;
+      dirty = unsynced();
       // Steht die Wahl zwischen zwei Handschriften aus, wartet der Abgleich auf sie.
       if (dirty && hasToken() && !asking) sync();
       else render();
@@ -209,11 +230,13 @@ function createCloud(hooks) {
     fix = null;
     render();
     let result = null;
+    let finish;
+    running = new Promise((r) => { finish = r; });
     const run = epoch;
     // Während des Abgleichs von einem anderen Tab ersetzt (abgemeldet, alles gelöscht)?
     const gone = () => { follow(); return stopped || run !== epoch; };
     try {
-      const before = hooks.getProfile();
+      const before = copyOf(hooks.getProfile());
       const remote = appFile(state.token, state.fileId ?? null, (id) => { if (run === epoch) state.fileId = id; });
       result = await syncProfile({ local: before, base: readBase(state.base), basePrint: state.base ?? null, prefer, remote });
       if (gone()) {
@@ -221,18 +244,30 @@ function createCloud(hooks) {
       } else if (result.action === 'ask') {
         asking = true; // nichts geschrieben; wer die App bedient, wählt (choose)
         save();
-      } else if (result.profile && (fingerprint(hooks.getProfile()) !== fingerprint(before)
-        || !hooks.applyProfile(result.profile, prefer === 'remote' ? 'choice' : result.action))) {
-        // Hat sich hier während des Abgleichs etwas getan, kommt erst der nächste Durchgang.
-        again = true;
-        save();
       } else {
         asking = false;
-        // Gewählt: Die Handschrift in Drive wird ersetzt. Sie bleibt hier als vorige.
-        if ((prefer === 'local' || prefer === 'merge') && result.theirs) result.kept = hooks.keep(result.theirs);
-        state.base = result.base;
+        // Gewählt: Die Handschrift in Drive ist ersetzt. Sie bleibt hier als vorige, gleich, ob
+        // dieses Gerät den neuen Stand jetzt oder erst im nächsten Durchgang übernimmt.
+        if ((prefer === 'local' || prefer === 'merge') && result.theirs) result.kept = hooks.keep(result.theirs, result.profile ?? before);
+        const choice = prefer === 'remote' || chosen;
+        if (result.profile && (fingerprint(hooks.getProfile()) !== fingerprint(before)
+          || !hooks.applyProfile(result.profile, choice ? 'choice' : result.action))) {
+          // Hier kam während des Abgleichs ein Strich dazu, oder einer läuft noch: Den neuen Stand
+          // übernimmt der nächste Durchgang. Seine Basis ist der Stand von vorhin. Was hier seitdem
+          // gleich blieb, nimmt er aus Drive, was neu ist, von hier. So bleiben Strich und Wahl.
+          again = true;
+          chosen = choice;
+          const text = serialize(before);
+          state.base = hashText(text);
+          state.behind = true;
+          writeBase(text);
+        } else {
+          chosen = false;
+          state.base = result.base;
+          state.behind = false;
+          writeBase(result.text);
+        }
         state.syncedAt = Date.now();
-        writeBase(result.text);
         save();
       }
     } catch (e) {
@@ -245,7 +280,9 @@ function createCloud(hooks) {
       result = null;
     } finally {
       busy = false;
-      dirty = fingerprint(hooks.getProfile()) !== state.base;
+      running = null;
+      finish();
+      dirty = unsynced();
       render();
       renderDialog();
       hooks.onSynced?.();
@@ -273,7 +310,8 @@ function createCloud(hooks) {
     else hooks.toast(res.action === 'same' ? tr('Alles schon gleich') : tr('Abgeglichen'));
   }
 
-  // Abgleich auf Tipp: holt bei Bedarf ein neues Token (Fenster von Google).
+  // Abgleich auf Tipp: holt bei Bedarf ein neues Token (Fenster von Google). Läuft gerade einer
+  // (etwa nach einem Strich), erst dessen Ende abwarten, sonst käme nichts zurück.
   async function syncNow(o = {}) {
     follow();
     if (stopped || !state.on) { renderDialog(); return null; }
@@ -288,9 +326,30 @@ function createCloud(hooks) {
         return null;
       }
     }
+    while (busy) await running;
     return sync({ ask: true, ...o });
   }
-  const tap = async () => report(await syncNow());
+  // Abgleich auf Tipp mit Meldung danach. Scheitert er, sagt die Meldung warum (außer das Fenster
+  // ist offen: Dort steht es schon). Ergebnis wie sync(), null wenn nichts abgeglichen wurde.
+  async function tap() {
+    const res = await syncNow();
+    if (res) report(res);
+    else if (error && !$('cloud-dialog').open) hooks.toast(error);
+    return res;
+  }
+  // Abgleich wieder aufnehmen (Hinweis, Fenster „Handschrift sichern“): Ist Google geladen, gleich
+  // abgleichen. Sonst, oder wenn die Kopie in Drive erst ersetzt werden muss, das Fenster öffnen.
+  const resume = () => (ready() && !fix ? tap() : open());
+
+  // Ohne gültiges Token fragt die App Drive nicht. Darum beim Öffnen, bei der Rückkehr nach einer
+  // Weile im Hintergrund (auf dem iPad bleibt der Tab wochenlang offen) und einmal, wenn das Token
+  // bei offener Seite abläuft: sagen, wann zuletzt abgeglichen wurde, und den Abgleich anbieten,
+  // bevor jemand auf einem alten Stand weiterschreibt.
+  function nudge() {
+    if (stopped || !state.on || hasToken() || document.visibilityState !== 'visible') return;
+    nudged = true;
+    hooks.toast(status()[0], { label: tr('Abgleichen'), run: resume });
+  }
 
   // ---------- Fenster ----------
 
@@ -345,6 +404,7 @@ function createCloud(hooks) {
     state = { on: true, ...token, base: null, fileId: null };
     writeBase(null);
     asking = false;
+    chosen = false;
     epoch++;
     save(true);
     try { Object.assign(state, await whoAmI(state.token)); } catch { /* Name ist nur Anzeige */ }
@@ -363,6 +423,7 @@ function createCloud(hooks) {
     error = null;
     fix = null;
     asking = false;
+    chosen = false;
     dirty = false;
     $('cloud-dialog').close();
     render();
@@ -372,7 +433,7 @@ function createCloud(hooks) {
 
   $('cloud-btn').addEventListener('click', open);
   $('cloud-connect').addEventListener('click', connect);
-  $('cloud-sync-now').addEventListener('click', tap);
+  $('cloud-sync-now').addEventListener('click', () => tap());
   // Unlesbare Kopie in Drive: durch die von diesem Gerät ersetzen (sync.js ersetzt nur, wenn sie
   // dann immer noch unlesbar ist).
   $('cloud-replace').addEventListener('click', async () => {
@@ -389,11 +450,14 @@ function createCloud(hooks) {
   $('cloud-close').addEventListener('click', () => $('cloud-dialog').close());
 
   // Zurück in die App: nachsehen, ob ein anderes Gerät etwas geändert hat (und vorher, ob ein
-  // anderer Tab die Anmeldung geändert hat: follow() in sync()). Ohne Token nur die Anzeige.
+  // anderer Tab die Anmeldung geändert hat: follow() in sync()). Ohne Token die Anzeige und, nach
+  // einer Weile im Hintergrund, der Hinweis wie beim Öffnen.
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
     if (document.visibilityState !== 'visible' || !state.on) return;
-    if (hasToken()) sync();
-    else render();
+    if (hasToken()) { sync(); return; }
+    render();
+    if (!nudged || Date.now() - hiddenAt >= AWAY) nudge();
   });
   addEventListener('storage', (e) => {
     if (e.storageArea === localStorage && (e.key === KEY || e.key === null)) follow();
@@ -403,12 +467,16 @@ function createCloud(hooks) {
     get available() { return configured(); },
     get on() { return Boolean(state.on); },
     // Der Stand hier ist der vom letzten Abgleich (nichts Neues, das noch nicht in Drive wäre)
-    get current() { return Boolean(state.on) && fingerprint(hooks.getProfile()) === state.base; },
-    // Letzter gelungener Abgleich: {at, print} (print wie fingerprint() in sync.js), sonst null
-    get synced() { return state.on && state.syncedAt ? { at: state.syncedAt, print: state.base ?? null } : null; },
+    get current() { return Boolean(state.on) && !unsynced(); },
+    // Gleicht gerade von selbst ab (gültiges Token, keine offene Wahl, kein Fehler)
+    get live() { return live(); },
+    // Letzter gelungener Abgleich: {at, print} (print wie fingerprint() in sync.js, null, solange
+    // dieses Gerät dessen Ergebnis noch nicht übernommen hat), sonst null
+    get synced() { return state.on && state.syncedAt ? { at: state.syncedAt, print: state.behind ? null : state.base ?? null } : null; },
     open,
     changed,
     syncNow: tap,
+    resume,
     disconnect,
     // Browser-Speicher voll: Die Basis ist nur eine Hilfe für den Abgleich (ohne sie legt er bei
     // Änderungen auf beiden Seiten wie früher zusammen). true, wenn es eine freizugeben gab.
@@ -447,16 +515,15 @@ function createCloud(hooks) {
       if (!configured() || !state.on) return;
       // Schon verbunden: Google vorladen, damit "Abgleichen" das Fenster sofort öffnen kann.
       prepare().catch(() => {});
-      dirty = fingerprint(hooks.getProfile()) !== state.base;
+      dirty = unsynced();
       if (hasToken()) {
         sync();
         if (!state.photo) refreshWho();
         return;
       }
       render();
-      // Token abgelaufen: Drive wurde nicht gefragt. Sagen, wann zuletzt abgeglichen wurde, und
-      // den Abgleich anbieten, bevor jemand auf einem alten Stand weiterschreibt.
-      hooks.toast(status()[0], { label: tr('Abgleichen'), run: () => (ready() ? tap() : open()) });
+      // Token abgelaufen: Drive wurde nicht gefragt (siehe nudge)
+      nudge();
     },
   };
 }

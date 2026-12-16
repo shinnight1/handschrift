@@ -3,12 +3,16 @@
 // selbst; es geht keine Anfrage nach draußen. Prüft cloud.js, drive.js und sync.js im Browser:
 // Anmelden und Hochladen, zweites Gerät bekommt die Handschrift, Abgleich nach einem Strich,
 // Korrektur und Löschen über ein Gerät mit abgelaufenem Token, erste Anmeldung mit zwei
-// verschiedenen Handschriften, Abmelden auf einem geteilten Gerät, gleichzeitiges Schreiben, Fehler.
+// verschiedenen Handschriften, Wieder-Anmelden nach Löschen auf einem anderen Gerät, Abmelden auf
+// einem geteilten Gerät, gleichzeitiges Schreiben (auch hier, während der Abgleich schreibt),
+// Ablauf des Tokens bei offener Seite, Erinnerung ans Sichern mit Google, Fehler.
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSite, openApp, reloadApp, writeCells, storedCells, stroke } from './harness.mjs';
 import { fakeGoogle, TOKEN } from '../fake-google.mjs';
+import { FIRST_PASS } from '../../src/charset.js';
+import { packProfile } from '../../src/store.js';
 
 const site = await openSite();
 
@@ -451,6 +455,240 @@ test('Google Drive: Schreibt ein anderes Gerät mitten im Abgleich, wird neu gel
   assert.deepEqual(drive.cells(), ['0', '1', '2', '3', '50'], 'beide Änderungen in Drive');
   assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2', '3', '50']);
   assert.equal(drive.requests.filter((r) => r.startsWith('PATCH')).length, 1, 'einmal geschrieben, nach dem neuen Lesen');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+const dialogTexts = (page) => page.$$eval('#ask-text p', (ps) => ps.map((p) => p.textContent));
+const dialogButtons = (page) => page.$$eval('#ask-actions button', (bs) => bs.map((b) => b.textContent));
+async function signOut(page, choice = 'Abmelden') {
+  await page.click('#cloud-btn');
+  await page.click('#cloud-disconnect');
+  await page.waitForSelector('#ask-dialog[open]');
+  await page.click(`#ask-actions button:text-is("${choice}")`);
+}
+
+test('Google Drive: Ein Strich, während der Abgleich zusammengelegt hat und schreibt, geht nicht verloren', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 3);
+  await signIn(page);
+  await until(() => drive.cells().length === 3, 'hochgeladen');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+
+  // Ein anderes Gerät legt Kästchen 51 dazu, dieses schreibt Kästchen 4: Der Abgleich legt
+  // zusammen. Während er das Ergebnis nach Drive schreibt, kommt hier Kästchen 5 dazu.
+  const data = JSON.parse(drive.text());
+  data.cells['50'] = '0.2,-0.3 0.6,-0.1';
+  drive.put(JSON.stringify(data));
+  let wrote = false;
+  drive.beforeWrite = async () => {
+    await stroke(page, cell(page, 5).locator('canvas'), { k: 9 });
+    await until(async () => Boolean((await savedCells(page))['4']), 'Kästchen 5 gespeichert');
+    wrote = true;
+  };
+  await writeCells(page, 4);
+  await until(() => wrote, 'Kästchen 5 während des Schreibens');
+
+  // Der nächste Durchgang bringt Kästchen 51 her und Kästchen 5 nach Drive
+  await toastWith(page, '1 Kästchen von deinen anderen Geräten dazu');
+  await until(async () => (await buttonState(page)) === 'cloud', 'wieder abgeglichen');
+  assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2', '3', '4', '50']);
+  assert.deepEqual(drive.cells(), ['0', '1', '2', '3', '4', '50']);
+  assert.equal(await cell(page, 5).evaluate((el) => el.classList.contains('filled')), true, 'Kästchen 5 zu sehen');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Liegt der Stift auf, wenn die Wahl ankommt, bleibt die aus Drive als vorige und der Abgleich geht weiter', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const theirs = otherHand(['0', '1', '2', '3', '4'], 2);
+  drive.put(theirs);
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 3);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+
+  // Während der Abgleich die Wahl nach Drive schreibt, setzt der Stift auf Kästchen 6 auf
+  const box = await cell(page, 6).locator('canvas').boundingBox();
+  let down = false;
+  drive.beforeWrite = async () => {
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 3 });
+    down = true;
+  };
+  await page.click('#ask-actions button:text-is("Beide zusammenlegen")');
+  await until(() => down, 'Stift auf');
+  // Drive ist schon ersetzt: Die Handschrift von dort liegt hier als vorige, auch wenn dieses
+  // Gerät den neuen Stand erst nach dem Strich übernimmt
+  await page.waitForSelector('#restore-prev:visible');
+  const prev = await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.profile.prev.v1')).cells);
+  assert.deepEqual(prev, JSON.parse(theirs).cells);
+  await page.mouse.up();
+
+  // Der nächste Durchgang übernimmt die Wahl und den Strich, ohne noch einmal zu fragen
+  await toastWith(page, '2 Kästchen von deinen anderen Geräten dazu');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.equal(await page.isVisible('#ask-dialog'), false, 'keine zweite Frage');
+  assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2', '3', '4', '5']);
+  assert.deepEqual(drive.cells(), ['0', '1', '2', '3', '4', '5']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Wieder anmelden, nachdem anderswo gelöscht wurde: fragt, statt es zurückzuholen', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('phone');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 4, { pointer: 'touch' });
+  await signIn(page);
+  await until(() => drive.cells().length === 4, 'hochgeladen');
+  await signOut(page);
+  await toastWith(page, 'Abgemeldet');
+
+  // Inzwischen löscht ein anderes Gerät Kästchen 3 und 4. Dieses meldet sich wieder an
+  const data = JSON.parse(drive.text());
+  delete data.cells['2'];
+  delete data.cells['3'];
+  drive.put(JSON.stringify(data));
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  const texts = await dialogTexts(page);
+  assert.equal(texts[0], 'In deinem Google Drive liegt dieselbe Handschrift wie hier, aber mit weniger Feldern: 2 statt 4.');
+  assert.match(texts[1], /auf einem anderen Gerät gelöscht/);
+  assert.deepEqual(await dialogButtons(page), ['Die aus Google Drive', 'Die von diesem Gerät', 'Später'], 'Zusammenlegen wäre dasselbe wie „Die von diesem Gerät“');
+  assert.deepEqual(drive.cells(), ['0', '1'], 'vor der Wahl nichts hochgeladen');
+  await page.click('#ask-actions button:has-text("Die aus Google Drive")');
+  await toastWith(page, 'Handschrift aus Google Drive geladen');
+  assert.deepEqual((await storedCells(page)).sort(), ['0', '1']);
+  assert.deepEqual(drive.cells(), ['0', '1']);
+  await page.waitForSelector('#restore-prev:visible');
+
+  // Ein anderes Gerät löscht alles („Handschrift löschen“): Die Kopie ist leer, auch das fragt
+  await signOut(page);
+  await toastWith(page, 'Abgemeldet');
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.match((await dialogTexts(page))[0], /^Die Handschrift in deinem Google Drive ist leer\. .* noch eine mit 2 Feldern\.$/);
+  assert.deepEqual(await dialogButtons(page), ['Leer, wie in Google Drive', 'Die von diesem Gerät', 'Später']);
+  await page.click('#ask-actions button:has-text("Leer, wie in Google Drive")');
+  await toastWith(page, 'Gelöscht, wie in Google Drive');
+  assert.deepEqual(await storedCells(page), []);
+  assert.deepEqual(drive.cells(), []);
+  await page.waitForSelector('#restore-prev:visible');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Token läuft bei offener Seite ab, Rückkehr nach einer Weile bietet den Abgleich an; „Erst abgleichen“ fragt danach wieder', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('ipad');
+  await context.clock.install({ time: new Date('2026-12-16T09:00:00') });
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2, { pointer: 'pen' });
+  await signIn(page);
+  await until(() => drive.cells().length === 2, 'hochgeladen');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson · Auf allen Geräten');
+
+  // Eine Stunde später, die Seite ist offen: nicht mehr „Auf allen Geräten“, und einmal der Hinweis
+  await context.clock.fastForward('01:00:00');
+  await toastWith(page, 'Zuletzt abgeglichen: heute, 09:00');
+  assert.equal(await page.isVisible('#toast button:text-is("Abgleichen")'), true);
+  assert.equal(await buttonState(page), 'pending');
+  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson · Zuletzt abgeglichen: heute, 09:00');
+  await context.clock.fastForward('00:10'); // Meldung ist weg
+
+  // Kurz in eine andere App und zurück: kein neuer Hinweis. Am nächsten Morgen zurück: wie neu geöffnet
+  const show = (state) => page.evaluate((s) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await show('hidden');
+  await context.clock.fastForward('02:00');
+  await show('visible');
+  assert.equal(await page.isVisible('#toast'), false, 'nach zwei Minuten kein neuer Hinweis');
+  await show('hidden');
+  await context.clock.fastForward('20:00:00');
+  const requests = drive.requests.length;
+  await show('visible');
+  await toastWith(page, 'Zuletzt abgeglichen: gestern, 09:00');
+  assert.deepEqual(drive.requests.slice(requests), [], 'ohne Token keine Anfrage an Drive');
+
+  // Weitergeschrieben, ohne abzugleichen: Das Fenster „Handschrift sichern“ verspricht nichts,
+  // was nicht passiert, und bietet den Abgleich an
+  await writeCells(page, 3, { pointer: 'pen' });
+  await page.click('#backup-state');
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.equal((await dialogTexts(page))[0], 'Du bist mit Google angemeldet, gerade wird aber nicht abgeglichen. Neues kommt erst mit dem nächsten Abgleich in dein Google Drive.');
+  assert.ok((await dialogButtons(page)).includes('Abgleichen'));
+  await page.keyboard.press('Escape');
+
+  // Abmelden: „Erst abgleichen“ gleicht ab und fragt dann wieder; abgemeldet ist noch niemand
+  await page.click('#cloud-btn');
+  await page.click('#cloud-disconnect');
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.match(await page.textContent('#ask-text'), /noch nicht dort/);
+  await page.click('#ask-actions button:text-is("Erst abgleichen")');
+  await page.waitForSelector('#ask-dialog[open] #ask-text:has-text("Abgeglichen. Deine Handschrift bleibt in Google Drive.")');
+  assert.equal(drive.cells().length, 3);
+  assert.equal(await page.locator('#cloud-btn.is-on').count(), 1);
+  assert.deepEqual(await dialogButtons(page), ['Abmelden', 'Abmelden und hier löschen', 'Abbrechen']);
+  await page.click('#ask-actions button:text-is("Abmelden und hier löschen")');
+  await toastWith(page, 'Abgemeldet. Deine Handschrift ist nicht mehr auf diesem Gerät.');
+  assert.deepEqual(await storedCells(page), []);
+  assert.equal(drive.cells().length, 3);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Erinnerung ans Sichern nur, wenn der Stand nicht in Drive ankommt', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  // Alles bis aufs letzte Zeichen der Basis schon da, mit Google abgeglichen
+  const cells = Object.fromEntries(Array.from({ length: FIRST_PASS.length - 1 }, (_, i) => [i, [[[0.2, 0.3], [0.5, 0.6], [0.7, 0.4]]]]));
+  await page.evaluate((v) => localStorage.setItem('handschrift.profile.v1', v), JSON.stringify(packProfile({ cells, custom: {} })));
+  await reloadApp(page);
+  await signIn(page);
+  await until(() => drive.cells().length === FIRST_PASS.length - 1, 'hochgeladen');
+  const last = page.locator('#grid .cell:not(.filled) canvas').first();
+  const noReminder = async () => {
+    await new Promise((r) => setTimeout(r, 1500));
+    return !(await page.isVisible('#ask-dialog'));
+  };
+
+  // Das letzte Zeichen mit gültigem Token: Es landet gleich in Drive, keine Erinnerung
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  await stroke(page, last);
+  assert.ok(await noReminder(), 'keine Erinnerung, solange abgeglichen wird');
+  await until(() => drive.cells().length === FIRST_PASS.length, 'fertige Basis in Drive');
+
+  // Token abgelaufen und die Basis neu fertig geschrieben: Jetzt liegt sie nur hier, also Erinnerung
+  await expireToken(page);
+  await reloadApp(page);
+  assert.ok(await noReminder(), 'beim Öffnen keine Erinnerung: der Stand liegt in Drive');
+  await page.click('.step[data-view="schreiben"]');
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  const num = Number(await page.locator('#grid .cell.filled .cell-num').first().textContent());
+  await cell(page, num).locator('.cell-clear').click();
+  await stroke(page, cell(page, num).locator('canvas'), { k: 5 });
+  await page.waitForSelector('#ask-dialog[open]');
+  assert.equal(await page.textContent('#ask-title'), 'Alle Zeichen da. Jetzt sichern?');
+  assert.match((await dialogTexts(page))[0], /gerade wird aber nicht abgeglichen/);
+  await page.click('#ask-actions button:text-is("Abgleichen")');
+  await page.waitForSelector('#toast:not([hidden]):text-is("Abgeglichen")');
+  const key = String(num - 1);
+  assert.equal(JSON.parse(drive.text()).cells[key], (await savedCells(page))[key], 'neu geschriebenes Kästchen in Drive');
   assert.deepEqual(errors, []);
   await context.close();
 });

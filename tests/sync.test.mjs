@@ -181,23 +181,64 @@ test('APP-05: Altes Handy meldet sich an: fragt, und jede Wahl macht, was sie sa
   }
 });
 
-test('APP-05: Kommen nur Kästchen dazu, fragt der erste Abgleich nicht', async () => {
+test('APP-05: Fehlt nur hier etwas, fragt der erste Abgleich nicht', async () => {
+  // Noch keine Kopie (neues Konto): anlegen
   const a = new Device(google);
   a.fill(10, 1);
-  await a.sync();
-  // Neues Gerät, leer oder mit einem Teil derselben Handschrift: einfach laden
+  assert.equal((await a.sync()).action, 'upload');
+  // Neues Gerät, leer oder mit einem Teil derselben Handschrift: einfach laden, dabei geht nichts verloren
   const empty = new Device(google);
   assert.equal((await empty.sync()).action, 'download');
   const part = new Device(google);
   part.fill(4, 1);
   assert.equal((await part.sync()).action, 'download');
   assert.equal(part.count, 10);
-  // Mehr als in Drive, sonst gleich: hochladen
-  const more = new Device(google);
-  more.fill(12, 1);
-  assert.equal((await more.sync()).action, 'upload');
+  assert.ok(contains(a.profile, part.profile));
+});
+
+test('APP-03/05: Fehlt in Drive etwas von hier oder ist die Kopie leer, fragt der erste Abgleich', async () => {
+  // A und B sind abgeglichen. B meldet sich ab (die Handschrift bleibt, die Basis nicht), A löscht
+  // 10 Kästchen bzw. alles („Handschrift löschen“). B meldet sich wieder an.
+  for (const [variant, left] of [['10 Kästchen gelöscht', 77], ['alles gelöscht', 0]]) {
+    google = fakeGoogle();
+    globalThis.fetch = google.fetch;
+    const a = new Device(google);
+    const b = new Device(google);
+    a.fill(87, 1);
+    await a.sync();
+    await b.sync();
+    Object.assign(b, { print: null, baseText: null, fileId: null }); // abgemeldet, wie nach connect()
+    if (left) for (let k = 0; k < 87 - left; k++) a.clear(k);
+    else a.profile = createProfile();
+    await a.sync();
+    assert.equal(google.drive.cells().length, left, variant);
+
+    // Still hochladen holte das Gelöschte auf alle Geräte zurück. Darum: fragen
+    const ask = await b.sync();
+    assert.equal(ask.action, 'ask', variant);
+    assert.equal(google.drive.cells().length, left, `${variant}: nichts hochgeladen`);
+    assert.ok(contains(b.profile, ask.theirs), 'die Kopie ist ein Teil von hier');
+    // „Die aus Google Drive“: die Löschung gilt auch auf B, A bleibt, wie es ist
+    assert.equal((await b.sync('remote')).action, 'download');
+    assert.equal(b.count, left, variant);
+    assert.equal((await a.sync()).action, 'same', variant);
+    assert.equal(a.count, left, variant);
+  }
+
+  // Hat B dagegen nur weitergeschrieben: „Die von diesem Gerät“ bringt das Neue auch auf A
+  google = fakeGoogle();
+  globalThis.fetch = google.fetch;
+  const a = new Device(google);
+  const b = new Device(google);
+  a.fill(10, 1);
+  await a.sync();
+  b.fill(12, 1);
+  assert.equal((await b.sync()).action, 'ask');
+  assert.equal(google.drive.cells().length, 10);
+  assert.equal((await b.sync('local')).action, 'upload');
   assert.equal(google.drive.cells().length, 12);
-  assert.ok(contains(more.profile, a.profile) && !contains(a.profile, more.profile));
+  assert.equal((await a.sync()).action, 'download');
+  assert.equal(a.count, 12);
 });
 
 test('APP-06: Schreibt ein anderes Gerät zwischen Lesen und Schreiben, wird neu gelesen statt überschrieben', async () => {

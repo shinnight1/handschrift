@@ -8,16 +8,20 @@
 // einer Seite fehlt, wurde dort gelöscht (die Basis ist die Löschmarke). Das Format in Drive
 // bleibt dabei v1; alte Tabs, die noch offen sind, lesen es weiter.
 //
-// Ohne Basis (erster Abgleich auf diesem Gerät) entscheidet niemand still: Liegen hier und in
-// der Kopie zwei verschiedene Handschriften, heißt das Ergebnis 'ask', und wer die App bedient,
-// wählt (prefer). Kommen nur Kästchen dazu, gibt es nichts zu fragen.
+// Ohne Basis (erster Abgleich auf diesem Gerät, auch nach Ab- und wieder Anmelden) entscheidet
+// niemand still: Liegen hier und in der Kopie zwei verschiedene Handschriften, heißt das Ergebnis
+// 'ask', und wer die App bedient, wählt (prefer). Fehlt nur hier etwas, gibt es nichts zu fragen:
+// Laden verliert nichts. Fehlt dagegen in der Kopie etwas von hier, oder ist sie leer, kann es
+// dort gelöscht worden sein (auf einem anderen Gerät, auch „Handschrift löschen“). Hochladen
+// holte es dann auf alle Geräte zurück; darum auch hier fragen. Gibt es noch keine Kopie, wird
+// sie angelegt.
 //
 // Vor dem Schreiben prüft die Kopie, ob sie sich seit dem Lesen geändert hat (drive.js wirft
 // dann code 'conflict'). Dann wird neu gelesen und neu zusammengelegt.
 
-import { createProfile, parseProfile } from './profile.js?v=2d3963b4';
-import { encodeStrokes, decodeStrokes } from './store.js?v=5b4ece21';
-import { tr } from './i18n.js?v=23979804';
+import { createProfile, parseProfile } from './profile.js?v=98000f73';
+import { encodeStrokes, decodeStrokes } from './store.js?v=6117954a';
+import { tr } from './i18n.js?v=255d2118';
 
 const byNumber = (a, b) => Number(a) - Number(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -184,8 +188,7 @@ async function syncOnce({ local, base = null, basePrint = null, prefer = null, r
   else if (prefer === 'local') merged = local;
   else if (prefer === 'merge') merged = mergeProfiles(local, theirs);
   else if (contains(theirs, local)) merged = theirs; // hier leer oder nur ein Teil der Kopie
-  else if (contains(local, theirs)) merged = local; // die Kopie ist ein Teil von hier
-  else return { action: 'ask', profile: null, base: null, text: null, theirs };
+  else return { action: 'ask', profile: null, base: null, text: null, theirs }; // auch: Kopie leer oder ein Teil von hier
 
   const both = fingerprint(merged);
   if (both === mine) return result(null, 'upload');
