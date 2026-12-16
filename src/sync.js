@@ -6,9 +6,9 @@
 // Grundsatz: Was auf diesem Gerät liegt, geht beim ersten Abgleich nie verloren.
 // Liegt in der Kopie schon etwas, füllt es nur leere Kästchen auf.
 
-import { createProfile, parseProfile } from './profile.js';
-import { encodeStrokes, decodeStrokes } from './store.js';
-import { tr } from './i18n.js';
+import { createProfile, parseProfile } from './profile.js?v=d1ceef1f';
+import { encodeStrokes, decodeStrokes } from './store.js?v=2e21cb9d';
+import { tr } from './i18n.js?v=eb12eb4d';
 
 const byNumber = (a, b) => Number(a) - Number(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);

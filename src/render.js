@@ -2,9 +2,9 @@
 // Eine Seite ist {width, height, strokes}; Seiten eines Arbeitsblatts tragen dazu image:
 // {jpeg} (das Blatt als Bild, worksheet.js), das unter der Handschrift liegt.
 
-import { PdfDoc, MM } from './pdf.js';
-import { writeGoodNotes } from './goodnotes/writer.js';
-import { simplify } from './geometry.js';
+import { PdfDoc, MM } from './pdf.js?v=2fd5bb24';
+import { writeGoodNotes } from './goodnotes/writer.js?v=fcb09758';
+import { simplify } from './geometry.js?v=0028a34f';
 
 // Der Satz verdichtet Striche auf 0,5-pt-Schritte (für GoodNotes' Glättung). Im PDF liegen die
 // meisten dieser Punkte auf einer Geraden: 0,02 pt (7 µm, weit unter der Strichbreite) Toleranz

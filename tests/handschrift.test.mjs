@@ -19,7 +19,9 @@ import { TEMPLATE_FILES } from '../src/goodnotes/template-data.js';
 import { handoffLink, readHandoff, packCells, unpackCells } from '../src/handoff.js';
 import { encodeStrokes, decodeStrokes } from '../src/store.js';
 import { readFileSync, readdirSync } from 'node:fs';
-import { moduleList } from '../tools/version.mjs';
+import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
+import { moduleList, pageList, plan, moduleVersions, stripVersions } from '../tools/version.mjs';
 
 // Erfundene Handschrift: jedes Kästchen 1–3 krumme Striche mit 4 Nachkommastellen.
 function fakeCells(count = CELL_CHARS.length) {
@@ -278,17 +280,74 @@ test('PDF hat eine Seite pro gesetzter Seite', () => {
   assert.ok(pdf.trimEnd().endsWith('%%EOF'));
 });
 
-test('Jedes Modul hat in allen Seiten dieselbe Versionsnummer (sonst mischt der Browser-Cache alt und neu)', async () => {
-  const files = await moduleList();
-  const pages = [['index.html', './'], ['app/index.html', '../'], ['datenschutz/index.html', '../'], ['impressum/index.html', '../'], ['en/index.html', '../'], ['en/app/index.html', '../../'], ['en/privacy/index.html', '../../'], ['en/legal/index.html', '../../']];
-  for (const [page, prefix] of pages) {
-    const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+test('Versionen sind aktuell: jede Datei trägt den Hash ihres Inhalts (sonst node tools/version.mjs)', async () => {
+  const { files } = await plan();
+  const stale = files.filter((f) => f.before !== f.after).map((f) => f.path);
+  assert.deepEqual(stale, [], `veraltet: ${stale.join(', ')}. node tools/version.mjs ausführen`);
+});
+
+test('Import Map und Datei stimmen überein, jeder Import und jedes Stylesheet hat seine Version', async () => {
+  const sha = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const modules = await moduleList();
+  const files = new Map(modules.map((p) => [p, read(p)]));
+  const versions = moduleVersions(files);
+  const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+  // Ein Modul ohne Importe: Hash über Pfad und Inhalt, unabhängig vom Werkzeug nachgerechnet
+  const leaf = [...files].find(([, code]) => ![...code.matchAll(IMPORT)].length);
+  assert.equal(versions.get(leaf[0]), sha(`${leaf[0]}\n${leaf[1]}\n`), leaf[0]);
+  const check = (code, dir, where) => {
+    for (const [, spec] of code.matchAll(IMPORT)) {
+      const [path, query] = spec.split('?');
+      const target = posix.normalize(posix.join(dir, path));
+      assert.equal(query, `v=${versions.get(target)}`, `${where}: Import ${spec}`);
+    }
+  };
+  for (const [path, code] of files) check(code, posix.dirname(path), path);
+  for (const page of await pageList()) {
+    const html = read(page);
+    const dir = posix.dirname(page);
+    for (const [, href, v] of html.matchAll(/<link rel="stylesheet" href="([^"?]+)\?v=([^"]+)">/g)) {
+      assert.equal(v, sha(readFileSync(new URL(`../${posix.join(dir, href)}`, import.meta.url))), `${page}: ${href}`);
+    }
+    assert.ok(!/<link rel="stylesheet" href="(?![a-z]+:)[^"?]+">/.test(html), `${page}: Stylesheet ohne Version`);
+    if (!/<script\b[^>]*type="module"/.test(html)) continue;
     const map = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1]).imports;
-    const versions = new Set([...html.matchAll(/\?v=(\d+)/g)].map((m) => m[1]));
-    assert.equal(versions.size, 1, `${page}: eine Version überall (node tools/version.mjs)`);
-    const expected = files.map((f) => prefix + f.split('\\').join('/')); // Windows liefert Pfade mit "\"
-    assert.deepEqual(Object.keys(map).sort(), expected.sort(), `${page}: alle Module in der Import Map`);
+    assert.deepEqual(Object.keys(map).map((k) => posix.normalize(posix.join(dir, k))).sort(), modules, `${page}: alle Module in der Import Map`);
+    for (const [key, value] of Object.entries(map)) assert.equal(value, `${key}?v=${versions.get(posix.normalize(posix.join(dir, key)))}`, `${page}: ${key}`);
+    for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (!/type="module"/.test(attrs)) continue;
+      const src = /src="([^"]+)"/.exec(attrs)?.[1];
+      if (src) {
+        const [path, query] = src.split('?');
+        assert.equal(query, `v=${versions.get(posix.normalize(posix.join(dir, path)))}`, `${page}: ${src}`);
+      } else check(body, dir, page);
+    }
   }
+});
+
+test('Version eines Moduls folgt seinem Inhalt und dem aller Module, die es lädt', () => {
+  const tree = (c = 'export const c = 1;', a = "import { b } from './b.js';") => new Map([
+    ['src/a.js', a], ['src/b.js', "export { c as b } from './c.js?v=alt';"], ['src/c.js', c],
+    ['src/x.js', "import './y.js'; export const x = 1;"], ['src/y.js', "import('./x.js'); export const y = 2;"],
+  ]);
+  const before = moduleVersions(tree());
+  const changedLeaf = moduleVersions(tree('export const c = 2;'));
+  for (const f of ['src/a.js', 'src/b.js', 'src/c.js']) assert.notEqual(changedLeaf.get(f), before.get(f), `${f} lädt c.js mit`);
+  assert.equal(changedLeaf.get('src/x.js'), before.get('src/x.js'), 'unabhängige Module bleiben im Cache');
+  const changedTop = moduleVersions(tree(undefined, "import { b } from './b.js'; // neu"));
+  assert.notEqual(changedTop.get('src/a.js'), before.get('src/a.js'));
+  assert.equal(changedTop.get('src/b.js'), before.get('src/b.js'), 'wer a.js nicht lädt, behält seine Version');
+  // Alte ?v= im Code ändern nichts (sonst liefe das Werkzeug nie auf einen festen Stand)
+  assert.equal(stripVersions("import x from './b.js?v=1234abcd';"), "import x from './b.js';");
+  const versioned = new Map([...tree()].map(([p, code]) => [p, code.replace(/(\.\/\w+\.js)(?=['"])/g, '$1?v=deadbeef')]));
+  assert.deepEqual(moduleVersions(versioned), before);
+  // Ringe (x ↔ y) gehen, beide ändern sich mit
+  assert.match(before.get('src/x.js'), /^[0-9a-f]{8}$/);
+  const ring = tree();
+  ring.set('src/y.js', "import('./x.js'); export const y = 3;");
+  assert.notEqual(moduleVersions(ring).get('src/x.js'), before.get('src/x.js'));
+  assert.throws(() => moduleVersions(new Map([['src/a.js', "import './fehlt.js';"]])), /fehlt\.js gibt es nicht/);
 });
 
 // ---------- Fertige Handschriften, Farben, Englisch ----------

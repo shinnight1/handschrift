@@ -182,7 +182,7 @@ export function sky({ calm = false, letters = [] } = {}) {
 
   async function loadSigns() {
     if (!letters.length) return;
-    const { GLYPHS } = await import('./hand-font.js');
+    const { GLYPHS } = await import('./hand-font.js?v=1629fd0b');
     const rand = rng(77);
     signs = letters.filter((l) => GLYPHS[l.ch]).map((l) => ({ ...l, ...constellation(GLYPHS[l.ch], rand), p: still ? 1 : 0 }));
     if (still) draw(0, 0);

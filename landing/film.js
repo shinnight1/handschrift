@@ -2,8 +2,8 @@
 // Kein Video, sondern eine SVG-Szene, die für jede Zeit t eindeutig gezeichnet wird (render(t)).
 // Dadurch gehen Spulen, Pause und Schleife ohne Zustand, und alles bleibt gestochen scharf.
 
-import { GLYPHS } from './hand-font.js';
-import { lang, tr } from '../src/i18n.js';
+import { GLYPHS } from './hand-font.js?v=1629fd0b';
+import { lang, tr } from '../src/i18n.js?v=eb12eb4d';
 
 // Alle Texte des Films. Das vierte Wort des Satzes (fix ersetzt es) wird wegradiert und neu
 // geschrieben; widest ist die breiteste Fassung der ersten Zeile.

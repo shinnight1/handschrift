@@ -4,12 +4,12 @@
 // (Format v1), deshalb muss das Format zu ihm passen. Eigene Zeichen stehen
 // im zusätzlichen Feld "u", das ältere Leser übergehen.
 
-import { CELL_CHARS, isCustomChar } from './charset.js';
-import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js';
-import { tr } from './i18n.js';
-import { cleanStrokes } from './profile.js';
-import { capText } from './textlink.js';
-import { inflateRaw } from './inflate.js';
+import { CELL_CHARS, isCustomChar } from './charset.js?v=8188ef8f';
+import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
+import { tr } from './i18n.js?v=eb12eb4d';
+import { cleanStrokes } from './profile.js?v=d1ceef1f';
+import { capText } from './textlink.js?v=54c7d1bb';
+import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // Koordinaten in Zehntausendsteln, so genau wie gespeichert
 // Ein Link mit allen Zusatz-Durchgängen entpackt zu wenigen hundert KB. Mehr ist kaputt oder

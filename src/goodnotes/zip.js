@@ -1,7 +1,7 @@
 // ZIP mit unkomprimierten Einträgen (GoodNotes akzeptiert das) und ein
 // Leser für genau solche Archive, damit Tests die eigene Ausgabe prüfen können.
 
-import { ByteWriter, utf8, fromUtf8 } from './bytes.js';
+import { ByteWriter, utf8, fromUtf8 } from './bytes.js?v=1d82511c';
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);

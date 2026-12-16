@@ -1,23 +1,23 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
-import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js';
-import { DrawingGrid } from './draw.js';
-import { ProfileStore, PROFILE_KEY } from './store.js';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js';
-import { layoutText } from './layout.js';
-import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js';
-import { PAGE_FORMATS } from './goodnotes/writer.js';
-import { fromBase64 } from './goodnotes/bytes.js';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js';
-import { handoffLink, readHandoff } from './handoff.js';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js';
-import { fingerprint } from './sync.js';
-import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js';
-import { createCloud } from './cloud.js';
-import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js';
-import { lang, tr } from './i18n.js';
+import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
+import { DrawingGrid } from './draw.js?v=a5dff8bd';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=2e21cb9d';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d1ceef1f';
+import { layoutText } from './layout.js?v=3ae3d85d';
+import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=0e58422f';
+import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
+import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=292a855e';
+import { handoffLink, readHandoff } from './handoff.js?v=5469e623';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=54c7d1bb';
+import { fingerprint } from './sync.js?v=b0afbb31';
+import { DEFAULT_SETTINGS, cleanSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=ef26ba55';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=e238db93';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=1766c343';
+import { createCloud } from './cloud.js?v=78ff4162';
+import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
+import { lang, tr } from './i18n.js?v=eb12eb4d';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';

@@ -1,7 +1,7 @@
 // Apple-LZ4-Rahmen ("bv41" ... "bv4$"), wie ihn NSData.compressed(using: .lz4)
 // erzeugt. Innen steckt ein normaler LZ4-Block.
 
-import { ByteWriter } from './bytes.js';
+import { ByteWriter } from './bytes.js?v=1d82511c';
 
 const MIN_MATCH = 4;
 const LAST_LITERALS = 5;

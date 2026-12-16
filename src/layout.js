@@ -4,11 +4,11 @@
 // layoutText() füllt ganze Seiten, layoutBox() ein Feld auf einem Arbeitsblatt
 // (worksheet.js); beide nutzen denselben Setzer.
 
-import { MM } from './pdf.js';
-import { measureXHeight } from './profile.js';
-import { densify } from './geometry.js';
-import { rng } from './random.js';
-import { isCustomChar } from './charset.js';
+import { MM } from './pdf.js?v=2fd5bb24';
+import { measureXHeight } from './profile.js?v=d1ceef1f';
+import { densify } from './geometry.js?v=0028a34f';
+import { rng } from './random.js?v=313e80d9';
+import { isCustomChar } from './charset.js?v=8188ef8f';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.

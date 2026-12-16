@@ -113,8 +113,9 @@ den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
 Maus, Stift und Finger schreiben, Text-Link, Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern und Laden, ein Arbeitsblatt aus
-einem im Test erzeugten PDF mit Feld per Tipp, die englische App und den Abgleich mit Google Drive
-gegen eine Attrappe (kein Netz, kein Konto). Jede Testdatei startet den Server selbst auf einem
+einem im Test erzeugten PDF mit Feld per Tipp, die englische App, den Abgleich mit Google Drive
+gegen eine Attrappe (kein Netz, kein Konto) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
+Modul mit Version, keins doppelt). Jede Testdatei startet den Server selbst auf einem
 freien Port (`startServer(0)` aus `tools/serve.mjs`) und prüft auf Rechner-, iPad- und Handy-Größe.
 Sie brauchen Playwright und Node ab 20; Playwright gehört nicht zum Projekt:
 
@@ -132,16 +133,23 @@ den Test scheitern.
 Für die Google-Anmeldung lokal muss `http://localhost:5190` in der Google Cloud Console beim
 OAuth-Client unter „Autorisierte JavaScript-Quellen“ stehen.
 
-Vor jedem Veröffentlichen:
+Nach jeder Änderung an einem Modul (`src/`, `landing/`), einem Stylesheet oder einer Seite:
 
 ```
 node tools/version.mjs
 ```
 
-zählt die Versionsnummer hoch, die an Stylesheets und an jedem Modul hängt (über eine Import Map in
-allen sechs Seiten, deutsch und englisch). GitHub Pages lässt Browser Dateien 10 Minuten zwischenspeichern;
-ohne neue Nummer mischt der Browser neue und alte Module, und die App bleibt leer. Der Test schlägt
-fehl, wenn ein Modul in der Import Map fehlt.
+Das hängt an jedes Modul und Stylesheet `?v=` mit den ersten acht Zeichen eines SHA-256 über den
+Inhalt, bei einem Modul über den Inhalt aller Module, die es (auch über Umwege) lädt. GitHub Pages
+lässt Browser Dateien 10 Minuten zwischenspeichern; ohne neue Adresse mischt der Browser neue und
+alte Module, und die App bleibt leer. So bekommt jede geänderte Datei und alles, was sie lädt, eine
+neue Adresse, der Rest bleibt im Cache. Die Version steht direkt in den `import`-Anweisungen der
+Module und der Seiten und zusätzlich in der Import Map jeder Seite: Browser ohne Import Maps
+(Safari vor 16.4, also iPadOS 15) laden so ebenfalls jedes Modul mit Version. Hochgezählt wird
+nichts mehr, und vergessen geht nicht: `node --test` schlägt fehl, solange eine Version nicht zum
+Inhalt passt (`node tools/version.mjs --check` prüft nur). Neue Seiten und Module findet das
+Werkzeug selbst. Im ZIP für Agenten (`agent/siebwrite-skill.zip`) fallen die `?v=` weg; Node
+braucht sie nicht, und das ZIP ändert sich so nur mit dem Code.
 
 ## KI-Assistenten und Agenten
 
@@ -185,7 +193,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `landing/film.js`, `landing/hand-font.js` | Film auf der Startseite: SVG-Szene, für jede Zeit berechnet; `Hand` schreibt Text in der Handschrift aus EMS Felix (`tools/build-hand-font.mjs`) |
 | `datenschutz/index.html` | Datenschutzerklärung (auch für den Google-Zustimmungsbildschirm) |
 | `goodnotes-text-in-handschrift/`, `handschrift-als-schriftart/` (englisch unter `en/goodnotes-text-to-handwriting/`, `en/handwriting-font/`) | Ratgeber für die häufigsten Suchanfragen: Anleitung mit Vergleich der Wege, Schriftart oder echte Striche. Fakten zu fremden Angeboten mit Stand und Quelle |
-| `llms.txt`, `sitemap.xml`, `robots.txt` | Für Suchmaschinen und KI-Crawler. Neue Seiten in die Sitemap (mit `hreflang`) und in `tools/version.mjs` eintragen |
+| `llms.txt`, `sitemap.xml`, `robots.txt` | Für Suchmaschinen und KI-Crawler. Neue Seiten in die Sitemap (mit `hreflang`) eintragen; `tools/version.mjs` findet sie selbst |
 | `tools/structured-data.mjs` | Zieht die FAQ in den strukturierten Daten (JSON-LD) aus den sichtbaren Fragen nach: nach jeder geänderten Frage `node tools/structured-data.mjs`. `tests/seo.test.mjs` prüft das, dazu Canonical, Sitemap und hreflang |
 | `impressum/index.html`, `en/legal/index.html` | Impressum nach § 5 DDG und § 18 Abs. 1 MStV; von jeder Seite klein im Footer verlinkt (Pflicht: „leicht erkennbar“), `noindex` und nicht in der Sitemap, damit die Anschrift nicht in Suchergebnissen steht. Der Test prüft die Links. |
 | `en/index.html`, `en/app/index.html`, `en/privacy/index.html`, `en/legal/index.html` | Englische Fassung der Seiten (siehe „Zwei Sprachen“) |

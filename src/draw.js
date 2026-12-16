@@ -4,9 +4,9 @@
 // Welche Kästchen es gibt, sagt setSlots(): je Platz ein Schlüssel für den
 // Speicher und das Zeichen, das hineingehört.
 
-import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js';
-import { simplify, smooth, round4, clipToRect } from './geometry.js';
-import { tr } from './i18n.js';
+import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
+import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
+import { tr } from './i18n.js?v=eb12eb4d';
 
 const SIMPLIFY_EPS = 0.002;
 

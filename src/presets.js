@@ -4,9 +4,9 @@
 // gestempelt aussieht. Ergebnis ist ein Profil {cells, custom} wie in profile.js: Satz,
 // Vorschau, PDF und .goodnotes behandeln es wie die eigene Schrift, also radierbar.
 
-import { CELL_CHARS, BASE_CELLS } from './charset.js';
-import { rng } from './random.js';
-import { round4 } from './geometry.js';
+import { CELL_CHARS, BASE_CELLS } from './charset.js?v=8188ef8f';
+import { rng } from './random.js?v=313e80d9';
+import { round4 } from './geometry.js?v=0028a34f';
 
 // Reihenfolge wie in der App. Die Schriften setzen nach ihren eigenen Vorschüben; spacing
 // gleicht den Buchstabenabstand der Einstellungen aus (Standard 18 % der x-Höhe), damit die
@@ -21,7 +21,7 @@ const PRESETS = [
 const presetById = (id) => PRESETS.find((p) => p.id === id) ?? null;
 
 let fontsPromise = null;
-const loadFonts = () => (fontsPromise ??= import('./presets-data.js').then((m) => m.FONTS));
+const loadFonts = () => (fontsPromise ??= import('./presets-data.js?v=169035bf').then((m) => m.FONTS));
 
 // "Vorschub;Striche" → {adv, strokes} in Glyphen-Einheiten (Format: tools/build-presets.mjs)
 function decode(text) {
