@@ -179,6 +179,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 /* Schmal passt der Kopf nicht in eine Reihe: oben Name und Konto in der Ecke, darunter Schritte und Sprache */
 @media (max-width: 520px) {
+  html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 136px); }
   .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; border-radius: var(--r-md); padding: 6px 6px 6px 18px; }
   .top-end { display: contents; }
   .account { grid-area: 1 / 2; }
@@ -303,13 +304,15 @@ kbd {
 .btn-danger:not(.btn-text) { background: rgba(255, 122, 125, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 122, 125, 0.4), -4px 8px 16px -10px rgba(0, 0, 0, 0.9); }
 /* Paare: Exportleiste, leere Ansicht, Rückfragen beim GoodNotes-Export, Dialogzeilen */
 :is(.export, .empty-actions, .gn-choices, .dialog-actions) .btn:not(.btn-text) { border-radius: var(--r-pill); }
-.mono { font: 400 var(--fs-sm)/1.2 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.page-num { font: 400 var(--fs-sm)/1.2 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: var(--r-xs); font-size: var(--fs-sm); color: var(--muted);
   background: var(--glass); box-shadow: var(--glass-rim);
 }
 .chip-warn { color: #f0a3a5; background: rgba(255, 122, 125, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 122, 125, 0.3); }
 .chip-action { min-height: 44px; border: 0; font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background-color .2s, box-shadow var(--t-2); }
+/* Mehrere Angaben (fehlt, ohne Akzent, aus der Druckschrift) stehen untereinander */
+#missing-chars { white-space: pre-line; text-align: left; }
 .chip-action:hover { background-color: rgba(255, 122, 125, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 122, 125, 0.6); }
 .chip-action svg { transition: transform .2s var(--ease); }
 .chip-action:hover svg { transform: rotate(-12deg); }

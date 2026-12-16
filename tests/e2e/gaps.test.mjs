@@ -89,7 +89,7 @@ for (const device of ['desktop', 'phone']) {
       'Deine Handschrift hat sie noch nicht: , 1 → 🎄 .Auf der Seite bleiben dort Lücken.Die Druckschrift ergänzt alle außer: → 🎄');
     await download(page, '#ask-actions button:has-text("Mit Druckschrift ergänzen")');
     await toast(page, 'Gespeichert, mit Lücken für → 🎄');
-    assert.equal(await textOf(page, '#missing-chars', 'Fehlt: → 🎄 · Aus der Druckschrift: , 1 .'), 'Fehlt: → 🎄 · Aus der Druckschrift: , 1 .');
+    assert.equal(await textOf(page, '#missing-chars', 'Fehlt: → 🎄\nAus der Druckschrift: , 1 .'), 'Fehlt: → 🎄\nAus der Druckschrift: , 1 .');
 
     assert.deepEqual(errors, []);
     await context.close();

@@ -55,7 +55,7 @@ test('Google Drive: anmelden, hochladen, zweites Gerät bekommt die Handschrift,
   await a.page.waitForSelector('#toast:has-text("Angemeldet")');
   assert.deepEqual(drive.cells(), ['0', '1', '2', '3']);
   await until(async () => (await buttonState(a.page)) === 'cloud', 'Punkt „Auf allen Geräten“');
-  assert.equal(await a.page.getAttribute('#cloud-btn', 'title'), 'Testperson · Auf allen Geräten');
+  assert.equal(await a.page.getAttribute('#cloud-btn', 'title'), 'Testperson: Auf allen Geräten');
 
   // Gerät B (Handy, leer): bekommt sie beim Anmelden
   const b = await site.newPage('phone');
@@ -90,7 +90,7 @@ test('Google Drive: anmelden, hochladen, zweites Gerät bekommt die Handschrift,
   await a.page.click('#cloud-disconnect');
   await a.page.waitForSelector('#ask-dialog[open]');
   assert.equal(await a.page.textContent('#ask-title'), 'Von Google abmelden?');
-  assert.match(await a.page.textContent('#ask-text'), /Deine Handschrift bleibt in Google Drive\.Ist das ein geteiltes Gerät/);
+  assert.match(await a.page.textContent('#ask-text'), /Deine Handschrift bleibt in Google Drive\.Auf einem geteilten Gerät/);
   await a.page.click('#ask-actions button:text-is("Abmelden")');
   await a.page.waitForSelector('#toast:has-text("Abgemeldet")');
   assert.equal(await a.page.evaluate(() => window.__revoked), TOKEN);
@@ -312,10 +312,10 @@ test('Google Drive: Token abgelaufen: ehrlicher Stand, und Korrektur und Lösche
   await reloadApp(b.page);
   await toastWith(b.page, 'Zuletzt abgeglichen: heute, ');
   assert.equal(await buttonState(b.page), 'pending');
-  assert.match(await b.page.getAttribute('#cloud-btn', 'title'), /^Testperson · Zuletzt abgeglichen: heute, \d\d:\d\d$/);
+  assert.match(await b.page.getAttribute('#cloud-btn', 'title'), /^Testperson: Zuletzt abgeglichen: heute, \d\d:\d\d$/);
   // B schreibt auf dem alten Stand weiter (Kästchen 7); ohne Token bleibt das hier
   await writeCells(b.page, 7, { pointer: 'touch' });
-  await until(async () => (await b.page.getAttribute('#cloud-btn', 'title')) === 'Testperson · Nicht abgeglichen', 'B: nicht abgeglichen');
+  await until(async () => (await b.page.getAttribute('#cloud-btn', 'title')) === 'Testperson: Nicht abgeglichen', 'B: nicht abgeglichen');
   assert.deepEqual(drive.requests.slice(requests), [], 'ohne Token keine Anfrage an Drive');
 
   // Ein Tipp auf „Abgleichen“ in der Meldung: B bekommt Korrektur und Löschen, Drive Bs Kästchen
@@ -402,7 +402,7 @@ test('Google Drive: Erstes Anmelden mit einer anderen Handschrift fragt; Abmelde
   await toastWith(page, 'Handschrift geladen');
   assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2', '3']);
   assert.equal(ben.text(), bens, 'Bens Drive unverändert');
-  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Ben · Auf allen Geräten');
+  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Ben: Auf allen Geräten');
 
   assert.deepEqual(errors, []);
   await context.close();
@@ -603,14 +603,14 @@ test('Google Drive: Token läuft bei offener Seite ab, Rückkehr nach einer Weil
   await signIn(page);
   await until(() => drive.cells().length === 2, 'hochgeladen');
   await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
-  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson · Auf allen Geräten');
+  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson: Auf allen Geräten');
 
   // Eine Stunde später, die Seite ist offen: nicht mehr „Auf allen Geräten“, und einmal der Hinweis
   await context.clock.fastForward('01:00:00');
   await toastWith(page, 'Zuletzt abgeglichen: heute, 09:00');
   assert.equal(await page.isVisible('#toast button:text-is("Abgleichen")'), true);
   assert.equal(await buttonState(page), 'pending');
-  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson · Zuletzt abgeglichen: heute, 09:00');
+  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson: Zuletzt abgeglichen: heute, 09:00');
   await context.clock.fastForward('00:10'); // Meldung ist weg
 
   // Kurz in eine andere App und zurück: kein neuer Hinweis. Am nächsten Morgen zurück: wie neu geöffnet

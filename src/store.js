@@ -1,7 +1,7 @@
 // Speichert das Profil im Browser (localStorage). Zwischen Geräten wandert es
 // als Profildatei (Sichern/Laden) oder als Mitnehmen-Link (handoff.js).
 
-import { createProfile, cleanStrokes } from './profile.js?v=3b45f31e';
+import { createProfile, cleanStrokes } from './profile.js?v=f9e1b5af';
 
 const LOCAL_KEY = 'handschrift.profile.v1';
 

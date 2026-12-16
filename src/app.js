@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=6b240dd8';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=e9331f5e';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=3b45f31e';
-import { layoutText, missingChars, fillTable } from './layout.js?v=a490c7df';
+import { DrawingGrid } from './draw.js?v=8abfccf0';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=bbfdb90c';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=f9e1b5af';
+import { layoutText, missingChars, fillTable } from './layout.js?v=33802fca';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=92265538';
-import { handoffLink, readHandoff } from './handoff.js?v=131d8f80';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=e6e2d202';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=a8516642';
+import { handoffLink, readHandoff } from './handoff.js?v=4e84dcdc';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=703595b4';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=d988e11f';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=f78796f7';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=3f3ccd34';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=078a7a58';
-import { createCloud } from './cloud.js?v=c3096c81';
+import { fingerprint, changes, contains } from './sync.js?v=a4eed669';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=f1ae3586';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=d5fa400e';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=73e73fa6';
+import { createCloud } from './cloud.js?v=e7d69b5b';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=f577ee81';
+import { lang, tr } from './i18n.js?v=2156ecce';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=0e2dec8e';
+} from './backup.js?v=8e913b92';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -181,10 +181,10 @@ function chooseProfile({ local, theirs }) {
     askDialog({
       title: tr('Welche Handschrift soll bleiben?'),
       text: [
-        !n ? tr('Die Handschrift in deinem Google Drive ist leer. Wurde sie auf einem anderen Gerät gelöscht? Auf diesem Gerät liegt noch eine mit {m} Kästchen.', { m })
+        !n ? tr('Die Handschrift in deinem Google Drive ist leer. Vielleicht wurde sie auf einem anderen Gerät gelöscht. Auf diesem Gerät liegt noch eine mit {m} Kästchen.', { m })
           : part ? tr('In deinem Google Drive liegt dieselbe Handschrift wie hier, aber mit weniger Kästchen: {n} statt {m}.', { n, m })
             : tr('In deinem Google Drive liegt eine Handschrift mit {n} Kästchen, auf diesem Gerät eine andere mit {m}.', { n, m }),
-        n && part ? tr('Fehlen sie dort, weil du sie auf einem anderen Gerät gelöscht hast? Dann nimm die aus Google Drive. Hast du hier nur weitergeschrieben, nimm die von diesem Gerät.') : null,
+        n && part ? tr('Hast du sie auf einem anderen Gerät gelöscht, nimm die aus Google Drive. Hast du hier nur weitergeschrieben, nimm die von diesem Gerät.') : null,
         tr('Die andere bleibt auf diesem Gerät als vorige Handschrift. „Vorige Handschrift zurückholen“ bringt sie wieder.'),
         part ? null : tr('„Beide zusammenlegen“ nimmt aus Google Drive nur, was hier fehlt.'),
       ],
@@ -211,7 +211,7 @@ function askSignOut(synced = false) {
     text: [
       synced && !unsynced ? tr('Abgeglichen. Deine Handschrift bleibt in Google Drive.') : tr('Deine Handschrift bleibt in Google Drive.'),
       unsynced ? tr('Die letzten Änderungen sind aber noch nicht dort. Gleiche erst ab, sonst fehlen sie in Google Drive.') : null,
-      cells ? tr('Ist das ein geteiltes Gerät, etwa in der Schule? Dann lösche die Handschrift auch hier. Sonst kann jemand anderes mit ihr schreiben.') : null,
+      cells ? tr('Auf einem geteilten Gerät, etwa in der Schule, lösch die Handschrift auch hier. Sonst kann jemand anderes mit ihr schreiben.') : null,
     ],
     choices: [
       unsynced ? { label: tr('Erst abgleichen'), kind: 'primary', run: async () => { if (await cloud.syncNow() && cloud.on) askSignOut(true); } } : null,
@@ -1063,7 +1063,7 @@ function compose() {
     missing.length ? tr('Fehlt: {chars}', { chars: missing.join(' ') }) : '',
     approx.length ? tr('Ohne Akzent: {chars}', { chars: approx.join(' ') }) : '',
     filled.length ? tr('Aus der Druckschrift: {chars}', { chars: filled.join(' ') }) : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join('\n'); // jede Angabe eine Zeile, keine Mittelpunkt-Kette (T04)
   // Fehlt etwas in der eigenen Handschrift, die Druckschrift schon laden: Beim Speichern lässt
   // sich dann sofort damit ergänzen (das Teilen-Menü muss direkt nach dem Tipp aufgehen).
   if (!preset && !guest && missing.length) needFonts();

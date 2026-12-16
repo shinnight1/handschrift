@@ -4,7 +4,7 @@
 // "drive.appdata" sieht nur den eigenen Ordner der App, keine anderen Dateien.
 // Neue Tokens gibt Google nur nach einem Tipp heraus (Anmeldefenster).
 
-import { tr } from './i18n.js?v=f577ee81';
+import { tr } from './i18n.js?v=2156ecce';
 
 // OAuth-Client-ID aus der Google Cloud Console, Projekt "siebwrite" (öffentlich, kein Geheimnis).
 // Erlaubte Adressen dort: https://siebwrite.de, https://www.siebwrite.de, http://localhost:5190.
@@ -139,7 +139,7 @@ async function whoAmI(token) {
 function appFile(token, fileId, onId) {
   let id = fileId;
   let version = null; // Version beim letzten read()
-  const conflict = () => new DriveError('conflict', tr('Google Drive hat sich gerade geändert. Gleich noch mal.'));
+  const conflict = () => new DriveError('conflict', tr('Google Drive hat sich gerade geändert. Versuch es gleich noch einmal.'));
   const find = async () => {
     const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
     const res = await call(token, `${API}/files?spaces=appDataFolder&q=${q}&orderBy=modifiedTime desc&pageSize=1&fields=files(id)`);

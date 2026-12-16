@@ -3,9 +3,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=e8464620';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=d988e11f';
-import { lang, tr } from './i18n.js?v=f577ee81';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=8c93c3c8';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=a4eed669';
+import { lang, tr } from './i18n.js?v=2156ecce';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -189,7 +189,7 @@ function createCloud(hooks) {
     const [text, dot] = status();
     const who = state.name || state.email || tr('dein Google-Konto');
     btn.dataset.state = dot;
-    btn.title = `${who} · ${text}`;
+    btn.title = `${who}: ${text}`;
     btn.setAttribute('aria-label', `${who}: ${text}`);
     face($('cloud-pic'), $('cloud-initial'));
     if ($('cloud-dialog').open) renderDialog();
