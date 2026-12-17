@@ -368,7 +368,10 @@ async function storeSheet(sheet, { at, current = true } = {}) {
   } catch (e) {
     return e?.name === 'QuotaExceededError' ? 'full' : 'no';
   }
-  return noteSheet(sheet, at === undefined ? { current } : { at, current }) ? 'ok' : 'no';
+  if (noteSheet(sheet, at === undefined ? { current } : { at, current })) return 'ok';
+  // Ohne Eintrag in der Liste fände es niemand wieder: die Seiten nicht liegen lassen
+  await deleteSheet(sheet.id);
+  return 'no';
 }
 
 /** Blatt aus IndexedDB löschen (die Liste: sheetlist.js, dropSheet). */
