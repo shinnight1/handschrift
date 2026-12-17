@@ -1,31 +1,31 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=87779ce1';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=fa0de3e2';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=7ca4c537';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=f79d9a18';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=879a2cf7';
+import { DrawingGrid } from './draw.js?v=e3927a6b';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=9147118c';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=0d694199';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=88db8e59';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=3381a85a';
 import { drawPage, pagesToPdf, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pageToGoodNotesBook, writeGoodNotesBook, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=74c9c64a';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=4106fa73';
 import { fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
-import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=c712a1b8';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=0b938d7d';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2ec4c260';
+import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=f0d29e9f';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=b5582bda';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=aa43ded1';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=1eb8a775';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=b99faff6';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=f4b2f8d5';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=74f20009';
+import { fingerprint, changes, contains } from './sync.js?v=ea135165';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=e9a4ecaa';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=051e3a27';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=cde38464';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=b4365ad1';
+import { createCloud } from './cloud.js?v=86f2323a';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=61da92a9';
+import { lang, tr } from './i18n.js?v=741c98da';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=dcd63dff';
+} from './backup.js?v=9be74e01';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1425,7 +1425,7 @@ function compose() {
 
 // Papier der Ausgabe: auf Arbeitsblättern ist das Blatt selbst der Hintergrund.
 const outputPaper = () => (mode === 'sheet' && !guest ? 'blank' : shown().paper);
-// Zum Nachspuren (R47): nur Text auf dem leeren Blatt, vorerst nur als PDF (und in der Vorschau)
+// Zum Nachspuren (R47): nur Text auf dem leeren Blatt; Vorschau, PDF, SVG und PNG, vorerst ohne GoodNotes
 const tracing = () => (guest || mode === 'text') && shown().trace === true;
 const backgroundOf = (page) => (page?.image ? sheetImages[currentLayout.pages.indexOf(page)] ?? null : null);
 
@@ -1523,7 +1523,7 @@ const formatName = (key) => ({ 'a6-landscape': tr('A6 quer'), 'a7-landscape': tr
 // kommen am PC als ein ZIP; zu einem Heft führt man sie in GoodNotes zusammen.
 function updateGoodNotesNote() {
   if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: Speichern geht erst, wenn du die Handschrift übernimmst.'); return; }
-  if (tracing()) { $('goodnotes-note').textContent = tr('Nachspuren gibt es vorerst nur als PDF.'); return; }
+  if (tracing()) { $('goodnotes-note').textContent = tr('Zum Nachspuren gibt es vorerst keine GoodNotes-Datei. Das PDF kannst du in GoodNotes importieren.'); return; }
   const book = useBook();
   const many = currentLayout?.pages.length > 1 && !book;
   const share = canShareFiles('goodnotes');

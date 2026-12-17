@@ -1,6 +1,6 @@
 // Browser-Test: Nachspur-Blätter und Schullineatur (R47). Papier „Schullineatur“, Größe bis 15 mm
 // nur dort, „Zum Nachspuren“ macht die Schrift hell und gestrichelt mit Startpunkten und lässt
-// unter jeder Zeile eine frei; vorerst nur als PDF. Läuft nur mit Playwright (siehe harness.mjs).
+// unter jeder Zeile eine frei; vorerst ohne GoodNotes (PDF, SVG, PNG). Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSite, openApp, reloadApp, download, latin1, settle } from './harness.mjs';
@@ -25,7 +25,7 @@ const inkShades = (page) => page.evaluate(() => {
 });
 
 for (const device of ['desktop', 'phone']) {
-  test(`Nachspuren (${device}): Schullineatur bis 15 mm, hell und gestrichelt, nur als PDF`, { skip: site.skip }, async () => {
+  test(`Nachspuren (${device}): Schullineatur bis 15 mm, hell und gestrichelt, ohne GoodNotes`, { skip: site.skip }, async () => {
     const { page, errors, context } = await site.newPage(device);
     await openApp(page, `${site.url}app/?hand=print#setzen`);
     await ready(page);
@@ -64,7 +64,10 @@ for (const device of ['desktop', 'phone']) {
     const after = await inkShades(page);
     assert.ok(after.light > after.full && after.full < before.full / 2, `${JSON.stringify(before)} → ${JSON.stringify(after)}`);
     assert.equal(await page.isDisabled('#save-goodnotes'), true);
-    assert.equal(await page.textContent('#goodnotes-note'), 'Nachspuren gibt es vorerst nur als PDF.');
+    assert.equal(await page.textContent('#goodnotes-note'), 'Zum Nachspuren gibt es vorerst keine GoodNotes-Datei. Das PDF kannst du in GoodNotes importieren.');
+    // „Mehr Formate“ bleibt: SVG und PNG kommen als Nachspur-Fassung (Texte sagen darum nicht „nur PDF“)
+    assert.equal(await page.isDisabled('#more-formats'), false);
+    assert.doesNotMatch(await page.textContent('#trace-help'), /nur als PDF/);
 
     // PDF: gestrichelt, ein Punkt je Strich (die Übungszeilen prüft tests/nachspuren.test.mjs)
     const pdf = latin1((await download(page, '#save-pdf')).bytes);
@@ -118,7 +121,8 @@ test('Nachspuren auf Englisch: Namen und Hinweis', { skip: site.skip }, async ()
   assert.equal(await page.textContent('label:has(#paper-school) .paper-name'), 'Primary ruled');
   await page.click('#trace-row');
   await settle(page);
-  assert.equal(await page.textContent('#goodnotes-note'), 'For now, tracing is PDF only.');
+  assert.equal(await page.textContent('#goodnotes-note'), "There's no GoodNotes file for tracing yet. You can import the PDF into GoodNotes.");
+  assert.match(await page.textContent('#trace-help'), /There’s no GoodNotes file for this yet\./);
   assert.deepEqual(errors, []);
   await context.close();
 });

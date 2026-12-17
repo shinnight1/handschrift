@@ -189,7 +189,7 @@ const EN = {
   'Arbeitsblatt': 'Worksheet',
   'Arbeitsblätter sind in GoodNotes noch Beta.': 'Worksheets are still beta in GoodNotes.',
   'Karteikarten': 'Flashcards',
-  'Nachspuren gibt es vorerst nur als PDF.': 'For now, tracing is PDF only.',
+  'Zum Nachspuren gibt es vorerst keine GoodNotes-Datei. Das PDF kannst du in GoodNotes importieren.': "There's no GoodNotes file for tracing yet. You can import the PDF into GoodNotes.",
   'Die Schullineatur richtet sich nach der Größe': 'Primary ruling follows the size',
   'Auf Karte {list} passt nicht alles. Kürze dort den Text.': 'Not everything fits on card {list}. Shorten the text there.',
   'Öffnen': 'Open',

@@ -65,8 +65,9 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    Farbe und lässt unter jeder Zeile mit Text eine leere zum Üben; beide stehen auf derselben Seite.
    Passt nur eine Zeile auf die Seite (etwa die Postkarte ab etwa 9 mm, A7 quer ab gut 6 mm), steht die
    Übungszeile mit ihrer Lineatur allein auf der nächsten Seite.
-   Vorschau und PDF zeigen das; „Als GoodNotes importieren“ ist dann aus, darunter steht, dass es
-   das vorerst nur als PDF gibt. Gliederung und Farbe (R30, `src/markup.js`), so wie
+   Vorschau, PDF und „Mehr Formate“ (SVG, PNG) zeigen das; „Als GoodNotes importieren“ ist dann aus,
+   darunter steht, dass es dafür vorerst keine GoodNotes-Datei gibt und das PDF sich in GoodNotes
+   importieren lässt. Gliederung und Farbe (R30, `src/markup.js`), so wie
    Chatbots Markdown schreiben: Eine Zeile mit `# ` am Anfang wird eine Überschrift (`#` 1,4-fach,
    `##` 1,2-fach, ab `###` in Textgröße, immer von Hand unterstrichen; passt sie so nicht in eine
    Zeile, wird sie kleiner, bis sie passt, oder bricht in Textgröße um; unter einer Überschrift

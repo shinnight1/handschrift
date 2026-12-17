@@ -3,11 +3,11 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=f79d9a18';
+import { FORMATS } from './layout.js?v=88db8e59';
 import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=74c9c64a';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=4106fa73';
 import { presetById } from './presets.js?v=eb2da8f7';
-import { CARD_FORMATS } from './cards.js?v=879a2cf7';
+import { CARD_FORMATS } from './cards.js?v=3381a85a';
 
 // hand: 'own' = eigene Handschrift, sonst die Id einer fertigen (presets.js).
 // ink: Name aus INKS oder eine eigene Farbe als "#rrggbb".
