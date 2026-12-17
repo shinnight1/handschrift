@@ -79,19 +79,56 @@ test('Schule: Startseiten beantworten die Frage samt strukturierter Daten, der A
   }
 });
 
-test('Datenschutz DE/EN: Kontakt per E-Mail, Speicherdauer der GitHub-Protokolle, Data Privacy Framework, Stand wie in der Sitemap', () => {
-  const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+test('Datenschutz DE/EN: Kontakt per E-Mail, Speicherdauer der GitHub-Protokolle, Data Privacy Framework', () => {
   for (const [page, want] of [
     ['datenschutz/index.html', [/<h2>Kontakt per E-Mail<\/h2>/, /Art\. 6 Abs\. 1 lit\. f DSGVO\)\. Die Nachricht wird gelöscht, wenn deine Anfrage erledigt ist/, /feste Speicherdauer nennt GitHub/, /GitHub, Inc\. ist danach zertifiziert/, /Google LLC ist nach dem EU-US Data Privacy Framework zertifiziert/]],
     ['en/privacy/index.html', [/<h2>Contacting us by email<\/h2>/, /Art\. 6\(1\)\(f\) GDPR\)\. The message is deleted once your request is dealt with/, /no fixed retention period/, /GitHub, Inc\. is certified/, /Google LLC is certified under the EU-U\.S\. Data Privacy Framework/]],
   ]) {
     const html = read(page);
     for (const re of want) assert.match(html, re, `${page}: ${re}`);
-    // Das Stand-Datum der Seite ist das lastmod der Sitemap
-    const m = html.match(/class="date">(?:Stand: |As of )(\d+)\.? (\S+) (\d{4})</);
-    const month = months.indexOf(m[2]) >= 0 ? months.indexOf(m[2]) : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].indexOf(m[2]);
-    const date = `${m[3]}-${String(month + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    const url = `${ORIGIN}${page.replace('index.html', '')}`;
-    assert.ok(sitemap.includes(`<loc>${url}</loc>\n    <lastmod>${date}</lastmod>`), `${page}: Stand ${date} passt nicht zu lastmod`);
+  }
+});
+
+// „Stand: 17. Dezember 2026“, „As of 17 December 2026“, „Updated December 17, 2026“ → 2026-12-17
+const MONTHS = [
+  ['Januar', 'January'], ['Februar', 'February'], ['März', 'March'], ['April', 'April'], ['Mai', 'May'], ['Juni', 'June'],
+  ['Juli', 'July'], ['August', 'August'], ['September', 'September'], ['Oktober', 'October'], ['November', 'November'], ['Dezember', 'December'],
+];
+function shownDate(html) {
+  const text = html.match(/<p class="date">([^<]+)<\/p>/)?.[1];
+  if (!text) return null;
+  const month = (name) => String(MONTHS.findIndex((m) => m.includes(name)) + 1).padStart(2, '0');
+  let m = text.match(/(\d{1,2})\.? (\p{L}+) (\d{4})/u);
+  if (m) return `${m[3]}-${month(m[2])}-${m[1].padStart(2, '0')}`;
+  m = text.match(/(\p{L}+) (\d{1,2}), (\d{4})/u);
+  if (m) return `${m[3]}-${month(m[1])}-${m[2].padStart(2, '0')}`;
+  throw new Error(`Datum nicht lesbar: ${text}`);
+}
+
+test('Stand auf der Seite, dateModified und lastmod in der Sitemap sind dasselbe Datum', () => {
+  for (const url of LOCS) {
+    const html = read(fileOf(url));
+    const lastmod = sitemap.match(new RegExp(`<loc>${url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}</loc>\\s*<lastmod>([^<]+)</lastmod>`))?.[1];
+    const shown = shownDate(html);
+    if (shown) assert.equal(lastmod, shown, `${url}: Stand auf der Seite ${shown}, lastmod ${lastmod}`);
+    for (const node of ldNodes(html)) {
+      if (node.dateModified) assert.equal(node.dateModified, lastmod, `${url}: dateModified ${node.dateModified}, lastmod ${lastmod}`);
+    }
+  }
+});
+
+test('Vergleichstabelle im GoodNotes-Ratgeber: Spalte zum Text auf dem Gerät, Generatoren mit eigener Schrift, radierbare Tinte', () => {
+  for (const [page, column, rows] of [
+    ['goodnotes-text-in-handschrift/index.html', 'Text bleibt auf dem Gerät', ['Web-Generatoren mit deiner Schrift', 'Apps mit radierbarer Tinte, z. B. Penvy']],
+    ['en/goodnotes-text-to-handwriting/index.html', 'Text stays on your device', ['Web generators that use your handwriting', 'Apps with erasable ink, such as Penvy']],
+  ]) {
+    const table = read(page).match(/<table class="compare">[\s\S]*?<\/table>/)[0];
+    const head = [...table.match(/<thead>[\s\S]*?<\/thead>/)[0].matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1]);
+    assert.ok(head.includes(column), `${page}: Spalte „${column}“`);
+    for (const row of table.match(/<tbody>[\s\S]*?<\/tbody>/)[0].match(/<tr[^>]*>[\s\S]*?<\/tr>/g)) {
+      assert.equal((row.match(/<t[hd][ >]/g) ?? []).length, head.length, `${page}: Zeile mit falscher Spaltenzahl: ${row.slice(0, 80)}`);
+    }
+    for (const name of rows) assert.ok(table.includes(name), `${page}: Zeile „${name}“`);
+    assert.match(read(page), /(Stand|As of) Dezember 2026|As of December 2026/, `${page}: Stand der Tabelle`);
   }
 });

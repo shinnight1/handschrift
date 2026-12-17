@@ -694,6 +694,7 @@ html:not(.has-js) :is(.type, .note) { display: none; }
 .compare-wrap:focus-visible { outline-offset: 2px; border-radius: var(--r-sm); }
 .compare { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
 .compare:has(thead th:nth-child(5)) { min-width: 620px; } /* nur die breiten Vergleiche werden gewischt */
+.compare:has(thead th:nth-child(7)) { min-width: 720px; } /* sieben Spalten brauchen mehr Platz, auch im iPad hochkant */
 .compare-hint { display: none; margin: 10px 0 0; font: 400 var(--fs-sm)/1.45 var(--sans); color: var(--muted); }
 @media (max-width: 680px) { .compare-hint { display: block; } }
 @media (max-width: 480px) { .compare th, .compare td { padding: 10px; font-size: 13.5px; } }
