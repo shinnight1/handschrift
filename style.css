@@ -925,6 +925,18 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .sbox-ne { right: -14px; top: -14px; cursor: nesw-resize; }
 .sbox-sw { left: -14px; bottom: -14px; cursor: nesw-resize; }
 .sbox-se { right: -14px; bottom: -14px; cursor: nwse-resize; }
+/* Vorschau antippen (R32): Rahmen um das Wort in Tinte (Gold auf Papier ist verboten), daneben
+   die Wahl als dunkle Fläche über dem Papier, ohne Glas. Knöpfe 44 px, untereinander. */
+#preview { cursor: pointer; }
+.compose:has(#mode-sheet:checked) #preview { cursor: auto; }
+.word-mark { position: absolute; z-index: 2; border: 1.5px solid var(--paper-ink); border-radius: 4px; pointer-events: none; }
+.word-menu {
+  position: absolute; z-index: 3; display: grid; gap: 4px; padding: 6px; border-radius: var(--r-md); max-width: calc(100% - 16px);
+  background: rgba(20, 21, 26, 0.97); box-shadow: var(--glass-rim), -10px 18px 40px -12px rgba(0, 0, 0, 0.85);
+}
+.word-menu .btn { justify-content: flex-start; gap: 10px; min-height: 44px; padding: 6px 14px; font-size: var(--fs-sm); text-align: left; }
+.word-menu .btn[hidden] { display: none; }
+.word-menu svg { flex: none; }
 /* Eingabe direkt am gewählten Feld: dunkles Rauchglas über dem Papier (Glasfläche wie die
    Exportleiste). Eine Zeile hoch (R36): Text, Löschen und Fertig nebeneinander, 52 px statt
    früher gut 120 px. Längerer Text rollt in der Zeile, das Feld auf dem Blatt zeigt ihn ganz.

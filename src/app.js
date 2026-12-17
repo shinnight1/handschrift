@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=ef49fa24';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=3e6a7173';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=c4562d85';
-import { layoutText, missingChars, fillTable } from './layout.js?v=b9f544f4';
+import { DrawingGrid } from './draw.js?v=672e0016';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=51846efb';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=edfa6b5f';
+import { layoutText, missingChars, fillTable } from './layout.js?v=4437ba22';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=7acef310';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=ce0ca9a7';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=886d604a';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c5934a96';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=d6673650';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls } from './handoff.js?v=222a02ec';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c6a54ef2';
 import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { fingerprint, changes, contains } from './sync.js?v=ef5e41b6';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=752b0a4b';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b41a01cc';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=409c57b1';
+import { fingerprint, changes, contains } from './sync.js?v=bac90dd2';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=94edbd0e';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=06df8ac7';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=68d90ece';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=16989a50';
+import { createCloud } from './cloud.js?v=d13223ff';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=dee4bba4';
+import { lang, tr } from './i18n.js?v=a2130930';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=ba24cffa';
+} from './backup.js?v=0dbbbd45';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -36,6 +36,7 @@ const MODE_KEY = 'handschrift.mode.v1';
 const BIG_KEY = 'handschrift.big.v1';
 const FIT_KEY = 'handschrift.fit.v1';
 const STEADY_KEY = 'handschrift.steady.v1';
+const ROLLS_KEY = 'handschrift.rolls.v1'; // neu gewürfelte Wörter (R32): {Wort-Schlüssel: wie oft}
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -505,7 +506,8 @@ if (/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.
 }
 
 $('grid').addEventListener('pagechange', updatePageInfo);
-$('grid').addEventListener('change', () => {
+// Ein Kästchen hat sich geändert (Strich, Löschen, Rückgängig, „Form nicht mehr verwenden“)
+function cellsChanged() {
   const wasReady = basisReady;
   updateProgress();
   updatePageInfo();
@@ -515,7 +517,8 @@ $('grid').addEventListener('change', () => {
   laterBackup();
   // Gerade das letzte Zeichen der Basis geschrieben: jetzt lohnt sich Sichern.
   if (basisReady && !wasReady) remindBackup();
-});
+}
+$('grid').addEventListener('change', cellsChanged);
 $('grid').addEventListener('pendetected', () => {
   $('pen-chip').hidden = false;
   // Steht der Hinweis zum Wischen noch, stimmt er mit dem Stift nicht mehr
@@ -856,7 +859,7 @@ addEventListener('storage', (e) => {
 });
 
 function currentShareLink() {
-  return handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: $('text').value, settings });
+  return handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: $('text').value, settings, rolls });
 }
 
 // „Alles löschen“: zwei Wege. Nur die Handschrift (eine Kopie bleibt als vorige, mit Google
@@ -930,6 +933,14 @@ $('clear-all').addEventListener('click', askClear);
 // Standardwerte und Prüfung der Einstellungen: compose.js (teilt sich die App mit agent/). Karo
 // von vor dem Einrasten mit Schrift, die jetzt überlappte: einmal passend machen (settleGrid).
 const settings = settleGrid({ ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY)) });
+// Neu gewürfelte Wörter (R32, layoutText rolls): gehören zum Text, reisen im Mitnehmen-Link mit
+let rolls = cleanRolls(readJson(ROLLS_KEY));
+function setRolls(next) {
+  rolls = cleanRolls(next);
+  if (Object.keys(rolls).length) writeJson(ROLLS_KEY, rolls);
+  else try { localStorage.removeItem(ROLLS_KEY); } catch { /* gesperrt: dann liegt auch nichts da */ }
+  scheduleOutput(); // der Mitnehmen-Link trägt die Würfe
+}
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
@@ -1316,13 +1327,14 @@ function compose() {
     updateOverflow();
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
   } else {
-    currentLayout = layoutText(guest ? guest.text : $('text').value, table, layoutOptions(preset));
+    currentLayout = layoutText(guest ? guest.text : $('text').value, table, layoutOptions(preset, { rolls: guest ? guest.rolls : rolls }));
   }
   if (currentLayout) {
     currentLayout.filled = filled;
     sheetPage = Math.min(sheetPage, currentLayout.pages.length - 1);
   }
   renderSheet();
+  placeWordMenu();
 
   // Fehlende Zeichen lassen sich nur in der eigenen Handschrift nachschreiben.
   // Akzente, die nur als Grundbuchstabe dastehen (é als e), ebenfalls zeigen: sonst stehen
@@ -1401,6 +1413,7 @@ function renderSheet() {
   $('sheet-drop').hidden = !waiting;
   $('preview').hidden = waiting;
   $('sheet-layer').hidden = !isSheet || !sheet;
+  $('preview-help').hidden = isSheet || Boolean(guest) || !currentLayout;
   // Nur ansehen: nichts speichern, auch keine Datei
   $('save-goodnotes').disabled = !currentLayout || Boolean(guest);
   $('save-pdf').disabled = !currentLayout || Boolean(guest);
@@ -1677,10 +1690,12 @@ document.querySelector('.settings').addEventListener('input', (e) => { readContr
 $('reshuffle').addEventListener('click', () => {
   settings.seed = (settings.seed % 100000) + 1 + Math.floor(Math.random() * 1000);
   writeJson(SETTINGS_KEY, settings);
+  setRolls({}); // neu gemischt: einzeln gewürfelte Wörter gelten nicht mehr
+  closeWordMenu();
   scheduleCompose();
 });
-$('page-prev').addEventListener('click', () => { sheetPage = Math.max(0, sheetPage - 1); renderSheet(); });
-$('page-next').addEventListener('click', () => { sheetPage = Math.min((currentLayout?.pages.length ?? 1) - 1, sheetPage + 1); renderSheet(); });
+$('page-prev').addEventListener('click', () => { closeWordMenu(); sheetPage = Math.max(0, sheetPage - 1); renderSheet(); });
+$('page-next').addEventListener('click', () => { closeWordMenu(); sheetPage = Math.min((currentLayout?.pages.length ?? 1) - 1, sheetPage + 1); renderSheet(); });
 // „Fehlt: *“ antippen: gleich zum Schreiben, dorthin, wo das Zeichen hingehört. Zeichen der
 // festen Liste haben ihr Kästchen schon, alle anderen bekommen eins unter „Eigene Zeichen“.
 // Ist aus der Druckschrift ergänzt, erst fragen: nachschreiben oder nicht mehr ergänzen.
@@ -1734,6 +1749,182 @@ function writeMissing() {
   setTimeout(() => $('grid').querySelector('.cell.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
   toast(tr('Hier schreiben, dann zurück zum Setzen'));
 }
+
+// ---------- Vorschau antippen (R32) ----------
+// Ein Tipp auf ein Wort der Vorschau zeigt, was sich dort ändern lässt: das Wort neu würfeln (nur
+// dieses, wandert im Mitnehmen-Link mit), die Form eines Zeichens neu schreiben (springt zu ihrem
+// Kästchen) oder sie nicht mehr verwenden. layoutText nennt je Wort Rahmen und Schlüssel, je
+// Glyphe ihr Kästchen. Nur auf dem leeren Blatt: Auf einem Arbeitsblatt legt ein Tipp Felder an.
+let picked = null; // {key, glyph, at: [x, y]} (Punkte), solange das Menü offen ist
+const wordMenuOn = () => mode === 'text' && !guest && Boolean(currentLayout) && !currentLayout.sheet;
+
+// Wort an der Stelle (Punkte) auf der gezeigten Seite: drinnen oder bis zu reach daneben, das nächste
+function wordAt(page, x, y, reach) {
+  let best = null;
+  let bestD = reach;
+  for (const w of page.words ?? []) {
+    const d = Math.hypot(Math.max(w.x - x, 0, x - (w.x + w.w)), Math.max(w.y - y, 0, y - (w.y + w.h)));
+    if (d <= bestD) { best = w; bestD = d; }
+  }
+  return best;
+}
+// Die Glyphe im Wort, die der Stelle waagerecht am nächsten liegt
+const glyphAt = (word, x) => word.glyphs.reduce((a, g) => {
+  const d = (g) => Math.max(g.x - x, 0, x - (g.x + g.w));
+  return d(g) < d(a) ? g : a;
+});
+const formChar = (cell) => (typeof cell === 'number' ? CELL_CHARS[cell] : cell);
+// Andere geschriebene Kästchen mit demselben Zeichen (Varianten)
+const otherForms = (cell) => (typeof cell === 'number'
+  ? CELL_CHARS.flatMap((c, i) => (c === CELL_CHARS[cell] && i !== cell && store.getCell(i)?.length ? [i] : []))
+  : []);
+
+$('preview').addEventListener('click', (e) => {
+  if (!wordMenuOn()) return;
+  const page = currentLayout.pages[sheetPage];
+  const rect = $('preview').getBoundingClientRect();
+  const k = page.width / rect.width; // Punkte je CSS-Pixel
+  const x = (e.clientX - rect.left) * k;
+  const y = (e.clientY - rect.top) * k;
+  const word = wordAt(page, x, y, 22 * k); // ein Finger trifft selten genau
+  if (!word) { closeWordMenu(); return; }
+  picked = { key: word.key, cell: glyphAt(word, x), at: [x, y] };
+  openWordMenu(word);
+});
+
+function openWordMenu(word) {
+  const g = picked.cell;
+  const own = settings.hand === 'own' && !guest;
+  const form = own && !g.blank && !g.borrowed && g.cell !== undefined && g.cell !== null;
+  const char = form ? formChar(g.cell) : '';
+  $('word-rewrite').hidden = !form;
+  // Satzzeichen in Anführungszeichen: „Dieses „,“ neu schreiben“ statt „Dieses , neu schreiben“
+  $('word-rewrite-label').textContent = tr('Dieses {char} neu schreiben', { char: /[\p{L}\p{N}]/u.test(char) ? char : tr('„{char}“', { char }) });
+  // Nicht mehr verwenden geht nur, wenn eine andere Form desselben Zeichens bleibt
+  $('word-drop').hidden = !form || Boolean(g.auto) || !otherForms(g.cell).length;
+  $('word-menu').setAttribute('aria-label', tr('Wort „{word}“', { word: word.key.split('\u00ad')[0] }));
+  $('word-menu').hidden = false;
+  $('word-mark').hidden = false;
+  placeWordMenu(word);
+}
+
+function closeWordMenu() {
+  if ($('word-menu').hidden) { picked = null; return; }
+  const inside = $('word-menu').contains(document.activeElement);
+  picked = null;
+  $('word-menu').hidden = true;
+  $('word-mark').hidden = true;
+  if (inside) focusQuietly($('reshuffle'));
+}
+
+// Rahmen und Menü an das Wort; nach dem Neusetzen (gewürfelt, anderer Umbruch) dort, wo es jetzt
+// steht. Steht es nicht mehr auf dieser Seite, geht das Menü zu.
+function placeWordMenu(word = null) {
+  if (!picked) return;
+  const page = currentLayout?.pages[sheetPage];
+  if (!word) {
+    const pieces = wordMenuOn() ? (page?.words ?? []).filter((w) => w.key === picked.key) : [];
+    const [px, py] = picked.at;
+    word = pieces.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+    if (!word) { closeWordMenu(); return; }
+    // Die Glyphe an derselben Stelle im Wort: dasselbe Zeichen, wenn es noch da ist
+    picked.cell = word.glyphs.find((g) => g.char === picked.cell.char && Math.abs(g.x - picked.cell.x) < 2 * g.w) ?? glyphAt(word, picked.cell.x);
+    openWordMenu(word);
+    return;
+  }
+  const frame = $('page-frame');
+  const scale = frame.clientWidth / page.width;
+  const pad = 3;
+  Object.assign($('word-mark').style, {
+    left: `${word.x * scale - pad}px`, top: `${word.y * scale - pad}px`,
+    width: `${word.w * scale + 2 * pad}px`, height: `${word.h * scale + 2 * pad}px`,
+  });
+  const menu = $('word-menu');
+  const w = menu.offsetWidth;
+  const h = menu.offsetHeight;
+  const below = (word.y + word.h) * scale + pad + 8;
+  const above = word.y * scale - pad - 8 - h;
+  const top = below + h <= frame.clientHeight - 8 || above < 8 ? below : above;
+  const left = Math.max(8, Math.min(frame.clientWidth - w - 8, word.x * scale));
+  Object.assign(menu.style, { left: `${left}px`, top: `${Math.max(8, Math.min(frame.clientHeight - h - 8, top))}px` });
+}
+
+$('word-roll').addEventListener('click', () => {
+  if (!picked) return;
+  const before = rolls;
+  const key = picked.key;
+  setRolls({ ...rolls, [key]: (rolls[key] ?? 0) + 1 });
+  scheduleCompose();
+  toast(tr('Wort neu gewürfelt'), { label: tr('Rückgängig'), run: () => { setRolls(before); scheduleCompose(); } });
+});
+
+// Zum Kästchen der Form: Steht dort etwas, ist es gleich leer (Rückgängig holt es wieder); war es
+// leer, kam die Form als verzogene Kopie der ersten (profile.js), und hier entsteht eine eigene.
+$('word-rewrite').addEventListener('click', () => {
+  if (!picked) return;
+  const key = picked.cell.cell;
+  const char = formChar(key);
+  closeWordMenu();
+  if (typeof key === 'number') shownOptional.add(key); // auch ein freiwilliges Kästchen (Umlaut auf Englisch)
+  grid.setSlots(buildSlots());
+  location.hash = `#${HASH.schreiben}`;
+  showView();
+  if (!grid.goToKey(key)) { toast(tr('Dieses Zeichen lässt sich nicht schreiben')); return; }
+  const before = store.getCell(key);
+  if (before?.length) {
+    grid.clearCell(key);
+    toast(tr('Schreib das {char} hier neu.', { char }), {
+      label: tr('Rückgängig'),
+      run: () => {
+        const step = grid.undoStack.at(-1);
+        if (step?.key === key && step.before === before) grid.undo();
+        else toast(tr('Nichts rückgängig zu machen'));
+      },
+    });
+  } else {
+    toast(tr('Schreib hier eine eigene Form für {char}. Bisher stand dafür eine leicht veränderte Kopie deiner ersten.', { char }));
+  }
+  setTimeout(() => $('grid').querySelector('.cell.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+});
+
+// Form nicht mehr verwenden: Ihr Kästchen wird leer. War es das erste Kästchen des Zeichens (die
+// Basis), rückt die nächste Form dorthin, damit die Basis vollständig bleibt.
+$('word-drop').addEventListener('click', () => {
+  const key = picked?.cell.cell;
+  const others = otherForms(key);
+  if (!others.length || grid.active) return;
+  const char = formChar(key);
+  const before = { [key]: store.getCell(key) };
+  if (key < FIRST_PASS.length) {
+    before[others[0]] = store.getCell(others[0]);
+    store.setCell(key, before[others[0]]);
+    store.setCell(others[0], null);
+  } else {
+    store.setCell(key, null);
+  }
+  formsReplaced();
+  toast(tr('Diese Form von {char} kommt nicht mehr vor.', { char }), {
+    label: tr('Rückgängig'),
+    run: () => {
+      for (const [k, strokes] of Object.entries(before)) store.setCell(Number(k), strokes);
+      formsReplaced();
+    },
+  });
+});
+// Kästchen von außerhalb des Rasters geändert: Rückgängig im Raster kennt den Stand nicht mehr
+function formsReplaced() {
+  grid.undoStack = [];
+  grid.render();
+  cellsChanged();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && picked && !document.querySelector('dialog[open]')) { e.preventDefault(); closeWordMenu(); }
+});
+// Tipp daneben, anderer Schritt, andere Seite: Das Menü geht zu
+document.addEventListener('pointerdown', (e) => {
+  if (picked && !e.target.closest('#word-menu, #preview, #toast')) closeWordMenu();
+});
 
 // Fehlen Zeichen, stehen auf der Seite Lücken. Vor dem Speichern einmal fragen, damit niemand aus
 // Versehen eine lückenhafte Seite abgibt: jetzt schreiben, aus der Druckschrift ergänzen oder
@@ -1817,6 +2008,7 @@ function setMode(next) {
   mode = next === 'sheet' ? 'sheet' : 'text';
   writeJson(MODE_KEY, mode);
   sheetPage = 0;
+  closeWordMenu();
   applyMode();
   scheduleCompose();
 }
@@ -2259,6 +2451,7 @@ function takeLink(data, linked, how, cut = '') {
   const profileBefore = store.profile;
   const textBefore = $('text').value;
   const settingsBefore = { ...settings };
+  const rollsBefore = rolls;
   const swap = how === 'replace' && fingerprint(linked) !== fingerprint(profileBefore);
   if (swap && !replaceProfile(linked, null)) return; // gerade läuft ein Strich: die Frage bleibt stehen
   // Die fertige Basis liegt schon auf dem Gerät, von dem der Link kommt: dort kam die Erinnerung.
@@ -2266,6 +2459,7 @@ function takeLink(data, linked, how, cut = '') {
   if (swap && basisReady) noteReminded();
   Object.assign(settings, cleanSettings(data.settings));
   writeJson(SETTINGS_KEY, settings);
+  setRolls(data.rolls ?? {}); // neu gewürfelte Wörter gehören zum Text aus dem Link
   setText(data.text);
   clearedText = null;
   updateTextClear();
@@ -2290,6 +2484,7 @@ function takeLink(data, linked, how, cut = '') {
       run: () => {
         if (oldProfile) replaceProfile(oldProfile, tr('Zurückgeholt'));
         if ($('text').value !== textBefore) { setText(textBefore); updateTextClear(); }
+        setRolls(rollsBefore);
         if (oldSettings) {
           Object.assign(settings, oldSettings);
           writeJson(SETTINGS_KEY, settings);
@@ -2306,7 +2501,7 @@ function takeLink(data, linked, how, cut = '') {
 // Einstellungen. Bedienfeld statt Einstellungen: was los ist, eigene schreiben, übernehmen.
 function viewGuest(data, linked) {
   const shownSettings = { ...DEFAULT_SETTINGS, ...cleanSettings(data.settings), hand: 'own' };
-  guest = { data, linked, table: glyphTable(linked, ownTableOptions(shownSettings)), text: data.text, settings: shownSettings };
+  guest = { data, linked, table: glyphTable(linked, ownTableOptions(shownSettings)), text: data.text, settings: shownSettings, rolls: data.rolls ?? {} };
   $('goodnotes-result').hidden = true;
   sheetPage = 0;
   applyGuest();
@@ -2363,6 +2558,7 @@ function receiveTextLink() {
   // Text aus Adresszeile und Verlauf nehmen, wie beim Mitnehmen-Link.
   history.replaceState(null, '', `${location.pathname}#${HASH.setzen}`);
   const before = $('text').value;
+  const rollsBefore = rolls;
   const spacingBefore = lineSpacing(settings);
   Object.assign(settings, link.settings);
   // Papier aus dem Link mit anderem Linienabstand: Schrift mitnehmen, sonst überlappen auf
@@ -2370,6 +2566,7 @@ function receiveTextLink() {
   settings.size = sizeForSpacing(settings.size, spacingBefore, lineSpacing(settings));
   writeJson(SETTINGS_KEY, settings);
   if (mode !== 'text') setMode('text'); // der Text soll zu sehen sein
+  if (link.text !== before) setRolls({}); // anderer Text: einzeln gewürfelte Wörter gelten nicht mehr
   setText(link.text);
   clearedText = null;
   updateTextClear();
@@ -2392,7 +2589,7 @@ function receiveTextLink() {
     unknown.length ? tr('Unbekannt im Link: {what}. Es bleibt bei deiner Einstellung.', { what: unknown.join(', ') }) : '',
   ].filter(Boolean);
   const message = sentences.length > 1 && said ? `${said}. ${sentences.slice(1).join(' ')}` : sentences.join(' ');
-  const back = (text) => () => { setText(text); updateTextClear(); };
+  const back = (text) => () => { setText(text); updateTextClear(); if (text === before) setRolls(rollsBefore); };
   const actions = [
     replaced || link.raw !== undefined ? { label: tr('Rückgängig'), run: back(replaced ? before : link.raw) } : null,
     replaced && link.raw !== undefined ? { label: tr('Mit Markdown'), run: back(link.raw) } : null,
@@ -2413,6 +2610,7 @@ function showView() {
   if (view !== 'schreiben' && view !== 'setzen') view = basisCount() >= REQUIRED.length ? 'setzen' : 'schreiben';
   if (view === 'schreiben') endGuest(); // etwa „Eigene Handschrift schreiben“
   else dropBigHint();
+  closeWordMenu();
   $('view-schreiben').hidden = view !== 'schreiben';
   $('view-setzen').hidden = view !== 'setzen';
   for (const a of document.querySelectorAll('.step')) {

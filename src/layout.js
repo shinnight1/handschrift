@@ -6,7 +6,7 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=7c6399df';
-import { measureXHeight } from './profile.js?v=c4562d85';
+import { measureXHeight } from './profile.js?v=edfa6b5f';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
@@ -348,6 +348,14 @@ function accented(char, table) {
   return [{ variants, scale: 1 }];
 }
 
+// Neu würfeln (R32): Ein Wort, das o.rolls nennt, würfelt mit diesem Zusatz und der Zahl der
+// Würfe. Gültig sind ganze Zahlen ab 1; was sonst in einem Link steht, zählt nicht.
+const ROLL = '\u21bb';
+const rollOf = (rolls, id) => {
+  const n = rolls && Object.hasOwn(rolls, id) ? rolls[id] : 0;
+  return Number.isInteger(n) && n > 0 ? n : 0;
+};
+
 // Zufall einer Zeile (Welle, Schräge, Einzug) aus Startwert und Zeilennummer. „\n“ und „\t“
 // stehen nie in einem Wort, so kommt keine Zeile auf den Zufall eines Worts.
 const lineRng = (seed, i, part) => rng(hash(seed, part, i));
@@ -659,6 +667,7 @@ function typesetter(table, o) {
   // ihren Einzug.
   function breakLines(text, widthFor) {
     const lines = [];
+    const everywhere = new Map(); // Wort → wie oft schon im ganzen Text (für o.rolls)
     let afterHeading = false; // die Zeile davor ist eine Überschrift
     for (const paragraph of cleanText(text).split('\n')) {
       // Auszeichnung der Zeile (R30, markup.js): Überschrift, Liste, Abschnitte im Text
@@ -671,15 +680,21 @@ function typesetter(table, o) {
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
       // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt. Weiche
       // Trennstriche und Auszeichnung zählen dabei nicht: Sie ändern nichts am Aussehen des Worts.
+      // Neu gewürfelt (R32): o.rolls zählt je Wort (id: Wort und wievieltes Vorkommen im ganzen
+      // Text), wie oft. Nur dieses Wort würfelt dann anders, alle anderen bleiben.
       const seen = new Map();
       const words = tieFormulas(body).split(/ +/).filter(Boolean).map((text) => {
         const key = [...text].map((c) => (c === SHY ? '' : SIGNS.has(c) ? SIGNS.get(c).char ?? '' : c)).join('');
         const k = seen.get(key) ?? 0;
         seen.set(key, k + 1);
-        const r = rng(hash(o.seed, key, k));
+        const all = everywhere.get(key) ?? 0;
+        everywhere.set(key, all + 1);
+        const id = `${key}${SHY}${all}`;
+        const roll = rollOf(o.rolls, id);
+        const r = rng(roll ? hash(o.seed, key, k, ROLL, roll) : hash(o.seed, key, k));
         const glyphs = wordGlyphs(text, r);
         const space = xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
-        return { glyphs, space, key: `${key}${SHY}${k}`, scale: 1 };
+        return { glyphs, space, key: `${key}${SHY}${k}`, id, scale: 1 };
       }).filter((w) => w.glyphs.length);
       style = {};
       // Größer ist eine Überschrift (#: 1,4-fach, ##: 1,2-fach) nur auf einer Zeile: Passt sie so
@@ -722,14 +737,14 @@ function typesetter(table, o) {
           const i = lines.length;
           const space = line.length ? word.space : 0;
           if (used + space + wordWidth(glyphs) <= room(i)) {
-            line.push({ glyphs, space });
+            line.push({ glyphs, space, id: word.id });
             used += space + wordWidth(glyphs);
             break;
           }
           // Bis zu einer Trennstelle auf diese Zeile, der Rest auf die nächste
           const cut = breakAt(glyphs, room(i) - used - space, word, piece);
           if (cut) {
-            line.push({ glyphs: cut.head, space });
+            line.push({ glyphs: cut.head, space, id: word.id });
             flush();
             glyphs = cut.tail;
             piece++;
@@ -754,9 +769,9 @@ function typesetter(table, o) {
           }
           const split = forceSplit(glyphs, maxWidth, word, piece);
           if (marker) {
-            line.push({ glyphs: split.head, space });
+            line.push({ glyphs: split.head, space, id: word.id });
             flush();
-          } else push([{ glyphs: split.head, space: 0 }]);
+          } else push([{ glyphs: split.head, space: 0, id: word.id }]);
           glyphs = split.tail;
           piece++;
           while (glyphs[0]?.spacer) glyphs = glyphs.slice(1);
@@ -768,10 +783,32 @@ function typesetter(table, o) {
     return lines;
   }
 
+  // Wo eine Glyphe auf der Seite steht, für die Vorschau (R32): Rahmen in Punkten, das Zeichen und
+  // das Kästchen, aus dem sie kommt (variant.cell). Eine Formel Teil für Teil. base: Grundlinie.
+  function frame(out, g, x, base) {
+    if (g.spacer) return;
+    if (g.parts) {
+      for (const p of g.parts) frame(out, p.g, x + p.dx, base + g.dy + p.dy);
+      return;
+    }
+    const e = extent(g);
+    const v = g.variant;
+    out.push({
+      x, y: base - e.top, w: g.width, h: Math.max(e.top - e.bottom, 0.5 * xhPt),
+      char: g.blank ?? v.char,
+      ...(g.blank ? { blank: true } : { cell: v.cell }),
+      ...(v?.auto ? { auto: true } : {}),
+      ...(v?.borrowed ? { borrowed: true } : {}),
+      ...(g.added ? { added: true } : {}),
+    });
+  }
+
   // Zeile index ab left auf die Grundlinie; Striche landen in sink, Lücken für fehlende Zeichen
   // in blanks ({x, y, w, h, char}, Punkte). Jede Zeile schwingt ein wenig (Welle, leichte
   // Schräge), mit dem Zufall ihrer Nummer. Den Einzug (indent) rechnet der Aufrufer in left ein.
-  function placeLine(sink, line, left, baseline, blanks, index) {
+  // words (falls da): je Wort sein Rahmen {key, x, y, w, h, glyphs} (R32); ein geteiltes Wort hat
+  // auf jeder Zeile einen, mit demselben key.
+  function placeLine(sink, line, left, baseline, blanks, index, words = null) {
     const r = lineRng(o.seed, index, '\n');
     const phase = r.range(0, Math.PI * 2);
     const wavelength = r.range(70, 150) * MM;
@@ -816,9 +853,11 @@ function typesetter(table, o) {
     let x = left;
     for (const word of line) {
       x += word.space;
+      const glyphs = words && word.id ? [] : null;
       word.glyphs.forEach((g, gi) => {
         if (gi) x += word.glyphs[gi - 1].gap;
         draw(g, x, baseline + wander(x - left));
+        if (glyphs) frame(glyphs, g, x, baseline + wander(x - left));
         for (const kind of ['under', 'strike', 'mark']) {
           const run = open[kind];
           if (!g[kind]) open[kind] = null;
@@ -827,6 +866,13 @@ function typesetter(table, o) {
         }
         x += g.width;
       });
+      if (glyphs?.length) {
+        const x0 = Math.min(...glyphs.map((g) => g.x));
+        const y0 = Math.min(...glyphs.map((g) => g.y));
+        const x1 = Math.max(...glyphs.map((g) => g.x + g.w));
+        const y1 = Math.max(...glyphs.map((g) => g.y + g.h));
+        words.push({ key: word.id, x: x0, y: y0, w: x1 - x0, h: y1 - y0, glyphs });
+      }
     }
     runs.forEach((run, i) => decorate(sink, run, (at) => baseline + wander(at - left), lineRng(o.seed, index, `${run.kind}${i}`)));
   }
@@ -860,9 +906,13 @@ function typesetter(table, o) {
 /**
  * @param {string} text
  * @param {Map} table  aus glyphTable()
- * @param {object} options  DEFAULTS plus `format` (Objekt aus FORMATS)
+ * @param {object} options  DEFAULTS plus `format` (Objekt aus FORMATS); `rolls`: {Wort-key: n},
+ *   wie oft ein Wort neu gewürfelt ist (R32)
  * @returns {{pages: Array, missing: string[], lineHeight: number, top: number}}  eine Seite ist
- *   {width, height, strokes, blanks}; blanks: Lücken für fehlende Zeichen (nur für die Vorschau)
+ *   {width, height, strokes, blanks, words}; blanks: Lücken für fehlende Zeichen (nur für die
+ *   Vorschau); words: je Wort {key, x, y, w, h, glyphs}, glyphs je {x, y, w, h, char, cell} in
+ *   Punkten, cell: Kästchen der Form (Zahl oder eigenes Zeichen), dazu auto (verzogene Kopie,
+ *   profile.js), borrowed (aus einer anderen Handschrift, fillTable), blank (Lücke)
  */
 function layoutText(text, table, options = {}) {
   const o = { ...DEFAULTS, ...options };
@@ -887,12 +937,13 @@ function layoutText(text, table, options = {}) {
   lines.forEach((line, i) => {
     if (line.gap && slot % linesPerPage === 0) return;
     const pageIndex = Math.floor(slot / linesPerPage);
-    if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [], blanks: [] };
+    if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [], blanks: [], words: [] };
     const baseline = top + ((slot % linesPerPage) + 1) * lineH;
-    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, pages[pageIndex].blanks, i);
+    const page = pages[pageIndex];
+    t.placeLine(page.strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, page.blanks, i, page.words);
     slot++;
   });
-  if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [], blanks: [] });
+  if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [], blanks: [], words: [] });
 
   return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage };
 }
@@ -1032,6 +1083,7 @@ function fillTable(table, fallback, chars) {
   const k = measureXHeight(table) / measureXHeight(fallback);
   const scale = (v) => ({
     ...v,
+    borrowed: true, // nicht aus der eigenen Handschrift: lässt sich dort nicht neu schreiben (R32)
     strokes: v.strokes.map((st) => st.map(([x, y]) => [x * k, y * k])),
     minX: v.minX * k, maxX: v.maxX * k, minY: v.minY * k, maxY: v.maxY * k, shift: v.shift * k,
   });

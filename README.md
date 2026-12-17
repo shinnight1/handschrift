@@ -89,7 +89,13 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    Trennstrich, er läse sich dort als Minus. Hinter der Marke eines Listenpunkts wird das erste Wort
    gleich geteilt, damit „1.“ nicht allein steht. Deutsche Silbentrennung kennt der Satz noch nicht.
    Das `+` hinter den Farben öffnet das Farbfeld des Browsers für jede andere Farbe
-   (gespeichert werden die letzten sechs). „Mischen“ würfelt die Varianten neu. Steht oben
+   (gespeichert werden die letzten sechs). „Mischen“ würfelt die Varianten neu. Ein Tipp auf ein
+   Wort in der Vorschau (leeres Blatt, nicht auf Arbeitsblättern) rahmt es ein und bietet „Wort neu
+   würfeln“ (nur dieses Wort, gemerkt in `handschrift.rolls.v1`, „Mischen“ vergisst es), mit der
+   eigenen Handschrift „Dieses g neu schreiben“ (zum Kästchen der getippten Form, es wird dafür
+   geleert, die Meldung holt sie zurück; war es eine verzogene Kopie, zum leeren Platz) und
+   „Form nicht mehr verwenden“, wenn es vom Zeichen eine andere Form gibt (ihr Kästchen wird leer,
+   beim ersten Kästchen rückt die nächste Form nach, damit die Basis bleibt). Steht oben
    „Fehlt: *“, führt ein Tipp darauf direkt zum Kästchen für das Zeichen. Zeichen, die nicht in
    der Liste sind (z. B. `*`, `#`, `§`), bekommen dabei ein eigenes Kästchen unter „Eigene Zeichen“.
    „Ohne Akzent: é“ führt zum Kästchen für ´ unter „Akzente“; nur Akzente, die es dort nicht gibt
@@ -288,7 +294,8 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
     Drive durch diese ersetzen“ an (ersetzt nur, wenn sie dann immer noch unlesbar ist). Stammt sie
     von einer neueren Siebwrite-Version, gibt es stattdessen „Seite neu laden“; überschrieben wird
     sie nie.
-- **Mitnehmen:** erzeugt einen Link mit Handschrift, Text und Einstellungen. Auf iPad und Handy
+- **Mitnehmen:** erzeugt einen Link mit Handschrift, Text und Einstellungen (samt den einzeln neu
+  gewürfelten Wörtern, Feld `r` im Link; ältere Fassungen übergehen es). Auf iPad und Handy
   über das Teilen-Menü, am PC in die Zwischenablage. Auf dem anderen Gerät öffnen, fertig. Die
   Daten stehen komprimiert hinter dem `#`; diesen Teil schickt der Browser nie an den Server, und
   die Seite nimmt ihn nach dem Laden aus der Adresszeile. Der Link ersetzt die Handschrift auf
@@ -372,7 +379,7 @@ blockieren. Unbekannte Adressen bekommen wie bei GitHub Pages die `404.html` mit
 node --test
 ```
 
-prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
+prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug; Rahmen je Wort und einzeln neu gewürfelte Wörter in `tests/wuerfeln.test.mjs`), Text aus Chatbots
 (Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
@@ -387,7 +394,8 @@ Attrappe nehmen die Browser-Tests.
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
 Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbwörtern, Unbekanntes
 wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
-Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
+Rückgängig holt ihn), ein Tipp auf ein Wort der Vorschau (`wuerfeln.test.mjs`: neu würfeln samt
+Rückgängig und Mitnehmen-Link, Form neu schreiben, Form nicht mehr verwenden), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
@@ -608,7 +616,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden, freiwillige Gruppen (Akzente, Mathe) und welche Akzente ein Buchstabe braucht |
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`); beim Blättern nehmen die Kästchen die Leinwände der vorigen Seite, übrige werden 0 × 0 (R38: zehnmal Blättern machte 176 neue Canvas, jetzt keine) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
-| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung zwischen Buchstaben, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Überschriften, Listen mit hängendem Einzug, Unterstreichen, Durchstreichen, Textmarker und Rot von Hand gezogen, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
+| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung zwischen Buchstaben, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt; einzeln neu gewürfelte Wörter über `rolls`, je Wort Rahmen und Schlüssel und je Glyphe ihr Kästchen in `pages[].words` für die Vorschau), Einzug, Überschriften, Listen mit hängendem Einzug, Unterstreichen, Durchstreichen, Textmarker und Rot von Hand gezogen, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`; Rot und Textmarker je Strich, der Textmarker multipliziert) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB (je Blatt, Umzug vom einen Blatt von früher), Felder über der Vorschau |

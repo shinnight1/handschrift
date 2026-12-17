@@ -364,6 +364,14 @@ const EN = {
   // Film
   'Abspielen': 'Play',
   'Pause': 'Pause',
+  // Vorschau antippen (R32)
+  'Dieses {char} neu schreiben': 'Rewrite this {char}',
+  'Wort „{word}“': 'Word “{word}”',
+  '„{char}“': '“{char}”',
+  'Wort neu gewürfelt': 'Word shuffled',
+  'Schreib das {char} hier neu.': 'Write the {char} again here.',
+  'Schreib hier eine eigene Form für {char}. Bisher stand dafür eine leicht veränderte Kopie deiner ersten.': 'Write your own shape for {char} here. Until now, a slightly changed copy of your first one stood in for it.',
+  'Diese Form von {char} kommt nicht mehr vor.': 'This shape of {char} is no longer used.',
 };
 
 function tr(text, vars) {
