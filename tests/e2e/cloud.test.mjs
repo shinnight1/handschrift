@@ -125,6 +125,9 @@ for (const device of ['desktop', 'ipad', 'phone']) {
       const drive = fakeDrive();
       const { page, errors, context } = await site.newPage(device);
       await drive.install(context);
+      // Google erst nach „Weiter mit Google“: Das Öffnen des Fensters fragt Google noch nicht
+      const google = [];
+      context.on('request', (r) => { if (r.url().startsWith('https://accounts.google.com/')) google.push(r.url()); });
       await openApp(page, `${site.url}${t.path}`);
       const head = await page.evaluate(() => {
         const btn = document.getElementById('cloud-btn');
@@ -151,9 +154,14 @@ for (const device of ['desktop', 'ipad', 'phone']) {
       assert.ok(head.size[0] >= 44 && head.size[1] >= 44, `Tippziel ${head.size}`);
       assert.equal(await page.getByRole('button', { name: t.label }).count(), 1);
 
-      // Fenster: Titel wie der Knopf, ein Satz zum Wozu, dann erst der Google-Knopf
-      await page.click('#cloud-btn');
+      // Fenster: Titel wie der Knopf, ein Satz zum Wozu, dann erst der Google-Knopf. Mit der
+      // Tastatur geöffnet, steht der Fokus gleich auf dem Google-Knopf (vorher fiel er auf die Seite)
+      await page.focus('#cloud-btn');
+      await page.keyboard.press('Enter');
       await page.waitForSelector('#cloud-dialog[open]');
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'cloud-connect', 'Fokus auf „Weiter mit Google“');
+      assert.deepEqual(google, [], 'Öffnen fragt Google nicht');
       assert.equal(await page.textContent('#cloud-title'), t.label);
       const intro = await page.textContent('#cloud-intro');
       for (const re of t.why) assert.match(intro, re);
@@ -166,6 +174,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
       // Angemeldet: Profilbild mit Abgleich wie bisher, der Knopf „Geräte verbinden“ ist weg
       await page.click('#cloud-connect');
       await page.waitForSelector('#cloud-btn.is-on');
+      assert.deepEqual(google, ['https://accounts.google.com/gsi/client'], 'erst „Weiter mit Google“ lädt Google');
       await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
       assert.equal(await page.isVisible('#cloud-btn .account-signin'), false);
       assert.equal(await page.isVisible('#cloud-btn .account-face'), true);
@@ -180,6 +189,63 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     });
   }
 }
+
+// Lädt Google nicht (kein Netz, Inhaltsblocker, Schulnetz), bleibt das Fenster mit seiner Erklärung
+// offen; darunter steht, was zu tun ist, und ein neuer Tipp versucht es noch einmal.
+for (const [lang, t] of Object.entries({
+  de: { path: 'app/', why: /Siebwrite funktioniert auch ohne Konto/, failed: 'Google ließ sich nicht laden. Prüf die Internetverbindung und tipp noch einmal auf „Weiter mit Google“.' },
+  en: { path: 'en/app/', why: /Siebwrite works without an account/, failed: "Google couldn't load. Check your connection and tap “Continue with Google” again." },
+})) {
+  test(`Google Drive (${lang}): Google gesperrt, das Fenster bleibt mit Erklärung offen, ein neuer Tipp klappt`, { skip: site.skip }, async () => {
+    const drive = fakeDrive();
+    const { page, errors, context } = await site.newPage('desktop');
+    await drive.install(context);
+    let blocked = true;
+    // Spätere Routen gehen vor: gesperrt, solange blocked, sonst die Attrappe
+    await context.route('https://accounts.google.com/gsi/client', (route) => (blocked ? route.abort('internetdisconnected') : route.fallback()));
+    await openApp(page, `${site.url}${t.path}`);
+    await page.click('#cloud-btn');
+    await page.waitForSelector('#cloud-dialog[open]');
+    await page.click('#cloud-connect');
+    await page.waitForSelector('#cloud-note.is-error');
+    assert.equal(await page.textContent('#cloud-note'), t.failed);
+    await page.waitForTimeout(300);
+    assert.equal(await page.isVisible('#cloud-dialog'), true, 'Fenster bleibt offen');
+    assert.match(await page.textContent('#cloud-intro'), t.why);
+    assert.equal(await page.isVisible('#toast'), false, 'keine Meldung statt des Fensters');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'cloud-connect', 'Fokus bleibt am Knopf');
+    // Netz wieder da: derselbe Knopf meldet an
+    blocked = false;
+    await page.click('#cloud-connect');
+    await page.waitForSelector('#cloud-btn.is-on');
+    assert.equal(await page.isVisible('#cloud-dialog'), false);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Das Google-Fenster darf nur kurz nach einem Tipp aufgehen. Ist der Tipp verbraucht, bis Google
+// geladen hat (langsames Netz), bittet das Fenster um einen zweiten; der öffnet es sofort.
+test('Google Drive: Google lädt langsam, ein zweiter Tipp auf „Weiter mit Google“ meldet an', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: false, hasBeenActive: true } });
+  });
+  await openApp(page, `${site.url}app/`);
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-dialog[open]');
+  await page.click('#cloud-connect');
+  await page.waitForFunction(() => document.getElementById('cloud-note').textContent.startsWith('Google ist bereit'));
+  assert.equal(await page.textContent('#cloud-note'), 'Google ist bereit. Tipp noch einmal auf „Weiter mit Google“.');
+  assert.equal(await page.locator('#cloud-btn.is-on').count(), 0, 'noch nicht angemeldet');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'cloud-connect');
+  await page.click('#cloud-connect');
+  await page.waitForSelector('#cloud-btn.is-on');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 
 test('Google Drive: Fehler zeigen eine passende Meldung, eine kaputte Kopie lässt sich ersetzen, nichts geht verloren', { skip: site.skip }, async () => {
   const drive = fakeDrive();

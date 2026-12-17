@@ -481,6 +481,8 @@ html:not([data-ready]) .foot { visibility: hidden; }
 .btn-google:hover:not(:disabled) { border-color: #c4c7c5; background-color: #1c1c1e; }
 .btn-google:active:not(:disabled) { transform: translateY(1px); }
 .btn-google:disabled { opacity: 0.5; cursor: default; }
+/* Google lädt erst nach dem Tipp (cloud.js): so lange gedimmt, aber mit Fokus */
+.btn-google[aria-disabled="true"] { opacity: 0.5; cursor: progress; }
 
 /* ---------- Fenster: Rauchglas (eine der vier Glasflächen), blendet kurz ein, ohne Federn ---------- */
 .dialog {
@@ -506,6 +508,10 @@ html:not([data-ready]) .foot { visibility: hidden; }
 .dialog p { margin: 0 0 10px; text-wrap: pretty; }
 .dialog b { color: var(--bright); font-weight: 500; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+/* Zeile unter den Knöpfen (Google lädt, ließ sich nicht laden …); leer ohne Platz */
+.dialog .dialog-note { margin: 14px 0 0; font-size: var(--fs-sm); }
+.dialog .dialog-note:empty { margin: 0; }
+.dialog-note.is-error { color: var(--danger); }
 
 /* ---------- Setzen ---------- */
 /* Ab 700 px (also auch iPad hochkant) zwei Spalten: links Text und Einstellungen, rechts die

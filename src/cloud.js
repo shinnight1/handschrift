@@ -1,12 +1,13 @@
 // Geräte verbinden über Google: oben rechts der ruhige Knopf „Geräte verbinden“ oder, angemeldet,
 // das Profilbild mit einem Punkt für den Abgleich; ein Fenster zum An- und Abmelden (erst dort
-// steht der Google-Knopf, mit einem Satz, wozu und dass es freiwillig ist); Abgleich nach jeder
+// steht der Google-Knopf, mit einem Satz, wozu und dass es freiwillig ist; erst er lädt Google);
+// Abgleich nach jeder
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=6bb72ae3';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=47476625';
-import { lang, tr } from './i18n.js?v=0abfe88d';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=419e5dc3';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=354d00d8';
+import { lang, tr } from './i18n.js?v=7cae331b';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -378,26 +379,77 @@ function createCloud(hooks) {
     face($('cloud-account-pic'), $('cloud-account-initial'));
   }
 
+  // Zeile unter den Knöpfen: Google lädt, ließ sich nicht laden, oder bitte noch einmal tippen.
+  // Leer, solange es nichts zu sagen gibt (role="status": wer nicht sieht, hört es).
+  function note(text = '', failed = false) {
+    $('cloud-note').textContent = text;
+    $('cloud-note').classList.toggle('is-error', failed);
+  }
+
   function open() {
     follow();
     renderDialog();
-    $('cloud-dialog').showModal();
-    // Mit gültigem Token braucht der Abgleich Google nicht. Sonst das Google-Skript jetzt laden
-    // (auch angemeldet: beim Start war vielleicht kein Netz); der Knopf wartet darauf, denn das
-    // Fenster von Google geht nur direkt aus einem Tipp heraus auf.
-    if (state.on && hasToken()) return;
-    const btn = state.on ? $('cloud-sync-now') : $('cloud-connect');
+    note();
+    const dialog = $('cloud-dialog');
+    dialog.showModal();
+    // Abgemeldet lädt hier nichts von Google: erst „Weiter mit Google“ (connect). Angemeldet ohne
+    // gültiges Token das Google-Skript jetzt laden (beim Start war vielleicht kein Netz); „Jetzt
+    // abgleichen“ wartet darauf, denn das Fenster von Google geht nur direkt aus einem Tipp heraus
+    // auf. So lange hält das Fenster selbst den Fokus, danach der Knopf: Ein gesperrter Knopf
+    // verliert ihn sonst an die Seite, und Tab sprang erst über die Browserleiste zurück.
+    if (!state.on || hasToken()) return;
+    const btn = $('cloud-sync-now');
     btn.disabled = true;
+    if (!dialog.contains(document.activeElement)) dialog.focus();
     prepare()
-      .then(() => { btn.disabled = busy && state.on; })
-      .catch((e) => { $('cloud-dialog').close(); hooks.toast(e.message); });
+      .then(() => {
+        btn.disabled = busy;
+        if (dialog.open && (document.activeElement === dialog || !dialog.contains(document.activeElement))) btn.focus();
+      })
+      .catch((e) => note(e.message, true));
   }
 
+  // Erst hier, mit „Weiter mit Google“, lädt der Browser das Google-Skript (Datenschutz: vorher
+  // geht keine Anfrage an Google). Das Google-Fenster darf nur kurz nach einem Tipp aufgehen: Ist
+  // das Skript schnell genug da, geht es gleich weiter, sonst bittet die Zeile unter den Knöpfen um
+  // einen zweiten Tipp, der es dann sofort öffnet. Scheitert das Laden, bleibt das Fenster mit
+  // seiner Erklärung offen, und ein neuer Tipp versucht es noch einmal.
+  let loading = false;
   async function connect() {
+    if (loading) return;
+    const btn = $('cloud-connect');
+    let late = false;
+    if (!ready()) {
+      loading = true;
+      btn.setAttribute('aria-disabled', 'true'); // nicht disabled: Der Fokus bleibt am Knopf
+      note(tr('Google wird geladen …'));
+      try {
+        await prepare();
+      } catch {
+        note(tr('Google ließ sich nicht laden. Prüf die Internetverbindung und tipp noch einmal auf „Weiter mit Google“.'), true);
+        return;
+      } finally {
+        loading = false;
+        btn.removeAttribute('aria-disabled');
+      }
+      if (!$('cloud-dialog').open) return;
+      if (navigator.userActivation && !navigator.userActivation.isActive) {
+        note(tr('Google ist bereit. Tipp noch einmal auf „Weiter mit Google“.'));
+        return;
+      }
+      late = true;
+    }
+    note();
     let token;
     try {
       token = await requestToken();
     } catch (e) {
+      // Das erste Mal nach dem Laden kann der Browser das Fenster sperren (älteres Safari ohne
+      // navigator.userActivation): Der zweite Tipp öffnet es sofort.
+      if (e.code === 'blocked' && late) {
+        note(tr('Das Google-Fenster ging nicht auf. Tipp noch einmal auf „Weiter mit Google“.'));
+        return;
+      }
       $('cloud-dialog').close(); // sonst liegt die Meldung hinter dem Fenster
       hooks.toast(e.code === 'blocked' ? tr('Das Google-Fenster wurde blockiert. Pop-ups erlauben.') : e.message);
       return;

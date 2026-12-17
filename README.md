@@ -98,7 +98,8 @@ PDFs zu rastern bräuchte in Node Pakete.
 Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
 
 - **Mit Google anmelden** (freiwillig, in der App oben rechts „Geräte verbinden“; der Google-Knopf steht
-  erst im Fenster danach): Die Handschrift liegt dann zusätzlich als `handschrift.json`
+  erst im Fenster danach, und erst „Weiter mit Google“ lädt das Skript von Google. Lädt es nicht,
+  bleibt das Fenster mit seiner Erklärung offen und sagt darunter, was zu tun ist): Die Handschrift liegt dann zusätzlich als `handschrift.json`
   im versteckten App-Ordner des eigenen Google Drive (Zugriff `drive.appdata`, sieht keine anderen
   Dateien). Kein eigener Server: Der Browser holt sich ein Token (gilt etwa eine Stunde) und spricht
   direkt mit der Drive-API. Abgleich 2 s nach jeder Änderung, solange das Token gilt, danach auf
@@ -245,7 +246,9 @@ Neuladen), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst
-im Fenster; Korrektur und Löschen über ein Gerät mit abgelaufenem Token, erste Anmeldung mit einer
+im Fenster, das Öffnen fragt Google noch nicht, der Fokus steht auf dem Google-Knopf; ist Google
+gesperrt, bleibt das Fenster offen, und ein neuer Tipp meldet an; ist der Tipp verbraucht, bis Google
+geladen hat, öffnet ein zweiter das Fenster von Google; Korrektur und Löschen über ein Gerät mit abgelaufenem Token, erste Anmeldung mit einer
 anderen Handschrift, Abmelden auf einem geteilten Gerät, ein anderes Gerät schreibt mitten im
 Abgleich, hier kommt ein Strich dazu, während der Abgleich schreibt, der Stift liegt auf, wenn die
 Wahl ankommt, wieder anmelden nach Löschen auf einem anderen Gerät, Token läuft bei offener Seite
@@ -424,7 +427,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `ki/index.html`, `en/ai/index.html` | Seite „Mit KI“: Link-Vorlage für Chatbots, Skill zum Herunterladen, MCP |
 | `src/sync.js` | Abgleich-Regeln: drei Wege je Kästchen, wann gefragt wird, was hoch- und was runterkommt, neu lesen bei Konflikt |
 | `src/drive.js` | Google-Anmeldung (Token) und die Datei im App-Ordner von Google Drive, Versionsprüfung vor dem Schreiben |
-| `src/cloud.js` | Konto oben rechts (ruhiger Knopf „Geräte verbinden“ oder Profilbild mit Punkt für den Abgleich), Fenster zum An- und Abmelden mit dem Google-Knopf, Abgleich nach Änderungen, Basis des letzten Abgleichs, ehrlicher Stand ohne Token |
+| `src/cloud.js` | Konto oben rechts (ruhiger Knopf „Geräte verbinden“ oder Profilbild mit Punkt für den Abgleich), Fenster zum An- und Abmelden mit dem Google-Knopf (Google lädt erst nach dem Tipp darauf), Abgleich nach Änderungen, Basis des letzten Abgleichs, ehrlicher Stand ohne Token |
 | `tests/fake-google.mjs` | Attrappe von Google für Node- und Browser-Tests: Drive-API mit Versionen, Anmeldeskript, mehrere Konten |
 | `src/save.js` | Teilen-Menü oder Download |
 | `src/goodnotes/*` | `.goodnotes`-Writer |
