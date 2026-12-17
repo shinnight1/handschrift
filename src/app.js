@@ -1,31 +1,31 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=e3927a6b';
-import { ProfileStore, PROFILE_KEY, HANDS_KEY, HAND_PREFIX, MAIN, MAX_HANDS, handKey } from './store.js?v=9147118c';
-import { parseProfile, glyphTable, filledCount, createProfile, cleanName } from './profile.js?v=0d694199';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=88db8e59';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=3381a85a';
+import { DrawingGrid } from './draw.js?v=696b0d6f';
+import { ProfileStore, PROFILE_KEY, HANDS_KEY, HAND_PREFIX, MAIN, MAX_HANDS, handKey } from './store.js?v=583fcaeb';
+import { parseProfile, glyphTable, filledCount, createProfile, cleanName } from './profile.js?v=5f5b2b95';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=5864e88a';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=a69199d7';
 import { drawPage, pagesToPdf, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pageToGoodNotesBook, writeGoodNotesBook, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=74c9c64a';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=4106fa73';
 import { fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
-import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=f0d29e9f';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls, MAX_ROLL_KEY } from './handoff.js?v=b5582bda';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=aa43ded1';
+import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=712df090';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls, MAX_ROLL_KEY } from './handoff.js?v=393ec8e0';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=70851404';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=ea135165';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=e9a4ecaa';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=051e3a27';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=cde38464';
+import { fingerprint, changes, contains } from './sync.js?v=53d62b2d';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=f52f724c';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b6f834d3';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=70ecd707';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=86f2323a';
+import { createCloud } from './cloud.js?v=717c1d4f';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=741c98da';
+import { lang, tr } from './i18n.js?v=e06db081';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=9be74e01';
+} from './backup.js?v=8148687d';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
