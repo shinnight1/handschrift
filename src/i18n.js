@@ -73,6 +73,7 @@ const EN = {
   'Nach einer kurzen Pause kommt das nächste Zeichen.': 'After a short pause, the next character comes up.',
   'Zum Blättern wischst du mit dem Finger seitlich über den Rand des Kästchens.': 'To move back or forward, swipe your finger sideways off the edge of the box.',
   'Mit den Pfeiltasten blätterst du.': 'The arrow keys move back and forward.',
+  'Zum Blättern tippst du auf die Pfeile.': 'Tap the arrows to move back or forward.',
   'Kleinbuchstaben': 'Lowercase',
   'Großbuchstaben': 'Uppercase',
   'Ziffern': 'Digits',

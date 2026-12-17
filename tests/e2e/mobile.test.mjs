@@ -489,6 +489,8 @@ test('iPad mit Stift: schnelle gerade Stiftstriche bleiben Striche, die Hand zei
   assert.equal(await page.evaluate(() => scrollY), 0, 'die Hand scrollt nicht');
   // Ein Zeichen groß mit Stift: Die Hand blättert nicht, der Stift schreibt, nach der Pause kommt das nächste
   await page.click('#big-mode');
+  // Der Hinweis nennt die Pfeile: Wischen mit dem Finger blättert mit Stift nicht
+  assert.equal(await page.textContent('#toast'), 'Nach einer kurzen Pause kommt das nächste Zeichen. Zum Blättern tippst du auf die Pfeile.');
   const before = await page.textContent('.cell-char');
   const big = await canvasBox(page);
   await swipe(page, [big.x + big.width * 0.85, big.y + big.height / 2], [big.x - 10, big.y + big.height / 2]);
@@ -500,3 +502,40 @@ test('iPad mit Stift: schnelle gerade Stiftstriche bleiben Striche, die Hand zei
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// Rechner, iPad quer und iPhone mit den Leisten von Safari: Das große Kästchen reicht bis an den
+// unteren Rand, wo sonst die Meldung steht
+for (const [device, viewport, pointer] of [['desktop', { width: 1440, height: 900 }, 'mouse'], ['ipad', { width: 1180, height: 820 }, 'touch'], ['phone', { width: 390, height: 664 }, 'touch']]) {
+  test(`Ein Zeichen groß, ${viewport.width}×${viewport.height}: Der Hinweis liegt nicht auf dem Kästchen und geht weg, wenn er nicht mehr stimmt`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device, { viewport });
+    await openApp(page, `${site.url}app/`);
+    await page.click('#big-mode');
+    await page.waitForSelector('#toast:has-text("Nach einer kurzen Pause kommt das nächste Zeichen.")');
+    const [cell, note] = await page.$$eval(['#grid .cell', '#toast'].join(','), (els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    const apart = note.top >= cell.bottom || note.bottom <= cell.top || note.left >= cell.right || note.right <= cell.left;
+    assert.ok(apart, `Meldung ${JSON.stringify(note)} auf dem Kästchen ${JSON.stringify(cell)}`);
+    // Ein Strich ganz unten in der Unterlänge kommt an
+    const b = await canvasBox(page);
+    const y = b.y + b.height * 0.93;
+    const pts = Array.from({ length: 9 }, (_, i) => [b.x + (0.3 + 0.04 * i) * b.width, y - 6 * Math.sin(Math.PI * i / 8)]);
+    if (pointer === 'touch') await touchPath(page, pts, 30);
+    else {
+      await page.mouse.move(...pts[0]);
+      await page.mouse.down();
+      for (const p of pts.slice(1)) await page.mouse.move(...p);
+      await page.mouse.up();
+    }
+    assert.equal(await textOf(page, '#count', '1'), '1');
+    // Aus: Der Hinweis zum Modus geht gleich weg
+    await page.click('#big-mode');
+    assert.equal(await page.isHidden('#toast'), true, 'nach dem Ausschalten');
+    // An und dann „Setzen“: dort geht es nicht ums Schreiben
+    await page.click('#big-mode');
+    assert.equal(await page.isVisible('#toast'), true);
+    await page.click('#to-compose');
+    await page.waitForSelector('#view-setzen:not([hidden])', { state: 'attached' });
+    assert.equal(await page.isHidden('#toast'), true, 'in „Setzen“');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}

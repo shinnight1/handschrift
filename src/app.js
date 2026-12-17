@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=d1cb0f5a';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=791dd139';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=5f84578e';
-import { layoutText, missingChars, fillTable } from './layout.js?v=867c7ff6';
+import { DrawingGrid } from './draw.js?v=810b04c6';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=6abc0c92';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=e9420368';
+import { layoutText, missingChars, fillTable } from './layout.js?v=77b15c1b';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=22268183';
-import { handoffLink, readHandoff } from './handoff.js?v=bf6e3a86';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2ad1492d';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=093d3d0a';
+import { handoffLink, readHandoff } from './handoff.js?v=c98dc586';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=254982bd';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=3d627abb';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=818e1119';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=879a1d78';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=f4d7f467';
-import { createCloud } from './cloud.js?v=90271f97';
+import { fingerprint, changes, contains } from './sync.js?v=0e15eb8b';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=f2ba485a';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=c41c8ffb';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=ff0cf4e8';
+import { createCloud } from './cloud.js?v=3965f7ae';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=f6768808';
+import { lang, tr } from './i18n.js?v=9d23db22';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=72c596ff';
+} from './backup.js?v=c101e0fd';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -107,12 +107,34 @@ function toast(message, action = null, ms = Math.max(action ? 8000 : 2600, 1200 
 // der Leiste; beim Scrollen geht sie mit.
 function placeToast() {
   const el = $('toast');
-  el.style.bottom = '';
-  if (el.hidden || $('view-setzen').hidden) return;
+  Object.assign(el.style, { top: '', bottom: '', right: '', marginInline: '', maxWidth: '' });
+  if (el.hidden) return;
+  if (!$('view-schreiben').hidden) { besideBigCell(el); return; }
+  if ($('view-setzen').hidden) return;
   const bar = document.querySelector('#view-setzen .export')?.getBoundingClientRect();
   const box = el.getBoundingClientRect();
   if (!bar?.height || bar.bottom <= box.top || bar.top >= box.bottom) return;
   el.style.bottom = `${Math.round(innerHeight - bar.top + 10)}px`;
+}
+// Ein Zeichen groß: Das Kästchen reicht oft bis an den unteren Rand (Rechner, iPad quer, iPhone
+// mit den Leisten von Safari), wo die Meldung steht. Sie fängt jeden Tipp ab, Striche in der
+// Unterlänge gingen dort verloren. Dann steht sie links neben dem Kästchen, wenn dort Platz ist,
+// sonst oben unter dem Kopf, über Titel und Fortschritt. Deckt sie auch dort das Kästchen (die
+// Seite ist gescrollt), bleibt sie, wo sie weniger davon deckt.
+function besideBigCell(el) {
+  const cell = document.querySelector('#grid.is-big .cell')?.getBoundingClientRect();
+  if (!cell?.height) return;
+  const below = el.getBoundingClientRect();
+  if (below.top >= cell.bottom || below.bottom <= cell.top || below.left >= cell.right || below.right <= cell.left) return;
+  const room = Math.floor(cell.left) - 32; // 16 px Rand zum Fenster und zum Kästchen
+  if (room >= 240) {
+    Object.assign(el.style, { right: 'auto', marginInline: '0', maxWidth: `${Math.min(560, room)}px` });
+    return;
+  }
+  const head = Math.max(0, document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0);
+  Object.assign(el.style, { top: `${Math.round(head + 8)}px`, bottom: 'auto' });
+  const cover = (b) => Math.max(0, Math.min(b.bottom, cell.bottom) - Math.max(b.top, cell.top));
+  if (cover(el.getBoundingClientRect()) > cover(below)) Object.assign(el.style, { top: '', bottom: '' });
 }
 // Auch wenn die Leiste ohne Scrollen wandert: Die Vorschau ist fertig, die Ansicht wechselt
 const replaceToast = () => { if (!$('toast').hidden) placeToast(); };
@@ -364,6 +386,7 @@ function updatePageInfo() {
 
 // „Ein Zeichen groß“ (draw.js): ein Kästchen über die ganze Breite, nach einer Pause das nächste,
 // mit dem Finger blättert man durch Wischen. Die Wahl bleibt gespeichert.
+let bigHint = ''; // Text des Hinweises beim Einschalten, solange er stehen kann
 function setBig(on, { announce = false } = {}) {
   grid.setBig(on);
   $('big-mode').setAttribute('aria-pressed', String(grid.big));
@@ -371,9 +394,25 @@ function setBig(on, { announce = false } = {}) {
   if (!$('view-schreiben').hidden) layoutGrid();
   updatePageInfo();
   if (announce && grid.big) {
-    toast([tr('Nach einer kurzen Pause kommt das nächste Zeichen.'),
-      isTouch() ? tr('Zum Blättern wischst du mit dem Finger seitlich über den Rand des Kästchens.') : tr('Mit den Pfeiltasten blätterst du.')].join(' '));
+    bigHint = bigHintText();
+    toast(bigHint);
+  } else {
+    dropBigHint();
   }
+}
+// Der Hinweis beim Einschalten sagt, wie man blättert. Mit Stift blättert der Finger nicht
+// (draw.js: Nach dem ersten Stiftstrich ist er die Hand), dann bleiben die Pfeile.
+function bigHintText() {
+  const how = grid.penSeen ? tr('Zum Blättern tippst du auf die Pfeile.')
+    : isTouch() ? tr('Zum Blättern wischst du mit dem Finger seitlich über den Rand des Kästchens.')
+      : tr('Mit den Pfeiltasten blätterst du.');
+  return `${tr('Nach einer kurzen Pause kommt das nächste Zeichen.')} ${how}`;
+}
+const bigHintShown = () => Boolean(bigHint) && !$('toast').hidden && $('toast').textContent === bigHint;
+// Modus wieder aus oder „Setzen“ offen: Der Hinweis stimmt nicht mehr, er geht gleich weg
+function dropBigHint() {
+  if (bigHintShown()) $('toast').hidden = true;
+  bigHint = '';
 }
 $('big-mode').addEventListener('click', () => {
   const on = !grid.big;
@@ -401,7 +440,14 @@ $('grid').addEventListener('change', () => {
   // Gerade das letzte Zeichen der Basis geschrieben: jetzt lohnt sich Sichern.
   if (basisReady && !wasReady) remindBackup();
 });
-$('grid').addEventListener('pendetected', () => { $('pen-chip').hidden = false; });
+$('grid').addEventListener('pendetected', () => {
+  $('pen-chip').hidden = false;
+  // Steht der Hinweis zum Wischen noch, stimmt er mit dem Stift nicht mehr
+  if (bigHintShown()) {
+    bigHint = bigHintText();
+    $('toast').textContent = bigHint;
+  }
+});
 $('prev').addEventListener('click', () => grid.goTo(grid.page - 1));
 $('next').addEventListener('click', () => grid.goTo(grid.page + 1));
 $('undo').addEventListener('click', () => { if (!grid.undo()) toast(tr('Nichts rückgängig zu machen')); });
@@ -1851,6 +1897,7 @@ function showView() {
   if (view.startsWith('gn')) view = 'setzen';
   if (view !== 'schreiben' && view !== 'setzen') view = basisCount() >= REQUIRED.length ? 'setzen' : 'schreiben';
   if (view === 'schreiben') endGuest(); // etwa „Eigene Handschrift schreiben“
+  else dropBigHint();
   $('view-schreiben').hidden = view !== 'schreiben';
   $('view-setzen').hidden = view !== 'setzen';
   for (const a of document.querySelectorAll('.step')) {

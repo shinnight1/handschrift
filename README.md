@@ -240,7 +240,8 @@ zeichnen, ein langsamer Strich im Kästchen bleibt ein Strich, ein schneller Abs
 das Kästchen und ein Wisch, für den die Seite nicht scrollen kann, auch; gleitet die Seite nach einem
 Wisch noch, hält der nächste Finger sie an (mit reduzierter Bewegung gleitet sie gar nicht); „Ein Zeichen groß“ (ein Kästchen über
 die Breite, nach der Pause das nächste, Wischen über den Rand blättert, ein schneller Strich in der
-Schreibfläche nicht, die Wahl bleibt nach dem Neuladen); mit
+Schreibfläche nicht, die Wahl bleibt nach dem Neuladen; der Hinweis beim Einschalten liegt nicht auf
+dem Kästchen, nennt mit Stift die Pfeile und geht weg, wenn der Modus aus ist); mit
 dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert
 nicht. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
