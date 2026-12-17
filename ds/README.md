@@ -199,7 +199,7 @@ Alle Klassen stehen in `style.css` (App) bzw. `landing/style.css` (Landing, Ratg
 | Titel und Fortschritt | `.intro`, `.title`, `.sub`, `.progress`, `.progress-row`, `.num`, `.of`, `.bar`, `.bar-fill`, `.bar-tick` | „Basis: 0 von 87“ als Satz, flache Goldleiste; der Hinweis nennt fehlende Zeichen |
 | Hinweis | `.tips`, `kbd` | Glas-Leiste mit Tastenkürzeln, schließbar |
 | Schreibkästchen | `.grid`, `.cell`, `.cell-head`, `.cell-char`, `.cell-num`, `.cell-clear`, `.cell-canvas`, Zustände `.filled`, `.next` | Kühles leeres Papier, warmes gefülltes, nächstes mit Gold-Chip |
-| Panel und Felder | `.panel`, `.compose`, `.field`, `.field-row`, `.field-actions`, `.label`, `.label-value`, `.settings`, `.more`, `.more-grid`, `.hint`, `.hint-warn` | Dunkle Fläche, Beschriftungen in Plex Sans 600, 14 px, Satzschreibung |
+| Panel und Felder | `.panel`, `.panel-text`, `.panel-settings`, `.compose`, `.field`, `.field-row`, `.field-actions`, `.label`, `.label-value`, `.settings`, `.more`, `.more-grid`, `.hint`, `.hint-warn` | Dunkle Fläche, Beschriftungen in Plex Sans 600, 14 px, Satzschreibung |
 | Segment | `.seg` (+ `.lg-thumb`) | Rinne mit gleitender, flacher Goldkapsel |
 | Handschrift-Wahl | `.hands`, `.hand`, `.hand-own`, `.hand-sample`, `.hand-name` | Probe plus sichtbarer Name (13 px); gewählt: Goldrand innen |
 | Papier-Wahl | `.papers`, `.paper`, `.paper-sheet`, `.paper-name`, `.paper-lined`, `.paper-grid`, `.paper-narrow` | Miniaturen der Lineaturen, Name 13 px |
@@ -285,6 +285,7 @@ Prüfung: `node .claude/skills/siebwrite-design/pruefen.mjs`. Regeln und Belege:
 | Antwort und Frage unter der Exportleiste (`.gn-result`) haben einen hellen Rand statt eines goldenen. Solange die Frage zum Link offen ist, ist „Die aus dem Link“ der einzige Goldknopf; „Als GoodNotes importieren“ tritt so lange zurück. | Gold heißt Hauptaktion, Auswahl oder Fokus, und je Ansicht gibt es einen Hauptknopf. | G22, G31 |
 | Die Meldung fängt jeden Tipp auf ihrer Fläche ab und liegt nie auf der Exportleiste (sie rückt darüber). | Ließ sie Tipps durch, öffnete ein Tipp auf ihren Text den Knopf darunter; am Handy traf „Als GoodNotes importieren“ kurz vor dem Seitenende ihr „Rückgängig“. | Q-Leitplanke Tippziele |
 | Mond-Siegel „echt von Hand“ gestrichen. | Irreführend (die Schrift ist gesetzt, nicht von Hand geschrieben) und eine Endlos-Drehung. Die Angaben aus dem Ring stehen schon in FAQ und Datenschutz-Abschnitt. | G25, G05 |
+| „Setzen“ ab 700 px zweispaltig (vorher 900 px); das Bedienfeld ist in Text (`.panel-text`) und Einstellungen (`.panel-settings`) geteilt, die Vorschau steht dazwischen. Schmaler: Handschrift, Text, Vorschau mit Fehlt-Hinweis und Speichern, danach Format, Papier, Farbe. Mit Bildschirmtastatur rücken Kopf und Vorschau an den sichtbaren Ausschnitt (`--kb-top`, `--kb-h` aus `visualViewport`). | Auf dem iPad hochkant begann die Vorschau bei 1098 von 1194 px und war beim Tippen verdeckt, am Handy lag sie zwei Bildschirme tief (Roadmap R09, gemessen). Die Reihenfolge im HTML ist die schmale, so folgt die Tab-Reihenfolge dem Bild; zweispaltig stellt das Raster die Vorschau rechts daneben. Die Handschrift-Karten stehen dort zu zweit, sonst würde „Schreibschrift“ abgeschnitten. | Q-Leitplanke Tippziele, CLS |
 
 ## Dateien
 

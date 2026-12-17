@@ -1742,7 +1742,7 @@ function applyGuest() {
   $('guest-field').hidden = !on;
   $('mode-text').closest('.field').hidden = on;
   $('hands').closest('.field').hidden = on;
-  document.querySelector('.settings').hidden = on;
+  $('settings-panel').hidden = on;
   // Sofort, nicht erst mit dem nächsten Satz: beim Ansehen wird nichts gespeichert
   for (const id of ['save-goodnotes', 'save-pdf', 'reshuffle']) $(id).disabled = on || !currentLayout;
   updateGoodNotesNote();
@@ -1840,6 +1840,33 @@ window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#gn')) receiveHandoff();
   else if (!receiveTextLink()) showView();
 });
+// Bildschirmtastatur (iPad, Handy): Safari verkleinert nur den sichtbaren Ausschnitt
+// (visualViewport); die Seite darunter behält ihre Höhe, und der Ausschnitt kann in ihr nach
+// unten gerückt sein. Kopf und Vorschau klebten dann oben an der Seite, hinter dem Rand des
+// Ausschnitts. Solange die Tastatur offen ist, rücken sie an seinen oberen Rand (--kb-top), und
+// die Vorschau nimmt die sichtbare Höhe als Maß (--kb-h, style.css). Zoomen mit zwei Fingern
+// verkleinert den Ausschnitt auch, ist aber keine Tastatur (scale ≠ 1).
+function watchKeyboard() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const root = document.documentElement;
+  const update = () => {
+    const open = Math.abs(vv.scale - 1) < 0.01 && vv.height < root.clientHeight - 120;
+    root.classList.toggle('has-keyboard', open);
+    if (open) {
+      root.style.setProperty('--kb-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+      root.style.setProperty('--kb-h', `${Math.round(vv.height)}px`);
+    } else {
+      root.style.removeProperty('--kb-top');
+      root.style.removeProperty('--kb-h');
+    }
+  };
+  vv.addEventListener('resize', update);
+  vv.addEventListener('scroll', update);
+  update();
+}
+watchKeyboard();
+
 let resizeTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);

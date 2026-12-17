@@ -228,8 +228,10 @@ Token, erste Anmeldung mit einer anderen Handschrift, Abmelden auf einem geteilt
 anderes Gerät schreibt mitten im Abgleich, hier kommt ein Strich dazu, während der Abgleich schreibt,
 der Stift liegt auf, wenn die Wahl ankommt, wieder anmelden nach Löschen auf einem anderen Gerät,
 Token läuft bei offener Seite ab (Uhr der Seite vorgespult), Erinnerung ans Sichern mit Google,
-kaputte und neuere Kopie) und das Laden ohne Import Map wie auf iPadOS 15 (jedes
-Modul mit Version, keins doppelt). Jede Testdatei startet den Server selbst auf einem freien Port
+kaputte und neuere Kopie), das Laden ohne Import Map wie auf iPadOS 15 (jedes
+Modul mit Version, keins doppelt) und iPad hochkant und Handy (`mobile.test.mjs`): „Setzen“ ab
+700 px zweispaltig, die Vorschau bleibt beim Tippen sichtbar, auch mit Bildschirmtastatur (eine
+Attrappe für `visualViewport`), am Handy steht sie gleich nach dem Text. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
 laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der

@@ -130,7 +130,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- Kopf: schwebende Glasleiste, die Seite gleitet verschwommen darunter durch ---------- */
 .top {
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 5;
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px + var(--kb-top, 0px)); z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 12px; padding: 6px 6px 6px 20px; border-radius: var(--r-md);
   /* dunkel genug, dass Schritte und EN auch über der hellen Vorschau lesbar bleiben */
@@ -461,9 +461,19 @@ html:not([data-ready]) .foot { visibility: hidden; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
 
 /* ---------- Setzen ---------- */
-.compose { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; align-items: start; padding-top: 14px; }
-@media (max-width: 900px) { .compose { grid-template-columns: minmax(0, 1fr); } }
-/* Das Bedienfeld: eine dunkle, fast deckende Fläche ohne Weichzeichner (dahinter sind nur Sterne) */
+/* Ab 700 px (also auch iPad hochkant) zwei Spalten: links Text und Einstellungen, rechts die
+   Vorschau, die beim Tippen stehen bleibt. Schmaler eine Spalte in der Reihenfolge des HTML:
+   Handschrift und Text, gleich danach die Vorschau mit Fehlt-Hinweis und Speichern, dann Format,
+   Papier und Farbe (R09). Die Tab-Reihenfolge folgt so dem, was man sieht. */
+.compose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 14px; }
+@media (min-width: 700px) {
+  /* Zeile 2 nimmt, was die Vorschau länger ist: Die Einstellungen stehen direkt unter dem Text */
+  .compose { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; gap: 16px 28px; }
+  .panel-text { grid-area: 1 / 1; }
+  .panel-settings { grid-area: 2 / 1; }
+  .sheet { grid-area: 1 / 2 / 3 / 3; }
+}
+/* Die Bedienfelder: dunkle, fast deckende Flächen ohne Weichzeichner (dahinter sind nur Sterne) */
 .panel {
   position: relative; display: grid; gap: 24px; min-width: 0; padding: 24px; border-radius: var(--r-lg);
   background: var(--surface); box-shadow: var(--glass-rim), var(--glass-drop);
@@ -478,6 +488,8 @@ textarea {
   transition: box-shadow .4s var(--ease), background-color var(--t-2);
 }
 textarea::placeholder { color: var(--muted); }
+/* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
+@media (max-width: 699px) { #text { min-height: 150px; } }
 textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 22px 24px; border: 0; padding: 0; margin: 0; }
 .field { display: grid; gap: 12px; min-width: 0; align-content: start; }
@@ -567,7 +579,9 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
 .hand-own:not(.has-sample) { grid-template-rows: auto auto; gap: 5px; }
 .hand-own:not(.has-sample)::after { content: "noch leer"; font: 400 var(--fs-xs)/1 var(--sans); color: var(--muted); }
 .hand-own:not(.has-sample):lang(en)::after { content: "nothing yet"; }
-@media (max-width: 420px) { .hands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Zwei je Reihe, wo die Spalte schmal ist: am Handy und zweispaltig bis 1000 px (iPad hochkant),
+   sonst würden „Schreibschrift“ und „Druckschrift“ winzig und der Name abgeschnitten */
+@media (max-width: 420px), (min-width: 700px) and (max-width: 1000px) { .hands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Schieberegler: Rinne mit flacher Goldfüllung bis zum Griff (--fill setzt app.js); der Griff
    ist ein flacher Goldkreis, der beim Anfassen etwas größer wird */
@@ -619,7 +633,9 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 
 /* ---------- Vorschau: das Blatt ist die hellste Fläche ---------- */
 .sheet { display: grid; gap: 16px; min-width: 0; }
-@media (min-width: 901px) { .sheet { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 90px); } }
+/* Klebt neben dem Text. Mit Bildschirmtastatur rückt sie an den oberen Rand des sichtbaren
+   Ausschnitts (--kb-top, app.js), sonst stünde sie dahinter. */
+@media (min-width: 700px) { .sheet { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 90px + var(--kb-top, 0px)); } }
 .sheet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .page-frame {
   background: #fff; border-radius: 3px; overflow: hidden; max-width: 100%;
@@ -631,12 +647,17 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 #preview { display: block; width: 100%; height: auto; }
 /* Am Desktop passt die ganze Seite samt Knöpfen ins Fenster (--aspect: Höhe durch Breite der
    Seite, setzt app.js; A4, A3 und A5 sind 1,414-mal so hoch wie breit) */
-@media (min-width: 901px) { .page-frame { width: min(100%, calc((100svh - 300px) / var(--aspect, 1.414))); margin-inline: auto; } }
+@media (min-width: 700px) {
+  .page-frame { width: min(100%, calc((100svh - 300px) / var(--aspect, 1.414))); margin-inline: auto; }
+  /* Mit Tastatur: Der Anfang der Seite bleibt über ihr sichtbar, die Knöpfe dürfen darunter
+     verschwinden. Nicht schmaler als 300 px, sonst wäre die Schrift nicht mehr zu lesen. */
+  .has-keyboard .page-frame { width: min(100%, max(300px, calc((var(--kb-h, 100svh) - 170px) / var(--aspect, 1.414)))); }
+}
 .export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .export .btn { flex: 1 1 160px; min-height: 54px; font-size: 15.5px; }
 .export .btn-primary { flex-grow: 2; }
 /* Handy: die Knöpfe schweben als Glasleiste am unteren Rand, solange die Vorschau zu sehen ist */
-@media (max-width: 900px) {
+@media (max-width: 699px) {
   .export {
     position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4;
     margin: -8px; padding: 6px; border-radius: var(--r-md);
@@ -780,7 +801,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 }
 @keyframes toast-in { from { opacity: 0; translate: 0 8px; } }
 /* Handy beim Setzen: über der schwebenden Exportleiste, nicht auf ihr */
-@media (max-width: 900px) { :root:has(#view-setzen:not([hidden])) .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 699px) { :root:has(#view-setzen:not([hidden])) .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
 /* Knopf in der Meldung (Rückgängig, Abgleichen): Tippziel 44 px, die Meldung wird kaum höher.
    Zwei Knöpfe: in eigener Zeile unter dem Text, rechts. Die Meldung fängt jeden Tipp auf ihrer
    Fläche ab: Ein Tipp auf ihren Text löst nie den Knopf darunter aus (etwa „Alles löschen“). */
@@ -796,5 +817,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
 
-/* Wenig Höhe (400 % Zoom, Handy quer): Der klebende Kopf nähme fast die halbe Höhe weg */
+/* Wenig Höhe (400 % Zoom, Handy quer) oder Handy mit Tastatur: Der klebende Kopf nähme einen
+   großen Teil des sichtbaren Ausschnitts weg */
 @media (max-height: 520px) { .top { position: relative; top: 0; } }
+@media (max-width: 699px) { .has-keyboard .top { position: relative; top: 0; } }
