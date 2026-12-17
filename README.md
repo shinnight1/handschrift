@@ -549,7 +549,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
 | `src/plaintext.js` | Text aus Chatbots aufräumen (Markdown, Aufzählungszeichen): beim Einfügen, im Text-Link, auf Arbeitsblättern und in `agent/` dieselben Regeln; was `src/markup.js` zeichnet, bleibt stehen |
 | `src/markup.js` | Gliederung und Farbe im Text lesen (`# ` Überschrift, Listen, Einzug, `==markiert==`, `~~gestrichen~~`, `!!rot!!`, `\` für wörtlich); gesetzt wird in `src/layout.js` |
-| `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Dateiname |
+| `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Einrasten auf Karo (`settleGrid` passt gespeicherte Karo-Einstellungen von vor dem Einrasten einmal an), Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |
 | `ki/index.html`, `en/ai/index.html` | Seite „Mit KI“: Link-Vorlage für Chatbots, Skill zum Herunterladen, MCP |
 | `src/sync.js` | Abgleich-Regeln: drei Wege je Kästchen, wann gefragt wird, was hoch- und was runterkommt, neu lesen bei Konflikt |

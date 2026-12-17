@@ -879,7 +879,7 @@ function layoutText(text, table, options = {}) {
   // Eingerückte Zeilen sind kürzer, damit rechts nichts über den Rand läuft.
   const lines = t.breakLines(text, (i) => maxWidth - t.indent(i, maxWidth));
 
-  // Zeilen auf Seiten setzen. Die freie Zeile um eine große Überschrift (gap) fällt oben auf
+  // Zeilen auf Seiten setzen. Die freie Zeile um eine Überschrift (gap) fällt oben auf
   // einer Seite weg; Einzug und Zufall gehen weiter nach der Nummer der Zeile (i).
   const linesPerPage = Math.max(1, Math.floor((bottom - top) / lineH));
   const pages = [];
