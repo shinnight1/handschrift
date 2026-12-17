@@ -6,8 +6,9 @@
 // Agenten. Ohne seed bleibt die eigene Mischung; ältere Links setzen deshalb anders, gehen aber.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=e21c3aae';
-import { stripMarkdown } from './plaintext.js?v=57467da8';
+import { pickSettings } from './compose.js?v=5cac57a0';
+import { stripMarkdown } from './plaintext.js?v=0154d35a';
+import { escapeMarkup } from './markup.js?v=8a0d2eb2';
 
 const SITE = 'https://siebwrite.de/';
 
@@ -91,16 +92,17 @@ const MAX_LINK_TEXT = 20000;
 const capText = (text) => (text.length > MAX_LINK_TEXT ? { text: text.slice(0, MAX_LINK_TEXT), cut: true } : { text });
 
 // { text, settings, cut, raw, invalid, unknown } oder null, wenn kein Text drinsteht. Markdown
-// aus dem Chat räumt plaintext.js auf (außer bei markdown=keep); raw ist dann der Text, wie er
-// im Link stand. Unbrauchbare Werte fallen weg und stehen in invalid ({hand: 'Comic'}), Teile
-// mit unbekanntem Namen in unknown ({stift: 'rot'}), damit die App beides melden kann.
+// aus dem Chat räumt plaintext.js auf; raw ist dann der Text, wie er im Link stand. Mit
+// markdown=keep steht alles wörtlich da: „\“ vor allem, was sonst Auszeichnung wäre (markup.js).
+// Unbrauchbare Werte fallen weg und stehen in invalid ({hand: 'Comic'}), Teile mit unbekanntem
+// Namen in unknown ({stift: 'rot'}), damit die App beides melden kann.
 function readTextLink(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.startsWith('#gn')) return null;
   const { parts, unknown } = linkParts(hash.slice(1));
   if (parts.text === undefined) return null;
   const { text, cut } = capText(parts.text.replace(/\r\n?/g, '\n'));
   const mdWish = parts.markdown?.trim() ?? '';
-  const md = KEEP_MARKDOWN.test(mdWish) ? { text, changed: false } : stripMarkdown(text);
+  const md = KEEP_MARKDOWN.test(mdWish) ? { text: escapeMarkup(text), changed: false } : stripMarkdown(text);
   const { settings, invalid } = pickSettings(parts);
   if (mdWish && !KEEP_MARKDOWN.test(mdWish) && !STRIP_MARKDOWN.test(mdWish)) invalid.push('markdown');
   if (parts.seed !== undefined && parts.seed.trim() !== '') {
@@ -132,7 +134,7 @@ function textLink({ text, lang = 'de', keepMarkdown = false, seed, ...choices },
   const params = new URLSearchParams({ text: String(text) });
   for (const [k, v] of Object.entries(pickSettings(choices).settings)) params.set(k, v);
   if (readSeed(seed) !== null) params.set('seed', readSeed(seed));
-  if (keepMarkdown && stripMarkdown(String(text)).changed) params.set('markdown', 'keep');
+  if (keepMarkdown && (stripMarkdown(String(text)).changed || escapeMarkup(String(text)) !== String(text))) params.set('markdown', 'keep');
   // Leerzeichen als %20 statt "+": so liest jeder den Link richtig, auch von Hand gebaut.
   return `${site}${lang === 'en' ? 'en/app/' : 'app/'}#${keepEnd(params.toString().replace(/\+/g, '%20'))}`;
 }

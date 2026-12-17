@@ -5,11 +5,12 @@
 // layoutText() füllt ganze Seiten, layoutBox() ein Feld auf einem Arbeitsblatt
 // (worksheet.js); beide nutzen denselben Setzer.
 
-import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=ba88eb86';
+import { MM } from './pdf.js?v=7c6399df';
+import { measureXHeight } from './profile.js?v=1f5c2dfc';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
+import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=8a0d2eb2';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.
@@ -41,6 +42,21 @@ const DESCENT = 0.8;
 // Einzug je Leerzeichen am Zeilenanfang, als Anteil der x-Höhe: drei Leerzeichen unter „1. “
 // rücken etwa so weit ein wie „1. “ breit ist.
 const LEAD = 0.6;
+
+// Auszeichnung (R30, markup.js): Farben am Strich, als [r, g, b] von 0 bis 1. Rot wie die Farbe
+// „rot“ im Text-Link (compose.js), Textmarker in Gelb. Ein Strich ohne color hat die Farbe der Datei.
+const INK_RED = [198 / 255, 40 / 255, 40 / 255];
+const INK_MARK = [1, 0.91, 0.4];
+// Gezogene Linien, in x-Höhen: y über (negativ) oder unter der Grundlinie, Überstand links und
+// rechts; width: Breite des Textmarkers (sonst die Stiftbreite). Der Textmarker bleibt über der
+// Grundlinie, damit die Papierlinie zu sehen ist (in GoodNotes deckt er).
+const DECOR = {
+  under: { y: 0.3, pad: [0.05, 0.15] },
+  strike: { y: -0.45, pad: [0.1, 0.1] },
+  mark: { y: -0.66, pad: [0.06, 0.06], width: 1 },
+};
+const STYLES = ['under', 'strike', 'mark', 'red'];
+const styleOf = (g) => Object.fromEntries(STYLES.filter((k) => g[k]).map((k) => [k, g[k]]));
 
 const SUBSTITUTES = {
   '“': '"', '”': '"', '„': '"', '‟': '"', '«': '"', '»': '"', '″': '"',
@@ -390,16 +406,31 @@ function typesetter(table, o) {
     return [{ blank: char, width: k * xhPt, f: 1, rot: 0, dy: 0, gap: xhPt * Math.max(o.minGap, o.letterSpacing) }];
   }
 
+  // Auszeichnung, die gerade gilt (markup.js): je Art die Nummer ihres Abschnitts oder 0. Jede
+  // Glyphe trägt sie (paint); placeLine() zieht danach Linien unter, durch oder hinter gleich
+  // ausgezeichnete Glyphen. Die Nummer trennt zwei Abschnitte, die zufällig aneinanderstoßen.
+  let style = {};
+  let spans = 0;
+  const paint = (g) => Object.assign(g, style);
+
   // Ein Wort mit seinem Zufall r. Im selben Wort kommt dieselbe Variante nicht zweimal
   // hintereinander („Kaffee“), über Wörter hinweg darf sie: Sonst hinge jedes Wort am vorigen.
   // Formeln darin (FORMULA) werden je eine Glyphe aus Teilen, ihr Inhalt ist wieder ein Wort.
   function wordGlyphs(w, r, lastVariant = new Map()) {
-    // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück
+    // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück.
+    // Platzhalter aus markup.js schalten Auszeichnung an und aus oder stehen für ein Zeichen.
     const unit = (u) => {
+      const sign = SIGNS.get(u);
+      if (sign?.style) {
+        const { [sign.style]: was, ...rest } = style;
+        style = sign.on ? { ...rest, [sign.style]: ++spans } : rest;
+        return [];
+      }
+      if (sign) u = sign.char;
       const p = plan(u, table);
-      if (p.missing) return blank(p.missing);
+      if (p.missing) return blank(p.missing).map(paint);
       if (p.approx) approx.add(u);
-      return p.chars.flatMap((c) => instance(c, r, lastVariant));
+      return p.chars.flatMap((c) => instance(c, r, lastVariant)).map(paint);
     };
     // Trennstellen merkt sich die Glyphe davor: hard (nach - – /), soft (weicher Trennstrich, der
     // selbst nichts zeichnet). breakLines() teilt dort, wenn das Wort nicht mehr in die Zeile passt.
@@ -417,12 +448,14 @@ function typesetter(table, o) {
       });
       return out;
     };
-    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [spacer()] : []), ...run(part)]);
+    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [paint(spacer())] : []), ...run(part)]);
     if (!w.includes('{')) return plain(w);
     const out = [];
     let at = 0;
     for (const m of w.matchAll(FORMULA)) {
-      out.push(...plain(w.slice(at, m.index)), formula(m, r, lastVariant));
+      out.push(...plain(w.slice(at, m.index)));
+      const outer = style;
+      out.push(Object.assign(formula(m, r, lastVariant), outer));
       at = m.index + m[0].length;
     }
     return [...out, ...plain(w.slice(at))];
@@ -491,7 +524,7 @@ function typesetter(table, o) {
     }
     const k = (width / g.width) * (1 - 1e-9); // knapp darunter, damit es sicher passt
     const flat = k < MIN_FIT && g.inline ? g.inline() : null;
-    if (flat) return flat;
+    if (flat) return flat.map((x) => ({ ...x, ...styleOf(g) }));
     return [{ ...shrink(g, k), dy: g.dy, gap: g.gap }];
   }
 
@@ -578,17 +611,18 @@ function typesetter(table, o) {
 
   // Trennstrich am Ende einer geteilten Zeile (R40): der eigene Bindestrich, mit eigenem Zufall
   // aus Wort und Stelle, damit die Zeichen davor bleiben, wie sie sind. Leer, wenn er fehlt.
-  const dash = (key, piece) => (resolve('-', table)
-    ? instance('-', rng(hash(o.seed, key, piece, SHY)), new Map()).map((g) => ({ ...g, added: true }))
+  // In einer Überschrift so groß wie sie und ausgezeichnet wie die Glyphe davor (prev).
+  const dash = (word, piece, prev) => (resolve('-', table)
+    ? instance('-', rng(hash(o.seed, word.key, piece, SHY)), new Map()).map((g) => ({ ...shrink(g, word.scale), ...styleOf(prev), added: true }))
     : []);
 
   // Größter Anfang des Worts bis zu einer Trennstelle, der in avail passt: {head, tail} oder null.
   // Am weichen Trennstrich kommt ein Trennstrich dazu.
-  function breakAt(glyphs, avail, key, piece) {
+  function breakAt(glyphs, avail, word, piece) {
     for (let j = glyphs.length - 1; j >= 1; j--) {
       const g = glyphs[j - 1];
       if (!g.hard && !g.soft) continue;
-      const head = g.soft ? [...glyphs.slice(0, j), ...dash(key, piece)] : glyphs.slice(0, j);
+      const head = g.soft ? [...glyphs.slice(0, j), ...dash(word, piece, g)] : glyphs.slice(0, j);
       if (wordWidth(head) <= avail) return { head, tail: glyphs.slice(j) };
     }
     return null;
@@ -597,14 +631,13 @@ function typesetter(table, o) {
   // Ein Wort, das allein nicht in die Zeile passt, zwangsweise teilen: in einer Formel an einem
   // ihrer Leerzeichen (es fällt weg), sonst mit Trennstrich und mindestens MIN_PART Zeichen je
   // Teil. Geht beides nicht (schmales Feld, kurzes Wort), so viel wie passt, ohne Trennstrich.
-  function forceSplit(glyphs, maxWidth, key, piece) {
+  function forceSplit(glyphs, maxWidth, word, piece) {
     let k = 1;
     while (k < glyphs.length && wordWidth(glyphs.slice(0, k + 1)) <= maxWidth) k++;
     if (k < glyphs.length) for (let j = k; j > 0; j--) if (glyphs[j].spacer) return { head: glyphs.slice(0, j), tail: glyphs.slice(j) };
-    const hyphen = dash(key, piece);
-    if (hyphen.length) {
+    if (resolve('-', table)) {
       for (let j = Math.min(k, glyphs.length - MIN_PART); j >= MIN_PART; j--) {
-        const head = [...glyphs.slice(0, j), ...hyphen];
+        const head = [...glyphs.slice(0, j), ...dash(word, piece, glyphs[j - 1])];
         if (wordWidth(head) <= maxWidth) return { head, tail: glyphs.slice(j) };
       }
     }
@@ -617,23 +650,36 @@ function typesetter(table, o) {
   function breakLines(text, widthFor) {
     const lines = [];
     for (const paragraph of cleanText(text).split('\n')) {
+      // Auszeichnung der Zeile (R30, markup.js): Überschrift, Liste, Abschnitte im Text
+      const { spaces, heading, list, text: body } = readLine(paragraph);
       // Leerzeichen am Anfang (ein Tab zählt vier) rücken den ganzen Absatz ein, etwa die
       // Unterpunkte einer Liste aus dem Chat. Höchstens 40 % der Zeile.
-      const lead = Math.min(paragraph.match(/^ */)[0].length * LEAD * xhPt, 0.4 * widthFor(lines.length));
-      const room = (i) => Math.max(xhPt, widthFor(i) - lead);
-      const push = (l) => { l.lead = lead; lines.push(l); };
+      const lead = Math.min(spaces * LEAD * xhPt, 0.4 * widthFor(lines.length));
+      // Ein Listenpunkt hat einen hängenden Einzug: Seine weiteren Zeilen beginnen unter dem Text
+      // nach der Marke („– “, „1. “), nicht unter der Marke.
+      const first = lines.length;
+      let hang = 0;
+      const room = (i) => Math.max(xhPt, widthFor(i) - lead - (i > first ? hang : 0));
+      const push = (l) => { l.lead = lead + (lines.length > first ? hang : 0); lines.push(l); };
+      // Eine Überschrift ist größer und unterstrichen, über alle ihre Zeilen
+      const scale = heading ? HEADING_SCALE[heading - 1] : 1;
+      style = heading ? { under: ++spans } : {};
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
       // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt. Weiche
-      // Trennstriche zählen dabei nicht: Sie ändern nichts am Aussehen des Worts.
+      // Trennstriche und Auszeichnung zählen dabei nicht: Sie ändern nichts am Aussehen des Worts.
       const seen = new Map();
-      const words = tieFormulas(paragraph).split(/ +/).filter(Boolean).map((text) => {
-        const key = text.replaceAll(SHY, '');
+      const words = tieFormulas(body).split(/ +/).filter(Boolean).map((text) => {
+        const key = [...text].map((c) => (c === SHY ? '' : SIGNS.has(c) ? SIGNS.get(c).char ?? '' : c)).join('');
         const k = seen.get(key) ?? 0;
         seen.set(key, k + 1);
         const r = rng(hash(o.seed, key, k));
-        const glyphs = wordGlyphs(text, r);
-        return { glyphs, space: xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss()), key: `${key}${SHY}${k}` };
+        let glyphs = wordGlyphs(text, r);
+        if (scale !== 1) glyphs = glyphs.map((g) => shrink(g, scale));
+        const space = scale * xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
+        return { glyphs, space, key: `${key}${SHY}${k}`, scale };
       }).filter((w) => w.glyphs.length);
+      style = {};
+      if (list && words.length > 1) hang = Math.min(wordWidth(words[0].glyphs) + words[1].space, 0.3 * room(first));
       let line = [];
       let used = 0;
       const flush = () => { push(line); line = []; used = 0; };
@@ -649,7 +695,7 @@ function typesetter(table, o) {
             break;
           }
           // Bis zu einer Trennstelle auf diese Zeile, der Rest auf die nächste
-          const cut = breakAt(glyphs, room(i) - used - space, word.key, piece);
+          const cut = breakAt(glyphs, room(i) - used - space, word, piece);
           if (cut) {
             line.push({ glyphs: cut.head, space });
             flush();
@@ -670,7 +716,7 @@ function typesetter(table, o) {
             glyphs = glyphs.flatMap((g, at) => (wide(g, at) ? fitFormula(g, fit) : [g]));
             continue;
           }
-          const split = forceSplit(glyphs, maxWidth, word.key, piece);
+          const split = forceSplit(glyphs, maxWidth, word, piece);
           push([{ glyphs: split.head, space: 0 }]);
           glyphs = split.tail;
           piece++;
@@ -719,19 +765,54 @@ function typesetter(table, o) {
             const ly = (v + variant.shift) * s * f;
             return [x + cx + lx * cos - ly * sin, by + lx * sin + ly * cos];
           }),
+          ...(g.red ? { color: INK_RED } : {}),
         });
       }
     };
 
+    // Gleich ausgezeichnete Glyphen nebeneinander (auch über Wortabstände): je Art ein Lauf
+    // {kind, id, x0, x1, f, red}
+    const runs = [];
+    const open = {};
     let x = left;
     for (const word of line) {
       x += word.space;
       word.glyphs.forEach((g, gi) => {
         if (gi) x += word.glyphs[gi - 1].gap;
         draw(g, x, baseline + wander(x - left));
+        for (const kind of ['under', 'strike', 'mark']) {
+          const run = open[kind];
+          if (!g[kind]) open[kind] = null;
+          else if (run?.id === g[kind]) { run.x1 = x + g.width; run.f = Math.max(run.f, g.f); }
+          else runs.push(open[kind] = { kind, id: g[kind], x0: x, x1: x + g.width, f: g.f, red: Boolean(g.red) });
+        }
         x += g.width;
       });
     }
+    runs.forEach((run, i) => decorate(sink, run, (at) => baseline + wander(at - left), lineRng(o.seed, index, `${run.kind}${i}`)));
+  }
+
+  // Unterstreichen, Durchstreichen, Markieren: ein gezogener Strich mit der Welle der Zeile, von
+  // Hand leicht schief und gebogen. Der Textmarker ist breit und gelb (kind 'mark': render.js
+  // zeichnet ihn unter die Schrift), die Linien haben die Stiftbreite und die Farbe des Texts.
+  function decorate(sink, run, baselineAt, r) {
+    const d = DECOR[run.kind];
+    const size = xhPt * run.f;
+    const width = d.width ? d.width * size : penPt;
+    const cap = d.width ? width / 2 : 0; // runde Enden ragen um die halbe Breite über
+    let x0 = run.x0 - d.pad[0] * size + cap;
+    let x1 = run.x1 + d.pad[1] * size - cap;
+    if (x1 < x0) x0 = x1 = (x0 + x1) / 2;
+    const tilt = n * 0.08 * xhPt * r.gauss();
+    const bow = n * 0.06 * xhPt * r.gauss();
+    const count = Math.max(2, Math.ceil((x1 - x0) / (2 * MM)) + 1);
+    const points = Array.from({ length: count }, (_, i) => {
+      const t = i / (count - 1);
+      const at = x0 + t * (x1 - x0);
+      return [at, baselineAt(at) + d.y * size + tilt * (t - 0.5) + bow * 4 * t * (1 - t)];
+    });
+    const paint = run.kind === 'mark' ? { color: INK_MARK, kind: 'mark' } : run.red ? { color: INK_RED } : {};
+    sink.push({ width, points: densify(points, 0.5), ...paint });
   }
 
   return { breakLines, placeLine, indent, missing, approx, xhPt };
@@ -886,7 +967,7 @@ function layoutBox(text, table, box, options = {}) {
  */
 function missingChars(text, table) {
   const out = new Set();
-  for (const u of new Set(formulaText(cleanText(text).replaceAll(SHY, '')).split(/\s+/).flatMap(units))) {
+  for (const u of new Set(formulaText(markupPlain(cleanText(text)).replaceAll(SHY, '')).split(/\s+/).flatMap(units))) {
     const p = plan(u, table);
     if (p.missing) out.add(p.missing);
     else for (const c of p.chars) if (!resolve(c, table)) out.add(c);
@@ -919,4 +1000,4 @@ function fillTable(table, fallback, chars) {
   return { table: out, filled };
 }
 
-export { FORMATS, DEFAULTS, ASCENT, DESCENT, cleanText, layoutText, layoutBox, breakText, missingChars, fillTable };
+export { FORMATS, DEFAULTS, ASCENT, DESCENT, INK_RED, INK_MARK, cleanText, layoutText, layoutBox, breakText, missingChars, fillTable };

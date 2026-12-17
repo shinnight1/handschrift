@@ -7,9 +7,9 @@
 // Linien, detectLines)}.
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
-import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=32a28508';
-import { plainText } from './plaintext.js?v=57467da8';
+import { MM } from './pdf.js?v=7c6399df';
+import { layoutBox } from './layout.js?v=3af4271c';
+import { plainText } from './plaintext.js?v=0154d35a';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
 // leer. Bei Fotos ist das Weiß grauer, Schwellen wandern damit mit.
@@ -778,8 +778,9 @@ function layoutSheet(pages, fields, table, options = {}) {
 function placeAnswers(text, count) {
   // Markdown aus Chatbots fällt weg, bevor nach Nummern gesucht wird (plaintext.js, wie beim
   // Textfeld): sonst wird „**1.**“ nicht erkannt und alles rutscht ein Feld weiter. Lücken
-  // („____“) bleiben, Spiegelstriche werden zu „– “.
-  const clean = plainText(text).trim();
+  // („____“) bleiben, Spiegelstriche werden zu „– “. Überschriften („## Aufgabe 1“) werden zur
+  // Zeile: In ein Feld gehört keine, und „Aufgabe 1“ ist dann eine Nummer.
+  const clean = plainText(text, { headings: false }).trim();
   if (!clean) return { answers: [], unplaced: 0 };
   if (count < 1) return { answers: [], unplaced: 1 };
   if (count === 1) return { answers: [clean], unplaced: 0 };

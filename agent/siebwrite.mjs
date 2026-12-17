@@ -49,13 +49,15 @@ Options:
   --seed 1                  another number gives other letter variants (also in --link)
   --lang de                 de or en: file names and link language
   --max-pages 30            stop if the text needs more .goodnotes files than this
-  --keep-markdown           write # * | literally instead of cleaning up Markdown
+  --keep-markdown           write # * | == ~~ !! literally instead of cleaning up Markdown
   --link                    only print a siebwrite.de link that opens the text in the app
   --json                    print the result as JSON
 
 GoodNotes gets one .goodnotes file per page. Existing files are never overwritten: a
-second run gets " (2)" etc. Markdown from a chat is cleaned up: headings become plain
-lines, **bold** loses its stars, bullets become "–", indentation stays. Characters the
+second run gets " (2)" etc. Markdown from a chat is cleaned up: **bold** loses its stars,
+links keep their text, bullets become "–". Drawn as in a notebook: "# " headings (bigger,
+underlined), lists with a hanging indent, indentation, ==highlight==, ~~strike~~ and
+!!red!! (for corrections). A "\\" before # = ~ ! writes it literally. Characters the
 handwriting does not have leave a gap of their width and are listed as "missing".`;
 
 const expandHome = (p) => (typeof p === 'string' && /^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
@@ -129,7 +131,7 @@ function summary(r, output) {
     `Saved ${r.files.length} ${kind} (${r.pages} page${r.pages > 1 ? 's' : ''}), handwriting ${r.settings.hand}, paper ${r.settings.paper}, ink ${r.settings.ink}, format ${r.settings.format}:`,
     ...r.files,
   ];
-  if (r.markdownRemoved) lines.push('Markdown removed (headings, bold, bullets as "–"). To write # and * literally, set keep_markdown / --keep-markdown.');
+  if (r.markdownRemoved) lines.push('Markdown cleaned up (bold, links and tables removed, bullets as "–"; headings, lists, ==highlight==, ~~strike~~ and !!red!! are drawn). To write # and * literally, set keep_markdown / --keep-markdown.');
   if (r.missing.length) lines.push(`Not in this handwriting, left as a gap: ${r.missing.join(' ')}`);
   if (r.approx?.length) lines.push(`Written without accent, not in this handwriting: ${r.approx.join(' ')} (the user can add them in the app)`);
   if (output !== 'pdf') {
@@ -218,9 +220,9 @@ const STYLE_PROPS = {
 };
 const TEXT_PROP = {
   type: 'string',
-  description: 'Text to write by hand. Line breaks and blank lines are kept. Markdown is cleaned up: headings become plain lines, **bold** loses its stars, bullets become "–", links keep their text, table rows become "cell – cell", indentation stays.',
+  description: 'Text to write by hand. Line breaks and blank lines are kept. Markdown is cleaned up: **bold** loses its stars, bullets become "–", links keep their text, table rows become "cell – cell". Drawn like in a notebook: "# " headings (bigger, underlined; ## and ### smaller), "- " and "1. " lists with a hanging indent, leading spaces indent, ==highlight== in yellow, ~~strike through~~, !!red!! for corrections. A backslash before # = ~ ! writes it literally.',
 };
-const KEEP_MD_PROP = { type: 'boolean', description: 'Write # * | and other Markdown characters literally instead of cleaning them up. Default: false.' };
+const KEEP_MD_PROP = { type: 'boolean', description: 'Write # * | == ~~ !! and other Markdown characters literally instead of cleaning them up or drawing them. Default: false.' };
 
 const TOOLS = [
   {
@@ -266,7 +268,7 @@ const TOOLS = [
   },
 ];
 
-const INSTRUCTIONS = 'Siebwrite turns text into handwriting for GoodNotes. create_handwriting saves erasable .goodnotes files (or a PDF) and returns their paths; Markdown in the text is cleaned up (headings, bold, bullets). handwriting_link returns a siebwrite.de link instead, which opens the text in the user\'s browser with the handwriting saved there.';
+const INSTRUCTIONS = 'Siebwrite turns text into handwriting for GoodNotes. create_handwriting saves erasable .goodnotes files (or a PDF) and returns their paths; Markdown in the text is cleaned up (bold, links, bullets); headings, lists, ==highlight==, ~~strike~~ and !!red!! are drawn. handwriting_link returns a siebwrite.de link instead, which opens the text in the user\'s browser with the handwriting saved there.';
 
 async function defaultOutDir() {
   if (process.env.SIEBWRITE_OUT) return process.env.SIEBWRITE_OUT;

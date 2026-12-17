@@ -10,6 +10,7 @@ import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js
 import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
 import { textLink, readSeed } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
+import { escapeMarkup } from '../src/markup.js';
 
 const MAX_TEXT = 200000;
 import { thumbnailJpeg } from './thumbnail.mjs';
@@ -45,8 +46,9 @@ async function makeHandwriting(o) {
   const given = String(o.text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   // Der Satz braucht einige MB Speicher je KB Text: ab etwa 1 MB stürzt Node ab
   if (given.length > MAX_TEXT) throw new UsageError(`The text has ${given.length} characters, at most ${MAX_TEXT} fit (about 200 pages). Split it into several calls.`);
-  // Markdown aus dem Chat wie in der App aufräumen (src/plaintext.js), außer es ist gewollt
-  const md = o.keepMarkdown ? { text: given, changed: false } : stripMarkdown(given);
+  // Markdown aus dem Chat wie in der App aufräumen (src/plaintext.js), außer es soll wörtlich
+  // dastehen: dann auch ohne Überschrift, Markieren und Rot (src/markup.js)
+  const md = o.keepMarkdown ? { text: escapeMarkup(given), changed: false } : stripMarkdown(given);
   const text = md.text;
   if (!text.trim()) throw new UsageError('The text is empty.');
   const output = o.output ?? 'goodnotes';
@@ -112,7 +114,7 @@ async function makeHandwriting(o) {
     markdownRemoved: md.changed,
     settings: { hand: h, paper, ink: inkName, format, seed, size: settings.size },
     // Mit der Mischung: Die App zeigt dann dieselben Varianten wie die Datei
-    link: textLink({ text, hand: h, paper, ink: inkName, format, seed, lang, keepMarkdown: Boolean(o.keepMarkdown) }),
+    link: textLink({ text: o.keepMarkdown ? given : text, hand: h, paper, ink: inkName, format, seed, lang, keepMarkdown: Boolean(o.keepMarkdown) }),
   };
 }
 

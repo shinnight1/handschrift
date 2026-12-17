@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=4df9985d';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=c4e00ec4';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ba88eb86';
-import { layoutText, missingChars, fillTable } from './layout.js?v=32a28508';
-import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=ddfc430d';
+import { DrawingGrid } from './draw.js?v=11eb4c6f';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=56cc6d8b';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=1f5c2dfc';
+import { layoutText, missingChars, fillTable } from './layout.js?v=3af4271c';
+import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=b4240d63';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=394cb31c';
-import { handoffLink, readHandoff } from './handoff.js?v=7e1a40c7';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2edf419d';
-import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=90816ae0';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=e21c3aae';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=08c9246d';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=cd3222c6';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=ac827703';
+import { handoffLink, readHandoff } from './handoff.js?v=b6d80e0c';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=56542471';
+import { stripMarkdown } from './plaintext.js?v=0154d35a';
+import { fingerprint, changes, contains } from './sync.js?v=bdc419ba';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=5cac57a0';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=1ec2adf7';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=2b8295b2';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=58afe2ef';
-import { createCloud } from './cloud.js?v=7c449c00';
+import { createCloud } from './cloud.js?v=572bd3fe';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=c73869ce';
+import { lang, tr } from './i18n.js?v=fa27a27e';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=bd50845c';
+} from './backup.js?v=72a57b01';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1553,10 +1553,11 @@ $('text-clear').addEventListener('click', () => {
   }
   updateTextClear();
 });
-// Einfügen aus dem Chat, ins Textfeld oder in ein Feld des Arbeitsblatts: Markdown fällt gleich
-// weg (plaintext.js), „## Titel“ wird „Titel“, „- Punkt“ wird „– Punkt“. Rückgängig in der Meldung
-// setzt den Text wieder so ein, wie er kam, falls # oder * gewollt waren. „Antworten einfügen“
-// räumt selbst auf (splitAnswers).
+// Einfügen aus dem Chat, ins Textfeld oder in ein Feld des Arbeitsblatts: Markdown wird gleich
+// aufgeräumt (plaintext.js), „**fett**“ wird „fett“, „- Punkt“ wird „– Punkt“; Überschriften und
+// was der Satz sonst zeichnet (markup.js), bleiben. Rückgängig in der Meldung setzt den Text
+// wieder so ein, wie er kam, falls * gewollt waren. „Antworten einfügen“ räumt selbst auf
+// (splitAnswers).
 document.addEventListener('paste', (e) => {
   const area = e.target;
   if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.readOnly || area.disabled) return;
@@ -1571,7 +1572,7 @@ document.addEventListener('paste', (e) => {
     area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
     area.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  toast(tr('Markdown entfernt'), {
+  toast(tr('Markdown aufgeräumt'), {
     label: tr('Rückgängig'),
     run: () => {
       if (!area.isConnected || area.value.slice(start, start + text.length) !== text) { toast(tr('Nichts rückgängig zu machen')); return; }
@@ -2274,12 +2275,12 @@ function receiveTextLink() {
   syncControls();
   if (settings.hand !== 'own') needFonts();
   showView();
-  // Eine Meldung für alles: übernommen (Rückgängig holt den Text von vorher), Markdown entfernt
+  // Eine Meldung für alles: übernommen (Rückgängig holt den Text von vorher), Markdown aufgeräumt
   // (gab es vorher keinen Text, holt Rückgängig den Text, wie er im Link stand; sonst tut das ein
   // zweiter Knopf „Mit Markdown“), zu lang, und was der Link wollte, die App aber nicht kennt
   // (hand=Comic): sonst wunderte man sich still.
   const replaced = before.trim() && before !== link.text && before !== EXAMPLE_TEXT;
-  const said = [replaced ? tr('Text aus dem Link übernommen') : '', link.raw ? tr('Markdown entfernt') : ''].filter(Boolean).join(', ');
+  const said = [replaced ? tr('Text aus dem Link übernommen') : '', link.raw ? tr('Markdown aufgeräumt') : ''].filter(Boolean).join(', ');
   const unknown = [
     ...Object.entries(link.invalid ?? {}).map(([key, value]) => tr('{name} „{value}“', { name: SETTING_NAMES[key](), value })),
     ...Object.entries(link.unknown ?? {}).map(([name, value]) => tr('„{part}“', { part: `${name}=${value}` })),

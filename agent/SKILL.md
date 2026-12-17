@@ -32,7 +32,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 | `--pdf` | a PDF instead of `.goodnotes` files |
 | `--seed <n>` | other letter variants, if the user wants it to look different. The `link` carries it as `&seed=<n>`, so the app shows the same variants |
 | `--lang en` | English file names and link (default `de`) |
-| `--keep-markdown` | write `#` and `*` literally instead of cleaning up Markdown (with `--link`, the link gets `&markdown=keep`) |
+| `--keep-markdown` | write `#`, `*`, `==`, `~~` and `!!` literally instead of cleaning up Markdown and drawing headings, highlights and red (with `--link`, the link gets `&markdown=keep`) |
 
 ## Whose handwriting
 
@@ -42,7 +42,8 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 
 ## Text that works
 
-- Plain text works best: line breaks, an empty line between paragraphs, numbers like `1.` for lists. Markdown from a chat is cleaned up the same way the app does it: `#` headings become plain lines, `**bold**` and `*italic*` lose their stars, `-`/`*`/`•` bullets become `–`, links keep their text, table rows become `cell – cell`. Leading spaces indent the line (nested bullets stay nested). `--keep-markdown` writes `#` and `*` literally.
+- Plain text works best: line breaks, an empty line between paragraphs, `- ` or `1.` for lists. Markdown from a chat is cleaned up the same way the app does it: `**bold**` and `*italic*` lose their stars, `-`/`*`/`•` bullets become `–`, links keep their text, table rows become `cell – cell`.
+- Structure is drawn like in a notebook: a line starting with `# ` is a heading (1.4 times as big and underlined; `## ` 1.2 times, `### ` normal size, both underlined), list items (`- `, `1. `) get a hanging indent, leading spaces indent the line (nested bullets stay nested). In the text, `==this==` is highlighted in yellow, `~~this~~` struck through and `!!this!!` written in red, for example a teacher's correction. Only at word boundaries: `a == b`, `x==y` and `Wow!!` stay as typed. A backslash writes the character literally (`\# 1`, `\!!`). `--keep-markdown` writes all of `#`, `*`, `==`, `~~` and `!!` literally.
 - The user's own handwriting has letters (with ä ö ü ß), digits and `. , ! ? : ; - ' " ( ) / & + = % € @`. From these Siebwrite also builds ² ₂ ° • → ½. Anything else (emoji, many symbols) leaves a gap of its width and is reported in `missing`. Rephrase with words or allowed characters, or tell the user.
 - Formulas: `x^{2}` is raised, `H_{2}O` lowered, `{1}/{2}` becomes a fraction with a drawn bar. Only with braces: `x^2`, `km/h` and `24/7` stay as typed. LaTeX (`\frac{1}{2}`, `$…$`) is not understood: rewrite it in this notation first.
 - An A4 page holds about 150 words in `cursive` and up to about 280 in `quill`; A5 and the `standard` page about half of that, A3 about twice. `narrow` paper fits more lines. Longer texts become several pages and files.
