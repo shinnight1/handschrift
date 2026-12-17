@@ -269,7 +269,7 @@ test('Ganzes Arbeitsblatt: Felder auf ihren Seiten, Bild darunter, fehlende Zeic
   ];
   const fields = [
     { id: 'a', page: 0, x: 20 * MM, y: 72 * MM, w: 170 * MM, h: 9 * MM, text: 'Hallo' },
-    { id: 'b', page: 1, x: 20 * MM, y: 20 * MM, w: 60 * MM, h: 10 * MM, text: 'Welt →' },
+    { id: 'b', page: 1, x: 20 * MM, y: 20 * MM, w: 60 * MM, h: 10 * MM, text: 'Welt ✓' },
     { id: 'c', page: 1, x: 20 * MM, y: 40 * MM, w: 60 * MM, h: 10 * MM, text: '   ' },
   ];
   const res = layoutSheet(pages, fields, OWN, { seed: 3 });
@@ -277,7 +277,7 @@ test('Ganzes Arbeitsblatt: Felder auf ihren Seiten, Bild darunter, fehlende Zeic
   assert.equal(res.pages[1].width, 841.89, 'Querformat bleibt');
   assert.ok(res.pages[0].strokes.length && res.pages[1].strokes.length);
   assert.equal(res.pages[0].image.jpeg, jpeg);
-  assert.deepEqual(res.missing, ['→']);
+  assert.deepEqual(res.missing, ['✓']);
   assert.deepEqual([...res.fields.keys()], ['a', 'b'], 'leere Felder werden übersprungen');
   // Gleiches Feld, gleiche Handschrift; anderer Startwert, andere
   const again = layoutSheet(pages, fields, OWN, { seed: 3 });

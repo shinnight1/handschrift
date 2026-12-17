@@ -90,22 +90,151 @@ function plan(unit, table) {
   return { chars: base, approx: all && /\p{M}/u.test(unit) && !EMOJI.test(unit) };
 }
 
-// Liefert eine Folge von {variants, scale} für ein Zeichen, oder null.
+// Liefert eine Folge von {variants, scale, rise} für ein Zeichen, oder null. rise: senkrechter
+// Versatz nach oben in x-Höhen (hochgestellt positiv, tiefgestellt negativ). Eigene Kästchen
+// haben Vorrang, dann gebaute Zeichen (built), dann Ersatz („ß“ als „ss“). approx: ohne Akzent.
 function resolve(char, table, depth = 0) {
   if (table.has(char)) return [{ variants: table.get(char), scale: 1 }];
   if (depth > 1) return null;
+  const made = built(char, table);
+  if (made) return made;
   const sub = SUBSTITUTES[char];
   if (sub) {
     const parts = [...sub].map((c) => resolve(c, table, depth + 1));
     if (parts.every(Boolean)) return parts.flat();
   }
   const plain = char.normalize('NFD').replace(/[̀-ͯ]/g, '');
-  if (plain !== char && plain.length === 1 && table.has(plain)) return [{ variants: table.get(plain), scale: 1 }];
+  if (plain !== char && plain.length === 1 && table.has(plain)) return [{ variants: table.get(plain), scale: 1, approx: true }];
   const lower = char.toLowerCase();
   const upper = char.toUpperCase();
   if (lower !== char && table.has(lower)) return [{ variants: table.get(lower), scale: 1.3 }];
   if (upper !== char && table.has(upper)) return [{ variants: table.get(upper), scale: 0.75 }];
   return null;
+}
+
+// ---- Gebaute Zeichen (R37) ----
+// Zeichen, die eine Handschrift nicht als eigenes Kästchen hat, aus vorhandenen Strichen: ² und
+// ₂ aus Ziffern (kleiner, höher oder tiefer), • aus „.“, ° aus „o“, → aus „-“ mit Spitze, ½ aus
+// 1 / 2. Je Handschrift gemerkt, damit dieselben Varianten-Objekte wiederkommen (Varianten-Wechsel
+// im Wort, verdichtete Striche).
+
+// Hoch- und tiefgestellt: 0,6-fach, höher oder tiefer, gemessen an der Höhe der Ziffern dieser
+// Handschrift. Auch für x^{2} und H_{2}O (R33).
+const SMALL = 0.6;
+const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const SUBSCRIPTS = '₀₁₂₃₄₅₆₇₈₉';
+
+const BUILT = new WeakMap(); // Tabelle → {memo: Map(Zeichen → Folge oder null), Maße}
+function builtOf(table) {
+  let b = BUILT.get(table);
+  if (!b) BUILT.set(table, (b = { memo: new Map(), metrics: null }));
+  return b;
+}
+function built(char, table) {
+  const { memo } = builtOf(table);
+  if (!memo.has(char)) memo.set(char, build(char, table));
+  return memo.get(char);
+}
+
+const middle = (values, fallback) => {
+  if (!values.length) return fallback;
+  const v = [...values].sort((a, b) => a - b);
+  return v[v.length >> 1];
+};
+
+// Maße einer Handschrift in x-Höhen: wie hoch Ziffern und Großbuchstaben sind und wie hoch
+// und tief gestellt wird. Hochgestelltes endet oben etwa dort, wo Großbuchstaben enden.
+function metrics(table) {
+  const b = builtOf(table);
+  if (b.metrics) return b.metrics;
+  const xh = measureXHeight(table);
+  const heights = (chars) => [...chars].flatMap((c) => (table.get(c) ?? []).map((v) => -(v.minY + v.shift) / xh)).filter((h) => h > 0.5);
+  const digit = middle(heights('0123456789'), 1.45);
+  const top = Math.max(digit, middle(heights('ABDEFHIKLMNPRTUVWXYZ'), digit));
+  b.metrics = { xh, digit, top, sup: top + 0.05 - SMALL * digit, sub: -0.2 * digit };
+  return b.metrics;
+}
+
+function build(char, table) {
+  const one = (c, scale, rise = 0) => (table.has(c) ? { variants: table.get(c), scale, rise } : null);
+  const all = (...parts) => (parts.every(Boolean) ? parts : null);
+  const m = metrics(table);
+  if (char.length === 1 && SUPERSCRIPTS.includes(char)) return all(one(String(SUPERSCRIPTS.indexOf(char)), SMALL, m.sup));
+  if (char.length === 1 && SUBSCRIPTS.includes(char)) return all(one(String(SUBSCRIPTS.indexOf(char)), SMALL, m.sub));
+  if (char === '•') return bullet(table);
+  if (char === '°') return all(one('o', 0.45, m.top - 0.45)); // klein, oben bündig mit den Ziffern
+  if (char === '½') return all(one('1', SMALL, m.top - SMALL * m.digit), one('/', 0.8), one('2', SMALL));
+  if (char === '→') return arrow(table);
+  return null;
+}
+
+function inkBox(strokes) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const st of strokes) {
+    for (const [x, y] of st) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+// Neue Striche für eine Variante, ihr Vorschub wächst mit: Abstand links und rechts der Tinte
+// (bei fertigen Handschriften der Rand im Vorschub) bleibt, wie er war.
+function reshaped(v, char, strokes) {
+  const was = inkBox(v.strokes);
+  const now = inkBox(strokes);
+  return { ...v, char, strokes, minX: now.minX - (was.minX - v.minX), maxX: now.maxX + (v.maxX - was.maxX), minY: now.minY, maxY: now.maxY };
+}
+
+// → aus dem eigenen Bindestrich: auf gut anderthalb x-Höhen gestreckt, am rechten Ende eine
+// Spitze in einem Zug, je Variante ein wenig anders.
+function arrow(table) {
+  const dashes = table.get('-');
+  if (!dashes) return null;
+  const { xh } = metrics(table);
+  const variants = dashes.map((v, i) => {
+    const ink = inkBox(v.strokes);
+    const k = Math.min(4, Math.max(1, (1.5 * xh) / Math.max(ink.maxX - ink.minX, 1e-6)));
+    const line = v.strokes.map((st) => st.map(([x, y]) => [ink.minX + (x - ink.minX) * k, y]));
+    let tip = line[0][0];
+    for (const st of line) for (const p of st) if (p[0] > tip[0]) tip = p;
+    const r = rng(hash('→', i));
+    const len = 0.36 * xh * r.range(0.9, 1.1);
+    const up = r.range(0.42, 0.56);
+    const down = r.range(0.42, 0.56);
+    const head = [[tip[0] - len * Math.cos(up), tip[1] - len * Math.sin(up)], [...tip], [tip[0] - len * Math.cos(down), tip[1] + len * Math.sin(down)]];
+    return reshaped(v, '→', [...line, head]);
+  });
+  return [{ variants, scale: 1 }];
+}
+
+// • an der Stelle des eigenen Punkts, aber auf halber x-Höhe und gefüllt: ein Punkt ist von
+// Hand oft nur ein winziger Strich, vergrößert sähe er aus wie ein Bindestrich. Darum eine
+// kleine Spirale, wie man einen dicken Punkt malt, je Variante ein wenig anders.
+function bullet(table) {
+  const dots = table.get('.');
+  if (!dots) return null;
+  const { xh } = metrics(table);
+  const variants = dots.map((v, i) => {
+    const ink = inkBox(v.strokes);
+    const r = rng(hash('•', i));
+    const radius = 0.16 * xh * r.range(0.9, 1.1);
+    const cx = (ink.minX + ink.maxX) / 2;
+    const cy = -0.5 * xh - v.shift;
+    const start = r.range(0, 2 * Math.PI);
+    // erst ein Kreis, dann nach innen
+    const spiral = Array.from({ length: 31 }, (_, k) => {
+      const t = k / 30;
+      const a = start + t * 2.4 * 2 * Math.PI;
+      const rr = radius * Math.min(1, (1 - t) / 0.6);
+      return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+    });
+    return reshaped(v, '•', [spiral]);
+  });
+  return [{ variants, scale: 1 }];
 }
 
 // Zufall einer Zeile (Welle, Schräge, Einzug) aus Startwert und Zeilennummer. „\n“ und „\t“
@@ -185,8 +314,8 @@ function typesetter(table, o) {
   function instance(char, r, lastVariant) {
     const seq = resolve(char, table);
     if (!seq) return blank(char);
-    if (!table.has(char) && !SUBSTITUTES[char] && char.normalize('NFD') !== char && isCustomChar(char)) approx.add(char);
-    return seq.map(({ variants, scale }) => {
+    if (seq.some((p) => p.approx) && isCustomChar(char)) approx.add(char);
+    return seq.map(({ variants, scale, rise = 0 }) => {
       const last = lastVariant.get(variants);
       const pool = variants.length > 1 ? variants.filter((v) => v !== last) : variants;
       const variant = r.pick(pool);
@@ -196,7 +325,7 @@ function typesetter(table, o) {
         variant,
         f,
         rot: (n * 2.2 * r.gauss() * Math.PI) / 180,
-        dy: n * 0.05 * xhPt * r.gauss(),
+        dy: n * 0.05 * xhPt * r.gauss() - rise * xhPt,
         width: (variant.maxX - variant.minX) * s * f,
         gap: xhPt * Math.max(o.minGap, o.letterSpacing + n * 0.05 * r.gauss()),
       };

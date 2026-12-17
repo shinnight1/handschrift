@@ -4,7 +4,7 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=fdcdb134';
+import { estimateSkew, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=6ca0f083';
 import { tr } from './i18n.js?v=dacd48e3';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn

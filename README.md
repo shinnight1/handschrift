@@ -442,7 +442,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
-| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
+| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), gebaute Zeichen (², ₂, •, °, →, ½), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos ausgleichen und gerade drehen, Speichern in IndexedDB, Felder über der Vorschau |
@@ -504,7 +504,11 @@ Schreibschriften Ober- und Unterlängen (sonst berühren sich die Zeilen) und k�
 von Ziffern. Die App (`src/presets.js`) lädt die Daten erst, wenn jemand „Setzen“ öffnet (ca. 33 KB
 gzip), macht aus jedem Zeichen 2–4 leicht verzogene Varianten und setzt nach den Vorschüben der
 Schrift statt nach dem Umriss: so bleibt Schreibschrift verbunden. Akzente (é, ñ, ç …) und
-Sonderzeichen kommen aus der Schrift, das fehlende „§“ wird aus zwei S gebaut. Die Ids
+Sonderzeichen kommen aus der Schrift, das fehlende „§“ wird aus zwei S gebaut. Was einer
+Handschrift fehlt, baut der Satz aus ihren Strichen (`built` in `src/layout.js`, für eigene und
+fertige): ² und ₂ aus Ziffern (0,6-fach, höher oder tiefer, gemessen an Ziffern und
+Großbuchstaben), • als kleine Spirale an der Stelle des „.“, ° aus „o“, → aus „-“ mit Spitze, ½
+aus 1 / 2. Eigene Kästchen für diese Zeichen haben Vorrang. Die Ids
 (`cursive`, `elegant`, `quill`, `print`, `playful`) stehen in Einstellungen und Links: nicht ändern.
 `app/?hand=cursive#setzen` öffnet die App gleich mit einer fertigen Handschrift. Lizenzen:
 `THIRD_PARTY_NOTICES.md`, Texte in `licenses/`.
