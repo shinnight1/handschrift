@@ -7,7 +7,7 @@
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
 import { simplify, smooth, steady, round4, clipToRect } from './geometry.js?v=fb287a83';
-import { tr } from './i18n.js?v=37dddee8';
+import { tr } from './i18n.js?v=dacd48e3';
 
 const SIMPLIFY_EPS = 0.002;
 // „Ruhige Hand“ (0 = aus … 1): glättet jeden neuen Strich beim Loslassen über die Zeit, Gauß mit

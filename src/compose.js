@@ -3,8 +3,8 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=9d75a203';
-import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=f1e75788';
+import { FORMATS } from './layout.js?v=5d9a8325';
+import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=60e40f24';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { presetById } from './presets.js?v=fdf8d88c';
 
