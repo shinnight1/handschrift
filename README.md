@@ -52,11 +52,22 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    amerikanischen Linierungen, die zu Messungen von Nutzern passen, nicht an Goodnotes nachgemessen);
    beim Wechsel wächst oder schrumpft die Schrift im selben Verhältnis mit. Auf Karo rastet der
    Zeilenabstand auf 5, 10 oder 15 mm ein, und das Karo läuft durch die erste Grundlinie: Jede Zeile
-   sitzt auf einer Karolinie wie im Heft. Text aus einem Chatbot
-   kommt meist als Markdown: Beim Einfügen fallen `##`, `**`, Code-Zeichen und Link-Adressen weg,
+   sitzt auf einer Karolinie wie im Heft. Gliederung und Farbe (R30, `src/markup.js`), so wie
+   Chatbots Markdown schreiben: Eine Zeile mit `# ` am Anfang wird eine Überschrift (`#` 1,4-fach,
+   `##` 1,2-fach, ab `###` in Textgröße, immer von Hand unterstrichen), `- ` und `1. ` (auch `–`,
+   `•`, `*`, `1)`, `a)`) setzen eine Liste mit hängendem Einzug, Leerzeichen am Zeilenanfang rücken
+   ein, `==so==` liegt unter einem gelben Textmarker, `~~so~~` ist durchgestrichen, `!!so!!` steht
+   in Rot (dasselbe Rot wie die Farbe „rot“), etwa für Korrekturen. Ein `\` davor schreibt das
+   Zeichen wörtlich (`\#`, `\==`, `\~~`, `\!!`); „a == b“, „x==y“ und „Achtung!!“ bleiben ohnehin,
+   wie sie sind. Rot und Gelb stehen je Strich im PDF und in der GoodNotes-Datei (im Farbfeld, das
+   jeder Strich hat); der Textmarker liegt unter der Schrift, im PDF und in der Vorschau
+   multipliziert, so bleiben Papierlinien darunter sichtbar. Text aus einem Chatbot
+   kommt meist als Markdown: Beim Einfügen fallen `**`, Code-Zeichen und Link-Adressen weg,
+   Überschriften bleiben als `# ` (auch `Titel` über `===`), `<mark>` wird `==…==`,
    Aufzählungszeichen werden zu „– “, Tabellenzeilen zu „Zelle – Zelle“; Nummern bleiben, und
-   Leerzeichen am Zeilenanfang rücken die Zeile ein (Unterpunkte). „Rückgängig“ in der Meldung setzt
-   den Text so ein, wie er kam. Formeln (R33): `x^{2}` steht hoch, `H_{2}O` tief, `{a + b}/{2}`
+   Leerzeichen am Zeilenanfang rücken die Zeile ein (Unterpunkte). Was in Code steht, wird
+   maskiert und wörtlich geschrieben. „Rückgängig“ in der Meldung setzt
+   den Text so ein, wie er kam. Auf Arbeitsblättern werden Überschriften zur Zeile. Formeln (R33): `x^{2}` steht hoch, `H_{2}O` tief, `{a + b}/{2}`
    wird ein Bruch mit kleinerem Zähler und Nenner und dem eigenen Bindestrich als Bruchstrich,
    auf die Breite des Bruchs gezogen. Nur mit geschweiften Klammern, damit km/h, und/oder, 24/7,
    12/24/2026, Mail-Adressen, snake_case und x^2 bleiben, wie sie sind; eine Ebene Klammern darf
@@ -302,7 +313,7 @@ node --test
 ```
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
-(Markdown), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
+(Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
@@ -314,8 +325,9 @@ Attrappe nehmen die Browser-Tests.
 
 Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium durch: Alphabet mit
 Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbwörtern, Unbekanntes
-wird gemeldet), Text aus dem Chat einfügen (Markdown fällt weg,
-Rückgängig holt ihn), Setzen und Speichern als GoodNotes und PDF (Download
+wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
+Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
+(`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
@@ -459,7 +471,8 @@ eigenen Server:
   `&stift=rot` landet dabei nicht im Text. Ein Satzzeichen
   am Ende des Texts steht kodiert im Link (`%2E`, `%21` …), sonst schneiden Chat-Programme es ab;
   die Vorlagen für Chatbots nennen . ! und ?, denn `encodeURIComponent` lässt . und ! stehen. Markdown
-  im Text räumt er auf wie das Textfeld (`src/plaintext.js`), außer mit `&markdown=keep`. Ersetzt
+  im Text räumt er auf wie das Textfeld (`src/plaintext.js`), außer mit `&markdown=keep`: Dann
+  steht alles wörtlich da, auch `#`, `==`, `~~` und `!!` (die App maskiert sie). Ersetzt
   der Link einen Text und räumt Markdown auf, bietet die Meldung zwei Wege zurück: „Rückgängig“
   (Text von vorher) und „Mit Markdown“ (Text, wie er im Link stand).
   Die Startseite leitet `#text=` an die App weiter.
@@ -467,8 +480,9 @@ eigenen Server:
   und PDFs wie die App (gemeinsame Einstellungen in `src/compose.js`; das Vorschaubild, das in der App
   ein Canvas malt, rastert `agent/thumbnail.mjs` selbst und speichert es als JPEG). Nur Node.js ab 18,
   keine Pakete: `node agent/siebwrite.mjs --help`. Anleitung für Agenten: `agent/SKILL.md`. Markdown
-  räumt es auf wie die App; `--keep-markdown` (MCP: `keep_markdown`) schreibt `#` und `*` wörtlich,
-  im Link dann mit `&markdown=keep`.
+  räumt es auf wie die App, Überschriften, Listen, `==`, `~~` und `!!` zeichnet es wie die App;
+  `--keep-markdown` (MCP: `keep_markdown`) schreibt `#`, `*`, `==` und `!!` wörtlich, im Link dann
+  mit `&markdown=keep`.
 - **MCP-Server:** `node agent/siebwrite.mjs mcp` (stdio) mit den Werkzeugen `create_handwriting`
   und `handwriting_link`. `SIEBWRITE_PROFILE` zeigt auf eine `Handschrift-Profil.json`,
   `SIEBWRITE_OUT` auf den Zielordner (sonst Downloads).
@@ -515,8 +529,8 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden, freiwillige Gruppen (Akzente, Mathe) und welche Akzente ein Buchstabe braucht |
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
-| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
-| `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`) |
+| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Überschriften, Listen mit hängendem Einzug, Unterstreichen, Durchstreichen, Textmarker und Rot von Hand gezogen, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
+| `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`; Rot und Textmarker je Strich, der Textmarker multipliziert) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB (je Blatt, Umzug vom einen Blatt von früher), Felder über der Vorschau |
 | `src/sheetlist.js` | Liste der gespeicherten Blätter und Felder je Blatt im localStorage (ohne Browser getestet) |
@@ -526,7 +540,8 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/handoff.js` | Mitnehmen-Link |
 | `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“, zuletzt gesichert und Erinnerung ans Sichern, alle Daten im localStorage löschen |
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
-| `src/plaintext.js` | Text aus Chatbots aufräumen (Markdown, Aufzählungszeichen): beim Einfügen, im Text-Link, auf Arbeitsblättern und in `agent/` dieselben Regeln |
+| `src/plaintext.js` | Text aus Chatbots aufräumen (Markdown, Aufzählungszeichen): beim Einfügen, im Text-Link, auf Arbeitsblättern und in `agent/` dieselben Regeln; was `src/markup.js` zeichnet, bleibt stehen |
+| `src/markup.js` | Gliederung und Farbe im Text lesen (`# ` Überschrift, Listen, Einzug, `==markiert==`, `~~gestrichen~~`, `!!rot!!`, `\` für wörtlich); gesetzt wird in `src/layout.js` |
 | `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |
 | `ki/index.html`, `en/ai/index.html` | Seite „Mit KI“: Link-Vorlage für Chatbots, Skill zum Herunterladen, MCP |
