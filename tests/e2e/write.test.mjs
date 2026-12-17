@@ -109,8 +109,32 @@ test('Handy: mit dem Finger schreiben und blättern', { skip: site.skip }, async
   assert.ok(perPage >= 4, `${perPage} Kästchen auf dem Handy`);
   await stroke(page, page.locator('#grid .cell canvas').first(), { pointer: 'touch' });
   assert.equal(await textOf(page, '#count', '1'), '1');
+  // In der CI blieb die Seite einmal nach dem Tipp stehen (lokal nie nachgestellt). Bleibt sie
+  // wieder stehen, sagt die Meldung, was mit dem Tipp geschah: Berührung, Klick, Umblättern,
+  // Fenstergröße, und was an der Stelle des Knopfs liegt.
+  await page.evaluate(() => {
+    const t0 = performance.now();
+    const seen = (window.__tapLog = []);
+    const note = (s) => seen.push(`${Math.round(performance.now() - t0)}ms ${s}`);
+    for (const type of ['touchstart', 'touchend', 'touchcancel', 'click', 'contextmenu', 'resize']) {
+      addEventListener(type, (e) => note(`${type} ${e.target?.id || e.target?.nodeName || 'window'} ${innerWidth}×${innerHeight} y=${scrollY} Knopf gesperrt: ${document.getElementById('next').disabled}`), { capture: true });
+    }
+    document.getElementById('grid').addEventListener('pagechange', () => note(`pagechange ${document.getElementById('page-info').textContent}`));
+  });
   await page.tap('#next');
-  assert.match(await textOf(page, '#page-info', /^Seite 2 von \d+$/), /^Seite 2 von \d+$/);
+  const info = await textOf(page, '#page-info', /^Seite 2 von \d+$/);
+  const why = /^Seite 2 /.test(info) ? '' : await page.evaluate(() => {
+    const next = document.getElementById('next');
+    const r = next.getBoundingClientRect();
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    const toast = document.getElementById('toast');
+    return [
+      `Knopf ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}×${Math.round(r.height)}, gesperrt: ${next.disabled}, dort liegt: ${top === next || next.contains(top) ? 'der Knopf' : top?.id || top?.className || top?.nodeName}`,
+      `Meldung: ${toast.hidden ? '-' : toast.textContent}; offene Fenster: ${[...document.querySelectorAll('dialog[open]')].map((d) => d.id).join(', ') || '-'}`,
+      ...window.__tapLog,
+    ].join('\n');
+  });
+  assert.match(info, /^Seite 2 von \d+$/, `${why}\nFehler der Seite: ${JSON.stringify(errors)}`);
   // Kein Querscrollen auf dem Handy
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   assert.deepEqual(errors, []);
