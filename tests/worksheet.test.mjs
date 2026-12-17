@@ -303,6 +303,44 @@ test('Ganzes Arbeitsblatt: Felder auf ihren Seiten, Bild darunter, fehlende Zeic
   assert.equal(decodeRecords(entries.get(notes)).length, res.pages[1].strokes.length * 2);
 });
 
+test('Langes Blatt (R38): beim Tippen nur die Seite des Felds neu setzen', () => {
+  const pages = Array.from({ length: 6 }, () => ({ width: 595.28, height: 841.89, rules: [] }));
+  const fields = pages.flatMap((_, p) => [0, 1].map((q) => ({ id: `f${p}${q}`, page: p, x: 20 * MM, y: (30 + q * 40) * MM, w: 150 * MM, h: 12 * MM, text: `Antwort ${p}${q}` })));
+  const cache = {};
+  const first = layoutSheet(pages, fields, OWN, { seed: 3 }, cache);
+  // Ohne Cache dasselbe Ergebnis
+  const plain = layoutSheet(pages, fields, OWN, { seed: 3 });
+  assert.deepEqual(first.pages.map((p) => p.strokes), plain.pages.map((p) => p.strokes));
+  assert.deepEqual([...first.fields.keys()], [...plain.fields.keys()]);
+
+  // Ein Feld auf Seite 3 bekommt Text dazu: nur Seite 3 ist neu, die anderen dieselben Objekte
+  fields.find((f) => f.id === 'f20').text += ' und mehr';
+  const typed = layoutSheet(pages, fields, OWN, { seed: 3 }, cache);
+  typed.pages.forEach((page, p) => {
+    if (p === 2) assert.notEqual(page, first.pages[p], 'Seite 3 neu gesetzt');
+    else assert.equal(page, first.pages[p], `Seite ${p + 1} unverändert`);
+  });
+  assert.ok(typed.pages[2].strokes.length > first.pages[2].strokes.length);
+  assert.deepEqual(typed.pages[2].strokes, layoutSheet(pages, fields, OWN, { seed: 3 }).pages[2].strokes);
+  assert.equal(typed.fields.size, 12, 'Ergebnisse aller Felder, auch aus dem Cache');
+
+  // Verschieben zählt wie Tippen; ein gelöschtes Feld leert seine Seite
+  fields.find((f) => f.id === 'f40').x += 5;
+  const moved = layoutSheet(pages, fields, OWN, { seed: 3 }, cache);
+  assert.notEqual(moved.pages[4], typed.pages[4]);
+  assert.equal(moved.pages[0], typed.pages[0]);
+  const fewer = layoutSheet(pages, fields.filter((f) => f.page !== 5), OWN, { seed: 3 }, cache);
+  assert.equal(fewer.pages[5].strokes.length, 0);
+  assert.ok(!fewer.fields.has('f50'));
+
+  // Andere Einstellungen, andere Handschrift oder ein anderes Blatt: alles neu
+  const other = layoutSheet(pages, fields, OWN, { seed: 4 }, cache);
+  assert.ok(other.pages.every((page, p) => page !== fewer.pages[p]), 'andere Mischung: alle Seiten neu');
+  const otherSheet = pages.map((p) => ({ ...p }));
+  const fresh = layoutSheet(otherSheet, fields, OWN, { seed: 4 }, cache);
+  assert.ok(fresh.pages.every((page, p) => page !== other.pages[p]), 'anderes Blatt: alle Seiten neu');
+});
+
 test('Felder: Lesereihenfolge und Antworten auf einmal verteilen', () => {
   const f = (id, page, y, x = 20) => ({ id, page, x: x * MM, y: y * MM, w: 50 * MM, h: 10 * MM });
   const order = orderFields([f('c', 1, 10), f('b', 0, 100), f('a2', 0, 20, 120), f('a1', 0, 21)]).map((x) => x.id);

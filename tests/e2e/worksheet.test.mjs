@@ -1083,3 +1083,65 @@ test('Mehrere Arbeitsblätter: zwei Tabs', { skip: site.skip }, async () => {
   assert.deepEqual([...errors, ...otherErrors], []);
   await context.close();
 });
+
+// Langes Blatt (R38): Auf dem iPad baut die App die GoodNotes-Dateien nach einer Tipp-Pause Seite
+// für Seite vor und behält die Datei einer Seite, die sich nicht geändert hat. Ändert sich danach
+// ein Feld auf Seite 1, ist nur deren Datei neu, die von Seite 2 bleibt Byte für Byte dieselbe.
+test('Langes Blatt (ipad): GoodNotes je Seite vorbereitet, unveränderte Seiten behalten ihre Datei', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('ipad');
+  await page.addInitScript(() => {
+    window.__shared = [];
+    navigator.canShare = (data) => Array.isArray(data?.files) && data.files.length > 0;
+    navigator.share = async (data) => {
+      window.__shared.push(await Promise.all(data.files.map(async (f) => ({ name: f.name, bytes: [...new Uint8Array(await f.arrayBuffer())] }))));
+    };
+  });
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Zwei.pdf', mimeType: 'application/pdf', buffer: twoPagePdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  const type = async (text) => {
+    await page.locator('#sheet-layer .sbox.is-selected').tap();
+    await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+    await page.keyboard.type(text);
+    await page.locator('.sedit-done').tap();
+  };
+  await tapSheet(page, 100, 98, true);
+  await type('Eins');
+  await page.tap('#page-next');
+  await page.waitForFunction(() => document.getElementById('sheet-info').textContent === '2/2');
+  await tapSheet(page, 100, 98, true);
+  await type('Zwei');
+  const share = async () => {
+    const n = await page.evaluate(() => window.__shared.length);
+    await page.locator('#save-goodnotes').tap();
+    await page.waitForFunction((k) => window.__shared.length > k, n);
+    return (await page.evaluate(() => window.__shared.at(-1))).map((f) => ({ name: f.name, bytes: Uint8Array.from(f.bytes) }));
+  };
+  // Größe der Striche in der Datei (notes/…): wächst mit jedem Buchstaben
+  const ink = (file) => {
+    const entries = readStoredZip(file.bytes);
+    return entries.get([...entries.keys()].find((k) => k.startsWith('notes/'))).length;
+  };
+  // Nach der Pause vorbereitet: Der Tipp nimmt die fertigen Dateien
+  await page.waitForTimeout(2500);
+  const before = await share();
+  assert.deepEqual(before.map((f) => f.name), ['Handschrift - Zwei (Seite 1).goodnotes', 'Handschrift - Zwei (Seite 2).goodnotes']);
+  assert.ok(ink(before[0]) > 0 && ink(before[1]) > 0, 'beide Seiten haben Striche');
+
+  // Seite 1 ändern und sofort speichern (die Vorbereitung ist noch nicht dran)
+  await page.tap('#page-prev');
+  await page.waitForFunction(() => document.getElementById('sheet-info').textContent === '1/2');
+  await page.locator('#sheet-layer .sbox:not(.is-band)').first().tap();
+  await type(' und drei');
+  const typed = await share();
+  assert.ok(ink(typed[0]) > ink(before[0]), 'Seite 1 hat die neuen Striche');
+  assert.deepEqual(typed[1].bytes, before[1].bytes, 'Seite 2 ist dieselbe Datei');
+  // Und wieder vorbereitet: dasselbe Ergebnis
+  await page.waitForTimeout(2500);
+  const again = await share();
+  assert.equal(ink(again[0]), ink(typed[0]));
+  assert.deepEqual(again[1].bytes, before[1].bytes);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

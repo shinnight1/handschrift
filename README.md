@@ -107,6 +107,13 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
 - **Ausgabe** wie sonst: PDF mit dem Blatt als Bild unter den Strichen, GoodNotes eine Datei je
   Seite, das Blatt als Seitenhintergrund, die Handschrift radierbar. Die Seiten haben die Größe des
   Blatts; das ist in GoodNotes ungetestet, deshalb „Beta“.
+- **Lange Blätter** (R38): Ein Tastendruck setzt nur die Seite des Felds neu (`layoutSheet()` mit
+  Cache: Seiten mit gleichen Feldern, gleicher Handschrift und gleichen Einstellungen kommen als
+  dasselbe Objekt zurück). Auf Touch-Geräten baut die App die GoodNotes-Dateien nach einer
+  Tipp-Pause Seite für Seite in eigenen Aufgaben vor (`scheduler.yield()`, sonst `setTimeout`) und
+  behält Datei und Vorschaubild jeder Seite, die sich nicht geändert hat. Gemessen mit 6 Seiten,
+  30 Feldern und vierfach gedrosselter CPU: Skriptzeit je Tastendruck etwa 20 statt 70 ms,
+  die längste Aufgabe beim Vorbereiten 260 statt 1040 ms, nach einer Änderung auf einer Seite 130 ms.
 
 Wie es geht: `src/worksheet.js` (ohne Browser, getestet) findet gedruckte Linien in einem
 Graustufenbild der Seite (150 dpi). Eine Linie ist eine Pixelzeile, die in Fenstern von 1,5 mm
@@ -335,7 +342,10 @@ dem Kästchen, nennt mit Stift die Pfeile und geht weg, wenn der Modus aus ist);
 dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert
 nicht; der erste Stiftstrich verschiebt auf iPad hochkant und quer, iPad Pro und Handy nichts
 (`write.test.mjs`, auch mit fertiger Basis), nach „Ruhige Hand“ mit der Maus gehen Strg+Z und
-die Pfeile wieder an die Kästchen, und die leere Spur der Regler hebt sich mit mindestens 3:1 ab. Jede Testdatei startet den Server selbst auf einem freien Port
+die Pfeile wieder an die Kästchen, und die leere Spur der Regler hebt sich mit mindestens 3:1 ab;
+beim Blättern entstehen keine neuen Leinwände, und ein Strich landet danach im richtigen Kästchen.
+Ein Blatt mit zwei Seiten auf dem iPad: Nach einer Änderung auf Seite 1 bleibt die GoodNotes-Datei
+von Seite 2 Byte für Byte dieselbe. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
 laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der
@@ -480,7 +490,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
-| `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
+| `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`); beim Blättern nehmen die Kästchen die Leinwände der vorigen Seite, übrige werden 0 × 0 (R38: zehnmal Blättern machte 176 neue Canvas, jetzt keine) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |

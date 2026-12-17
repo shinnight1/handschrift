@@ -1,21 +1,21 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=6559149f';
+import { DrawingGrid } from './draw.js?v=443e7095';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=ee54250a';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=f45ca078';
 import { layoutText, missingChars, fillTable } from './layout.js?v=02a38aac';
-import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=60e40f24';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=5d67003c';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4ba34321';
-import { handoffLink, readHandoff } from './handoff.js?v=ed8559d6';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=7209618e';
+import { handoffLink, readHandoff } from './handoff.js?v=399aecae';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=d3793b51';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 import { fingerprint, changes, contains } from './sync.js?v=4d0285f9';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=28f52984';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=8a6e3844';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=e531e234';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=4a5286e4';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=d80a7ff5';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0172b7ea';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=58afe2ef';
 import { createCloud } from './cloud.js?v=ea1177c9';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=fdf8d88c';
@@ -843,6 +843,9 @@ const settings = { ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY))
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
+// Gesetzte Seiten des Arbeitsblatts (layoutSheet): Beim Tippen wird nur die Seite des Felds neu
+// gesetzt, die anderen kommen als dieselben Objekte zurück (R38).
+let sheetCache = {};
 
 // Worauf geschrieben wird: 'text' (leeres Blatt, Text aus dem Textfeld) oder 'sheet'
 // (Arbeitsblatt mit Feldern, sheet.js und worksheet.js).
@@ -1196,7 +1199,7 @@ function compose() {
 
   if (mode === 'sheet' && !guest) {
     // Felder ohne Linien nehmen den eigenen Zeilenabstand, nicht den des Papiers
-    const res = sheet ? layoutSheet(sheet.pages, editor.fields, table, layoutOptions(preset, { lineSpacingMm: settings.lines })) : null;
+    const res = sheet ? layoutSheet(sheet.pages, editor.fields, table, layoutOptions(preset, { lineSpacingMm: settings.lines }), sheetCache) : null;
     editor.setResults(res?.fields ?? new Map());
     updateOverflow();
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
@@ -1351,13 +1354,44 @@ function thumbnail(page) {
   }
 }
 
-function buildGoodNotes() {
-  const files = pagesToGoodNotes(currentLayout.pages, {
-    paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, thumbnail,
-  });
+// Fertige .goodnotes-Datei je gesetzter Seite (R38). Eine Seite, die sich nicht geändert hat
+// (dasselbe Objekt aus layoutSheet), behält ihre Datei samt Vorschaubild, solange Papier, Farbe
+// und das Bild des Blatts gleich sind. Neue Sätze machen neue Seiten; die alten fallen mit der
+// WeakMap weg.
+const pageFiles = new WeakMap();
+function pageFile(page, layout) {
+  const key = `${outputPaper()}|${inkRgb(settings.ink).join(',')}|${backgroundOf(page) ? 1 : 0}`;
+  const done = pageFiles.get(page);
+  if (done?.key === key) return done.bytes;
+  const bytes = pageToGoodNotes(page, { paper: outputPaper(), ink: inkRgb(settings.ink), layout, thumbnail });
+  pageFiles.set(page, { key, bytes });
+  return bytes;
+}
+
+function goodNotesNames(count) {
   const base = fileBase();
-  const names = files.map((_, i) => (files.length > 1 ? `${base} (${tr('Seite')} ${i + 1}).goodnotes` : `${base}.goodnotes`));
-  return { layout: currentLayout, files, names };
+  return Array.from({ length: count }, (_, i) => (count > 1 ? `${base} (${tr('Seite')} ${i + 1}).goodnotes` : `${base}.goodnotes`));
+}
+
+function buildGoodNotes() {
+  const layout = currentLayout;
+  const files = layout.pages.map((page) => pageFile(page, layout));
+  return { layout, files, names: goodNotesNames(files.length) };
+}
+
+// Wie buildGoodNotes, aber jede Seite in einer eigenen Aufgabe: Bei langen Blättern blockiert
+// sonst das Vorbereiten (LZ4, ZIP, Vorschaubild je Seite) die nächste Taste für eine Sekunde und
+// mehr. Ändert sich der Satz dazwischen, bricht es ab (null).
+const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
+async function buildGoodNotesInSteps() {
+  const layout = currentLayout;
+  const files = [];
+  for (const page of layout.pages) {
+    files.push(pageFile(page, layout));
+    await nextTask();
+    if (currentLayout !== layout || guest) return null;
+  }
+  return { layout, files, names: goodNotesNames(files.length) };
 }
 
 // Felder, deren Text auch klein nicht hineinpasst, mit ihrer Nummer aus der Liste.
@@ -1440,8 +1474,13 @@ function scheduleOutput() {
   // Dann erst nach einer längeren Tipp-Pause, sonst hakt nach jedem Wort die nächste Taste.
   clearTimeout(prepareTimer);
   if (currentLayout && !guest && !$('view-setzen').hidden && isTouch()) {
-    prepareTimer = setTimeout(() => {
-      try { prepared = buildGoodNotes(); } catch { prepared = null; } // der Klick versucht es noch einmal und meldet den Fehler
+    prepareTimer = setTimeout(async () => {
+      try {
+        const ready = await buildGoodNotesInSteps();
+        if (ready) prepared = ready;
+      } catch {
+        prepared = null; // der Klick versucht es noch einmal und meldet den Fehler
+      }
     }, currentLayout.pages.length > 1 ? 1500 : 300);
   }
   outputTimer = setTimeout(async () => {
@@ -1681,6 +1720,7 @@ async function useSheet(next, fields, stored = false) {
   sheetStored = Boolean(next && stored);
   sheetImages.forEach(dropImage);
   sheetImages = [];
+  sheetCache = {};
   sheetPage = 0;
   editor.setSheet(next, fields);
   updateSheetPanel();

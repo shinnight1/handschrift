@@ -737,31 +737,59 @@ function fieldSeed(id) {
   return h;
 }
 
+// Eine Seite des Blatts setzen: die Felder, die auf ihr liegen.
+function layoutPage(page, fields, table, options) {
+  const out = { width: page.width, height: page.height, strokes: [], blanks: [], image: page.jpeg ? { jpeg: page.jpeg } : null };
+  const missing = new Set();
+  const approx = new Set();
+  const results = new Map();
+  for (const f of fields) {
+    if (!String(f.text ?? '').trim()) continue;
+    const box = { x: f.x, y: f.y, w: f.w, h: f.h, rules: rulesInBox(page.rules ?? [], f) };
+    const res = layoutBox(f.text, table, box, { ...options, seed: (options.seed ?? 1) * 7919 + fieldSeed(f.id) });
+    out.strokes.push(...res.strokes);
+    out.blanks.push(...res.blanks);
+    for (const c of res.missing) missing.add(c);
+    for (const c of res.approx ?? []) approx.add(c);
+    results.set(f.id, { overflow: res.overflow, xHeightMm: res.xHeightMm });
+  }
+  return { page: out, missing, approx, results };
+}
+
 /**
  * Alle Felder setzen.
  * @param {{width: number, height: number, jpeg?: Uint8Array, rules?: Array}[]} pages
  * @param {{id: string, page: number, x: number, y: number, w: number, h: number, text: string}[]} fields
  * @param {Map} table  aus glyphTable()
  * @param {object} options  wie layoutBox
+ * @param {object|null} [cache]  ein Objekt, das von Aufruf zu Aufruf bleibt (R38): Seiten, deren
+ *   Felder, Blatt, Handschrift und Optionen gleich geblieben sind, kommen von dort, als dasselbe
+ *   Objekt. Beim Tippen wird so nur die Seite des Felds neu gesetzt, und wer etwas je Seite
+ *   zwischenspeichert (GoodNotes-Dateien, Vorschaubilder), erkennt unveränderte Seiten daran.
  * @returns {{pages: Array, missing: string[], approx: string[], fields: Map<string, {overflow: boolean, xHeightMm: number}>}}
  *   pages wie bei layoutText, mit image: {jpeg} für render.js
  */
-function layoutSheet(pages, fields, table, options = {}) {
-  const out = pages.map((p) => ({ width: p.width, height: p.height, strokes: [], blanks: [], image: p.jpeg ? { jpeg: p.jpeg } : null }));
+function layoutSheet(pages, fields, table, options = {}, cache = null) {
+  const key = JSON.stringify(options);
+  const memo = cache ?? {};
+  if (memo.pages !== pages || memo.table !== table || memo.key !== key) Object.assign(memo, { pages, table, key, done: [] });
+  const onPage = pages.map(() => []);
+  for (const f of fields) onPage[f.page]?.push(f);
   const missing = new Set();
   const approx = new Set();
   const results = new Map();
-  for (const f of fields) {
-    const page = pages[f.page];
-    if (!page || !String(f.text ?? '').trim()) continue;
-    const box = { x: f.x, y: f.y, w: f.w, h: f.h, rules: rulesInBox(page.rules ?? [], f) };
-    const res = layoutBox(f.text, table, box, { ...options, seed: (options.seed ?? 1) * 7919 + fieldSeed(f.id) });
-    out[f.page].strokes.push(...res.strokes);
-    out[f.page].blanks.push(...res.blanks);
-    for (const c of res.missing) missing.add(c);
-    for (const c of res.approx ?? []) approx.add(c);
-    results.set(f.id, { overflow: res.overflow, xHeightMm: res.xHeightMm });
-  }
+  const out = pages.map((page, p) => {
+    const sig = JSON.stringify(onPage[p].map((f) => [f.id, f.x, f.y, f.w, f.h, f.text ?? '']));
+    let done = memo.done[p];
+    if (done?.sig !== sig) {
+      done = { sig, ...layoutPage(page, onPage[p], table, options) };
+      memo.done[p] = done;
+    }
+    for (const c of done.missing) missing.add(c);
+    for (const c of done.approx) approx.add(c);
+    for (const [id, r] of done.results) results.set(id, r);
+    return done.page;
+  });
   return { pages: out, missing: [...missing], approx: [...approx], fields: results };
 }
 

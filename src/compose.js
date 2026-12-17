@@ -4,7 +4,7 @@
 // wie eine aus der App.
 
 import { FORMATS } from './layout.js?v=02a38aac';
-import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=60e40f24';
+import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=5d67003c';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { presetById } from './presets.js?v=fdf8d88c';
 

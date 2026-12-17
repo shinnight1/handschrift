@@ -131,20 +131,24 @@ function pagesToPdf(pages, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) 
   return doc.toBytes();
 }
 
-// Ein .goodnotes-Dokument pro Seite, in der Größe der Seite (A3, A4, A5, GoodNotes-Standard
-// oder die des Arbeitsblatts). thumbnail(page) darf ein JPEG liefern.
-function pagesToGoodNotes(pages, { paper = 'blank', ink = INKS.schwarz.rgb, layout, thumbnail }) {
-  return pages.map((page) => {
-    const bg = new PdfDoc();
-    addPaper(bg, bg.addPage(page.width, page.height), page, paper, layout);
-    return writeGoodNotes({
-      strokes: page.strokes,
-      format: { width: page.width, height: page.height },
-      background: bg.toBytes(),
-      thumbnail: thumbnail?.(page),
-      color: [...ink, 1],
-    });
+// Ein .goodnotes-Dokument für eine Seite, in der Größe der Seite (A3, A4, A5, GoodNotes-Standard
+// oder die des Arbeitsblatts). thumbnail(page) darf ein JPEG liefern. Einzeln, damit die App lange
+// Blätter Seite für Seite in eigenen Aufgaben bauen und fertige Seiten behalten kann (R38).
+function pageToGoodNotes(page, { paper = 'blank', ink = INKS.schwarz.rgb, layout, thumbnail }) {
+  const bg = new PdfDoc();
+  addPaper(bg, bg.addPage(page.width, page.height), page, paper, layout);
+  return writeGoodNotes({
+    strokes: page.strokes,
+    format: { width: page.width, height: page.height },
+    background: bg.toBytes(),
+    thumbnail: thumbnail?.(page),
+    color: [...ink, 1],
   });
 }
 
-export { INKS, PAPERS, RULINGS, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawPage, pagesToPdf, pagesToGoodNotes };
+// Ein .goodnotes-Dokument pro Seite.
+function pagesToGoodNotes(pages, options = {}) {
+  return pages.map((page) => pageToGoodNotes(page, options));
+}
+
+export { INKS, PAPERS, RULINGS, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };
