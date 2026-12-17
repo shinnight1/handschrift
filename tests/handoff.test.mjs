@@ -6,7 +6,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
 import { CELL_CHARS, BASE_CELLS, FIRST_PASS } from '../src/charset.js';
 import { round4 } from '../src/geometry.js';
-import { MAX_LINK, handoffLink, readHandoff, packCells, keepFiner } from '../src/handoff.js';
+import { MAX_LINK, handoffLink, readHandoff, packCells, keepFiner, cleanRolls, MAX_ROLL_KEY } from '../src/handoff.js';
 import { MAX_LINK_TEXT } from '../src/textlink.js';
 import { loses } from '../src/backup.js';
 import { createProfile } from '../src/profile.js';
@@ -202,4 +202,11 @@ test('Google nach einem Link: dieselbe, nur gerundete Handschrift fragt beim ers
   const other = { ...createProfile(), cells: writtenCells(25), custom: {} };
   other.cells[0] = [[[0.5, -0.5], [0.6, -0.1]]];
   assert.equal((await syncProfile({ local: other, remote: remote(precise) })).action, 'ask');
+});
+
+test('Neu gewürfelte Wörter: Ein Wort über MAX_ROLL_KEY Zeichen fällt weg (die App sagt das beim Würfeln)', () => {
+  const long = `${'a'.repeat(MAX_ROLL_KEY)}\u00ad0`;
+  const ok = `${'a'.repeat(MAX_ROLL_KEY - 2)}\u00ad0`;
+  assert.deepEqual(cleanRolls({ [long]: 1, [ok]: 2, 'Tee\u00ad0': 3 }), { [ok]: 2, 'Tee\u00ad0': 3 });
+  assert.deepEqual(cleanRolls({ x: 0, y: 1.5, z: -1, __proto__: { w: 1 } }), {});
 });

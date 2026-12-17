@@ -121,6 +121,7 @@
         <div class="intro-text">
           <h1 class="title">Schreib dein Alphabet</h1>
           <p class="sub" id="phase-hint">Jedes Zeichen einmal.</p>
+          <p class="sub" id="hand-now" hidden></p>
           <div class="more-row">
             <button class="btn btn-text btn-more" id="more-passes" type="button" hidden></button>
             <button class="btn btn-text btn-more" id="group-accents" type="button" hidden></button>
@@ -170,11 +171,13 @@
 
     <section class="view" id="view-setzen" aria-label="Setzen" hidden>
       <div class="empty" id="compose-empty" hidden>
-        <h1 class="title">Noch keine eigene Handschrift</h1>
-        <p class="sub">Schreib dein Alphabet oder nimm für den Anfang eine fertige Handschrift. Auch die ist in GoodNotes radierbar.</p>
+        <h1 class="title" id="empty-title">Noch keine eigene Handschrift</h1>
+        <p class="sub" id="empty-sub">Schreib dein Alphabet oder nimm für den Anfang eine fertige Handschrift. Auch die ist in GoodNotes radierbar.</p>
         <div class="empty-actions">
           <a class="btn btn-primary" href="#schreiben">Alphabet schreiben</a>
           <button class="btn" id="empty-preset" type="button">Fertige Handschrift nehmen</button>
+          <button class="btn" id="empty-other" type="button" hidden></button>
+          <button class="btn btn-text btn-danger" id="empty-delete" type="button" hidden></button>
         </div>
       </div>
 
@@ -185,7 +188,8 @@
             <p class="sub" id="guest-text">Du siehst den Text aus dem Link in der Handschrift, die er mitbringt. Gespeichert wird davon nichts. Deine eigene Handschrift bleibt, wie sie ist.</p>
             <div class="empty-actions">
               <a class="btn btn-primary" href="#schreiben" id="guest-write">Eigene Handschrift schreiben</a>
-              <button class="btn" id="guest-take" type="button">Übernehmen</button>
+              <button class="btn" id="guest-new" type="button">Als neue Handschrift speichern</button>
+              <button class="btn" id="guest-take" type="button">Meine ersetzen</button>
               <button class="btn btn-text" id="guest-close" type="button">Schließen</button>
             </div>
           </div>
@@ -198,8 +202,16 @@
             </div>
           </div>
           <div class="field">
-            <span class="label" id="hands-label">Handschrift</span>
+            <div class="field-row">
+              <span class="label" id="hands-label">Handschrift</span>
+              <button class="btn btn-text btn-mini" id="hand-new" type="button">Neue Handschrift</button>
+            </div>
             <div class="hands" id="hands" role="radiogroup" aria-labelledby="hands-label"></div>
+            <p class="hint" id="hand-note" hidden></p>
+            <div class="hand-tools" id="hand-tools" hidden>
+              <button class="btn btn-text btn-mini" id="hand-rename" type="button"></button>
+              <button class="btn btn-text btn-mini btn-danger" id="hand-delete" type="button" hidden></button>
+            </div>
           </div>
           <div class="field" id="text-field">
             <div class="field-row">
@@ -258,8 +270,15 @@
           </div>
           <div class="sheet-page">
             <div class="page-frame" id="page-frame">
-              <canvas id="preview" width="595" height="842" aria-label="Vorschau der Seite"></canvas>
+              <canvas id="preview" width="595" height="842" aria-label="Vorschau der Seite" aria-describedby="preview-help"></canvas>
               <div class="sheet-layer" id="sheet-layer" hidden></div>
+              <div class="word-mark" id="word-mark" hidden></div>
+              <div class="word-menu" id="word-menu" role="group" aria-label="Wort" hidden>
+                <button class="btn" id="word-roll" type="button"><svg width="18" height="18" aria-hidden="true"><use href="#i-shuffle"/></svg>Wort neu würfeln</button>
+                <button class="btn" id="word-rewrite" type="button"><svg width="18" height="18" aria-hidden="true"><use href="#i-pen"/></svg><span id="word-rewrite-label">Dieses Zeichen neu schreiben</span></button>
+                <button class="btn" id="word-drop" type="button"><svg width="18" height="18" aria-hidden="true"><use href="#i-trash"/></svg>Form nicht mehr verwenden</button>
+              </div>
+              <p class="sr-only" id="word-live" role="status"></p>
               <div class="sheet-drop" id="sheet-drop" hidden>
                 <svg class="sheet-drop-icon" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M12 6h14l8 8v24H12z M26 6v8h8 M17 22h12 M17 27h12 M17 32h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
                 <p class="sheet-drop-title">Arbeitsblatt hierher ziehen</p>
@@ -276,6 +295,7 @@
           <p class="gn-result" id="goodnotes-result" role="status" tabindex="-1" hidden></p>
           <p class="hint" id="goodnotes-note"></p>
           <button class="btn btn-text more-formats" id="more-formats" type="button" aria-haspopup="dialog">Mehr Formate</button>
+          <p class="hint" id="preview-help">Tippst du in der Vorschau auf ein Wort, kannst du es neu würfeln oder einen Buchstaben neu schreiben.</p>
         </div>
 
         <div class="panel panel-settings" id="settings-panel">
@@ -391,6 +411,7 @@
         <span class="account-face" aria-hidden="true"><span id="cloud-account-initial"></span><img id="cloud-account-pic" alt="" referrerpolicy="no-referrer" hidden></span>
         <span class="account-who"><b id="cloud-name"></b><span id="cloud-email"></span><span class="status" id="cloud-state"></span></span>
       </div>
+      <p class="sub" id="cloud-hands" hidden></p>
       <div class="dialog-actions">
         <button class="btn-google" id="cloud-connect" type="button"><svg viewBox="0 0 256 262" aria-hidden="true"><use href="#i-google"/></svg>Weiter mit Google</button>
         <button class="btn btn-primary" id="cloud-sync-now" type="button" hidden>Jetzt abgleichen</button>
@@ -455,6 +476,21 @@
           <button class="btn btn-primary" type="submit">Öffnen</button>
           <span class="spacer"></span>
           <button class="btn btn-text" id="pdf-password-cancel" type="button">Abbrechen</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="hand-dialog" aria-labelledby="hand-dialog-title" aria-describedby="hand-dialog-text">
+      <form id="hand-dialog-form">
+        <h2 id="hand-dialog-title"></h2>
+        <p id="hand-dialog-text"></p>
+        <label class="label" for="hand-name">Name</label>
+        <input class="input" type="text" id="hand-name" maxlength="40" autocomplete="off" required>
+        <p class="dialog-note is-error" id="hand-dialog-note" role="status"></p>
+        <div class="dialog-actions">
+          <button class="btn btn-primary" id="hand-dialog-ok" type="submit"></button>
+          <span class="spacer"></span>
+          <button class="btn btn-text" id="hand-dialog-cancel" type="button">Abbrechen</button>
         </div>
       </form>
     </dialog>

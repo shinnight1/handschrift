@@ -1,4 +1,5 @@
-// Mitnehmen-Link: Profil, Text und Einstellungen reisen komprimiert im Teil
+// Mitnehmen-Link: Profil (mit Namen, falls die Handschrift einen hat), Text, Einstellungen und neu
+// gewürfelte Wörter reisen komprimiert im Teil
 // nach "#" zu einem anderen Gerät. Den Teil schickt der Browser nie an den
 // Server. Zwei Formate:
 //   v1 "#gn1=" (deflate) oder "#gn0=" (ohne): JSON mit Strichen als Text, Koordinaten in
@@ -10,10 +11,10 @@
 //      Kompression; gelesen wird beides gleich.
 
 import { CELL_CHARS, isCustomChar } from './charset.js?v=21abbf36';
-import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
-import { tr } from './i18n.js?v=741c98da';
-import { cleanStrokes } from './profile.js?v=0d694199';
-import { capText, MAX_LINK_TEXT } from './textlink.js?v=aa43ded1';
+import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
+import { tr } from './i18n.js?v=35149c44';
+import { cleanStrokes, cleanName } from './profile.js?v=c15dcb85';
+import { capText, MAX_LINK_TEXT } from './textlink.js?v=ffc9b4fa';
 import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // v1: Koordinaten in Zehntausendsteln, so genau wie gespeichert
@@ -239,11 +240,30 @@ function readStrokes(r) {
   return cleanStrokes(strokes);
 }
 
-// Aufbau: Text und Einstellungen als JSON, dann die Kästchen (aufsteigend, je Kästchen der
-// Abstand zur vorigen Nummer), dann die eigenen Zeichen.
-function packV2({ cells, custom, text, settings }) {
+// Neu gewürfelte Wörter (R32): {Wort-Schlüssel: wie oft}, wie layoutText sie als rolls nimmt.
+// Was von außen kommt (Link, Speicher), nur mit ganzen Zahlen von 1 bis MAX_ROLL und höchstens
+// MAX_ROLLS Wörtern; Schlüssel sind Text.
+const MAX_ROLLS = 500;
+const MAX_ROLL = 9999;
+const MAX_ROLL_KEY = 200; // Zeichen je Wort (samt Nummer); längere Wörter würfelt nur „Neu mischen“
+function cleanRolls(rolls) {
+  const out = {};
+  if (!rolls || typeof rolls !== 'object' || Array.isArray(rolls)) return out;
+  for (const [key, n] of Object.entries(rolls)) {
+    if (Object.keys(out).length >= MAX_ROLLS) break;
+    if (key.length <= MAX_ROLL_KEY && key !== '__proto__' && Number.isInteger(n) && n > 0 && n <= MAX_ROLL) out[key] = n;
+  }
+  return out;
+}
+
+// Aufbau: Text, Einstellungen und neu gewürfelte Wörter als JSON, dann die Kästchen (aufsteigend,
+// je Kästchen der Abstand zur vorigen Nummer), dann die eigenen Zeichen. Ältere Leser übergehen
+// die Felder r und n (Name der Handschrift, R49).
+function packV2({ cells, custom, text, settings, rolls, name }) {
   const w = new ByteWriter();
-  w.bytes(utf8(JSON.stringify({ t: text, s: settings })));
+  const r = cleanRolls(rolls);
+  const n = cleanName(name);
+  w.bytes(utf8(JSON.stringify({ t: text, s: settings, ...(Object.keys(r).length ? { r } : {}), ...(n ? { n } : {}) })));
   const keys = Object.keys(cells).map(Number).filter((k) => cells[k]?.length).sort((a, b) => a - b);
   w.uint(keys.length);
   let prev = -1;
@@ -277,7 +297,7 @@ function unpackV2(bytes) {
     const strokes = readStrokes(r);
     if (isCustomChar(c) && strokes.length) custom[c] = strokes;
   }
-  return { t: meta?.t, s: meta?.s, cells, custom };
+  return { t: meta?.t, s: meta?.s, r: meta?.r, n: meta?.n, cells, custom };
 }
 
 // Deflate ohne Kompression (Blöcke „stored“, RFC 1951 3.2.4): für Browser ohne
@@ -312,12 +332,12 @@ async function deflate(bytes) {
  * Link auf diese Seite mit allem, was ein anderes Gerät zum Setzen braucht (Format v2).
  * @param {string} [base]  Adresse der Seite; im Browser die aktuelle.
  */
-async function handoffLink({ cells, custom, text, settings }, base = new URL('./', location.href).href) {
+async function handoffLink({ cells, custom, text, settings, rolls, name }, base = new URL('./', location.href).href) {
   // Mehr als MAX_LINK_TEXT Zeichen liest das andere Gerät nicht (capText). Ein Zeichen mehr
   // reist mit, damit es sagt, dass der Text gekürzt ist. Sonst machte ein langer Text allein den
   // Link zu lang für „Mitnehmen“ (MAX_LINK).
   const t = typeof text === 'string' && text.length > MAX_LINK_TEXT ? text.slice(0, MAX_LINK_TEXT + 1) : text;
-  return `${base}#gn2=${toBase64Url(await deflate(packV2({ cells, custom, text: t, settings })))}`;
+  return `${base}#gn2=${toBase64Url(await deflate(packV2({ cells, custom, text: t, settings, rolls, name })))}`;
 }
 
 // Liest "#gn2=…", "#gn1=…" (komprimiert) oder "#gn0=…". null, wenn der Teil fehlt.
@@ -340,6 +360,8 @@ async function readHandoff(hash) {
     custom: m[1] === '2' ? data.custom : unpackCustom(data.u),
     ...capText(typeof data.t === 'string' ? data.t : ''),
     settings: data.s && typeof data.s === 'object' ? data.s : {},
+    rolls: cleanRolls(data.r),
+    name: cleanName(data.n),
   };
 }
 
@@ -357,4 +379,4 @@ function keepFiner(incoming, local) {
   return { ...incoming, cells: part(incoming.cells, local.cells), custom: part(incoming.custom, local.custom) };
 }
 
-export { MAX_LINK, packCells, unpackCells, handoffLink, readHandoff, sameRounded, keepFiner };
+export { MAX_LINK, packCells, unpackCells, handoffLink, readHandoff, sameRounded, keepFiner, cleanRolls, MAX_ROLL_KEY };

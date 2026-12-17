@@ -123,7 +123,7 @@ test('Mitnehmen-Link: hin, zurück und Rückfrage bei anderer Handschrift', { sk
   assert.match(await c.page.textContent('#goodnotes-result'), /mit 5 Kästchen\. Auf diesem Gerät gibt es schon eine mit 3\./);
   // Ein Hauptknopf (Gold) je Ansicht: solange die Frage offen ist, ihre Antwort
   const gold = (page) => page.$$eval('#view-setzen .btn-primary', (bs) => bs.filter((b) => b.getClientRects().length).map((b) => b.textContent.trim()));
-  assert.deepEqual(await gold(c.page), ['Die aus dem Link']);
+  assert.deepEqual(await gold(c.page), ['Als neue Handschrift speichern']);
   await c.page.click('#goodnotes-result button:has-text("Meine behalten")');
   assert.deepEqual(await gold(c.page), ['Als GoodNotes importieren']);
   const kept = 'Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.';
@@ -133,7 +133,7 @@ test('Mitnehmen-Link: hin, zurück und Rückfrage bei anderer Handschrift', { sk
   // Noch einmal, jetzt die aus dem Link
   await c.page.goto(`${site.url}app/#schreiben`);
   await c.page.goto(back);
-  await c.page.click('#goodnotes-result button:has-text("Die aus dem Link")');
+  await c.page.click('#goodnotes-result button:has-text("Meine ersetzen")');
   await c.page.waitForFunction(() => document.getElementById('goodnotes-result').dataset.state === 'ok');
   assert.equal((await storedCells(c.page)).length, 5);
 

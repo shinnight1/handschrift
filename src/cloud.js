@@ -90,7 +90,7 @@ function syncStatus({ busy = false, error = null, asking = false, dirty = false,
 
 /**
  * @param {object} hooks
- * @param {() => object} hooks.getProfile
+ * @param {() => object} hooks.getProfile  die Handschrift, die abgeglichen wird: immer die Haupt-Handschrift (R49)
  * @param {(profile: object, action: string, theirs: object|null) => boolean} hooks.applyProfile  false:
  *   gerade nicht (Strich läuft). action wie in sync.js, dazu 'choice': gewählt, die Handschrift aus
  *   Google Drive (theirs: die Kopie dort, wie sie gelesen wurde)
@@ -102,6 +102,7 @@ function syncStatus({ busy = false, error = null, asking = false, dirty = false,
  * @param {(theirs: object, next: object) => boolean} hooks.keep  die Handschrift aus Drive, die dort
  *   gerade durch `next` ersetzt wurde, als vorige aufheben; true, wenn sie aufgehoben ist
  * @param {() => void} hooks.askSignOut  Abmelden: fragen, ob die Handschrift auch hier weg soll
+ * @param {() => string} [hooks.handsNote]  Satz für das Fenster, wenn es weitere Handschriften gibt
  */
 function createCloud(hooks) {
   let seen = readRaw(); // so stand die Anmeldung zuletzt im localStorage (gelesen oder gespeichert)
@@ -471,6 +472,10 @@ function createCloud(hooks) {
 
   function renderDialog() {
     const on = Boolean(state.on);
+    // Mehrere Handschriften auf diesem Gerät (R49): Abgeglichen wird nur die Haupt-Handschrift
+    const hands = hooks.handsNote?.() ?? '';
+    $('cloud-hands').textContent = hands;
+    $('cloud-hands').hidden = !hands;
     $('cloud-title').textContent = on ? tr('Angemeldet') : tr('Geräte verbinden');
     $('cloud-intro').hidden = on;
     $('cloud-account').hidden = !on;

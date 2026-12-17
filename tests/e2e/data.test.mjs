@@ -57,8 +57,8 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     // Link öffnen: Rückfrage mit drei Wegen, bis dahin ändert sich nichts
     await page.goto(link);
     await page.waitForSelector('#goodnotes-result[data-state="ask"]');
-    assert.match(await page.textContent('#goodnotes-result'), /mit 4 Kästchen\. Auf diesem Gerät gibt es schon eine mit 3\..*nur ansehen/);
-    assert.deepEqual(await page.$$eval('#goodnotes-result button', (b) => b.map((x) => x.textContent)), ['Die aus dem Link', 'Meine behalten', 'Nur ansehen']);
+    assert.match(await page.textContent('#goodnotes-result'), /mit 4 Kästchen\. Auf diesem Gerät gibt es schon eine mit 3\..*als neue Handschrift speichern oder deine ersetzen.*nur ansehen/);
+    assert.deepEqual(await page.$$eval('#goodnotes-result button', (b) => b.map((x) => x.textContent)), ['Als neue Handschrift speichern', 'Meine ersetzen', 'Meine behalten', 'Nur ansehen']);
     assert.deepEqual(await storage(page), before, 'vor der Antwort nichts gespeichert');
     assert.equal(await page.inputValue('#text'), 'Mein Brief');
 
@@ -151,7 +151,7 @@ for (const device of ['desktop', 'phone']) {
     const before = await storage(page);
     assert.match(before['handschrift.settings.v1'], /"paper":"narrow"/);
 
-    for (const choice of ['Die aus dem Link', 'Meine behalten']) {
+    for (const choice of ['Meine ersetzen', 'Meine behalten']) {
       await page.goto(link);
       await page.focus(`#goodnotes-result button:has-text("${choice}")`);
       await page.keyboard.press('Enter');
@@ -197,7 +197,7 @@ test('Laden fragt, bevor eine andere Handschrift ersetzt wird; die bisherige ble
     assert.deepEqual(await storage(page), before);
 
     await page.setInputFiles('#import-profile', upload);
-    await page.click('#ask-actions button:has-text("Die aus der Datei")');
+    await page.click('#ask-actions button:has-text("Meine ersetzen")');
     await toast(page, '4 Kästchen geladen');
     assert.equal((await storedCells(page)).length, 4);
     assert.equal(await page.isVisible('#restore-prev'), true);

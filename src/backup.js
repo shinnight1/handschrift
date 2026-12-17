@@ -4,10 +4,12 @@
 // wurde (Datei oder Google Drive) und ob die App ans Sichern erinnern soll; Browser wie Safari
 // dürfen den Speicher einer Seite von selbst löschen. Und das Gegenteil: „Alle Daten löschen“
 // entfernt alles, was die App im localStorage hat (Schlüssel handschrift.*).
+// Mit mehreren Handschriften (R49) hat jede ihre eigene vorige und ihren eigenen Sicherungsstand:
+// die Haupt-Handschrift unter den alten Schlüsseln, jede weitere unter ihrem Präfix (store.js).
 
-import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=9147118c';
-import { filledCount } from './profile.js?v=0d694199';
-import { sameRounded } from './handoff.js?v=b5582bda';
+import { encodeStrokes, packProfile, unpackProfile, MAIN, handPrefix } from './store.js?v=6ed00e1b';
+import { filledCount } from './profile.js?v=c15dcb85';
+import { sameRounded } from './handoff.js?v=ba81d92c';
 
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';
@@ -15,6 +17,8 @@ const BACKUP_KEY = 'handschrift.backup.v1'; // {at, print, reminded}
 // Nur während „Alle Daten löschen“: Andere Tabs der App sehen daran (Ereignis `storage`), dass sie
 // nichts mehr speichern dürfen, und laden neu, sobald der Schlüssel wieder weg ist. {at, google}
 const WIPE_KEY = 'handschrift.wipe.v1';
+const prevKey = (hand = MAIN) => (hand === MAIN ? PREV_KEY : `${handPrefix(hand)}prev.v1`);
+const backupKey = (hand = MAIN) => (hand === MAIN ? BACKUP_KEY : `${handPrefix(hand)}backup.v1`);
 
 /**
  * Ginge etwas verloren, wenn `next` an die Stelle von `before` tritt? (Neue Kästchen allein nicht,
@@ -25,10 +29,10 @@ function loses(before, next) {
   return gone(before.cells, next.cells) || gone(before.custom, next.custom);
 }
 
-/** Die vorige Handschrift: {profile, at, count} oder null. */
-function readPrevious() {
+/** Die vorige Handschrift (je Handschrift, hand: Kennung aus store.js): {profile, at, count} oder null. */
+function readPrevious(hand = MAIN) {
   try {
-    const data = JSON.parse(localStorage.getItem(PREV_KEY) ?? 'null');
+    const data = JSON.parse(localStorage.getItem(prevKey(hand)) ?? 'null');
     if (!data) return null;
     const profile = unpackProfile(data);
     const count = filledCount(profile);
@@ -43,21 +47,21 @@ function readPrevious() {
  * Steckt die bisher aufgehobene ganz im neuen Stand (gerade zurückgeholt), fällt sie weg.
  * @returns {boolean} true, wenn `before` jetzt aufgehoben ist
  */
-function keepPrevious(before, next, now = Date.now()) {
+function keepPrevious(before, next, now = Date.now(), hand = MAIN) {
   try {
     if (filledCount(before) && loses(before, next)) {
-      localStorage.setItem(PREV_KEY, JSON.stringify({ at: now, ...packProfile(before) }));
+      localStorage.setItem(prevKey(hand), JSON.stringify({ at: now, ...packProfile(before) }));
       return true;
     }
-    const prev = readPrevious();
-    if (prev && !loses(prev.profile, next)) localStorage.removeItem(PREV_KEY);
+    const prev = readPrevious(hand);
+    if (prev && !loses(prev.profile, next)) localStorage.removeItem(prevKey(hand));
   } catch { /* Speicher voll: dann bleibt nur das Rückgängig in der Meldung */ }
   return false;
 }
 
 /** Die vorige Handschrift vergessen (Abmelden auf einem geteilten Gerät: nichts bleibt hier). */
-function forgetPrevious() {
-  try { localStorage.removeItem(PREV_KEY); } catch { /* gesperrt: dann liegt auch keine da */ }
+function forgetPrevious(hand = MAIN) {
+  try { localStorage.removeItem(prevKey(hand)); } catch { /* gesperrt: dann liegt auch keine da */ }
 }
 
 /**
@@ -65,9 +69,9 @@ function forgetPrevious() {
  * zuletzt mit fertiger Basis, und ob die Erinnerung ans Sichern schon kam. Fehlt etwas: null.
  * @returns {{at: number|null, print: string|null, basisAt: number|null, reminded: number|null}}
  */
-function readBackup() {
+function readBackup(hand = MAIN) {
   let data = null;
-  try { data = JSON.parse(localStorage.getItem(BACKUP_KEY) ?? 'null'); } catch { /* kaputt: wie nie */ }
+  try { data = JSON.parse(localStorage.getItem(backupKey(hand)) ?? 'null'); } catch { /* kaputt: wie nie */ }
   const time = (v) => (Number.isFinite(v) && v > 0 ? v : null);
   return {
     at: time(data?.at),
@@ -77,9 +81,9 @@ function readBackup() {
   };
 }
 
-function writeBackup(change) {
+function writeBackup(change, hand = MAIN) {
   try {
-    localStorage.setItem(BACKUP_KEY, JSON.stringify({ ...readBackup(), ...change }));
+    localStorage.setItem(backupKey(hand), JSON.stringify({ ...readBackup(hand), ...change }));
     return true;
   } catch {
     return false;
@@ -91,21 +95,21 @@ function writeBackup(change) {
  * dann deren Datum). Erst mit fertiger Basis ist damit auch die Erinnerung erledigt; wer schon
  * mittendrin sichert, bekommt sie trotzdem, sobald die Basis fertig ist.
  * @param {string} print  Fingerabdruck des Stands
- * @param {{basisDone?: boolean, at?: number}} [o]
+ * @param {{basisDone?: boolean, at?: number, hand?: string}} [o]  hand: welche Handschrift (store.js)
  */
-function noteBackup(print, { basisDone = false, at = Date.now() } = {}) {
-  const before = readBackup();
+function noteBackup(print, { basisDone = false, at = Date.now(), hand = MAIN } = {}) {
+  const before = readBackup(hand);
   const later = (t) => Math.max(t ?? 0, at);
   return writeBackup({
     at: later(before.at),
     print,
     basisAt: basisDone ? later(before.basisAt) : before.basisAt,
     reminded: basisDone ? before.reminded ?? at : before.reminded,
-  });
+  }, hand);
 }
 
 /** Die Erinnerung ist erledigt (gezeigt, oder die fertige Basis kam von woanders). */
-const noteReminded = (now = Date.now()) => writeBackup({ reminded: now });
+const noteReminded = (now = Date.now(), hand = MAIN) => writeBackup({ reminded: now }, hand);
 
 /**
  * Wie gut ist die Handschrift gesichert? Zählt die Datei und, wenn angemeldet, Google Drive.
@@ -169,7 +173,7 @@ function forgetLocal() {
 }
 
 export {
-  PREV_KEY, BACKUP_KEY, WIPE_KEY, loses, readPrevious, keepPrevious, forgetPrevious,
+  PREV_KEY, BACKUP_KEY, WIPE_KEY, prevKey, backupKey, loses, readPrevious, keepPrevious, forgetPrevious,
   readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   hasLocalData, announceWipe, forgetLocal,
 };
