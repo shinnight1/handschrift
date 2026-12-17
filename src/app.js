@@ -1,31 +1,32 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=e3927a6b';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=9147118c';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=0d694199';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=88db8e59';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=3381a85a';
+import { DrawingGrid } from './draw.js?v=9fff1681';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=b7e4f4d7';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=048869af';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=33664633';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=44268f58';
+import { hasPlaceholder, withoutName, parseNames, seriesLayout, seriesFileNames, MAX_NAMES } from './serie.js?v=92b3057d';
 import { drawPage, pagesToPdf, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pageToGoodNotesBook, writeGoodNotesBook, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=74c9c64a';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=4106fa73';
 import { fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
-import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=f0d29e9f';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=b5582bda';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=aa43ded1';
+import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=2ad9801b';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=92625d6e';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=b4db6174';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=ea135165';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=e9a4ecaa';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=051e3a27';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=cde38464';
+import { fingerprint, changes, contains } from './sync.js?v=9a1f3a11';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=0b20c8c2';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=ff449544';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=1c3c87a7';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=86f2323a';
+import { createCloud } from './cloud.js?v=a2e6b14e';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=741c98da';
+import { lang, tr } from './i18n.js?v=d880ea4e';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=9be74e01';
+} from './backup.js?v=b6c0b408';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -39,6 +40,7 @@ const FIT_KEY = 'handschrift.fit.v1';
 const STEADY_KEY = 'handschrift.steady.v1';
 const CARDS_KEY = 'handschrift.cards.v1';
 const BOOK_KEY = 'handschrift.goodnotesBook.v1'; // Beta: alle Seiten in einem GoodNotes-Heft (R34)
+const SERIES_KEY = 'handschrift.series.v1'; // Serienbrief (R53): {on, names}
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -184,6 +186,8 @@ function cssVar(name) {
 function nameSource() {
   if (mode === 'sheet' && sheet) return [sheet.name, tr('Handschrift')];
   if (mode === 'cards' && !guest) return [parseCards($('cards-text').value)[0]?.front ?? '', tr('Karteikarten')];
+  // Serienbrief: ohne {Name}, die Dateien je Karte tragen den Namen dahinter (seriesFileNames)
+  if (seriesOn()) return [withoutName($('text').value), tr('Handschrift')];
   return [$('text').value, tr('Handschrift')];
 }
 
@@ -1362,6 +1366,7 @@ function scheduleCompose() {
 function composedText() {
   if (guest) return guest.text;
   if (mode === 'cards') return parseCards($('cards-text').value).map((c) => `${c.front}\n${c.back}`).join('\n');
+  if (seriesOn()) return [withoutName($('text').value), ...seriesNames().names].join('\n');
   return mode === 'sheet' ? editor.fields.map((f) => f.text ?? '').join('\n') : $('text').value;
 }
 
@@ -1378,6 +1383,88 @@ function composeCards(table, preset) {
   $('cards-over').textContent = over.length ? tr('Auf Karte {list} passt nicht alles. Kürze dort den Text.', { list: over.join(', ') }) : '';
   return { ...res, cards: cards.length };
 }
+
+// ----- Serienbrief (R53) -----
+
+// Ein Text mit {Name} und eine Liste mit Namen: je Name eine Karte ab einer neuen Seite, mit dem
+// Startwert seed + i (serie.js). Häkchen und Liste bleiben im localStorage, bis „Alle Daten
+// löschen“ sie entfernt. Nicht in „Sichern“ (dort steht auch der Text nicht) und nicht im
+// Mitnehmen-Link: Die Namen gehören anderen Menschen und kämen sonst mit jedem Link mit.
+const series = (() => {
+  const saved = readJson(SERIES_KEY);
+  return { on: saved?.on === true, names: typeof saved?.names === 'string' ? saved.names : '' };
+})();
+// Ein Serienbrief entsteht nur auf dem leeren Blatt und nur, wenn im Text {Name} steht
+const seriesOn = () => mode === 'text' && !guest && series.on && hasPlaceholder($('text').value);
+let namesRead = null; // {text, value}: die Liste nur neu lesen, wenn sie sich ändert
+function seriesNames() {
+  if (namesRead?.text !== series.names) namesRead = { text: series.names, value: parseNames(series.names) };
+  return namesRead.value;
+}
+
+// Noch keine Namen: eine Karte mit „Name“, damit die Vorschau zeigt, wo er hinkommt. Speichern
+// geht dann noch nicht (beforeSave).
+const seriesCache = {};
+function composeSeries(table, preset) {
+  const { names } = seriesNames();
+  const layout = seriesLayout($('text').value, names.length ? names : [tr('Name')], table, layoutOptions(preset), seriesCache);
+  return names.length ? layout : { ...layout, seriesEmpty: true };
+}
+
+// „Anna, Ben, Carl und 4 weiteren“
+const nameList = (names) => (names.length <= 3 ? names.join(', ')
+  : tr('{names} und {n} weiteren', { names: names.slice(0, 3).join(', '), n: names.length - 3 }));
+
+// Ein Satz unter der Liste: was fehlt, oder wie viele Namen und Seiten es werden
+function updateSeriesNote() {
+  if (!series.on || mode !== 'text' || guest) return;
+  const { names, more } = seriesNames();
+  const parts = [];
+  let warn = false;
+  if (!hasPlaceholder($('text').value)) {
+    parts.push(tr('Im Text steht noch kein {Name}.'));
+    warn = true;
+  } else if (!names.length) {
+    parts.push(tr('Noch keine Namen. In der Vorschau steht „Name“.'));
+  } else if (currentLayout?.series) {
+    const pages = currentLayout.pages.length;
+    parts.push(`${names.length === 1 ? tr('1 Name') : tr('{n} Namen', { n: names.length })}, ${pages === 1 ? tr('1 Seite im PDF') : tr('{n} Seiten im PDF', { n: pages })}.`);
+    // Wo ein langer Name den Text auf eine weitere Seite schiebt, sagen, bei wem
+    const least = Math.min(...currentLayout.series.map((c) => c.count));
+    const longer = currentLayout.series.filter((c) => c.count > least).map((c) => c.name);
+    if (longer.length) { parts.push(tr('Bei {list} geht der Text auf eine weitere Seite.', { list: nameList(longer) })); warn = true; }
+    if (more) { parts.push(tr('Siebwrite nimmt die ersten {max} Namen.', { max: MAX_NAMES })); warn = true; }
+  }
+  const note = $('series-note');
+  if (note.textContent !== parts.join(' ')) note.textContent = parts.join(' ');
+  note.classList.toggle('hint-warn', warn);
+}
+
+function syncSeries() {
+  $('series').checked = series.on;
+  $('series-body').hidden = !series.on;
+  if ($('series-names').value !== series.names) $('series-names').value = series.names;
+}
+// Kein Teil der Einstellungen: Das input-Ereignis geht nicht an readControls() weiter.
+$('series').addEventListener('input', (e) => {
+  e.stopPropagation();
+  series.on = $('series').checked;
+  writeJson(SERIES_KEY, series);
+  syncSeries();
+  sheetPage = 0;
+  scheduleCompose();
+});
+let namesTimer = null;
+$('series-names').addEventListener('input', (e) => {
+  e.stopPropagation();
+  series.names = $('series-names').value;
+  writeJson(SERIES_KEY, series);
+  clearTimeout(namesTimer);
+  // Eine lange Liste erst nach einer kurzen Pause setzen; Karten, deren Name bleibt, setzt
+  // seriesLayout nicht neu
+  if (series.names.length > 2000) namesTimer = setTimeout(scheduleCompose, 150);
+  else scheduleCompose();
+});
 
 function compose() {
   const active = activeTable(composedText());
@@ -1396,6 +1483,8 @@ function compose() {
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
   } else if (mode === 'cards' && !guest) {
     currentLayout = composeCards(table, preset);
+  } else if (seriesOn()) {
+    currentLayout = composeSeries(table, preset);
   } else {
     currentLayout = layoutText(guest ? guest.text : $('text').value, table, layoutOptions(preset));
   }
@@ -1403,6 +1492,7 @@ function compose() {
     currentLayout.filled = filled;
     sheetPage = Math.min(sheetPage, currentLayout.pages.length - 1);
   }
+  updateSeriesNote();
   renderSheet();
 
   // Fehlende Zeichen lassen sich nur in der eigenen Handschrift nachschreiben.
@@ -1535,7 +1625,9 @@ function updateGoodNotesNote() {
     : many ? tr('Lädt ein ZIP mit einer .goodnotes-Datei pro Seite herunter.') : tr('Lädt die .goodnotes-Datei herunter.')];
   if (book) parts.push(tr('Alle Seiten kommen in ein Heft (Beta).'));
   if (many && share) parts.push(tr('Eine Datei pro Seite.'));
-  if (many) parts.push(tr('In GoodNotes führst du sie zu einem Heft zusammen: Dokumente markieren, dann „Zusammenführen“.'));
+  // Serienbrief: Jede Karte bleibt eine eigene Datei mit dem Namen, zusammenführen will man sie nicht
+  if (many && currentLayout.series) parts.push(tr('Jede Datei trägt den Namen aus der Liste.'));
+  else if (many) parts.push(tr('In GoodNotes führst du sie zu einem Heft zusammen: Dokumente markieren, dann „Zusammenführen“.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
   else if (mode === 'cards') parts.push(tr('{format} ist Beta.', { format: formatName(settings.card) }));
   else if (!PAGE_FORMATS[settings.format].tested) parts.push(tr('{format} ist Beta.', { format: formatName(settings.format) }));
@@ -1578,15 +1670,18 @@ function pageFile(page, layout) {
 }
 
 // Mehrere Seiten: „(Seite 01 von 12)“, mit führender Null, damit Ordner und GoodNotes sie der
-// Reihe nach sortieren (R10). Auch für SVG und PNG (R39).
-function pageFileNames(count, ext) {
+// Reihe nach sortieren (R10). Auch für SVG und PNG (R39). Im Serienbrief (R53) trägt jede Datei
+// den Namen ihrer Karte, „(Seite 1 von 2)“ nur bei Karten mit mehreren Seiten.
+const pageLabel = (n, count) => tr('Seite {n} von {count}', { n, count });
+function pageFileNames(count, ext, layout = currentLayout) {
   const base = fileBase();
+  if (layout?.series) return seriesFileNames(layout.series, base, ext, pageLabel);
   const digits = String(count).length;
   return Array.from({ length: count }, (_, i) => (count > 1
-    ? `${base} (${tr('Seite {n} von {count}', { n: String(i + 1).padStart(digits, '0'), count })}).${ext}`
+    ? `${base} (${pageLabel(String(i + 1).padStart(digits, '0'), count)}).${ext}`
     : `${base}.${ext}`));
 }
-const goodNotesNames = (count) => pageFileNames(count, 'goodnotes');
+const goodNotesNames = (count, layout) => pageFileNames(count, 'goodnotes', layout);
 
 // Fürs Heft (R34): je Seite Strich-Stream und Hintergrund, ebenso behalten wie pageFile. Die
 // Stelle im Heft gehört zum Schlüssel, weil jede Seite ihren eigenen Bereich für die Zähler hat.
@@ -1607,7 +1702,7 @@ function buildGoodNotes() {
   const layout = currentLayout;
   if (useBook(layout)) return bookFile(layout, layout.pages.map((page, i) => bookPart(page, i, layout)));
   const files = layout.pages.map((page) => pageFile(page, layout));
-  return { layout, book: false, files, names: goodNotesNames(files.length) };
+  return { layout, book: false, files, names: goodNotesNames(files.length, layout) };
 }
 
 // Wie buildGoodNotes, aber jede Seite in einer eigenen Aufgabe: Bei langen Blättern blockiert
@@ -1623,7 +1718,7 @@ async function buildGoodNotesInSteps() {
     await nextTask();
     if (currentLayout !== layout || guest || useBook(layout) !== book) return null;
   }
-  return book ? bookFile(layout, files) : { layout, book, files, names: goodNotesNames(files.length) };
+  return book ? bookFile(layout, files) : { layout, book, files, names: goodNotesNames(files.length, layout) };
 }
 
 // Felder, deren Text auch klein nicht hineinpasst, mit ihrer Nummer aus der Liste.
@@ -1737,7 +1832,7 @@ function pngFiles() {
   const layout = currentLayout;
   if (pngReady?.layout === layout) return pngReady.files;
   const files = (async () => {
-    const names = pageFileNames(layout.pages.length, 'png');
+    const names = pageFileNames(layout.pages.length, 'png', layout);
     const out = [];
     for (const [i, page] of layout.pages.entries()) {
       out.push({ name: names[i], bytes: await pagePng(page, layout) });
@@ -1843,7 +1938,10 @@ $('text').addEventListener('input', () => {
   clearedText = null; // Wer schon Neues tippt oder einfügt, soll es nicht überschrieben bekommen
   updateTextClear();
   clearTimeout(textTimer);
-  if ($('text').value.length > 3000) textTimer = setTimeout(scheduleCompose, 150);
+  // Im Serienbrief setzt jede Taste den Text für jeden Namen neu: 200 Briefe in A4 brauchen am
+  // Rechner gut 0,3 s, darum dann eine längere Pause abwarten
+  const cost = $('text').value.length * (seriesOn() ? Math.max(1, seriesNames().names.length) : 1);
+  if (cost > 3000) textTimer = setTimeout(scheduleCompose, cost > 30000 ? 400 : 150);
   else scheduleCompose();
 });
 
@@ -1891,8 +1989,9 @@ $('text-clear').addEventListener('click', () => {
 // räumt selbst auf (splitAnswers).
 document.addEventListener('paste', (e) => {
   const area = e.target;
-  // Karten nicht: Ein Export aus Anki trennt mit Tab und schreibt <br> in ein Feld (cards.js)
-  if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.id === 'cards-text' || area.readOnly || area.disabled) return;
+  // Karten nicht: Ein Export aus Anki trennt mit Tab und schreibt <br> in ein Feld (cards.js).
+  // Die Namensliste auch nicht: eine Tabelle bleibt, wie sie kam, Listenzeichen lässt parseNames weg
+  if (!(area instanceof HTMLTextAreaElement) || ['paste-text', 'cards-text', 'series-names'].includes(area.id) || area.readOnly || area.disabled) return;
   const raw = e.clipboardData?.getData('text/plain');
   if (!raw) return;
   const { text, changed } = stripMarkdown(raw, { headings: area.id === 'text' });
@@ -1987,6 +2086,11 @@ function writeMissing() {
 let gapsOk = '';
 const gapKey = () => `${settings.hand}|${mode}|${(currentLayout?.missing ?? []).join('')}`;
 function beforeSave(save) {
+  // Serienbrief ohne Namen: Die Vorschau zeigt „Name“, eine Datei damit wäre nutzlos
+  if (currentLayout?.seriesEmpty && !guest) {
+    toast(tr('Schreib zuerst die Namen in die Liste.'), { label: tr('Zur Liste'), run: () => $('series-names').focus() });
+    return;
+  }
   const missing = currentLayout?.missing ?? [];
   if (!currentLayout || guest || !missing.length || gapKey() === gapsOk) { save(); return; }
   const preset = presetById(settings.hand);
@@ -2056,6 +2160,7 @@ function applyMode() {
   $('format-field').hidden = mode !== 'text'; // das Blatt bringt Format und Papier mit, Karten ihre Größe
   $('card-field').hidden = mode !== 'cards';
   $('trace-field').hidden = mode !== 'text'; // Nachspuren gibt es für Text auf dem leeren Blatt
+  $('series-field').hidden = mode !== 'text' || Boolean(guest); // Serienbrief ebenso (R53)
   $('paper-field').hidden = isSheet;
   syncLines();
   showRange('lines');
@@ -2746,6 +2851,7 @@ if (wanted) {
 
 $('text').value = readJson(TEXT_KEY) ?? EXAMPLE_TEXT;
 $('cards-text').value = readJson(CARDS_KEY) ?? EXAMPLE_CARDS;
+syncSeries();
 updateTextClear();
 syncControls();
 applyMode();
