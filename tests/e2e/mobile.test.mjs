@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSite, openApp, reloadApp, settle, stroke, textOf } from './harness.mjs';
+import { PdfDoc, MM } from '../../src/pdf.js';
 
 const site = await openSite();
 
@@ -535,6 +536,59 @@ for (const [device, viewport, pointer] of [['desktop', { width: 1440, height: 90
     await page.click('#to-compose');
     await page.waitForSelector('#view-setzen:not([hidden])', { state: 'attached' });
     assert.equal(await page.isHidden('#toast'), true, 'in „Setzen“');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Arbeitsblatt mit Antwortlinien von 60 bis 255 mm alle 15 mm (A4)
+function linedSheetPdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Arbeitsblatt', true);
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  for (let y = 60; y <= 255; y += 15) page.line(25 * MM, y * MM, 185 * MM, y * MM);
+  return Buffer.from(doc.toBytes());
+}
+
+for (const [viewport, keyboard] of [[{ width: 1180, height: 820 }, 400], [{ width: 820, height: 1180 }, 500]]) {
+  test(`iPad ${viewport.width} × ${viewport.height}: Die Eingabe eines Arbeitsblatt-Felds bleibt an ihrem Feld, wenn die Tastatur das Blatt verkleinert`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage('ipad', { viewport });
+    await fakeViewport(context);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Arbeitsblatt.pdf', mimeType: 'application/pdf', buffer: linedSheetPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    // Knapp über die vorletzte Linie tippen, dann aufs Feld: Die Eingabe bekommt den Fokus
+    const layer = await page.locator('#sheet-layer').boundingBox();
+    const k = layer.width / 595.28;
+    await page.touchscreen.tap(layer.x + 100 * MM * k, layer.y + 237 * MM * k);
+    await page.waitForSelector('#sheet-layer .sbox.is-selected');
+    await page.locator('#sheet-layer .sbox.is-selected').tap();
+    await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+    const widths = [];
+    const check = async (when) => {
+      await settle(page);
+      const r = await boxes(page, ['#page-frame', '#sheet-layer .sbox.is-selected', '.sedit', '.sedit-done']);
+      const [frame, field, editor, done] = Object.values(r);
+      widths.push(frame.width);
+      assert.ok(editor.left >= frame.left - 0.5 && editor.right <= frame.right + 0.5, `${when}: Eingabe ${editor.left}–${editor.right} im Blatt ${frame.left}–${frame.right}`);
+      assert.ok(done.right <= frame.right + 0.5, `${when}: „Fertig“ ganz zu sehen`);
+      assert.ok(editor.bottom <= field.top + 0.5 || editor.top >= field.bottom - 0.5, `${when}: Eingabe deckt ihr Feld nicht`);
+      const gap = Math.min(Math.abs(editor.top - field.bottom), Math.abs(field.top - editor.bottom));
+      assert.ok(gap <= 10, `${when}: Eingabe direkt am Feld (${gap} px)`);
+      assert.ok(Math.abs(editor.left - Math.min(field.left, frame.right - 4 - editor.width)) < 2, `${when}: Eingabe beginnt bei ihrem Feld`);
+    };
+    await check('ohne Tastatur');
+    await page.evaluate((h) => window.__keyboard(innerHeight - h), keyboard);
+    await page.waitForFunction(() => document.documentElement.classList.contains('has-keyboard'));
+    await check('mit Tastatur');
+    await page.evaluate(() => window.__keyboard(null));
+    await page.waitForFunction(() => !document.documentElement.classList.contains('has-keyboard'));
+    await check('Tastatur wieder zu');
+    assert.notEqual(Math.round(widths[1]), Math.round(widths[0]), 'die Tastatur ändert die Breite des Blatts');
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('.sedit') != null), true, 'der Fokus bleibt in der Eingabe');
     assert.deepEqual(errors, []);
     await context.close();
   });

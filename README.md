@@ -231,7 +231,8 @@ Token läuft bei offener Seite ab (Uhr der Seite vorgespult), Erinnerung ans Sic
 kaputte und neuere Kopie), das Laden ohne Import Map wie auf iPadOS 15 (jedes
 Modul mit Version, keins doppelt) und iPad hochkant und Handy (`mobile.test.mjs`): „Setzen“ ab
 700 px zweispaltig, die Vorschau bleibt beim Tippen sichtbar, auch mit Bildschirmtastatur (eine
-Attrappe für `visualViewport`), am Handy steht sie gleich nach dem Text; das × eines Kästchens
+Attrappe für `visualViewport`), die Eingabe eines Arbeitsblatt-Felds bleibt dabei an ihrem Feld,
+am Handy steht die Vorschau gleich nach dem Text; das × eines Kästchens
 nimmt erst nach einer Pause Tipps an und hat 44 px Fläche, die nicht in die Schreibfläche reicht;
 der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß genug, die
 Farbfelder stehen auch auf dem iPad quer in einer Zeile; am Handy

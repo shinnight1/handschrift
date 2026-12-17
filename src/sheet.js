@@ -411,6 +411,13 @@ class SheetEditor {
     this.band.hidden = true;
     this.layer.append(this.band);
 
+    // Die Felder stehen in Prozent und wachsen mit dem Blatt, die Eingabe in Pixeln. Wird das
+    // Blatt schmaler oder breiter (Bildschirmtastatur auf dem iPad, Drehen, Fenster), rückt sie
+    // neu an ihr Feld; sonst deckte sie es ab und ragte über den Rand des Blatts.
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => { if (this.sheet && !this.editor.hidden) this.placeEditor(); }).observe(this.layer);
+    }
+
     this.bind();
   }
 
@@ -584,7 +591,7 @@ class SheetEditor {
   }
 
   // Eingabe unter dem gewählten Feld, oder darüber, wenn unten kein Platz ist.
-  placeEditor(number) {
+  placeEditor(number = new Map(orderFields(this.fields).map((f, i) => [f.id, i + 1]))) {
     const f = this.field(this.selected);
     if (!f || f.page !== this.page) { this.editor.hidden = true; return; }
     const page = this.pageSize;
