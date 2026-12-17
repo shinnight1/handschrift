@@ -127,6 +127,9 @@ function createCloud(hooks) {
   let nudged = false; // Hinweis „Abgleichen“ seit dem Ablauf des Tokens schon gezeigt
   let hiddenAt = 0; // seit wann die Seite im Hintergrund ist
   let stopped = false; // nach forget() und stop(): nichts mehr speichern, kein Abgleich mehr
+  let syncs = 0; // zählt angefangene Abgleiche (Meldung nach einem Tipp nur zu einem Abgleich, der lief)
+  let question = 0; // zählt die Fragen nach der Handschrift: Eine Wahl gilt nur, solange keine neuere offen ist
+  let checking = false; // nach dem Google-Fenster: Google sagt gerade, welches Konto gewählt wurde
 
   // Ein anderer Tab hat sich an- oder abgemeldet, abgeglichen oder alle Daten gelöscht: dessen
   // Stand gilt. Sonst schriebe dieser Tab seine veraltete Anmeldung zurück, und ein Abgleich mit
@@ -161,7 +164,9 @@ function createCloud(hooks) {
     } catch { /* egal */ }
   };
   const hasToken = () => Boolean(state.token) && state.expires - 60000 > Date.now();
-  const status = () => syncStatus({ busy, error, asking, dirty, token: hasToken(), syncedAt: state.syncedAt ?? null });
+  // Welches Google-Konto: feste Kennung, sonst Adresse (Anmeldungen von früher)
+  const accountOf = (s) => s.uid || s.email || '';
+  const status = () => syncStatus({ busy: busy || checking, error, asking, dirty, token: hasToken(), syncedAt: state.syncedAt ?? null });
   // Fehlt in Drive etwas von hier, oder hier etwas aus Drive?
   const unsynced = () => Boolean(state.behind) || fingerprint(hooks.getProfile()) !== state.base;
   // Gleicht gerade von selbst ab: Jede Änderung landet nach ein paar Sekunden in Drive.
@@ -236,6 +241,7 @@ function createCloud(hooks) {
     if (!state.on || !state.token) { render(); return null; }
     if (busy) { again = true; return null; }
     busy = true;
+    syncs++;
     error = null;
     fix = null;
     render();
@@ -314,9 +320,11 @@ function createCloud(hooks) {
   // Zwei verschiedene Handschriften beim ersten Abgleich: fragen, welche bleibt, und dann mit
   // der Wahl neu abgleichen (Drive kann sich beim Überlegen geändert haben).
   function choose(theirs) {
+    const mine = ++question;
     const asked = (async () => {
       $('cloud-dialog').close();
       const login = state.login;
+      const account = accountOf(state);
       const pick = await hooks.choose({ local: hooks.getProfile(), theirs });
       // Der Stand beim Wählen gilt als Ausgangsstand: Was danach dazukommt, bleibt auch, wenn die
       // Wahl noch auf einen laufenden Abgleich warten muss (etwa nach dem Zurückkehren in die App).
@@ -330,7 +338,7 @@ function createCloud(hooks) {
       if (!hasToken() && choosing === asked) choosing = null;
       // Wie ein Abgleich auf Tipp: holt bei Bedarf ein neues Token und wartet einen laufenden ab.
       // Die Wahl gilt nur für die Anmeldung, bei der gefragt wurde.
-      return syncNow({ prefer: pick, local: at, login });
+      return syncNow({ prefer: pick, local: at, login, account, valid: () => mine === question });
     })();
     choosing = asked;
     asked.finally(() => { if (choosing === asked) choosing = null; }).catch(() => {});
@@ -355,10 +363,17 @@ function createCloud(hooks) {
     // sich hier oder in einem anderen Tab inzwischen jemand ab und ein anderes Konto an, landet
     // er nicht in dessen Drive.
     const login = 'login' in o ? o.login : state.login;
-    const same = () => { follow(); return !stopped && Boolean(state.on) && state.login === login; };
+    // Anmeldungen von vor der Kennung (login) erkennt nur ihr Konto. Eine Wahl gilt außerdem nur,
+    // solange keine neuere Frage offen ist (o.valid).
+    let account = 'login' in o ? o.account : accountOf(state);
+    const same = () => {
+      follow();
+      return !stopped && Boolean(state.on) && state.login === login
+        && (login !== undefined || accountOf(state) === account) && (!o.valid || o.valid());
+    };
     if (!same()) return null;
     if (!hasToken()) {
-      const email = state.email;
+      const { email, uid } = state;
       let fresh;
       try {
         fresh = await requestToken(email);
@@ -372,15 +387,36 @@ function createCloud(hooks) {
       // Dessen Token gleicht nicht ab: Sonst landete die Handschrift in dessen Drive. Es wird nur
       // verworfen (läuft nach einer Stunde ab): revoke() nähme dem Konto den Zugang auch auf
       // seinen anderen Geräten.
+      // Solange Google das Konto nennt, zeigt der Knopf „Gleiche ab“ und ist gesperrt: Ein zweiter
+      // Tipp öffnete sonst ein zweites Google-Fenster.
       let who = null;
+      checking = true;
+      render();
+      renderDialog();
       try { who = await whoAmI(fresh.token); } catch { /* nicht prüfbar (kein Netz): Der Abgleich sagt es dann */ }
+      checking = false;
+      render();
+      renderDialog();
       if (!same()) return null;
-      if (email && who?.email && who.email !== email) {
+      // Das Konto an seiner festen Kennung erkennen (die Adresse kann sich ändern, etwa wenn die
+      // Schule das Konto umbenennt), ohne Kennung (Anmeldung von früher) an der Adresse.
+      if (uid && who?.uid ? who.uid !== uid : Boolean(email && who?.email && who.email !== email)) {
         $('cloud-dialog').close();
-        hooks.toast(tr('Im Google-Fenster war ein anderes Konto gewählt. Nichts wurde abgeglichen. Wähle dort {email}.', { email }), { label: tr('Abgleichen'), run: resume });
+        const text = o.prefer
+          ? tr('Im Google-Fenster war ein anderes Konto gewählt. Deine Wahl kam nicht an. Tippe auf Abgleichen und wähle dort {email}. Für ein anderes Konto melde dich vorher ab.', { email })
+          : tr('Im Google-Fenster war ein anderes Konto gewählt. Nichts wurde abgeglichen. Tippe auf Abgleichen und wähle dort {email}. Für ein anderes Konto melde dich vorher ab.', { email });
+        hooks.toast(text, { label: tr('Abgleichen'), run: resume });
         return null;
       }
-      Object.assign(state, fresh, who?.email ? who : {}); // Name und Bild gleich mit
+      // War kein Konto bekannt (Google nannte beim Anmelden keins), lässt sich nicht sagen, ob es
+      // dasselbe ist: dann wie nach einer neuen Anmeldung fragen, statt still zu ersetzen.
+      if (!uid && !email && (state.base || state.fileId)) {
+        state.base = null;
+        state.fileId = null;
+        writeBase(null);
+      }
+      Object.assign(state, fresh, who?.email ? who : {}); // Name, Bild und neue Adresse gleich mit
+      account = accountOf(state);
       save();
       render();
     }
@@ -409,9 +445,12 @@ function createCloud(hooks) {
   // Abgleich auf Tipp mit Meldung danach. Scheitert er, sagt die Meldung warum (außer das Fenster
   // ist offen: Dort steht es schon). Ergebnis wie sync(), null wenn nichts abgeglichen wurde.
   async function tap() {
+    const n = syncs;
     const res = await syncNow();
     if (res) report(res);
-    else if (error && !$('cloud-dialog').open) hooks.toast(error);
+    // Nur den Fehler eines Abgleichs, der auf diesen Tipp hin lief: Hat syncNow selbst etwas gesagt
+    // (anderes Konto, Fenster blockiert), bliebe sonst ein alter Fehler stehen.
+    else if (error && syncs !== n && !$('cloud-dialog').open) hooks.toast(error);
     return res;
   }
   // Abgleich wieder aufnehmen (Hinweis, Fenster „Handschrift sichern“): Ist Google geladen, gleich
@@ -440,7 +479,7 @@ function createCloud(hooks) {
     $('cloud-replace').hidden = !on || fix !== 'replace';
     $('cloud-reload').hidden = !on || fix !== 'reload';
     $('cloud-disconnect').hidden = !on;
-    $('cloud-sync-now').disabled = busy;
+    $('cloud-sync-now').disabled = busy || checking;
     $('cloud-replace').disabled = busy;
     if (!on) return;
     const [text, dot] = status();
@@ -673,6 +712,12 @@ function createCloud(hooks) {
     start() {
       render();
       if (!configured() || !state.on) return;
+      // Anmeldung von vor der Kennung (login): jetzt eine geben. Speichert ein anderer Tab
+      // gleichzeitig seine, gilt dessen (save() folgt ihm).
+      if (!state.login) {
+        state.login = globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2);
+        save();
+      }
       // Schon verbunden: Google vorladen, damit "Abgleichen" das Fenster sofort öffnen kann.
       prepare().catch(() => {});
       dirty = unsynced();

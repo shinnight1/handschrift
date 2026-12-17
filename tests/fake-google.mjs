@@ -10,11 +10,17 @@ export const TOKEN = 'test-token';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PATCH' };
 
 // Google Identity Services, so weit drive.js es braucht: Token sofort, alle Rechte erteilt. Das
-// Token kommt aus window.__googleToken (anderes Konto), sonst TOKEN. Mit window.__googleWaits
-// bleibt das Google-Fenster offen (keine Antwort).
+// Token kommt aus window.__googleToken (anderes Konto), sonst TOKEN, gültig window.__googleExpiresIn
+// Sekunden (sonst eine Stunde). Mit window.__googleWaits bleibt das Google-Fenster offen;
+// window.__googleFinish() beendet es später. window.__googleWindows zählt die Fenster.
 const GIS = `window.google = { accounts: { oauth2: {
   initTokenClient(config) {
-    return { requestAccessToken() { if (window.__googleWaits) return; setTimeout(() => config.callback({ access_token: window.__googleToken ?? '${TOKEN}', expires_in: 3600, scope: config.scope }), 10); } };
+    return { requestAccessToken() {
+      window.__googleWindows = (window.__googleWindows ?? 0) + 1;
+      const answer = () => config.callback({ access_token: window.__googleToken ?? '${TOKEN}', expires_in: window.__googleExpiresIn ?? 3600, scope: config.scope });
+      if (window.__googleWaits) { window.__googleFinish = answer; return; }
+      setTimeout(answer, 10);
+    } };
   },
   hasGrantedAllScopes: () => true,
   revoke: (token, done) => { window.__revoked = token; window.__onRevoke?.(token); done?.(); },
@@ -91,7 +97,8 @@ export function fakeGoogle() {
     const fields = (id, file) => Object.fromEntries((u.searchParams.get('fields') ?? 'id').split(',')
       .map((f) => [f, f === 'version' ? String(file.version) : id]));
 
-    if (u.pathname === '/drive/v3/about') return json(200, { user: { displayName: drive.name, emailAddress: `${drive.name.toLowerCase()}@example.com` } });
+    // permissionId bleibt, auch wenn das Konto umbenannt wird (drive.name, drive.email)
+    if (u.pathname === '/drive/v3/about') return json(200, { user: { displayName: drive.name, emailAddress: drive.email ?? `${drive.name.toLowerCase()}@example.com`, permissionId: `p-${authorization.replace(/^Bearer /, '')}` } });
     if (u.pathname === '/drive/v3/files' && u.searchParams.get('spaces') === 'appDataFolder') {
       const id = [...drive.files.keys()].at(-1);
       return json(200, { files: id ? [{ id }] : [] });

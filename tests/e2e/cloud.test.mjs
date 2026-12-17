@@ -1272,7 +1272,7 @@ test('Google Drive: Im Google-Fenster ein anderes Konto gewählt: Nichts wird ab
   await page.evaluate(() => { window.__googleToken = 'ben'; });
   await page.waitForSelector('#toast:not([hidden]) button:has-text("Abgleichen")');
   await page.click('#toast button:has-text("Abgleichen")');
-  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt. Nichts wurde abgeglichen. Wähle dort testperson@example.com.');
+  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt. Nichts wurde abgeglichen. Tippe auf Abgleichen und wähle dort testperson@example.com.');
   await sleep(1000);
   assert.equal(ben.text(), bens, 'Bens Drive unverändert');
   assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2'], 'Bens Handschrift kam nicht her');
@@ -1307,7 +1307,7 @@ test('Google Drive: Die Wahl braucht ein neues Token, im Google-Fenster ist ein 
   drive.fail = 0;
   await page.evaluate(() => { window.__googleToken = 'ben'; });
   await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
-  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt.');
+  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt. Deine Wahl kam nicht an.');
   await sleep(1000);
   assert.equal(ben.text(), bens, 'Bens Drive unverändert');
   assert.deepEqual(drive.cells(), ['5', '6', '7']);
@@ -1358,6 +1358,252 @@ test('Google Drive: Die Wahl wartet auf das Google-Fenster, ein anderer Tab brin
   assert.equal(await a.evaluate(() => window.asks), 2);
   await a.click('#ask-actions button:has-text("Die von diesem Gerät")');
   await until(() => JSON.stringify(drive.cells()) === '["0","1"]', 'Wahl angekommen');
+  assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
+  await context.close();
+});
+
+// Konto nach dem Google-Fenster: Token abgelaufen (über Nacht), Seite neu geöffnet
+async function staleToken(page) {
+  await expireToken(page);
+  await reloadApp(page);
+}
+const savedGoogle = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.google.v1')));
+
+test('Google Drive: Nach einem alten Fehler bleibt die Meldung „anderes Konto“ samt Knopf stehen', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.google.account('ben', 'Ben');
+  const { page, errors, context } = await site.newPage('ipad');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2, { pointer: 'pen' });
+  await page.evaluate(() => { window.__googleExpiresIn = 72; }); // gilt noch 12 s
+  await signIn(page);
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  // Kein Netz: Der Abgleich nach einem Strich scheitert, dann läuft das Token bei offener Seite ab
+  drive.fail = 503;
+  await writeCells(page, 3, { pointer: 'pen' });
+  await until(async () => (await buttonState(page)) === 'error', 'Fehler beim Abgleich');
+  drive.fail = 0;
+  await page.waitForSelector('#toast:not([hidden]) button:has-text("Abgleichen")', { timeout: 20_000 });
+  await until(() => page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.google.v1')).expires - 60000 < Date.now()), 'Token abgelaufen');
+  // Im Google-Fenster ein anderes Konto
+  await page.evaluate(() => { window.__googleToken = 'ben'; });
+  await page.click('#toast button:has-text("Abgleichen")');
+  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt. Nichts wurde abgeglichen.');
+  await sleep(800);
+  assert.match(await page.textContent('#toast'), /anderes Konto/, 'kein alter Fehler darüber');
+  assert.equal(await page.isVisible('#toast button:has-text("Abgleichen")'), true);
+  assert.deepEqual(errors.filter((e) => !/503/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: Das Konto hat eine neue Adresse bekommen: Der Abgleich geht weiter', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await until(() => drive.cells().length === 2, 'hochgeladen');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  // Die Schule benennt das Konto um (dieselbe Kennung bei Drive); über Nacht läuft das Token ab
+  drive.email = 'testperson.neu@example.com';
+  await staleToken(page);
+  await writeCells(page, 3);
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await page.click('#cloud-sync-now');
+  await until(() => drive.cells().length === 3, 'abgeglichen');
+  assert.equal(await page.isVisible('#toast:has-text("anderes Konto")'), false);
+  assert.equal((await savedGoogle(page)).email, 'testperson.neu@example.com', 'neue Adresse übernommen');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Am Handy bleibt die Meldung „anderes Konto“ mit langer Schul-Adresse ganz im Bild', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.email = 'konstantin.schwarzenberger@gymnasiumamstadtpark.de';
+  drive.google.account('ben', 'Ben');
+  const { page, errors, context } = await site.newPage('phone');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2, { pointer: 'touch' });
+  await signIn(page);
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  await staleToken(page);
+  await page.evaluate(() => { window.__googleToken = 'ben'; });
+  await page.waitForSelector('#toast:not([hidden]) button:has-text("Abgleichen")');
+  await page.click('#toast button:has-text("Abgleichen")');
+  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt.');
+  const fit = await page.evaluate(() => {
+    const t = document.getElementById('toast').getBoundingClientRect();
+    const b = document.querySelector('#toast button').getBoundingClientRect();
+    return { toast: t.right <= innerWidth && t.left >= 0, button: b.right <= innerWidth && b.bottom <= innerHeight && b.left >= 0, width: innerWidth };
+  });
+  assert.deepEqual(fit, { toast: true, button: true, width: fit.width });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Während Google nach dem Fenster das Konto nennt, ist „Jetzt abgleichen“ gesperrt: ein Google-Fenster', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('ipad');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2, { pointer: 'pen' });
+  await signIn(page);
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  await staleToken(page);
+  await slowName(context, 2500);
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await page.click('#cloud-sync-now');
+  await sleep(600);
+  assert.equal(await page.isDisabled('#cloud-sync-now'), true, 'Knopf gesperrt');
+  assert.equal(await buttonState(page), 'pending');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.equal(await page.evaluate(() => window.__googleWindows), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Nennt Google nach dem Fenster kein Konto (Fehler), gilt das Token und es wird abgeglichen', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await until(() => drive.cells().length === 2, 'hochgeladen');
+  await staleToken(page);
+  await context.route('https://www.googleapis.com/drive/v3/about**', (route) => route.fulfill({ status: 503, body: '{}' }));
+  await writeCells(page, 3);
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await page.click('#cloud-sync-now');
+  await until(() => drive.cells().length === 3, 'abgeglichen');
+  assert.deepEqual(errors.filter((e) => !/503/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: Kannte die App das Konto nicht (kein Name beim Anmelden), fragt ein Abgleich mit anderem Konto, statt zu ersetzen', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const ben = drive.google.account('ben', 'Ben');
+  ben.put(otherHand(['8', '9'], 3));
+  const bens = ben.text();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  const noName = (route) => route.fulfill({ status: 500, body: '{}' });
+  await context.route('https://www.googleapis.com/drive/v3/about**', noName);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 3);
+  await signIn(page);
+  await until(() => drive.cells().length === 3, 'hochgeladen');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.equal((await savedGoogle(page)).email ?? '', '', 'Adresse unbekannt');
+  await context.unroute('https://www.googleapis.com/drive/v3/about**', noName);
+  await staleToken(page);
+  await page.evaluate(() => { window.__googleToken = 'ben'; });
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await page.click('#cloud-sync-now');
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  assert.equal(ben.text(), bens, 'Bens Drive unverändert');
+  assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2'], 'hier unverändert');
+  assert.deepEqual(errors.filter((e) => !/500/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: Eine Anmeldung von früher (ohne Kennung) bekommt beim Start eine', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('handschrift.google.v1'));
+    delete s.login;
+    delete s.uid;
+    localStorage.setItem('handschrift.google.v1', JSON.stringify(s));
+  });
+  await reloadApp(page);
+  await until(async () => Boolean((await savedGoogle(page)).login), 'Kennung gespeichert');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Das alte Google-Fenster der ersten Wahl kommt an, während die neue Frage offen ist: Es gilt die neue Wahl', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const { page: a, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(a, `${site.url}app/`);
+  const b = await site.newTab(context, errors);
+  await openApp(b, `${site.url}app/`);
+  await writeCells(a, 2);
+  await signIn(a);
+  await a.waitForSelector('#ask-dialog[open]');
+  drive.fail = 401;
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(800);
+  drive.fail = 0;
+  // Erste Wahl: Das Google-Fenster bleibt offen
+  await a.evaluate(() => { window.__googleWaits = true; });
+  await a.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await sleep(500);
+  // Tab B bringt ein Token, Tab A fragt neu
+  await b.click('#cloud-btn');
+  await b.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await b.click('#cloud-sync-now');
+  await b.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  await b.keyboard.press('Escape');
+  await a.bringToFront();
+  await a.click('#cloud-btn');
+  await a.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await a.click('#cloud-sync-now');
+  await a.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  // Jetzt kommt das alte Google-Fenster doch noch an: Die erste Wahl gilt nicht mehr
+  await a.evaluate(() => window.__googleFinish());
+  await sleep(1500);
+  assert.deepEqual(drive.cells(), ['5', '6', '7'], 'die alte Wahl kam nicht an');
+  assert.equal(await a.isVisible('#ask-dialog'), true, 'die neue Frage bleibt');
+  await a.click('#ask-actions button:has-text("Die aus Google Drive")');
+  await until(async () => JSON.stringify((await storedCells(a)).sort()) === '["5","6","7"]', 'die neue Wahl gilt');
+  assert.deepEqual(drive.cells(), ['5', '6', '7']);
+  assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: Steht das Fenster offen, während die Wahl ihr Token verliert, liegt die Meldung nicht dahinter', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  let armed = true;
+  await context.route('https://www.googleapis.com/drive/v3/files**', async (route) => {
+    if (!armed || route.request().method() === 'OPTIONS') return route.fallback();
+    armed = false;
+    await sleep(2000);
+    drive.fail = 401;
+    await route.fallback();
+    setTimeout(() => { drive.fail = 0; }, 400);
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(300);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  // Wer wartet, öffnet das Fenster „Geräte verbinden“
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-dialog[open]');
+  await toastWith(page, 'Anmeldung abgelaufen, deine Wahl kam nicht an.');
+  assert.equal(await page.isVisible('#cloud-dialog'), false, 'Fenster zu');
+  await page.click('#toast button:has-text("Abgleichen")', { trial: true });
   assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
   await context.close();
 });

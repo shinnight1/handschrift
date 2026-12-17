@@ -120,10 +120,11 @@ async function call(token, url, init = {}) {
 // Name, Adresse und Profilbild des Kontos, für die Anzeige oben rechts und als Hinweis bei
 // der nächsten Anmeldung. Das Bild kommt klein (s64), für scharfe Ränder doppelt so groß.
 async function whoAmI(token) {
-  const res = await call(token, `${API}/about?fields=user(displayName,emailAddress,photoLink)`);
+  const res = await call(token, `${API}/about?fields=user(displayName,emailAddress,photoLink,permissionId)`);
   const { user } = await res.json();
   const photo = (user?.photoLink ?? '').replace(/=sd+(-c)?$/, '=s128-c');
-  return { email: user?.emailAddress ?? '', name: user?.displayName ?? '', photo };
+  // uid: feste Kennung des Kontos bei Drive; bleibt, auch wenn sich die Adresse ändert
+  return { email: user?.emailAddress ?? '', name: user?.displayName ?? '', photo, uid: user?.permissionId ?? '' };
 }
 
 /**

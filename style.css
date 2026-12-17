@@ -905,6 +905,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
   box-shadow: var(--glass-rim), -10px 18px 40px -12px rgba(0, 0, 0, 0.9);
   padding: 12px 20px; border-radius: var(--r-md); font-weight: 500; text-wrap: pretty;
+  overflow-wrap: anywhere; /* lange Adressen (Schulkonto) brechen um, der Knopf bleibt im Bild */
   display: flex; align-items: center; gap: 14px;
   animation: toast-in .25s var(--ease);
 }
