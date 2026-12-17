@@ -229,3 +229,62 @@ test('Felder auf Arbeitsblättern: „# “ bleibt Text, keine größere Schrift
   assert.equal(stripMarkdown('## Chlorophyll', { headings: false }).text, 'Chlorophyll');
   assert.equal(stripMarkdown('## Chlorophyll').text, '## Chlorophyll');
 });
+
+// Wie eine Schreibschrift: Großbuchstaben gut 2,3 x-Höhen hoch, g, y und p mit Unterlänge
+const SCRIPT = glyphTable({
+  cells: Object.fromEntries(FIRST_PASS.map((c, i) => [i, /\p{Lu}/u.test(c)
+    ? [[[0.1, -0.05], [0.25, -0.7], [0.4, 0]]]
+    : /[gyp]/.test(c) ? [[[0.1, -0.3], [0.25, 0.27], [0.4, 0]]] : SHAPE])),
+});
+
+test('Große Überschrift: eine freie Zeile darüber und darunter, nichts stößt an die Zeilen daneben', () => {
+  const o = { format: FORMATS.a4, natural: 0, lineSpacingMm: 8.7, xHeightMm: 3.2 };
+  for (const mark of ['#', '##']) {
+    // Rot gemacht, damit sich die Striche der Überschrift von den anderen trennen lassen
+    const layout = layoutText(`Davor gylp\n${mark} !!Titel Gylp!!\nDanach Gylp`, SCRIPT, o);
+    assert.deepEqual(breakText(`Davor gylp\n${mark} !!Titel Gylp!!\nDanach Gylp`, SCRIPT, o).map((l) => l.text), ['Davor gylp', '', 'Titel Gylp', '', 'Danach Gylp']);
+    const strokes = layout.pages[0].strokes;
+    const head = strokes.filter((st) => st.color === INK_RED);
+    const baseline = layout.top + 3 * layout.lineHeight;
+    const above = strokes.filter((st) => !st.color && Math.max(...ys([st])) < baseline);
+    const below = strokes.filter((st) => !st.color && Math.min(...ys([st])) > baseline);
+    assert.equal(above.length + below.length + head.length, strokes.length);
+    assert.ok(Math.max(...ys(above)) < Math.min(...ys(head)), `${mark}: Unterlängen darüber reichen nicht in die Überschrift`);
+    assert.ok(Math.max(...ys(head)) + head[0].width < Math.min(...ys(below)), `${mark}: Linie und Unterlängen der Überschrift bleiben über den Großbuchstaben darunter`);
+  }
+});
+
+test('Überschrift: zu lang für eine Zeile wird sie kleiner, bricht erst in Textgröße um; freie Zeilen nicht doppelt', () => {
+  const lines = (text, o = OPTS) => breakText(text, table, o).map((l) => l.text);
+  const full = breakText('Titel', table, OPTS)[0].width;
+  const width = breakText('Ein ziemlich langer Titel', table, OPTS)[0].width;
+  const page = (w) => ({ ...OPTS, format: { width: w, height: 2000, margins: { top: 0, right: 0, bottom: 0, left: 0 } } });
+  // Passt 1,4-fach nicht, 1,2-fach schon: kleiner, eine Zeile
+  const o = page(width * 1.25);
+  assert.deepEqual(lines('# Ein ziemlich langer Titel\nText', o), ['Ein ziemlich langer Titel', '', 'Text']);
+  const head = layoutText('# Ein ziemlich langer Titel', table, o).pages[0].strokes;
+  near(span(xs(head.slice(0, -1))) / span(xs(layoutText('Ein ziemlich langer Titel', table, o).pages[0].strokes)), 1.25, 0.02, 'so groß, wie die Zeile erlaubt');
+  // Passt auch in Textgröße nicht: umbrochen, alle Zeilen unterstrichen, in Textgröße
+  const narrow = page(width * 0.8);
+  assert.deepEqual(lines('Davor\n# Ein ziemlich langer Titel\nText', narrow), ['Davor', 'Ein ziemlich langer', 'Titel', '', 'Text']);
+  const wrapped = layoutText('# Ein ziemlich langer Titel', table, narrow).pages[0].strokes;
+  assert.equal(wrapped.length, layoutText('Ein ziemlich langer Titel', table, narrow).pages[0].strokes.length + 2, 'eine Linie je Zeile');
+  // Neben leeren Zeilen und am Anfang keine weitere; unter Textgröße-Überschriften eine
+  assert.deepEqual(lines('# Titel\n\nText\n\n## Zwei\n\nText'), ['Titel', '', 'Text', '', 'Zwei', '', 'Text']);
+  assert.deepEqual(lines('### Merke\nText\n### Noch was\n- Punkt'), ['Merke', '', 'Text', 'Noch was', '', '- Punkt']);
+  assert.deepEqual(lines('# Eins\n# Zwei'), ['Eins', '', 'Zwei']);
+  assert.ok(full > 0);
+});
+
+test('Überschrift oben auf einer Seite: die freie Zeile davor fällt weg', () => {
+  const o = { ...OPTS, format: FORMATS.a5, lineSpacingMm: 9 };
+  const perPage = layoutText('x', table, o).linesPerPage;
+  const text = [...Array.from({ length: perPage }, (_, i) => `Zeile ${i + 1}`), '# Titel', 'Text'].join('\n');
+  const layout = layoutText(text, table, o);
+  assert.equal(layout.pages.length, 2);
+  const second = layout.pages[1].strokes;
+  // Der Titel steht auf der ersten Zeile der zweiten Seite, der Text nach einer freien Zeile
+  const baselines = [...new Set(second.filter((st) => !st.color).map((st) => Math.round(Math.max(...ys([st])))))].sort((a, b) => a - b);
+  near(baselines[0], layout.top + layout.lineHeight, 1, 'Titel auf der ersten Zeile');
+  assert.ok(baselines.some((y) => Math.abs(y - (layout.top + 3 * layout.lineHeight)) < 1), 'Text auf der dritten Zeile');
+});

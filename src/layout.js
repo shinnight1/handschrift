@@ -650,20 +650,14 @@ function typesetter(table, o) {
   // ihren Einzug.
   function breakLines(text, widthFor) {
     const lines = [];
+    let afterHeading = false; // die Zeile davor ist eine Überschrift
     for (const paragraph of cleanText(text).split('\n')) {
       // Auszeichnung der Zeile (R30, markup.js): Überschrift, Liste, Abschnitte im Text
       const { spaces, heading, list, text: body } = readLine(paragraph, { headings: o.headings });
       // Leerzeichen am Anfang (ein Tab zählt vier) rücken den ganzen Absatz ein, etwa die
       // Unterpunkte einer Liste aus dem Chat. Höchstens 40 % der Zeile.
       const lead = Math.min(spaces * LEAD * xhPt, 0.4 * widthFor(lines.length));
-      // Ein Listenpunkt hat einen hängenden Einzug: Seine weiteren Zeilen beginnen unter dem Text
-      // nach der Marke („– “, „1. “), nicht unter der Marke.
-      const first = lines.length;
-      let hang = 0;
-      const room = (i) => Math.max(xhPt, widthFor(i) - lead - (i > first ? hang : 0));
-      const push = (l) => { l.lead = lead + (lines.length > first ? hang : 0); lines.push(l); };
-      // Eine Überschrift ist größer und unterstrichen, über alle ihre Zeilen
-      const scale = heading ? HEADING_SCALE[heading - 1] : 1;
+      // Eine Überschrift ist unterstrichen, über alle ihre Zeilen
       style = heading ? { under: ++spans } : {};
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
       // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt. Weiche
@@ -674,12 +668,40 @@ function typesetter(table, o) {
         const k = seen.get(key) ?? 0;
         seen.set(key, k + 1);
         const r = rng(hash(o.seed, key, k));
-        let glyphs = wordGlyphs(text, r);
-        if (scale !== 1) glyphs = glyphs.map((g) => shrink(g, scale));
-        const space = scale * xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
-        return { glyphs, space, key: `${key}${SHY}${k}`, scale };
+        const glyphs = wordGlyphs(text, r);
+        const space = xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
+        return { glyphs, space, key: `${key}${SHY}${k}`, scale: 1 };
       }).filter((w) => w.glyphs.length);
       style = {};
+      // Größer ist eine Überschrift (#: 1,4-fach, ##: 1,2-fach) nur auf einer Zeile: Passt sie so
+      // nicht, wird sie kleiner, bis sie passt, und bricht erst in Textgröße um. Zwei große Zeilen
+      // untereinander liefen ineinander, die Linie der einen durch die Großbuchstaben der nächsten.
+      const free = lines.length > 0 && lines[lines.length - 1].length > 0; // Zeile davor beschrieben
+      let scale = 1;
+      if (heading && words.length) {
+        const width = words.reduce((sum, w, k) => sum + (k ? w.space : 0) + wordWidth(w.glyphs), 0);
+        const fit = (widthFor(lines.length + (free ? 1 : 0)) - lead) / width;
+        scale = Math.max(1, Math.min(HEADING_SCALE[heading - 1], fit * (1 - 1e-9)));
+      }
+      if (scale > 1) {
+        for (const w of words) {
+          w.glyphs = w.glyphs.map((g) => shrink(g, scale));
+          w.space *= scale;
+          w.scale = scale;
+        }
+      }
+      // Unter einer Überschrift bleibt eine Zeile frei (gap), wie im Heft, über einer großen auch:
+      // Ihre Ober- und Unterlängen reichen weiter als eine Zeile, und die Linie stieße an die
+      // Großbuchstaben darunter. Am Anfang und neben einer leeren Zeile nicht; oben auf einer
+      // Seite fällt sie weg (layoutText).
+      if (words.length && (scale > 1 || afterHeading) && free) lines.push(Object.assign([], { lead: 0, gap: true }));
+      afterHeading = heading > 0 && words.length > 0;
+      // Ein Listenpunkt hat einen hängenden Einzug: Seine weiteren Zeilen beginnen unter dem Text
+      // nach der Marke („– “, „1. “), nicht unter der Marke.
+      const first = lines.length;
+      let hang = 0;
+      const room = (i) => Math.max(xhPt, widthFor(i) - lead - (i > first ? hang : 0));
+      const push = (l) => { l.lead = lead + (lines.length > first ? hang : 0); lines.push(l); };
       if (list && words.length > 1) hang = Math.min(wordWidth(words[0].glyphs) + words[1].space, 0.3 * room(first));
       let line = [];
       let used = 0;
@@ -841,14 +863,18 @@ function layoutText(text, table, options = {}) {
   // Eingerückte Zeilen sind kürzer, damit rechts nichts über den Rand läuft.
   const lines = t.breakLines(text, (i) => maxWidth - t.indent(i, maxWidth));
 
-  // Zeilen auf Seiten setzen.
+  // Zeilen auf Seiten setzen. Die freie Zeile um eine große Überschrift (gap) fällt oben auf
+  // einer Seite weg; Einzug und Zufall gehen weiter nach der Nummer der Zeile (i).
   const linesPerPage = Math.max(1, Math.floor((bottom - top) / lineH));
   const pages = [];
+  let slot = 0;
   lines.forEach((line, i) => {
-    const pageIndex = Math.floor(i / linesPerPage);
+    if (line.gap && slot % linesPerPage === 0) return;
+    const pageIndex = Math.floor(slot / linesPerPage);
     if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [], blanks: [] };
-    const baseline = top + ((i % linesPerPage) + 1) * lineH;
+    const baseline = top + ((slot % linesPerPage) + 1) * lineH;
     t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, pages[pageIndex].blanks, i);
+    slot++;
   });
   if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [], blanks: [] });
 

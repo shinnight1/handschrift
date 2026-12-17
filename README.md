@@ -55,7 +55,9 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    leeres Papier bleibt dabei, wie er war), und das Karo läuft durch die erste Grundlinie: Jede Zeile
    sitzt auf einer Karolinie wie im Heft. Gliederung und Farbe (R30, `src/markup.js`), so wie
    Chatbots Markdown schreiben: Eine Zeile mit `# ` am Anfang wird eine Überschrift (`#` 1,4-fach,
-   `##` 1,2-fach, ab `###` in Textgröße, immer von Hand unterstrichen), `- ` und `1. ` (auch `–`,
+   `##` 1,2-fach, ab `###` in Textgröße, immer von Hand unterstrichen; passt sie so nicht in eine
+   Zeile, wird sie kleiner, bis sie passt, oder bricht in Textgröße um; unter einer Überschrift
+   bleibt eine Zeile frei, über einer großen auch, außer oben auf einer Seite), `- ` und `1. ` (auch `–`,
    `•`, `*`, `1)`, `a)`) setzen eine Liste mit hängendem Einzug, Leerzeichen am Zeilenanfang rücken
    ein, `==so==` liegt unter einem gelben Textmarker, `~~so~~` ist durchgestrichen, `!!so!!` steht
    in Rot (dasselbe Rot wie die Farbe „rot“), etwa für Korrekturen. Ein `\` davor schreibt das

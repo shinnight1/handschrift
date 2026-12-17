@@ -6,7 +6,7 @@
 // Agenten. Ohne seed bleibt die eigene Mischung; ältere Links setzen deshalb anders, gehen aber.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=94354926';
+import { pickSettings } from './compose.js?v=58671958';
 import { stripMarkdown } from './plaintext.js?v=9fcdb6c6';
 import { escapeMarkup } from './markup.js?v=9323a0eb';
 
