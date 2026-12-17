@@ -2,7 +2,7 @@
 // Sichern und Laden als Datei. Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, reloadApp, writeCells, download, lastCopied, storedCells, latin1, textOf } from './harness.mjs';
+import { openSite, openApp, reloadApp, writeCells, download, lastCopied, storedCells, latin1, undated, textOf } from './harness.mjs';
 import { fileBase } from '../../src/compose.js';
 import { handoffLink, MAX_LINK } from '../../src/handoff.js';
 import { CELL_CHARS } from '../../src/charset.js';
@@ -67,7 +67,9 @@ test('Text-Link mit Mischung: die App setzt wie die Datei des Agenten; ältere L
   const seed = () => page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.settings.v1')).seed);
   assert.equal(await seed(), 42);
   const pdf = await download(page, '#save-pdf');
-  assert.ok(Buffer.from(pdf.bytes).equals(Buffer.from(agent.files[0].bytes)), 'dieselbe PDF wie vom Agenten');
+  // Gleich bis auf die Uhrzeit in /CreationDate: App und Agent schreiben nicht in derselben Sekunde
+  assert.match(latin1(pdf.bytes), /\/CreationDate \(D:\d{14}/);
+  assert.ok(undated(pdf.bytes) === undated(agent.files[0].bytes), 'dieselbe PDF wie vom Agenten');
   // Ohne seed (ältere Links) bleibt die Mischung, Unsinn wird gemeldet
   await page.goto(`${site.url}app/#text=Ohne%20Mischung&hand=print`);
   await page.waitForFunction(() => document.getElementById('text').value === 'Ohne Mischung');

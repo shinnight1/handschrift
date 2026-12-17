@@ -299,3 +299,7 @@ export async function storedCells(page) {
 }
 
 export const latin1 = (bytes) => new TextDecoder('latin1').decode(bytes);
+
+/** PDF als Text ohne die Uhrzeit in /CreationDate (R41): Zwei Dateien, die in verschiedenen
+ *  Sekunden entstehen, sind sonst nie gleich. Fehlt das Datum, bleibt der Text, wie er ist. */
+export const undated = (bytes) => latin1(bytes).replace(/\/CreationDate \(D:\d{14}[^)]*\)/, '/CreationDate ()');
