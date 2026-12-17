@@ -90,12 +90,16 @@ test('Text-Link: „+“ bleibt „+“, wenn Leerzeichen als %20 kodiert sind',
 });
 
 test('Kopierter Text: zerlegte Umlaute, geschützte Leerzeichen, Zeilentrenner, unsichtbare Zeichen', async () => {
-  assert.equal(cleanText('Grüße aus Köln Zeile​ zwei﻿­'), 'Grüße aus Köln\nZeile zwei');
+  assert.equal(cleanText('Grüße aus Köln Zeile​ zwei﻿­'), 'Grüße aus Köln\nZeile zwei\u00ad', 'der weiche Trennstrich bleibt (R40)');
   const table = await ownTable();
   const pasted = layoutText('Grüße aus Köln zwei​', table, {});
   const typed = layoutText('Grüße aus Köln\nzwei', table, {});
   assert.deepEqual(pasted.missing, []);
   assert.deepEqual(pasted.pages, typed.pages);
+  // Ein weicher Trennstrich, der nicht gebraucht wird, zeichnet nichts und fehlt nicht
+  const shy = layoutText('Grü\u00adße aus Köln\nzwei\u00ad', table, {});
+  assert.deepEqual(shy.missing, []);
+  assert.deepEqual(shy.pages, typed.pages);
 });
 
 test('Akzente ohne eigenes Kästchen werden gemeldet statt still weggelassen', async () => {

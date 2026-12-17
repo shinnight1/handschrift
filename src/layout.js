@@ -52,16 +52,18 @@ const SUBSTITUTES = {
 
 // Kopierter Text (PDF, Webseite, Word, Chatbot) bringt unsichtbare oder zerlegte Zeichen mit:
 // „u“ + Trema statt „ü“, geschützte und schmale Leerzeichen, Zeilentrenner, Null-Breite-Zeichen,
-// weiche Trennstriche, BOM, Steuerzeichen, Emoji-Varianten und Hautfarben (die Handschrift hat
-// eine Farbe). Ohne Aufräumen fehlen Umlaut-Punkte, Wörter kleben zusammen und „Fehlt“ zeigt
-// Zeichen, die man nicht sieht. Der Verbinder in Emoji wie 👨‍👩‍👧 bleibt: Sie sind ein Zeichen.
+// BOM, Steuerzeichen, Emoji-Varianten und Hautfarben (die Handschrift hat eine Farbe). Ohne
+// Aufräumen fehlen Umlaut-Punkte, Wörter kleben zusammen und „Fehlt“ zeigt Zeichen, die man nicht
+// sieht. Der Verbinder in Emoji wie 👨‍👩‍👧 bleibt: Sie sind ein Zeichen. Der weiche Trennstrich
+// (SHY) bleibt auch: Dort darf breakLines() ein Wort mit Trennstrich teilen (R40).
+const SHY = '\u00ad';
 function cleanText(text) {
   const s = String(text).normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .replace(/[\u2028\u2029\u0085\v\f]/g, '\n')
     .replace(/\t/g, '    ')
     .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
-    .replace(/[^\P{Cc}\n]|[^\P{Cf}\u200d]|[\ufe0e\ufe0f\u{1F3FB}-\u{1F3FF}]/gu, '');
+    .replace(/[^\P{Cc}\n]|[^\P{Cf}\u200d\u00ad]|[\ufe0e\ufe0f\u{1F3FB}-\u{1F3FF}]/gu, '');
   const parts = s.split('\u200d');
   let out = parts[0];
   for (let i = 1; i < parts.length; i++) {
@@ -93,6 +95,15 @@ const formulaText = (s) => s.replace(FORMULA, (m, op, inner, num, den) => ` ${fo
 const FRACTION = 0.7;
 // So weit wird ein Bruch, der breiter ist als die Zeile, höchstens verkleinert
 const MIN_FIT = 0.5;
+
+// Umbruch in einem Wort (R40): nach Bindestrich, Gedankenstrich und Schrägstrich, wenn davor und
+// danach je mindestens zwei Zeichen stehen und nicht beides Ziffern sind (km/h, 24/7, 12/24/2026
+// und 1-2 bleiben ganz). Am weichen Trennstrich mit Trennstrich. Passt ein Wort gar nicht in die
+// Zeile, wird es mit Trennstrich geteilt, mindestens MIN_PART Zeichen je Teil.
+const BREAK_AFTER = new Set(['-', '–', '/']);
+const MIN_PART = 3;
+const canBreakAfter = (us, k) => BREAK_AFTER.has(us[k]) && k >= 2 && us.length - k - 1 >= 2
+  && !(/\p{N}/u.test(us[k - 1]) && /\p{N}/u.test(us[k + 1]));
 
 // Wie ein Zeichen aus mehreren Codepunkten gesetzt wird. chars: einzeln zu setzen (fehlt eins
 // davon, wird nur das zur Lücke); missing: das Ganze fehlt (ein Emoji); approx: ohne Akzent
@@ -390,7 +401,23 @@ function typesetter(table, o) {
       if (p.approx) approx.add(u);
       return p.chars.flatMap((c) => instance(c, r, lastVariant));
     };
-    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [spacer()] : []), ...units(part).flatMap(unit)]);
+    // Trennstellen merkt sich die Glyphe davor: hard (nach - – /), soft (weicher Trennstrich, der
+    // selbst nichts zeichnet). breakLines() teilt dort, wenn das Wort nicht mehr in die Zeile passt.
+    const run = (part) => {
+      const us = units(part).filter((u, k, all) => u !== SHY || (k > 0 && k < all.length - 1 && all[k - 1] !== SHY));
+      const out = [];
+      us.forEach((u, k) => {
+        if (u === SHY) {
+          if (out.length) out[out.length - 1].soft = true;
+          return;
+        }
+        const gs = unit(u);
+        if (gs.length && canBreakAfter(us, k)) gs[gs.length - 1].hard = true;
+        out.push(...gs);
+      });
+      return out;
+    };
+    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [spacer()] : []), ...run(part)]);
     if (!w.includes('{')) return plain(w);
     const out = [];
     let at = 0;
@@ -549,8 +576,44 @@ function typesetter(table, o) {
 
   const wordWidth = (glyphs) => glyphs.reduce((sum, g, i) => sum + g.width + (i ? glyphs[i - 1].gap : 0), 0);
 
-  // Absätze → Zeilen aus Wörtern (greedy Umbruch, überlange Wörter werden geteilt).
-  // widthFor(i): Breite, die Zeile i zur Verfügung hat. Jede Zeile trägt in lead ihren Einzug.
+  // Trennstrich am Ende einer geteilten Zeile (R40): der eigene Bindestrich, mit eigenem Zufall
+  // aus Wort und Stelle, damit die Zeichen davor bleiben, wie sie sind. Leer, wenn er fehlt.
+  const dash = (key, piece) => (resolve('-', table)
+    ? instance('-', rng(hash(o.seed, key, piece, SHY)), new Map()).map((g) => ({ ...g, added: true }))
+    : []);
+
+  // Größter Anfang des Worts bis zu einer Trennstelle, der in avail passt: {head, tail} oder null.
+  // Am weichen Trennstrich kommt ein Trennstrich dazu.
+  function breakAt(glyphs, avail, key, piece) {
+    for (let j = glyphs.length - 1; j >= 1; j--) {
+      const g = glyphs[j - 1];
+      if (!g.hard && !g.soft) continue;
+      const head = g.soft ? [...glyphs.slice(0, j), ...dash(key, piece)] : glyphs.slice(0, j);
+      if (wordWidth(head) <= avail) return { head, tail: glyphs.slice(j) };
+    }
+    return null;
+  }
+
+  // Ein Wort, das allein nicht in die Zeile passt, zwangsweise teilen: in einer Formel an einem
+  // ihrer Leerzeichen (es fällt weg), sonst mit Trennstrich und mindestens MIN_PART Zeichen je
+  // Teil. Geht beides nicht (schmales Feld, kurzes Wort), so viel wie passt, ohne Trennstrich.
+  function forceSplit(glyphs, maxWidth, key, piece) {
+    let k = 1;
+    while (k < glyphs.length && wordWidth(glyphs.slice(0, k + 1)) <= maxWidth) k++;
+    if (k < glyphs.length) for (let j = k; j > 0; j--) if (glyphs[j].spacer) return { head: glyphs.slice(0, j), tail: glyphs.slice(j) };
+    const hyphen = dash(key, piece);
+    if (hyphen.length) {
+      for (let j = Math.min(k, glyphs.length - MIN_PART); j >= MIN_PART; j--) {
+        const head = [...glyphs.slice(0, j), ...hyphen];
+        if (wordWidth(head) <= maxWidth) return { head, tail: glyphs.slice(j) };
+      }
+    }
+    return { head: glyphs.slice(0, k), tail: glyphs.slice(k) };
+  }
+
+  // Absätze → Zeilen aus Wörtern (greedy Umbruch; Wörter brechen an Trennstellen um, überlange
+  // werden geteilt). widthFor(i): Breite, die Zeile i zur Verfügung hat. Jede Zeile trägt in lead
+  // ihren Einzug.
   function breakLines(text, widthFor) {
     const lines = [];
     for (const paragraph of cleanText(text).split('\n')) {
@@ -560,51 +623,59 @@ function typesetter(table, o) {
       const room = (i) => Math.max(xhPt, widthFor(i) - lead);
       const push = (l) => { l.lead = lead; lines.push(l); };
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
-      // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt.
+      // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt. Weiche
+      // Trennstriche zählen dabei nicht: Sie ändern nichts am Aussehen des Worts.
       const seen = new Map();
       const words = tieFormulas(paragraph).split(/ +/).filter(Boolean).map((text) => {
-        const k = seen.get(text) ?? 0;
-        seen.set(text, k + 1);
-        const r = rng(hash(o.seed, text, k));
+        const key = text.replaceAll(SHY, '');
+        const k = seen.get(key) ?? 0;
+        seen.set(key, k + 1);
+        const r = rng(hash(o.seed, key, k));
         const glyphs = wordGlyphs(text, r);
-        return { glyphs, space: xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss()) };
+        return { glyphs, space: xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss()), key: `${key}${SHY}${k}` };
       }).filter((w) => w.glyphs.length);
       let line = [];
       let used = 0;
-      for (let { glyphs: word, space: wordSpace } of words) {
-        let w = wordWidth(word);
-        while (w > room(lines.length + (line.length ? 1 : 0))) {
-          if (line.length) { push(line); line = []; used = 0; }
-          const maxWidth = room(lines.length);
-          // Formeln, die so nicht auf die Zeile passen, passend machen (R33): Hoch- und
-          // Tiefgestelltes breiter als die Zeile überall im Wort, einen Bruch, wenn er vorn steht.
-          // Was ihm folgt, etwa ein Punkt, soll mit auf die Zeile, wenn es kurz ist.
-          const rest = wordWidth(word) - word[0].width;
-          const lead = rest < 0.25 * maxWidth ? maxWidth - rest : maxWidth;
-          const wide = (g, i) => (g.kind === 'row' ? g.width > maxWidth : g.kind === 'fraction' && i === 0 && g.width > lead);
-          if (word.some(wide)) {
-            word = word.flatMap((g, i) => (wide(g, i) ? fitFormula(g, lead) : [g]));
-            w = wordWidth(word);
+      const flush = () => { push(line); line = []; used = 0; };
+      for (const word of words) {
+        let glyphs = word.glyphs;
+        let piece = 0; // wievielter Teil des Worts, für den Zufall des Trennstrichs
+        while (glyphs.length) {
+          const i = lines.length;
+          const space = line.length ? word.space : 0;
+          if (used + space + wordWidth(glyphs) <= room(i)) {
+            line.push({ glyphs, space });
+            used += space + wordWidth(glyphs);
+            break;
+          }
+          // Bis zu einer Trennstelle auf diese Zeile, der Rest auf die nächste
+          const cut = breakAt(glyphs, room(i) - used - space, word.key, piece);
+          if (cut) {
+            line.push({ glyphs: cut.head, space });
+            flush();
+            glyphs = cut.tail;
+            piece++;
             continue;
           }
-          let k = 1;
-          while (k < word.length && wordWidth(word.slice(0, k + 1)) <= maxWidth) k++;
-          // In einer Formel lieber an einem ihrer Leerzeichen, das dann wegfällt
-          if (k < word.length) for (let j = k; j > 0; j--) if (word[j].spacer) { k = j; break; }
-          push([{ glyphs: word.slice(0, k), space: 0 }]);
-          word = word.slice(k);
-          while (word[0]?.spacer) word = word.slice(1);
-          w = wordWidth(word);
+          if (line.length) { flush(); continue; }
+          // Allein auf der Zeile und zu breit. Formeln, die so nicht auf die Zeile passen, passend
+          // machen (R33): Hoch- und Tiefgestelltes breiter als die Zeile überall im Wort, einen
+          // Bruch, wenn er vorn steht. Was ihm folgt, etwa ein Punkt, soll mit auf die Zeile, wenn
+          // es kurz ist.
+          const maxWidth = room(i);
+          const rest = wordWidth(glyphs) - glyphs[0].width;
+          const fit = rest < 0.25 * maxWidth ? maxWidth - rest : maxWidth;
+          const wide = (g, at) => (g.kind === 'row' ? g.width > maxWidth : g.kind === 'fraction' && at === 0 && g.width > fit);
+          if (glyphs.some(wide)) {
+            glyphs = glyphs.flatMap((g, at) => (wide(g, at) ? fitFormula(g, fit) : [g]));
+            continue;
+          }
+          const split = forceSplit(glyphs, maxWidth, word.key, piece);
+          push([{ glyphs: split.head, space: 0 }]);
+          glyphs = split.tail;
+          piece++;
+          while (glyphs[0]?.spacer) glyphs = glyphs.slice(1);
         }
-        if (!word.length) continue;
-        const space = line.length ? wordSpace : 0;
-        if (line.length && used + space + w > room(lines.length)) {
-          push(line);
-          line = [];
-          used = 0;
-        }
-        line.push({ glyphs: word, space: line.length ? space : 0 });
-        used += (line.length > 1 ? space : 0) + w;
       }
       push(line);
     }
@@ -702,6 +773,25 @@ function layoutText(text, table, options = {}) {
   return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage };
 }
 
+/**
+ * Wie layoutText umbrechen, ohne zu zeichnen: je Zeile der Text, wie er gesetzt wird, und die
+ * Breite (Punkte). Ein Trennstrich, den der Umbruch dazusetzt, steht als „‐“ (U+2010), eine
+ * Lücke als ihr Zeichen. Für Tests und zum Nachsehen.
+ * @returns {{text: string, width: number}[]}
+ */
+function breakText(text, table, options = {}) {
+  const o = { ...DEFAULTS, ...options };
+  const format = o.format ?? FORMATS.a4;
+  const t = typesetter(table, o);
+  const maxWidth = format.width - (format.margins.left + format.margins.right) * MM;
+  const glyphText = (g) => (g.parts ? g.parts.map((p) => glyphText(p.g)).join('') : g.spacer ? ' ' : g.blank ?? (g.added ? '\u2010' : g.variant.char));
+  const width = (glyphs) => glyphs.reduce((sum, g, i) => sum + g.width + (i ? glyphs[i - 1].gap : 0), 0);
+  return t.breakLines(text, (i) => maxWidth - t.indent(i, maxWidth)).map((line) => ({
+    text: line.map((w) => w.glyphs.map(glyphText).join('')).join(' '),
+    width: line.reduce((sum, w) => sum + w.space + width(w.glyphs), 0),
+  }));
+}
+
 const median = (values) => {
   const v = [...values].sort((a, b) => a - b);
   const m = v.length >> 1;
@@ -796,7 +886,7 @@ function layoutBox(text, table, box, options = {}) {
  */
 function missingChars(text, table) {
   const out = new Set();
-  for (const u of new Set(formulaText(cleanText(text)).split(/\s+/).flatMap(units))) {
+  for (const u of new Set(formulaText(cleanText(text).replaceAll(SHY, '')).split(/\s+/).flatMap(units))) {
     const p = plan(u, table);
     if (p.missing) out.add(p.missing);
     else for (const c of p.chars) if (!resolve(c, table)) out.add(c);
@@ -829,4 +919,4 @@ function fillTable(table, fallback, chars) {
   return { table: out, filled };
 }
 
-export { FORMATS, DEFAULTS, ASCENT, DESCENT, cleanText, layoutText, layoutBox, missingChars, fillTable };
+export { FORMATS, DEFAULTS, ASCENT, DESCENT, cleanText, layoutText, layoutBox, breakText, missingChars, fillTable };
