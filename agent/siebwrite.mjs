@@ -145,31 +145,54 @@ function summary(r, output) {
 
 // ---------- Kommandozeile ----------
 
+const CLI_OPTIONS = {
+  text: { type: 'string', short: 't' },
+  'text-file': { type: 'string', short: 'f' },
+  hand: { type: 'string' },
+  profile: { type: 'string', short: 'p' },
+  paper: { type: 'string' },
+  ink: { type: 'string' },
+  format: { type: 'string' },
+  pdf: { type: 'boolean' },
+  out: { type: 'string', short: 'o' },
+  name: { type: 'string' },
+  seed: { type: 'string' },
+  lang: { type: 'string' },
+  'max-pages': { type: 'string' },
+  'keep-markdown': { type: 'boolean' },
+  link: { type: 'boolean' },
+  json: { type: 'boolean' },
+  help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean' },
+};
+
+// Text, der mit „-“ beginnt („->Frohe Weihnachten<-“, „- Milch“, „---“), hält parseArgs für eine
+// Option. Was keine sein kann (nach dem Strich kein Buchstabe), wird hier zum Wert: hinter einer
+// Option, die einen Wert nimmt, als „--text=…“, sonst als Text hinter „--“. „--text --pdf“ ohne
+// Text meldet parseArgs weiter.
+const optionLike = (arg) => /^--?[A-Za-z]/.test(arg);
+function cliArgs(argv) {
+  const takesValue = new Map();
+  for (const [name, o] of Object.entries(CLI_OPTIONS)) {
+    if (o.type !== 'string') continue;
+    takesValue.set(`--${name}`, name);
+    if (o.short) takesValue.set(`-${o.short}`, name);
+  }
+  const args = [];
+  const texts = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--') { texts.push(...argv.slice(i + 1)); break; }
+    const name = takesValue.get(arg);
+    if (name && i + 1 < argv.length && !optionLike(argv[i + 1])) args.push(`--${name}=${argv[++i]}`);
+    else if (optionLike(arg)) args.push(arg);
+    else texts.push(arg);
+  }
+  return texts.length ? [...args, '--', ...texts] : args;
+}
+
 async function cli(argv) {
-  const { values: v, positionals } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    options: {
-      text: { type: 'string', short: 't' },
-      'text-file': { type: 'string', short: 'f' },
-      hand: { type: 'string' },
-      profile: { type: 'string', short: 'p' },
-      paper: { type: 'string' },
-      ink: { type: 'string' },
-      format: { type: 'string' },
-      pdf: { type: 'boolean' },
-      out: { type: 'string', short: 'o' },
-      name: { type: 'string' },
-      seed: { type: 'string' },
-      lang: { type: 'string' },
-      'max-pages': { type: 'string' },
-      'keep-markdown': { type: 'boolean' },
-      link: { type: 'boolean' },
-      json: { type: 'boolean' },
-      help: { type: 'boolean', short: 'h' },
-      version: { type: 'boolean' },
-    },
-  });
+  const { values: v, positionals } = parseArgs({ args: cliArgs(argv), allowPositionals: true, options: CLI_OPTIONS });
   if (v.help) { console.log(HELP); return; }
   if (v.version) { console.log(VERSION); return; }
 

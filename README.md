@@ -586,7 +586,9 @@ eigenen Server:
   keine Pakete: `node agent/siebwrite.mjs --help`. Anleitung für Agenten: `agent/SKILL.md`. Markdown
   räumt es auf wie die App, Überschriften, Listen, `==`, `~~` und `!!` zeichnet es wie die App;
   `--keep-markdown` (MCP: `keep_markdown`) schreibt `#`, `*`, `==` und `!!` wörtlich, im Link dann
-  mit `&markdown=keep`.
+  mit `&markdown=keep`. Text, der mit einem Strich beginnt (`->Frohe Weihnachten<-`, `- Milch`),
+  geht nach `--text` und `-t` und als letztes Argument (`cliArgs()`); `--text --pdf` ohne Text
+  bleibt ein Fehler. Im Dateinamen fallen Striche am Rand eines Worts weg (`fileBase()`).
 - **MCP-Server:** `node agent/siebwrite.mjs mcp` (stdio) mit den Werkzeugen `create_handwriting`
   und `handwriting_link`. `SIEBWRITE_PROFILE` zeigt auf eine `Handschrift-Profil.json`,
   `SIEBWRITE_OUT` auf den Zielordner (sonst Downloads).

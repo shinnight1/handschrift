@@ -10,11 +10,11 @@ import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, i
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4b49eac8';
-import { handoffLink, readHandoff } from './handoff.js?v=2f1cfa44';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=4a3688ba';
+import { handoffLink, readHandoff } from './handoff.js?v=4b910031';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2577525f';
 import { stripMarkdown } from './plaintext.js?v=57245301';
 import { fingerprint, changes, contains } from './sync.js?v=907d028e';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=14fca1f7';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=8cdae282';
 import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=94a68954';
 import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a561a5d0';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';

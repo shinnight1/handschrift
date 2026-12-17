@@ -196,11 +196,12 @@ const ownTableOptions = (settings) => ({ variety: 2 * settings.natural });
 
 // Dateiname aus den ersten Wörtern, nur ASCII: manche Browser verwerfen
 // Download-Namen mit Sonderzeichen und nennen die Datei dann "download". Was dabei ganz
-// wegfällt („– “ vor einem Listenpunkt, ein Emoji), zählt nicht als Wort.
+// wegfällt („– “ vor einem Listenpunkt, ein Emoji), zählt nicht als Wort. Striche am Rand eines
+// Worts fallen weg, so bleibt von „->Frohe Weihnachten<-“ (R45) „Frohe Weihnachten“.
 function fileBase(text, name) {
   const words = String(text).trim().split(/\s+/)
     .map((w) => w.replace(/[äöüÄÖÜß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
-      .normalize('NFD').replace(/[^A-Za-z0-9_-]/g, ''))
+      .normalize('NFD').replace(/[^A-Za-z0-9_-]/g, '').replace(/^-+|-+$/g, ''))
     .filter((w) => /[A-Za-z0-9]/.test(w)).slice(0, 3).join(' ');
   return words ? `${name} - ${words}` : name;
 }

@@ -246,6 +246,20 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
       assert.match(JSON.parse(e.stdout).error, /Unknown ink "glitzer"/);
       return true;
     });
+    // Text, der mit einem Strich beginnt (R45: ->mittig<-), nach --text, -t oder als letztes Argument
+    const card = '->Frohe Weihnachten<-\nLiebe Oma';
+    for (const args of [['--text', card], ['-t', card], [card], ['--', card]]) {
+      const res = JSON.parse(execFileSync(process.execPath, [CLI, '--hand', 'print', '--pdf', '-o', dir, '--json', ...args], { encoding: 'utf8' }));
+      assert.equal(res.ok, true, args[0]);
+      assert.match(res.files[0], /Handschrift - Frohe Weihnachten Liebe( \(\d\))?\.pdf$/, args[0]);
+    }
+    assert.match(execFileSync(process.execPath, [CLI, '--link', '-t', '- Milch'], { encoding: 'utf8' }), /#text=%E2%80%93%20Milch/);
+    // Vergessener Text bleibt ein Fehler
+    assert.throws(() => execFileSync(process.execPath, [CLI, '--text', '--pdf', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
+      assert.equal(e.status, 1);
+      assert.match(JSON.parse(e.stdout).error, /ambiguous/);
+      return true;
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

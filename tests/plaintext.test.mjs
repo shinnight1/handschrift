@@ -152,6 +152,9 @@ test('Dateiname aus einer Liste: der Gedankenstrich zählt nicht als Wort, kein 
   assert.equal(fileBase(plainText('## Titel\n\n- **eins**\n- zwei'), 'Handschrift'), 'Handschrift - Titel eins zwei');
   assert.equal(fileBase('🎄 – Frohes Fest', 'Handwriting'), 'Handwriting - Frohes Fest');
   assert.equal(fileBase('– 🎄', 'Handschrift'), 'Handschrift');
+  // Marken der Ausrichtung und „---“ (R45) stehen nicht im Namen, Bindestriche im Wort schon
+  assert.equal(fileBase('->Frohe Weihnachten<-\nLiebe Oma', 'Handschrift'), 'Handschrift - Frohe Weihnachten Liebe');
+  assert.equal(fileBase('---\n->E-Mail an Tom->', 'Handschrift'), 'Handschrift - E-Mail an Tom');
 });
 
 test('Antworten einfügen: Lücken für Datum und Uhrzeit bleiben', async () => {
