@@ -3,8 +3,8 @@
 // liegen unter `custom`, mit dem Zeichen selbst als Schlüssel.
 
 import { CELL_CHARS, BASE_CELLS, SITS_ON_BASELINE, X_HEIGHT_CHARS, GUIDES, isCustomChar } from './charset.js?v=8188ef8f';
-import { tr } from './i18n.js?v=9f71481c';
-import { vary } from './presets.js?v=5a0d11aa';
+import { tr } from './i18n.js?v=b208c92d';
+import { vary } from './presets.js?v=fdf8d88c';
 
 const PROFILE_VERSION = 1;
 

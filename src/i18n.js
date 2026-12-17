@@ -61,6 +61,9 @@ const EN = {
   // Schreiben
   'Basis': 'Main set',
   'Varianten, freiwillig': 'Variants, optional',
+  'aus': 'off',
+  'Ruhige Hand glättet ab jetzt jeden neuen Strich. Was schon in den Kästchen steht, bleibt, wie es ist.': 'Steady hand now smooths every new stroke. What is already in the boxes stays as it is.',
+  'Ruhige Hand ist aus.': 'Steady hand is off.',
   'Alles ausgefüllt.': 'All filled in.',
   'Alle Zeichen da. Varianten sind freiwillig.': 'Every character is there. Variants are optional.',
   'Jedes Zeichen einmal.': 'Every character once.',

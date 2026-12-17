@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=72b592a6';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=12b7a594';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=f9b23583';
-import { layoutText, missingChars, fillTable } from './layout.js?v=93325477';
-import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
+import { DrawingGrid } from './draw.js?v=49be34c4';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=57bd4bcd';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=409a1901';
+import { layoutText, missingChars, fillTable } from './layout.js?v=25b1b2a7';
+import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=60e40f24';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=d17214c3';
-import { handoffLink, readHandoff } from './handoff.js?v=976d3f00';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=820de12f';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=aa057738';
+import { handoffLink, readHandoff } from './handoff.js?v=ed1fac3c';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=d236dbfe';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=716355e1';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=793ccfa9';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=2ae87f98';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=f3b5e521';
-import { createCloud } from './cloud.js?v=75000a79';
-import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5a0d11aa';
-import { lang, tr } from './i18n.js?v=9f71481c';
+import { fingerprint, changes, contains } from './sync.js?v=b197d9f4';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=0241875e';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=a47090a2';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=403f1d54';
+import { createCloud } from './cloud.js?v=9ebf5b90';
+import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=fdf8d88c';
+import { lang, tr } from './i18n.js?v=b208c92d';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=63c584e7';
+} from './backup.js?v=ba2ed7db';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -34,6 +34,7 @@ const INKS_KEY = 'handschrift.inks.v1';
 const MODE_KEY = 'handschrift.mode.v1';
 const BIG_KEY = 'handschrift.big.v1';
 const FIT_KEY = 'handschrift.fit.v1';
+const STEADY_KEY = 'handschrift.steady.v1';
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -423,6 +424,27 @@ $('big-mode').addEventListener('click', () => {
   const on = !grid.big;
   writeJson(BIG_KEY, on);
   setBig(on, { announce: true });
+});
+
+// „Ruhige Hand“ (draw.js): glättet jeden neuen Strich gegen Zittern, 0 = aus wie bisher. Die Wahl
+// bleibt gespeichert. Schon geschriebene Kästchen ändert sie nicht, das sagt die Meldung.
+function showSteady() {
+  const v = grid.steady;
+  const text = v ? `${Math.round(v * 100)} %` : tr('aus');
+  $('steady').value = v;
+  $('steady-out').textContent = text;
+  $('steady').setAttribute('aria-valuetext', text);
+  $('steady').style.setProperty('--fill', `${100 * v}%`);
+}
+grid.setSteady(readJson(STEADY_KEY));
+showSteady();
+$('steady').addEventListener('input', () => {
+  grid.setSteady($('steady').value);
+  writeJson(STEADY_KEY, grid.steady);
+  showSteady();
+});
+$('steady').addEventListener('change', () => {
+  toast(grid.steady ? tr('Ruhige Hand glättet ab jetzt jeden neuen Strich. Was schon in den Kästchen steht, bleibt, wie es ist.') : tr('Ruhige Hand ist aus.'));
 });
 
 // Kurze Anleitung, bis sie weggeklickt wird oder die ersten Felder sitzen.

@@ -4,7 +4,7 @@
 
 import { PdfDoc, MM } from './pdf.js?v=2fd5bb24';
 import { writeGoodNotes } from './goodnotes/writer.js?v=fcb09758';
-import { simplify } from './geometry.js?v=0028a34f';
+import { simplify } from './geometry.js?v=fb287a83';
 
 // Der Satz verdichtet Striche auf 0,5-pt-Schritte (für GoodNotes' Glättung). Im PDF liegen die
 // meisten dieser Punkte auf einer Geraden: 0,02 pt (7 µm, weit unter der Strichbreite) Toleranz

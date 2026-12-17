@@ -19,6 +19,12 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    wird davon nichts, und jede selbst geschriebene Variante geht vor (`glyphTable()` in
    `src/profile.js`, Stärke in `src/compose.js`, im Agenten-Paket genauso).
    Wer noch mehr Abwechslung will, schaltet „+ 5 Durchgänge“ dazu: noch fünfmal alles, freiwillig.
+   Für eine unruhige Hand gibt es den Regler „Ruhige Hand“ (aus, 25 bis 100 %): Er glättet jeden
+   neuen Strich beim Loslassen über die Zeit (Gauß mit 10 bis 40 ms, `steady()` in
+   `src/geometry.js`) und vereinfacht ihn danach gröber, gegen Zittern von 4 bis 12 Hz. Während
+   des Schreibens rechnet er nichts, der Strich folgt dem Stift wie ohne. Aus heißt wie bisher.
+   Schon geschriebene Kästchen bleiben, wie sie sind (dafür müsste die App die Rohstriche
+   speichern). Die Wahl steht in `handschrift.steady.v1`.
 2. **Setzen:** Oben die Handschrift wählen: „Meine“ oder eine der fünf fertigen (Schreibschrift,
    Elegant, Feder, Druckschrift, Verspielt). Text eintippen, Format (A3, A4, A5, GoodNotes), Papier
    (liniert breit, liniert schmal, kariert, leer), Farbe und Abstände einstellen. Liniertes Papier gibt
@@ -424,7 +430,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
-| `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, Wischen mit dem Finger (`swipeOf`) |
+| `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |

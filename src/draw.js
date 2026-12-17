@@ -5,10 +5,14 @@
 // Speicher und das Zeichen, das hineingehört.
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
-import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
-import { tr } from './i18n.js?v=9f71481c';
+import { simplify, smooth, steady, round4, clipToRect } from './geometry.js?v=fb287a83';
+import { tr } from './i18n.js?v=b208c92d';
 
 const SIMPLIFY_EPS = 0.002;
+// „Ruhige Hand“ (0 = aus … 1): glättet jeden neuen Strich beim Loslassen über die Zeit, Gauß mit
+// sigma von 10 bis 40 ms (geometry.js steady), danach vereinfacht mit bis zu 0,005 statt 0,002.
+// Beim Schreiben selbst wird nichts gerechnet: Der Strich folgt dem Stift so schnell wie ohne.
+const STEADY = { from: 10, to: 40, eps: 0.003 };
 // Pause nach dem letzten Strich (ms): Erst dann wandert die Markierung weiter und nimmt das ×
 // des Kästchens wieder Tipps an. Bei i, j, ä oder ! setzt man ab und schreibt weiter.
 const PAUSE = 1200;
@@ -82,7 +86,8 @@ class DrawingGrid {
     this.focus = null; // Kästchen, zu dem goToKey gesprungen ist: wird als nächstes markiert
     this.cells = new Map(); // Schlüssel → {canvas, ctx, el, char}
     this.penSeen = false;
-    this.active = null; // {pointerId, type, key, points, track, box, scroll, held}
+    this.active = null; // {pointerId, type, key, points, times, track, box, scroll, held}
+    this.steady = 0; // „Ruhige Hand“, 0 = aus (setSteady)
     this.big = false; // „Ein Zeichen groß“: ein Kästchen je Seite
     this.flick = null; // Wischer neben der Schreibfläche (ein Kästchen groß)
     this.undoStack = [];
@@ -95,6 +100,11 @@ class DrawingGrid {
     for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, () => this.stopGlide(), { capture: true, passive: true });
     this.colors = { guide: '#c9d6ee', base: '#9fb2d8', ink: '#1f2a44' };
     this.bindFlick();
+  }
+
+  // „Ruhige Hand“: 0 = aus (wie bisher), bis 1 = stark. Gilt für Striche ab jetzt.
+  setSteady(level) {
+    this.steady = Math.max(0, Math.min(1, Number(level) || 0));
   }
 
   setColors(colors) {
@@ -473,7 +483,7 @@ class DrawingGrid {
       // Für den Finger auch die Bahn in Fenster-Pixeln mit Zeit: Vielleicht ist es ein Wischer (swipeOf)
       const r = canvas.getBoundingClientRect();
       this.active = {
-        pointerId: e.pointerId, type: e.pointerType, key, points: [toGlyph(e)],
+        pointerId: e.pointerId, type: e.pointerType, key, points: [toGlyph(e)], times: [e.timeStamp],
         track: [[e.clientX, e.clientY, e.timeStamp]], box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, scroll: false, held,
       };
       this.writing(key, true);
@@ -493,6 +503,7 @@ class DrawingGrid {
       const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
       for (const ev of events.length ? events : [e]) {
         active.points.push(toGlyph(ev));
+        active.times.push(ev.timeStamp || e.timeStamp);
         if (active.type === 'touch') active.track.push([ev.clientX, ev.clientY, ev.timeStamp || e.timeStamp]);
       }
       // Schnell und gerade senkrecht über den Rand: kein Strich, sondern Scrollen. Was der Finger
@@ -502,6 +513,7 @@ class DrawingGrid {
       if (active.type === 'touch' && swipeOf(active.track, active.box) === 'scroll' && canScroll(active.track[0][1] - e.clientY)) {
         active.scroll = true;
         active.points = [];
+        active.times = [];
         window.scrollBy(0, active.track[0][1] - e.clientY);
         active.lastY = e.clientY;
       }
@@ -509,7 +521,7 @@ class DrawingGrid {
     });
     const finish = (e) => {
       if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
-      const { points, type, track, box, scroll, held } = this.active;
+      const { points, times, type, track, box, scroll, held } = this.active;
       this.active = null;
       this.writing(key, false);
       if (scroll) {
@@ -530,10 +542,14 @@ class DrawingGrid {
       }
       // Was über den Kästchenrand rutscht, zeigt das Kästchen nicht. Es wird auch nicht
       // gespeichert: Sonst wäre der Buchstabe im Satz breiter, als man ihn geschrieben sieht.
-      const parts = clipToRect(points, 0, toGlyphY(0), BOX_ASPECT, toGlyphY(1));
+      // Mit „Ruhige Hand“ wird vorher über die Zeit geglättet, danach gröber vereinfacht.
+      const calm = this.steady;
+      const source = calm > 0 ? steady(points, times, STEADY.from + (STEADY.to - STEADY.from) * calm) : points;
+      const parts = clipToRect(source, 0, toGlyphY(0), BOX_ASPECT, toGlyphY(1));
       const before = this.hooks.getCell(key) ?? [];
       if (!parts.length) { this.paint(key); return; }
-      const clean = parts.map((part) => simplify(smooth(part), SIMPLIFY_EPS).map(([x, y]) => [round4(x), round4(y)]));
+      const eps = calm > 0 ? SIMPLIFY_EPS + STEADY.eps * calm : SIMPLIFY_EPS;
+      const clean = parts.map((part) => simplify(smooth(part), eps).map(([x, y]) => [round4(x), round4(y)]));
       this.hooks.setCell(key, [...before, ...clean]);
       this.undoStack.push({ key, before });
       this.paint(key);
