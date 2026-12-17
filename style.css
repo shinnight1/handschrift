@@ -402,15 +402,23 @@ kbd {
    Am Handy rücken die Knöpfe etwas enger, damit „Ein Zeichen groß“ und „Fertig, jetzt Text
    setzen“ nebeneinander passen. */
 .toolbar > .pager > .btn-icon { flex: none; }
+/* „Weiter zum Setzen“ wird mit dem letzten Strich der Basis zu „Fertig, jetzt Text setzen“ (Gold,
+   600). Der Knopf ist von Anfang an so breit wie der Name danach (app.js: data-done, unsichtbar und
+   ohne Höhe). Wuchs er erst mit dem Strich, brach die Leiste am Handy um oder der Seitenzähler auf
+   dem iPad hochkant in zwei Zeilen, und die Kästchen sprangen unter dem Stift nach unten. */
+#to-compose { flex-direction: column; gap: 0; }
+#to-compose::after { content: attr(data-done); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
 @media (max-width: 1099px) {
   .toolbar > .pager { flex: 1 1 0; }
   .toolbar > .spacer { display: none; }
 }
 /* Handy: Der zweizeilige Zähler (eine Stufe kleiner) und die Zeilen der Leiste rücken so eng,
-   dass die Kästchen weiter im ersten Bildschirm beginnen (R20) */
+   dass die Kästchen weiter im ersten Bildschirm beginnen (R20). Die Knöpfe haben Schrift und
+   Innenabstand der Speichern-Leiste am Handy: So passen „Ein Zeichen groß“ und „Fertig, jetzt Text
+   setzen“ ab 360 px in eine Zeile, bei 390 px mit 43 px Luft für Schrift, die breiter läuft. */
 @media (max-width: 560px) {
   .toolbar { row-gap: 6px; }
-  .toolbar > .btn:not(.btn-icon) { padding-inline: 14px; }
+  .toolbar > .btn:not(.btn-icon) { padding-inline: 12px; font-size: var(--fs-sm); }
   .toolbar .pager-label { gap: 2px; }
   .toolbar .page-num { font-size: var(--fs-xs); line-height: 1.15; }
 }
@@ -652,8 +660,9 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
    füllt ihre Zeile. In einer Zeile sieht sie aus wie jede andere Rinne (25 px = halbe Höhe). */
 .seg-wrap { flex-wrap: wrap; border-radius: 25px; }
 .seg-wrap label { flex: 1 1 auto; }
-/* Am Handy (390 bis 430 px) passen die drei so in eine Zeile, und die Vorschau rückt nicht tiefer */
-@media (max-width: 439px) { .seg-wrap label { padding-inline: 10px; } }
+/* Am Handy (375 bis 430 px) passen die drei so in eine Zeile, und die Vorschau rückt nicht tiefer.
+   Bei 390 px bleiben 18 px frei, genug auch für Schrift, die ein paar Prozent breiter läuft. */
+@media (max-width: 439px) { .seg-wrap label { padding-inline: 8px; } }
 .swatches label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* Farben: runde Farbfelder; das gewählte bekommt einen Goldring */
 /* Farbfelder: 40 px sichtbar, 48 px Trefferfläche mit dem Goldring der Wahl außen herum (R26) */

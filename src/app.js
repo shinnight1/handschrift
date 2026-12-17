@@ -390,6 +390,7 @@ function updateProgress() {
   // Basis fertig: Setzen ist jetzt die Hauptaktion, die Varianten bleiben freiwillig
   $('to-compose').classList.toggle('btn-primary', basisDone);
   $('to-compose').textContent = basisDone ? tr('Fertig, jetzt Text setzen') : tr('Weiter zum Setzen');
+  $('to-compose').dataset.done = tr('Fertig, jetzt Text setzen'); // hält die Breite dafür frei (style.css)
   // Ausblenden nur, solange in den Zusatz-Durchgängen noch nichts steht.
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
   $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge', { n: EXTRA_PASSES });
@@ -954,6 +955,9 @@ let sheetStored = false; // liegt das offene Blatt im Speicher (IndexedDB und Li
 let sheetImages = []; // Bild je Seite für die Vorschau
 let fit = readJson(FIT_KEY) === 'page' ? 'page' : 'width'; // Arbeitsblatt: Breite oder Seite einpassen
 let sheetLoading = false;
+// Gewählt, während ein Blatt noch aufging (Lesen, Speichern): Es kommt danach dran, statt still
+// verloren zu gehen. Von mehreren gilt das zuletzt gewählte.
+let sheetQueued = null;
 
 // „Nur ansehen“ (Mitnehmen-Link mit fremder Handschrift): {data, linked, table, text, settings}.
 // Die Vorschau zeigt dann den Text aus dem Link in dessen Handschrift; gespeichert wird nichts.
@@ -1985,7 +1989,10 @@ const storeFailed = (kept) => (kept !== 'full' ? tr('Der Browser speichert das B
     : tr('Der Speicher im Browser ist voll, das Blatt bleibt nur bis zum Neuladen. Lösch unter „Weitere Blätter“, was du nicht mehr brauchst.'));
 
 async function loadSheetFile(file) {
-  if (sheetLoading) return;
+  if (sheetLoading) {
+    sheetQueued = file;
+    return;
+  }
   sheetLoading = true;
   if (mode !== 'sheet') setMode('sheet');
   setSheetStatus(tr('Öffne {name} …', { name: file.name }));
@@ -2017,7 +2024,14 @@ async function loadSheetFile(file) {
   } finally {
     sheetLoading = false;
     setSheetStatus('');
+    openQueuedSheet();
   }
+}
+
+function openQueuedSheet() {
+  const file = sheetQueued;
+  sheetQueued = null;
+  if (file) loadSheetFile(file);
 }
 
 $('sheet-file').addEventListener('change', (e) => {
@@ -2174,6 +2188,7 @@ async function openStored(id) {
     toast(tr('„{name}“ ist offen.', { name: next.name }));
   } finally {
     sheetLoading = false;
+    openQueuedSheet();
   }
 }
 

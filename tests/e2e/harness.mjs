@@ -47,7 +47,11 @@ export async function openSite() {
   }
   let browser;
   try {
-    browser = await pw.chromium.launch();
+    // Schrift überall gleich breit: Chromium ohne Fenster rechnet von sich aus mit vollem Hinting
+    // und rundet jede Zeichenbreite auf (so auf GitHub). Manche Umgebungen starten es mit
+    // --font-render-hinting=none; dort lief Text 4 bis 9 % schmaler, und Zeilen, die nur knapp
+    // passten, blieben lokal grün und brachen in CI um. Der letzte Schalter gilt.
+    browser = await pw.chromium.launch({ args: ['--font-render-hinting=full'] });
   } catch (e) {
     if (want === '1') throw e;
     return { skip: `Chromium startet nicht (npx playwright install chromium): ${String(e.message).split('\n')[0]}` };

@@ -100,9 +100,9 @@ const last = FIRST_PASS.length - 1;
 const almost = { ...upload, buffer: Buffer.from(JSON.stringify({ app: 'handschrift', version: 1, cells: Object.fromEntries(Object.entries(cells).filter(([k]) => Number(k) !== last)) })) };
 const docTop = (page, selector) => page.$eval(selector, (el) => el.getBoundingClientRect().top + window.scrollY);
 
-// Auf Englisch bricht auf dem iPad hochkant zugleich „Page 4 of 4. After that, everything is
-// optional.“ neben dem längeren „Done, now compose your text“ um (13 px, schon vor den Gruppen so):
-// Dort zählt, was die Einleitung wächst.
+// Auch auf Englisch: Früher brach auf dem iPad hochkant „Page 4 of 4. After that, everything is
+// optional.“ um, sobald „Done, now compose your text“ erschien, und die Kästchen rückten 13 px
+// tiefer. Der Knopf hält die Breite dafür jetzt von Anfang an frei.
 for (const [device, path] of [['desktop', 'app/'], ['ipad', 'app/'], ['phone', 'app/'], ['ipad', 'en/app/']]) {
   test(`Basis fertig (${device}, ${path}): die Knöpfe danach stehen in einer Zeile, die Kästchen rücken nur um sie`, { skip: site.skip }, async () => {
     const { page, errors, context } = await site.newPage(device, device === 'desktop' ? { viewport: { width: 1440, height: 900 } } : {});
@@ -114,16 +114,15 @@ for (const [device, path] of [['desktop', 'app/'], ['ipad', 'app/'], ['phone', '
     const cell = cellOf(page, FIRST_PASS[last]);
     for (let i = 0; i < 30 && !(await cell.count()); i++) await page.click('#next');
     await cell.scrollIntoViewIfNeeded();
-    const measured = path === 'app/' ? '#grid' : '.toolbar';
-    const before = await docTop(page, measured);
+    const before = await docTop(page, '#grid');
     await stroke(page, cell.locator('canvas'));
     await page.waitForSelector('#more-passes:not([hidden])');
     await settle(page);
     const tops = await page.$$eval('.more-row .btn-more:not([hidden])', (els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     assert.equal(tops.length, 3);
     assert.equal(new Set(tops).size, 1, `alle drei in einer Zeile: ${tops}`);
-    const jump = (await docTop(page, measured)) - before;
-    assert.ok(jump <= 50, `${measured} ${jump} px tiefer`);
+    const jump = (await docTop(page, '#grid')) - before;
+    assert.ok(jump <= 50, `#grid ${jump} px tiefer`);
     assert.deepEqual(errors, []);
     await context.close();
   });

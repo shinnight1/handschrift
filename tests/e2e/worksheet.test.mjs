@@ -1045,7 +1045,10 @@ test('Mehrere Arbeitsblätter: Speicher voll, Rückfrage vor dem Ersetzen', { sk
   await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
   await page.waitForSelector('#ask-dialog[open]', { timeout: 20000 });
   await page.click('#ask-actions button:has-text("Anderes Blatt öffnen")');
-  await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Mathe');
+  // Der Name steht schon da, während das Blatt noch in den Speicher geht. Erst wenn es ganz offen
+  // ist (#sheet-status leer), ist der Versuch vorbei; gab der Test den Speicher vorher frei,
+  // landete Mathe doch darin (CI, wo IndexedDB langsamer antwortet).
+  await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Mathe' && !document.getElementById('sheet-status').textContent);
   assert.equal(await page.isVisible('#sheet-saved'), false, 'nichts gespeichert, keine Liste');
 
   // Liegt ein anderes Blatt im Speicher, nennt die Meldung die Liste, wo man Platz machen kann
@@ -1057,6 +1060,33 @@ test('Mehrere Arbeitsblätter: Speicher voll, Rückfrage vor dem Ersetzen', { sk
   await page.waitForSelector('#toast:not([hidden]):has-text("Der Speicher im Browser ist voll")', { timeout: 20000 });
   assert.match(await page.textContent('#toast'), /Lösch unter „Weitere Blätter“, was du nicht mehr brauchst\./);
   assert.deepEqual(await savedRows(page), [['Deutsch', '1 Seite, noch keine Felder']]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Wer ein Blatt wählt, während das vorige noch aufgeht (hier antwortet IndexedDB eine Sekunde zu
+// spät, wie auf einem langsamen Gerät), dem geht die Wahl nicht still verloren: Es kommt danach dran.
+test('Mehrere Arbeitsblätter: gewählt, während das vorige noch aufgeht, kommt das Blatt danach', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args) {
+      const req = open.apply(this, args);
+      let done = null;
+      Object.defineProperty(req, 'onsuccess', { get: () => done, set: (fn) => { done = fn; } });
+      req.addEventListener('success', (e) => setTimeout(() => done?.call(req, e), 1000));
+      return req;
+    };
+  });
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese');
+  assert.notEqual(await page.textContent('#sheet-status'), '', 'Fotosynthese geht noch in den Speicher');
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("„Fotosynthese“ findest du unter")', { timeout: 20000 });
+  assert.equal(await page.textContent('#sheet-name'), 'Mathe');
+  assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, noch keine Felder']]);
   assert.deepEqual(errors, []);
   await context.close();
 });
