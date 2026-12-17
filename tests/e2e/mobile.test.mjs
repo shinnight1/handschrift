@@ -180,17 +180,21 @@ for (const width of [390, 375, 360, 320]) {
   }
 }
 
-for (const device of ['phone', 'ipad']) test(`${device}: Farbfelder 40 px mit 44 px Fläche, Segmente 44 px`, { skip: site.skip }, async () => {
-  const { page, errors, context } = await site.newPage(device);
+// iPad quer: Die Spalte der Einstellungen ist dort am knappsten
+const SWATCH_DEVICES = [['phone'], ['ipad'], ['ipad', { viewport: { width: 1180, height: 820 } }, 'iPad quer']];
+for (const [device, options, name = device] of SWATCH_DEVICES) test(`${name}: Farbfelder 40 px mit 44 px Fläche in einer Zeile, Segmente 44 px`, { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage(device, options);
   await openApp(page, `${site.url}${TEXT}`);
   assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), true);
   const sizes = await page.evaluate(() => ({
     swatch: [...document.querySelectorAll('#inks .swatch')].map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
     target: [...document.querySelectorAll('#inks > label')].map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
+    rows: [...document.querySelectorAll('#inks > *')].map((el) => Math.round(el.getBoundingClientRect().top)),
     seg: [...document.querySelectorAll('.seg label')].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
   }));
   assert.ok(sizes.swatch.length >= 5 && sizes.swatch.every((v) => v >= 40), `Farbfelder sichtbar: ${sizes.swatch}`);
   assert.ok(sizes.target.length >= 5 && sizes.target.every((v) => v >= 44), `Farbfelder Ziel: ${sizes.target}`);
+  assert.equal(new Set(sizes.rows).size, 1, `Farbfelder und Plus in einer Zeile: ${sizes.rows}`);
   assert.ok(sizes.seg.length >= 6 && sizes.seg.every((v) => v >= 44), `Segmente: ${sizes.seg}`);
   // Ein Tipp auf das Farbfeld wählt die Farbe
   await page.locator('#inks > label').nth(3).tap();

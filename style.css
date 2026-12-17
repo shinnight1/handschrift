@@ -538,7 +538,9 @@ textarea::placeholder { color: var(--muted); }
 /* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
 @media (max-width: 699px) { #text { min-height: 150px; } }
 textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
-.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 22px 24px; border: 0; padding: 0; margin: 0; }
+/* 232 px: fünf Farbfelder mit 48 px Fläche passen in eine Zeile. Ist die Spalte schmaler (iPad
+   quer), stehen Farbe und Größe untereinander, statt dass das Plus allein umbricht. */
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 22px 24px; border: 0; padding: 0; margin: 0; }
 .field { display: grid; gap: 12px; min-width: 0; align-content: start; }
 .field-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .field output { font: 500 var(--fs-sm)/1 var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }

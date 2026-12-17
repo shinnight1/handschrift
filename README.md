@@ -233,7 +233,8 @@ Modul mit Version, keins doppelt) und iPad hochkant und Handy (`mobile.test.mjs`
 700 px zweispaltig, die Vorschau bleibt beim Tippen sichtbar, auch mit Bildschirmtastatur (eine
 Attrappe für `visualViewport`), am Handy steht sie gleich nach dem Text; das × eines Kästchens
 nimmt erst nach einer Pause Tipps an und hat 44 px Fläche, die nicht in die Schreibfläche reicht;
-der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß genug; am Handy
+der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß genug, die
+Farbfelder stehen auch auf dem iPad quer in einer Zeile; am Handy
 zwei Spalten im ersten Bildschirm; ein schneller, gerader Fingerwisch über den Rand scrollt statt zu
 zeichnen, ein langsamer Strich im Kästchen bleibt ein Strich; „Ein Zeichen groß“ (ein Kästchen über
 die Breite, nach der Pause das nächste, Wischen blättert, die Wahl bleibt nach dem Neuladen); mit
