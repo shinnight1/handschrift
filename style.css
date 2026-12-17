@@ -490,6 +490,7 @@ html:not([data-ready]) .foot { visibility: hidden; }
   background: rgba(20, 21, 26, 0.9);
   -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%);
   box-shadow: var(--glass-rim), -20px 40px 90px -24px rgba(0, 0, 0, 0.95);
+  overflow-wrap: break-word; /* lange Dateinamen ohne Leerzeichen brechen um, statt über den Rand zu laufen */
 }
 .dialog[open] { animation: dialog-in .25s var(--ease); }
 .dialog::backdrop { background: rgba(4, 5, 7, 0.62); }
@@ -798,6 +799,9 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 
 /* ---------- Arbeitsblatt im Bedienfeld: Datei, Hilfe, eine Zeile je Feld ---------- */
 .field-actions { display: inline-flex; gap: 2px; margin: -14px -12px -14px 0; }
+/* Lange Dateinamen ohne Leerzeichen (Downloads, Scans) brechen um, statt die Seite breiter zu machen */
+#sheet-name, .sheet-drop-status { overflow-wrap: anywhere; }
+#sheet-name { display: inline; } /* läuft nach „Arbeitsblatt“ weiter, ohne Einzug in der nächsten Zeile */
 .field-actions .btn-mini { margin: 0; }
 .sfields { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .sfields:empty { display: none; }
@@ -823,7 +827,8 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   display: grid; justify-content: stretch; justify-items: start; gap: 2px; min-height: 52px; padding: 8px 16px;
   border-radius: 14px; text-align: left; white-space: normal;
 }
-.ssheet-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bright); }
+/* Der ganze Name, auch umbrochen: Abgeschnitten sähen Blätter mit gleichem Anfang gleich aus. */
+.ssheet-name { max-width: 100%; overflow-wrap: anywhere; color: var(--bright); }
 .ssheet-meta { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 
 /* Vorschau mit Arbeitsblatt: die Felder liegen als Ebene über dem Canvas */

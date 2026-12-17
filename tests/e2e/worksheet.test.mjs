@@ -569,17 +569,19 @@ for (const device of ['desktop', 'phone']) {
   });
 }
 
-// R27: Word-Datei, HEIC-Foto und PDF mit Passwort. Vorher hieß es bei allen „Das Bild ließ sich
+// R27: Word-Datei, RTF, HEIC-Foto und PDF mit Passwort. Vorher hieß es bei allen „Das Bild ließ sich
 // nicht öffnen“, und das PDF ließ sich gar nicht öffnen.
 const LANG = {
   de: {
     path: 'app/', word: 'Word-Dateien kann Siebwrite nicht öffnen. Speichere das Blatt in Word als PDF und öffne das PDF.',
+    rtf: 'RTF-Dateien kann Siebwrite nicht öffnen. Speichere oder drucke das Blatt in deinem Textprogramm als PDF und öffne das PDF.',
     heic: 'Dieser Browser kann HEIC-Fotos nicht öffnen. Speichere oder teile das Foto als JPG und öffne das JPG.',
     title: 'PDF mit Passwort', asks: /„Englisch\.pdf“ ist mit einem Passwort geschützt/, wrong: 'Das Passwort stimmt nicht. Versuch es noch einmal.',
     opened: 'Tippe auf eine Linie', none: 'Ohne Passwort lässt sich das PDF nicht öffnen.',
   },
   en: {
     path: 'en/app/', word: "Siebwrite can't open Word files. Save the worksheet as a PDF in Word and open the PDF.",
+    rtf: "Siebwrite can't open RTF files. Save or print the worksheet as a PDF in your word processor and open the PDF.",
     heic: "This browser can't open HEIC photos. Save or share the photo as a JPG and open the JPG.",
     title: 'Password-protected PDF', asks: /“Englisch\.pdf” is password-protected/, wrong: "That password isn't right. Try again.",
     opened: 'Tap a line', none: "The PDF can't be opened without its password.",
@@ -600,6 +602,9 @@ for (const [device, lang] of [['desktop', 'de'], ['phone', 'en']]) {
     // Word: gleich ein Hinweis, ohne Versuch, die Datei als Bild zu lesen
     await page.setInputFiles('#sheet-file', { name: 'Arbeitsblatt Englisch.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK\x03\x04 kein Bild') });
     await toastIs(L.word);
+    // RTF (TextEdit, WordPad): kein Word-Hinweis, Word ist oft gar nicht da
+    await page.setInputFiles('#sheet-file', { name: 'Aufgabe.rtf', mimeType: 'application/rtf', buffer: Buffer.from('{\\rtf1 kein Bild}') });
+    await toastIs(L.rtf);
     // HEIC vom iPhone: Chromium öffnet es nicht
     await page.setInputFiles('#sheet-file', { name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('\0\0\0\x18ftypheic kein Bild') });
     await toastIs(L.heic);
@@ -633,6 +638,19 @@ for (const [device, lang] of [['desktop', 'de'], ['phone', 'en']]) {
       assert.equal(await page.isVisible('#pdf-password'), false, how);
       assert.equal(await page.locator('#sheet-layer .sbox:not(.is-band)').count(), 1, `${how}: das Blatt von vorher ist noch da`);
     }
+
+    // Langer Name ohne Leerzeichen (Downloads, Scans): bricht im Fenster um, statt über den Rand zu laufen
+    const long = 'Arbeitsblatt_Biologie_Klasse_7b_Fotosynthese_und_Zellatmung_Wiederholung_2026.pdf';
+    await page.setInputFiles('#sheet-file', { name: long, mimeType: 'application/pdf', buffer: lockedPdf('geheim') });
+    await page.waitForSelector('#pdf-password[open]', { timeout: 20000 });
+    assert.ok((await page.textContent('#pdf-password-text')).includes(long));
+    const fits = await page.evaluate(() => {
+      const text = document.getElementById('pdf-password-text');
+      return { text: text.scrollWidth <= text.clientWidth, page: document.documentElement.scrollWidth <= innerWidth };
+    });
+    assert.deepEqual(fits, { text: true, page: true }, 'der Name bleibt im Fenster, die Seite wird nicht breiter');
+    await page.click('#pdf-password-cancel');
+    await toastIs(L.none);
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -822,6 +840,26 @@ for (const device of ['desktop', 'phone']) {
     await page.waitForSelector('html[data-ready]', { state: 'attached' });
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('handschrift.'))), []);
     assert.equal(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'siebwrite')), false);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Ähnliche Namen: Abgeschnitten sahen zwei Zeilen am Handy und iPad hochkant gleich aus.
+for (const device of ['ipad', 'phone']) {
+  test(`Mehrere Arbeitsblätter (${device}): lange Namen stehen ganz in der Liste`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    const names = ['Arbeitsblatt Biologie Klasse 7b Fotosynthese', 'Arbeitsblatt Biologie Klasse 7b Zellatmung', 'Kurz'];
+    for (const [i, name] of names.entries()) {
+      await page.setInputFiles('#sheet-file', { name: `${name}.pdf`, mimeType: 'application/pdf', buffer: mathPdf() });
+      await page.waitForFunction((n) => document.querySelectorAll('#sheet-saved-list li').length === n, i, { timeout: 20000 });
+      await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    }
+    const rows = await page.$$eval('#sheet-saved-list .ssheet-name', (all) => all.map((el) => ({ text: el.textContent, cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight })));
+    assert.deepEqual(rows, names.slice(0, 2).reverse().map((text) => ({ text, cut: false })));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'die Seite wird nicht breiter');
     assert.deepEqual(errors, []);
     await context.close();
   });

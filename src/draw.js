@@ -6,7 +6,7 @@
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
 import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
-import { tr } from './i18n.js?v=37e58f20';
+import { tr } from './i18n.js?v=3756da5a';
 
 const SIMPLIFY_EPS = 0.002;
 // Pause nach dem letzten Strich (ms): Erst dann wandert die Markierung weiter und nimmt das ×

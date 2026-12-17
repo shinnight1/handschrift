@@ -530,7 +530,7 @@ test('Handyfoto mit Tischrand: nach Drehen und Zuschneiden liegen alle Antwortli
 });
 
 // R27: Für Dateien, die kein PDF und kein Bild sind, sagt die App, aus welchem Programm sie kommen.
-test('fileKind: Word, Pages und Co., HEIC und TIFF, sonst nichts', () => {
+test('fileKind: Word, Pages und Co., RTF, HEIC und TIFF, sonst nichts', () => {
   assert.deepEqual(fileKind('Arbeitsblatt Englisch.docx'), { kind: 'office', app: 'Word' });
   assert.deepEqual(fileKind('alt.DOC'), { kind: 'office', app: 'Word' });
   assert.deepEqual(fileKind('Mathe.pages'), { kind: 'office', app: 'Pages' });
@@ -538,6 +538,8 @@ test('fileKind: Word, Pages und Co., HEIC und TIFF, sonst nichts', () => {
   assert.deepEqual(fileKind('Folien.pptx'), { kind: 'office', app: 'PowerPoint' });
   assert.deepEqual(fileKind('blatt.odt'), { kind: 'office', app: 'LibreOffice' });
   assert.deepEqual(fileKind('Heft.goodnotes'), { kind: 'office', app: 'GoodNotes' });
+  // RTF kommt oft aus TextEdit oder WordPad, ohne Word: kein Word-Hinweis
+  assert.deepEqual(fileKind('Aufgabe.RTF'), { kind: 'rtf' });
   assert.deepEqual(fileKind('IMG_0001.HEIC', 'image/heic'), { kind: 'heic' });
   assert.deepEqual(fileKind('Foto', 'image/heif'), { kind: 'heic' }, 'nach dem Typ, auch ohne Endung');
   assert.deepEqual(fileKind('scan.tif'), { kind: 'tiff' });

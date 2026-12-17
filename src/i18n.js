@@ -166,6 +166,7 @@ const EN = {
   'Das PDF hat keine Seiten.': 'The PDF has no pages.',
   'Das Bild ließ sich nicht öffnen. PDF, JPG oder PNG gehen.': "The image couldn't be opened. PDF, JPG or PNG work.",
   '{app}-Dateien kann Siebwrite nicht öffnen. Speichere das Blatt in {app} als PDF und öffne das PDF.': "Siebwrite can't open {app} files. Save the worksheet as a PDF in {app} and open the PDF.",
+  'RTF-Dateien kann Siebwrite nicht öffnen. Speichere oder drucke das Blatt in deinem Textprogramm als PDF und öffne das PDF.': "Siebwrite can't open RTF files. Save or print the worksheet as a PDF in your word processor and open the PDF.",
   'Dieser Browser kann HEIC-Fotos nicht öffnen. Speichere oder teile das Foto als JPG und öffne das JPG.': "This browser can't open HEIC photos. Save or share the photo as a JPG and open the JPG.",
   'Dieser Browser kann TIFF-Bilder nicht öffnen. Speichere den Scan als PDF oder JPG und öffne ihn dann.': "This browser can't open TIFF images. Save the scan as a PDF or JPG and open that.",
   'Ohne Passwort lässt sich das PDF nicht öffnen.': "The PDF can't be opened without its password.",

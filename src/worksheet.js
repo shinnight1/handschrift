@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=7b49c00e';
+import { layoutBox } from './layout.js?v=25b2f842';
 import { plainText } from './plaintext.js?v=57467da8';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -696,10 +696,11 @@ function inkIn(ink, box) {
 }
 
 // Dateien, die kein PDF und kein Bild sind, aber oft fürs Arbeitsblatt gewählt werden: aus welchem
-// Programm sie kommen (dort lässt sich das Blatt als PDF speichern). Dazu Bildarten, die nicht jeder
+// Programm sie kommen (dort lässt sich das Blatt als PDF speichern). RTF schreiben viele Programme
+// (TextEdit, WordPad, Word), es bekommt einen eigenen Hinweis. Dazu Bildarten, die nicht jeder
 // Browser öffnet (HEIC vom iPhone, TIFF vom Scanner).
 const OFFICE = {
-  doc: 'Word', docx: 'Word', docm: 'Word', dotx: 'Word', rtf: 'Word',
+  doc: 'Word', docx: 'Word', docm: 'Word', dotx: 'Word',
   odt: 'LibreOffice', ods: 'LibreOffice', odp: 'LibreOffice',
   pages: 'Pages', numbers: 'Numbers', key: 'Keynote',
   ppt: 'PowerPoint', pptx: 'PowerPoint', xls: 'Excel', xlsx: 'Excel',
@@ -708,12 +709,13 @@ const OFFICE = {
 
 /**
  * Welche Art Datei das ist, nach Endung und Typ.
- * @returns {{kind: 'office', app: string} | {kind: 'heic'} | {kind: 'tiff'} | null}  null: PDF,
+ * @returns {{kind: 'office', app: string} | {kind: 'rtf'} | {kind: 'heic'} | {kind: 'tiff'} | null}  null: PDF,
  *   Bild oder unbekannt (dann entscheidet der Versuch, sie zu öffnen)
  */
 function fileKind(name, type = '') {
   const ext = /\.([a-z0-9]+)$/i.exec(String(name))?.[1]?.toLowerCase() ?? '';
   if (OFFICE[ext]) return { kind: 'office', app: OFFICE[ext] };
+  if (ext === 'rtf') return { kind: 'rtf' };
   if (/^(heic|heif)$/.test(ext) || /image\/hei[cf]/i.test(type)) return { kind: 'heic' };
   if (/^tiff?$/.test(ext) || /image\/tiff/i.test(type)) return { kind: 'tiff' };
   return null;

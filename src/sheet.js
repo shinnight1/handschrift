@@ -4,11 +4,11 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=74304e7c';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=135cfb5f';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
 } from './sheetlist.js?v=58afe2ef';
-import { tr } from './i18n.js?v=37e58f20';
+import { tr } from './i18n.js?v=3756da5a';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -311,6 +311,9 @@ async function openSheetFile(file, onProgress, askPassword) {
   const kind = fileKind(file.name, file.type);
   if (!isPdf && kind?.kind === 'office') {
     throw new Error(tr('{app}-Dateien kann Siebwrite nicht öffnen. Speichere das Blatt in {app} als PDF und öffne das PDF.', { app: kind.app }));
+  }
+  if (!isPdf && kind?.kind === 'rtf') {
+    throw new Error(tr('RTF-Dateien kann Siebwrite nicht öffnen. Speichere oder drucke das Blatt in deinem Textprogramm als PDF und öffne das PDF.'));
   }
   const { pages, skipped } = isPdf
     ? await pdfToPages(new Uint8Array(await file.arrayBuffer()), onProgress, askPassword)
