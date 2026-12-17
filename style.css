@@ -557,7 +557,6 @@ textarea::placeholder { color: var(--muted); }
 }
 .check[hidden] { display: none; }
 .check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--moon); cursor: pointer; }
-.check input:focus-visible { outline: 2px solid var(--moon); outline-offset: 3px; }
 .input:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
 @media (max-width: 699px) { #text { min-height: 150px; } }
@@ -815,6 +814,17 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .sfield-del { width: 44px; min-height: 44px; margin-top: 0; font-size: 18px; color: var(--muted); }
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sheet-actions:not(:has(> :not([hidden]))) { display: none; }
+/* Weitere Blätter: eine Zeile je gespeichertem Blatt, Name und was darin steht, daneben Löschen */
+.ssheets { display: grid; gap: 10px; padding-top: 6px; }
+.ssheets[hidden] { display: none; }
+.ssheet-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ssheet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.ssheet-open {
+  display: grid; justify-content: stretch; justify-items: start; gap: 2px; min-height: 52px; padding: 8px 16px;
+  border-radius: 14px; text-align: left; white-space: normal;
+}
+.ssheet-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bright); }
+.ssheet-meta { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 
 /* Vorschau mit Arbeitsblatt: die Felder liegen als Ebene über dem Canvas */
 .page-frame { position: relative; }

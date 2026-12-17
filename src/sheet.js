@@ -4,8 +4,11 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=54940bdd';
-import { tr } from './i18n.js?v=b4640ee9';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=74304e7c';
+import {
+  validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
+} from './sheetlist.js?v=58afe2ef';
+import { tr } from './i18n.js?v=37e58f20';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -319,11 +322,12 @@ async function openSheetFile(file, onProgress, askPassword) {
 
 // ---------- Speichern im Browser ----------
 
-// Das Blatt (Bilder, einige MB) liegt in IndexedDB, die Felder (klein, ändern sich bei jedem
-// Tastendruck) im localStorage. Geht beides nicht (privates Fenster), bleibt es bis zum Neuladen.
+// Die Blätter (Bilder, einige MB je Blatt) liegen in IndexedDB unter ihrer Id, die Liste und die
+// Felder (klein, ändern sich bei jedem Tastendruck) im localStorage (sheetlist.js). Geht
+// IndexedDB nicht, bleibt das Blatt bis zum Neuladen.
 const DB_NAME = 'siebwrite';
 const STORE = 'sheet';
-const FIELDS_KEY = 'handschrift.sheet.v1';
+const OLD_KEY = 'current'; // bis Dezember 2026 der eine Platz für das eine Blatt
 
 // Nur zum Lesen wird die Datenbank nicht angelegt: Sonst stünde sie nach jedem Start wieder da,
 // auch nach „Alle Daten löschen“ und bei allen, die nie ein Arbeitsblatt öffnen.
@@ -354,13 +358,39 @@ async function idb(mode, run) {
   }
 }
 
-async function storeSheet(sheet) {
+/**
+ * Blatt in IndexedDB ablegen und in die Liste aufnehmen (current: als offenes).
+ * @returns {Promise<'ok'|'full'|'no'>}  full: kein Platz mehr; no: der Browser speichert nichts
+ */
+async function storeSheet(sheet, { at, current = true } = {}) {
   try {
-    if (sheet) await idb('readwrite', (s) => s.put(sheet, 'current'));
-    else await idb('readwrite', (s) => s.delete('current'));
+    await idb('readwrite', (s) => s.put(sheet, sheet.id));
+  } catch (e) {
+    return e?.name === 'QuotaExceededError' ? 'full' : 'no';
+  }
+  return noteSheet(sheet, at === undefined ? { current } : { at, current }) ? 'ok' : 'no';
+}
+
+/** Blatt aus IndexedDB löschen (die Liste: sheetlist.js, dropSheet). */
+async function deleteSheet(id) {
+  try {
+    await idb('readwrite', (s) => s.delete(id));
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Ein gespeichertes Blatt laden.
+ * @returns {Promise<object|null|undefined>}  undefined: liegt nicht (mehr) da; null: IndexedDB geht nicht
+ */
+async function loadSheet(id) {
+  try {
+    const sheet = await idb('readonly', (s) => s.get(id));
+    return sheet?.pages?.length ? sheet : undefined;
+  } catch {
+    return null;
   }
 }
 
@@ -380,14 +410,42 @@ function forgetSheets() {
   });
 }
 
-async function restoreSheet() {
+// Beim ersten Start mit mehreren Blättern: Das eine Blatt von früher wandert samt Antworten
+// unter seine Id. Erst Liste und Felder (localStorage), dann in einem Schritt in IndexedDB
+// umziehen; bricht etwas ab, läuft es beim nächsten Start noch einmal.
+async function migrateSheet() {
+  let old;
+  let known = true; // ob sicher ist, dass es kein Blatt von früher gibt (dann weg mit den Feldern)
   try {
-    const sheet = await idb('readonly', (s) => s.get('current'));
-    if (!sheet?.pages?.length) return null;
-    return sheet;
-  } catch {
-    return null;
+    old = await idb('readonly', (s) => s.get(OLD_KEY));
+  } catch (e) {
+    old = null;
+    known = e?.name === 'AbortError'; // keine Datenbank (openDb legt beim Lesen keine an)
   }
+  const oldFields = readOldFields();
+  if (old?.pages?.length) {
+    if (!validId(old.id)) old.id = newId();
+    if (oldFields?.id === old.id && !readFields(old.id)) writeFields(old.id, oldFields.fields);
+    const { current } = readList();
+    if (!noteSheet(old, { current: !current })) return;
+    try {
+      await idb('readwrite', (s) => { s.put(old, old.id); return s.delete(OLD_KEY); });
+    } catch {
+      return;
+    }
+  }
+  if (oldFields && known) dropOldFields();
+}
+
+/** Das offene Blatt vom letzten Mal, nach dem Umzug von früher. */
+async function restoreSheet() {
+  await migrateSheet();
+  dropOrphanFields();
+  const { current } = readList();
+  if (!current) return null;
+  const sheet = await loadSheet(current);
+  if (sheet === undefined) dropSheet(current); // die Seiten sind weg: Eintrag und Felder auch
+  return sheet ?? null;
 }
 
 // Felder nur prüfen und runden; was nicht passt, fällt weg.
@@ -402,20 +460,14 @@ function cleanFields(list, sheet) {
   })).filter((f) => sheet.pages[f.page] && [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0);
 }
 
+// Felder je Blatt; nur für Blätter in der Liste (ein anderer Tab kann es gelöscht haben)
 function storeFields(sheet, fields) {
-  try {
-    if (sheet) localStorage.setItem(FIELDS_KEY, JSON.stringify({ id: sheet.id, fields: cleanFields(fields, sheet) }));
-    else localStorage.removeItem(FIELDS_KEY);
-  } catch { /* egal */ }
+  if (!sheet || !isStored(sheet.id)) return;
+  writeFields(sheet.id, cleanFields(fields, sheet));
 }
 
 function restoreFields(sheet) {
-  try {
-    const data = JSON.parse(localStorage.getItem(FIELDS_KEY) ?? 'null');
-    return data?.id === sheet?.id ? cleanFields(data.fields, sheet) : [];
-  } catch {
-    return [];
-  }
+  return sheet ? cleanFields(readFields(sheet.id), sheet) : [];
 }
 
 // Bild einer Seite für die Vorschau (und das Vorschaubild der GoodNotes-Datei). Die Adresse
@@ -1021,4 +1073,7 @@ class SheetEditor {
   }
 }
 
-export { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES };
+export {
+  SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields,
+  pageImage, dropImage, MAX_PAGES,
+};

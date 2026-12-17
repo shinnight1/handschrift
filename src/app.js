@@ -1,29 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=c8925535';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=dc77686f';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=10647f97';
-import { layoutText, missingChars, fillTable } from './layout.js?v=5ae44945';
+import { DrawingGrid } from './draw.js?v=68f46cb5';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=e04f0444';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=306b0917';
+import { layoutText, missingChars, fillTable } from './layout.js?v=7b49c00e';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=9b5167a2';
-import { handoffLink, readHandoff } from './handoff.js?v=dca73de5';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=9888db7d';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=5feb9e23';
+import { handoffLink, readHandoff } from './handoff.js?v=2cb5fc78';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=aa07cb58';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=a5e6830b';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=160bf6d6';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=54940bdd';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=94ff2ad7';
-import { createCloud } from './cloud.js?v=b27e795c';
+import { fingerprint, changes, contains } from './sync.js?v=acedb0d0';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=394d9f81';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=74304e7c';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=37a52c95';
+import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=58afe2ef';
+import { createCloud } from './cloud.js?v=f49a9d85';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=b4640ee9';
+import { lang, tr } from './i18n.js?v=37e58f20';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=8f4cfa28';
+} from './backup.js?v=4823f889';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -271,7 +272,7 @@ function askSignOut(synced = false) {
 }
 
 // Handschrift von diesem Gerät nehmen, samt voriger, ohne Rückgängig (sonst läge sie ja noch
-// da). Text, Einstellungen und Arbeitsblatt bleiben; alles löscht „Alle Daten löschen“.
+// da). Text, Einstellungen und Arbeitsblätter bleiben; alles löscht „Alle Daten löschen“.
 function removeHandwriting() {
   store.replaceAll(createProfile());
   forgetPrevious();
@@ -709,6 +710,7 @@ addEventListener('storage', (e) => {
   if (wipedBy) return;
   if (e.key === null || e.key === PREV_KEY) updatePrevious();
   if (e.key === null || e.key === BACKUP_KEY) updateBackup();
+  if (e.key === null || e.key === LIST_KEY) sheetListChanged();
   if (e.key !== null && e.key !== PROFILE_KEY) return;
   store.reload();
   grid.undoStack = [];
@@ -736,9 +738,9 @@ function askClear() {
   askDialog({
     title: tr('Was soll weg?'),
     text: [
-      cells ? tr('„Handschrift löschen“ leert alle Kästchen. Text, Einstellungen und Arbeitsblatt bleiben. Eine Kopie bleibt auf diesem Gerät, „Vorige Handschrift zurückholen“ bringt sie wieder.') : null,
+      cells ? tr('„Handschrift löschen“ leert alle Kästchen. Text, Einstellungen und Arbeitsblätter bleiben. Eine Kopie bleibt auf diesem Gerät, „Vorige Handschrift zurückholen“ bringt sie wieder.') : null,
       cells && google ? tr('Du bist mit Google angemeldet. Deshalb ist die Handschrift dann auch in Google Drive und auf deinen anderen Geräten leer.') : null,
-      tr('„Alle Daten löschen“ entfernt alles, was Siebwrite in diesem Browser gespeichert hat: Handschrift samt Kopie, Text, Einstellungen und Arbeitsblatt. Danach ist die Seite wie beim ersten Besuch.'),
+      tr('„Alle Daten löschen“ entfernt alles, was Siebwrite in diesem Browser gespeichert hat: Handschrift samt Kopie, Text, Einstellungen und alle Arbeitsblätter mit ihren Antworten. Danach ist die Seite wie beim ersten Besuch.'),
       google ? tr('Dabei meldet Siebwrite dich hier von Google ab. In Google Drive und auf deinen anderen Geräten bleibt die Handschrift. In Drive löschst du sie unter Einstellungen → Apps verwalten → Siebwrite → Optionen → Ausgeblendete App-Daten löschen.') : null,
     ],
     choices: [
@@ -801,6 +803,7 @@ let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
 // (Arbeitsblatt mit Feldern, sheet.js und worksheet.js).
 let mode = readJson(MODE_KEY) === 'sheet' ? 'sheet' : 'text';
 let sheet = null; // {id, name, pages}
+let sheetStored = false; // liegt das offene Blatt im Speicher (IndexedDB und Liste)?
 let sheetImages = []; // Bild je Seite für die Vorschau
 let fit = readJson(FIT_KEY) === 'page' ? 'page' : 'width'; // Arbeitsblatt: Breite oder Seite einpassen
 let sheetLoading = false;
@@ -1619,9 +1622,11 @@ function setSheetStatus(text) {
   else updateSheetPanel();
 }
 
-// Blatt wechseln: Felder dazu, Bilder der Seiten für die Vorschau nach und nach.
-async function useSheet(next, fields) {
+// Blatt wechseln: Felder dazu, Bilder der Seiten für die Vorschau nach und nach. stored: Das
+// Blatt liegt im Speicher (sonst nur bis zum Neuladen).
+async function useSheet(next, fields, stored = false) {
   sheet = next;
+  sheetStored = Boolean(next && stored);
   sheetImages.forEach(dropImage);
   sheetImages = [];
   sheetPage = 0;
@@ -1662,6 +1667,26 @@ function askPdfPassword(name) {
   });
 }
 
+// Ein anderes Blatt öffnen, ohne dass Antworten verloren gehen: Das offene liegt im Speicher und
+// bleibt unter „Weitere Blätter“. Nur wenn es dort nicht liegt (der Browser speichert nichts oder
+// ist voll) und Felder Text haben, fragt die App vorher.
+function confirmReplace() {
+  if (!sheet || sheetStored || !editor.fields.some((f) => f.text?.trim())) return Promise.resolve(true);
+  return new Promise((resolve) => askDialog({
+    title: tr('Anderes Blatt öffnen?'),
+    text: [tr('„{name}“ ist nicht gespeichert und bleibt nur bis zum Neuladen. Öffnest du ein anderes Blatt, sind die Antworten darin weg.', { name: sheet.name })],
+    choices: [
+      { label: tr('Anderes Blatt öffnen'), kind: 'danger', run: () => resolve(true) },
+      { label: tr('Abbrechen'), kind: 'text', run: () => resolve(false) },
+    ],
+    onDismiss: () => resolve(false),
+  }));
+}
+
+const storeFailed = (kept) => (kept === 'full'
+  ? tr('Der Speicher im Browser ist voll, das Blatt bleibt nur bis zum Neuladen. Lösch unter „Weitere Blätter“, was du nicht mehr brauchst.')
+  : tr('Der Browser speichert das Blatt nicht: Es bleibt nur bis zum Neuladen.'));
+
 async function loadSheetFile(file) {
   if (sheetLoading) return;
   sheetLoading = true;
@@ -1669,14 +1694,27 @@ async function loadSheetFile(file) {
   setSheetStatus(tr('Öffne {name} …', { name: file.name }));
   try {
     const { sheet: next, skipped } = await openSheetFile(file, (i, n) => setSheetStatus(tr('Seite {a} von {b} …', { a: i, b: n })), askPdfPassword(file.name));
-    const before = sheet ? { sheet, fields: editor.fields } : null;
+    if (!(await confirmReplace())) return;
+    flushFields();
+    const before = sheet ? { sheet, fields: editor.fields, stored: sheetStored } : null;
     useSheet(next, []); // Seitenbilder kommen nach und nach
-    storeFields(next, []);
     const kept = await storeSheet(next);
-    const undo = before ? { label: tr('Rückgängig'), run: () => { useSheet(before.sheet, before.fields); storeSheet(before.sheet); storeFields(before.sheet, before.fields); } } : null;
+    if (sheet === next) sheetStored = kept === 'ok';
+    updateSheetList();
+    const undo = before ? {
+      label: tr('Rückgängig'),
+      run: () => {
+        if (kept === 'ok') { dropSheet(next.id); deleteSheet(next.id); }
+        if (before.stored) setCurrent(before.sheet.id);
+        useSheet(before.sheet, before.fields, before.stored);
+        updateSheetList();
+      },
+    } : null;
+    const hint = tr('Tippe auf eine Linie, und es entsteht ein Feld');
     if (skipped) toast(tr('Nur die ersten {n} Seiten', { n: MAX_PAGES }), undo);
-    else if (!kept) toast(tr('Der Browser speichert das Blatt nicht: Es bleibt nur bis zum Neuladen.'), undo);
-    else toast(tr('Tippe auf eine Linie, und es entsteht ein Feld'), undo);
+    else if (kept !== 'ok') toast(storeFailed(kept), undo);
+    else if (before?.stored) toast(`${hint}. ${tr('„{name}“ findest du unter „Weitere Blätter“.', { name: before.sheet.name })}`, undo);
+    else toast(hint, undo);
   } catch (err) {
     toast(err?.message || tr('Das Blatt ließ sich nicht öffnen.'));
   } finally {
@@ -1691,16 +1729,123 @@ $('sheet-file').addEventListener('change', (e) => {
   if (file) loadSheetFile(file);
 });
 
+// Das offene Blatt vom Gerät löschen (Rückgängig legt es wieder ab)
 $('sheet-remove').addEventListener('click', () => {
-  const before = { sheet, fields: editor.fields };
+  clearTimeout(fieldsTimer);
+  fieldsTimer = null;
+  const before = { sheet, fields: editor.fields, stored: sheetStored };
   useSheet(null, []);
-  storeSheet(null);
-  storeFields(null, []);
+  const dropped = dropSheet(before.sheet.id);
+  deleteSheet(before.sheet.id);
+  updateSheetList();
   toast(tr('Arbeitsblatt entfernt'), {
     label: tr('Rückgängig'),
-    run: () => { useSheet(before.sheet, before.fields); storeSheet(before.sheet); storeFields(before.sheet, before.fields); },
+    run: async () => {
+      const kept = before.stored ? await storeSheet(before.sheet, { at: dropped?.entry.at }) : 'no';
+      useSheet(before.sheet, before.fields, kept === 'ok');
+      storeFields(before.sheet, before.fields);
+      updateSheetList();
+    },
   });
 });
+
+// „Weitere Blätter“: alle gespeicherten außer dem offenen, zuletzt benutzte zuerst. Ein Tipp
+// öffnet das Blatt mit seinen Antworten, × löscht es (mit Rückgängig).
+function sheetMeta({ id, pages }) {
+  const { total, filled } = fieldStats(id);
+  const size = pages === 1 ? tr('1 Seite') : tr('{n} Seiten', { n: pages });
+  const answers = !total ? tr('noch keine Felder')
+    : total === 1 ? tr('{a} von 1 Feld ausgefüllt', { a: filled })
+      : tr('{a} von {b} Feldern ausgefüllt', { a: filled, b: total });
+  return `${size}, ${answers}`;
+}
+
+function updateSheetList() {
+  const others = readList().list.filter((e) => e.id !== sheet?.id);
+  $('sheet-saved').hidden = !others.length;
+  $('sheet-saved-title').textContent = sheet ? tr('Weitere Blätter') : tr('Deine Blätter');
+  $('sheet-saved-list').replaceChildren(...others.map((entry) => {
+    const name = entry.name || tr('Arbeitsblatt');
+    const li = document.createElement('li');
+    li.className = 'ssheet';
+    li.dataset.id = entry.id;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn ssheet-open';
+    const title = Object.assign(document.createElement('span'), { className: 'ssheet-name', textContent: name });
+    const meta = Object.assign(document.createElement('span'), { className: 'ssheet-meta', textContent: sheetMeta(entry) });
+    open.append(title, meta);
+    open.addEventListener('click', () => openStored(entry.id));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn btn-icon btn-quiet sfield-del';
+    del.textContent = '×';
+    del.title = tr('„{name}“ löschen', { name });
+    del.setAttribute('aria-label', del.title);
+    del.addEventListener('click', () => deleteStored(entry.id));
+    li.append(open, del);
+    return li;
+  }));
+}
+
+// Ein anderer Tab hat die Liste geändert. Hat er das Blatt gelöscht, das hier offen ist, geht es
+// auch hier zu; sonst schriebe dieser Tab dessen Felder weiter.
+function sheetListChanged() {
+  if (sheet && sheetStored && !isStored(sheet.id)) {
+    clearTimeout(fieldsTimer);
+    fieldsTimer = null;
+    useSheet(null, []);
+    toast(tr('Das Blatt wurde in einem anderen Tab gelöscht.'));
+  }
+  updateSheetList();
+}
+
+async function openStored(id) {
+  if (sheetLoading || sheet?.id === id) return;
+  if (!(await confirmReplace())) return;
+  sheetLoading = true;
+  try {
+    flushFields();
+    const next = await loadSheet(id);
+    if (!next) {
+      if (next === undefined) dropSheet(id); // die Seiten sind weg
+      updateSheetList();
+      toast(next === undefined ? tr('Das Blatt ist nicht mehr da.') : tr('Das Blatt ließ sich nicht öffnen.'));
+      return;
+    }
+    if (mode !== 'sheet') setMode('sheet');
+    setCurrent(id);
+    useSheet(next, restoreFields(next), true);
+    updateSheetList();
+    toast(tr('„{name}“ ist offen.', { name: next.name }));
+  } finally {
+    sheetLoading = false;
+  }
+}
+
+async function deleteStored(id) {
+  const row = [...$('sheet-saved-list').children].findIndex((li) => li.dataset.id === id);
+  const record = await loadSheet(id); // fürs Rückgängigmachen
+  const dropped = dropSheet(id);
+  await deleteSheet(id);
+  updateSheetList();
+  // Fokus auf die Zeile, die nachrückt (sonst ginge er verloren)
+  const rows = $('sheet-saved-list').children;
+  (rows[Math.min(row, rows.length - 1)]?.querySelector('.ssheet-open') ?? $('sheet-file')).focus();
+  // Jetzt ist vielleicht Platz für das offene Blatt, das nicht gespeichert werden konnte
+  if (sheet && !sheetStored && (await storeSheet(sheet)) === 'ok') {
+    sheetStored = true;
+    storeFields(sheet, editor.fields);
+  }
+  const name = dropped?.entry.name || tr('Arbeitsblatt');
+  toast(tr('„{name}“ gelöscht', { name }), record && dropped ? {
+    label: tr('Rückgängig'),
+    run: async () => {
+      if ((await storeSheet(record, { at: dropped.entry.at, current: false })) === 'ok') restoreEntry({ ...dropped, current: false });
+      updateSheetList();
+    },
+  } : null);
+}
 
 // Datei aufs Setzen ziehen: wird zum Arbeitsblatt.
 const dragged = (e) => [...(e.dataTransfer?.items ?? [])].some((item) => item.kind === 'file');
@@ -2082,7 +2227,10 @@ $('text').value = readJson(TEXT_KEY) ?? EXAMPLE_TEXT;
 updateTextClear();
 syncControls();
 applyMode();
-restoreSheet().then((saved) => { if (saved && !sheet) useSheet(saved, restoreFields(saved)); });
+restoreSheet().then((saved) => {
+  if (saved && !sheet) useSheet(saved, restoreFields(saved), true);
+  updateSheetList();
+});
 applyGridColors();
 document.fonts.ready.then(applyGridColors); // Vorlagen-Zeichen erst mit geladener Schrift richtig
 resetSlots();

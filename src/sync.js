@@ -19,9 +19,9 @@
 // Vor dem Schreiben prüft die Kopie, ob sie sich seit dem Lesen geändert hat (drive.js wirft
 // dann code 'conflict'). Dann wird neu gelesen und neu zusammengelegt.
 
-import { createProfile, parseProfile } from './profile.js?v=10647f97';
-import { encodeStrokes, decodeStrokes } from './store.js?v=dc77686f';
-import { tr } from './i18n.js?v=b4640ee9';
+import { createProfile, parseProfile } from './profile.js?v=306b0917';
+import { encodeStrokes, decodeStrokes } from './store.js?v=e04f0444';
+import { tr } from './i18n.js?v=37e58f20';
 
 const byNumber = (a, b) => Number(a) - Number(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);

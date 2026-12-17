@@ -36,7 +36,7 @@ async function onSheet(page, x, y) {
   return { x: box.x + x * k, y: box.y + y * k };
 }
 
-const storedFields = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields ?? []);
+const storedFields = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null') ?? []);
 
 for (const device of ['desktop', 'ipad', 'phone']) {
   const touch = device !== 'desktop';
@@ -57,7 +57,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     else await page.mouse.click(at.x, at.y);
     await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
     assert.equal(await page.locator('#sheet-fields li').count(), 1);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.length === 1);
     const [field] = await storedFields(page);
     assert.ok(Math.abs(field.x - LINE.x0) < 2 * MM && Math.abs(field.x + field.w - LINE.x1) < 2 * MM, `Feld so breit wie die Linien: ${JSON.stringify(field)}`);
     assert.ok(field.y < RULES[0] && field.y > RULES[0] - 10 * MM, 'Platz zum Schreiben über der ersten Linie');
@@ -67,7 +67,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     if (touch) await page.locator('#sheet-layer .sbox:not(.is-band)').first().tap();
     await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
     await page.keyboard.type('Pflanzen machen aus Licht Zucker.');
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.[0]?.text === 'Pflanzen machen aus Licht Zucker.');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.[0]?.text === 'Pflanzen machen aus Licht Zucker.');
     assert.equal(await page.inputValue('#sheet-fields li textarea'), 'Pflanzen machen aus Licht Zucker.');
     // Am Handy ist die Eingabe beim Tippen eine Leiste am unteren Rand, die Speichern-Leiste tritt
     // so lange zurück: erst „Fertig“
@@ -269,7 +269,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     }
     const long = 'Pflanzen machen aus Licht, Wasser und Kohlendioxid Zucker und Sauerstoff.';
     await page.keyboard.type(long);
-    await page.waitForFunction((t) => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.[0]?.text === t, long);
+    await page.waitForFunction((t) => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.[0]?.text === t, long);
     assert.ok((await rect(page, '.sedit')).height <= 56, 'langer Text: Eingabe bleibt eine Zeile');
     // Rollt er bis ans Ende, bleibt links und rechts Luft bis zum Fokusring: Das Textfeld (es rollt)
     // endet 12 px davor, die Hülle trägt Mulde und Ring
@@ -305,7 +305,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     await page.keyboard.press('Enter');
     await page.waitForSelector('.sedit', { state: 'hidden' });
     assert.equal(await page.locator('#sheet-layer .sbox.is-selected').count(), 0);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.some((f) => f.text === 'Chlorophyll'));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.some((f) => f.text === 'Chlorophyll'));
 
     // Aufgabe 3: darunter ist die Seite leer, die Eingabe steht unter dem Feld
     await tapAt(100, TASKS.lines[2][0] - 2);
@@ -359,7 +359,7 @@ for (const device of ['desktop', 'ipad']) {
     await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
     const [l1, l2, l3] = TASKS.lines[0];
     const fieldsMm = async () => (await storedFields(page)).map((f) => [f.y / MM, (f.y + f.h) / MM]).sort((a, b) => a[0] - b[0]);
-    const settled = (n) => page.waitForFunction((count) => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === count, n);
+    const settled = (n) => page.waitForFunction((count) => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.length === count, n);
 
     await tapSheet(page, 100, l1 - 2, touch);
     await settled(1);
@@ -376,7 +376,7 @@ for (const device of ['desktop', 'ipad']) {
     await page.mouse.up();
     await page.keyboard.press('Escape');
     await page.waitForFunction((bottom) => {
-      const [f] = JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields ?? [];
+      const [f] = JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null') ?? [];
       return f && Math.abs(f.y + f.h - bottom) < 1.5 * 2.8346;
     }, (l1 + 1) * MM);
 
@@ -478,7 +478,7 @@ for (const [lang, path, labels] of [['de', 'app/', ['Breite einpassen', 'Seite e
     const layer = await page.locator('#sheet-layer').boundingBox();
     const k = layer.width / 595.28;
     await page.mouse.click(layer.x + 100 * MM * k, layer.y + (TASKS.lines[0][0] - 2) * MM * k);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.length === 1);
     const [field] = await storedFields(page);
     assert.ok(Math.abs(field.y + field.h - TASKS.lines[0][2] * MM) < 2 * MM, `Feld bis zur dritten Linie: ${JSON.stringify(field)}`);
     await page.keyboard.press('Escape');
@@ -715,3 +715,209 @@ for (const device of ['desktop', 'phone']) {
     await context.close();
   });
 }
+
+// R19: Mehrere Arbeitsblätter. Vorher gab es einen Platz; ein zweites Blatt überschrieb das erste
+// samt Antworten ohne Rückfrage, Rückgängig nur 8 s lang.
+function mathPdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Mathe: Brüche', true);
+  page.text(25 * MM, 45 * MM, 11, '1. Kürze 6/8.');
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  page.line(25 * MM, 60 * MM, 185 * MM, 60 * MM);
+  return Buffer.from(doc.toBytes());
+}
+// Was im Speicher liegt: Liste, Felder je Blatt, Schlüssel in IndexedDB, alles mit handschrift.
+const stored = (page) => page.evaluate(() => new Promise((resolve) => {
+  const list = JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? 'null');
+  const fields = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('handschrift.fields.v1.'))
+    .map((k) => [k.slice(22), JSON.parse(localStorage.getItem(k)).map((f) => f.text)]));
+  const keys = Object.keys(localStorage).filter((k) => k.startsWith('handschrift.'));
+  const req = indexedDB.open('siebwrite');
+  req.onsuccess = () => {
+    const all = req.result.transaction('sheet').objectStore('sheet').getAllKeys();
+    all.onsuccess = () => { req.result.close(); resolve({ list, fields, keys, db: all.result.map(String).sort() }); };
+  };
+}));
+const savedRows = (page) => page.$$eval('#sheet-saved-list li', (all) => all.map((li) => [li.querySelector('.ssheet-name').textContent, li.querySelector('.ssheet-meta').textContent]));
+const answerFirst = async (page, y, text, touch) => {
+  await tapSheet(page, 100, y, touch);
+  await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+  await page.keyboard.type(text);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction((t) => Object.keys(localStorage).some((k) => k.startsWith('handschrift.fields.v1.') && localStorage.getItem(k).includes(t)), text);
+};
+
+for (const device of ['desktop', 'phone']) {
+  const touch = device !== 'desktop';
+  test(`Mehrere Arbeitsblätter (${device}): zweites Blatt, Liste, wechseln, löschen, Alle Daten löschen`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    assert.equal(await page.isVisible('#sheet-saved'), false, 'noch keine Liste');
+    await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    await answerFirst(page, TASKS.lines[0][0] - 2, 'Licht wird zu Zucker', touch);
+
+    // Zweites Blatt: keine Rückfrage, das erste bleibt samt Antwort und steht in der Liste
+    await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Fotosynthese“ findest du unter „Weitere Blätter“.")', { timeout: 20000 });
+    assert.equal(await page.isVisible('#ask-dialog'), false);
+    assert.equal(await page.textContent('#sheet-name'), 'Mathe');
+    assert.equal(await page.textContent('#sheet-saved-title'), 'Weitere Blätter');
+    assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+    await answerFirst(page, 58, '3/4', touch);
+    let s = await stored(page);
+    assert.equal(s.list.list.length, 2);
+    assert.deepEqual(s.db, s.list.list.map((e) => e.id).sort(), 'beide Blätter in IndexedDB unter ihrer Id');
+    assert.deepEqual(Object.values(s.fields).sort(), [['3/4'], ['Licht wird zu Zucker']]);
+
+    // Wechseln: Fotosynthese mit ihrer Antwort, Mathe rückt in die Liste
+    await page.locator('#sheet-saved-list .ssheet-open').scrollIntoViewIfNeeded();
+    await page.click('#sheet-saved-list .ssheet-open');
+    await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese');
+    assert.deepEqual(await page.$$eval('#sheet-fields textarea', (a) => a.map((x) => x.value)), ['Licht wird zu Zucker']);
+    assert.deepEqual(await savedRows(page), [['Mathe', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+    // Nach dem Neuladen ist das zuletzt geöffnete offen
+    await reloadApp(page);
+    await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese', null, { timeout: 20000 });
+    assert.deepEqual(await savedRows(page), [['Mathe', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+
+    // Löschen aus der Liste, Rückgängig, wieder löschen
+    await page.locator('#sheet-saved-list .sfield-del').scrollIntoViewIfNeeded();
+    assert.equal(await page.getAttribute('#sheet-saved-list .sfield-del', 'aria-label'), '„Mathe“ löschen');
+    await page.click('#sheet-saved-list .sfield-del');
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Mathe“ gelöscht")');
+    assert.equal(await page.isVisible('#sheet-saved'), false);
+    assert.equal((await stored(page)).db.length, 1);
+    await page.click('#toast button:has-text("Rückgängig")');
+    await page.waitForSelector('#sheet-saved:not([hidden])');
+    s = await stored(page);
+    assert.equal(s.db.length, 2);
+    assert.deepEqual(Object.values(s.fields).sort(), [['3/4'], ['Licht wird zu Zucker']], 'mit Antwort zurück');
+    assert.equal(await page.textContent('#sheet-name'), 'Fotosynthese', 'das offene bleibt offen');
+    await page.click('#sheet-saved-list .sfield-del');
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Mathe“ gelöscht")');
+    s = await stored(page);
+    assert.equal(s.db.length, 1);
+    assert.equal(Object.keys(s.fields).length, 1, 'die Felder von Mathe sind mit weg');
+
+    // Entfernen schließt das offene Blatt; die Liste heißt dann „Deine Blätter“
+    await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("findest du unter")', { timeout: 20000 });
+    await page.click('#sheet-remove');
+    await page.waitForSelector('#toast:not([hidden]):has-text("Arbeitsblatt entfernt")');
+    assert.equal(await page.textContent('#sheet-saved-title'), 'Deine Blätter');
+    assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+
+    // Alle Daten löschen: alle Blätter, die Liste und alle Felder sind weg
+    await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    assert.equal((await stored(page)).db.length, 2);
+    await page.click('#clear-all');
+    await page.waitForSelector('#ask-dialog[open]');
+    assert.match(await page.textContent('#ask-text'), /alle Arbeitsblätter mit ihren Antworten/);
+    await Promise.all([page.waitForEvent('load'), page.click('#ask-actions button:has-text("Alle Daten löschen")')]);
+    await page.waitForSelector('html[data-ready]', { state: 'attached' });
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('handschrift.'))), []);
+    assert.equal(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'siebwrite')), false);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Das eine Blatt von früher (IndexedDB-Schlüssel 'current', Felder unter handschrift.sheet.v1)
+// wird beim ersten Start übernommen, samt Antwort.
+test('Mehrere Arbeitsblätter: das Blatt von früher wird samt Antworten übernommen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  await answerFirst(page, TASKS.lines[0][0] - 2, 'Alte Antwort', false);
+  // Speicher ins alte Format bringen, wie ihn die Version mit einem Blatt hinterließ
+  const id = await page.evaluate(() => new Promise((resolve) => {
+    const { current } = JSON.parse(localStorage.getItem('handschrift.sheets.v1'));
+    const fields = JSON.parse(localStorage.getItem(`handschrift.fields.v1.${current}`));
+    localStorage.removeItem('handschrift.sheets.v1');
+    localStorage.removeItem(`handschrift.fields.v1.${current}`);
+    localStorage.setItem('handschrift.sheet.v1', JSON.stringify({ id: current, fields }));
+    const req = indexedDB.open('siebwrite');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('sheet', 'readwrite');
+      const store = tx.objectStore('sheet');
+      store.get(current).onsuccess = (e) => { store.put(e.target.result, 'current'); store.delete(current); };
+      tx.oncomplete = () => { req.result.close(); resolve(current); };
+    };
+  }));
+  await reloadApp(page);
+  await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese', null, { timeout: 20000 });
+  assert.deepEqual(await page.$$eval('#sheet-fields textarea', (a) => a.map((x) => x.value)), ['Alte Antwort']);
+  const s = await stored(page);
+  assert.deepEqual(s.db, [id], 'unter der Id, nicht mehr unter current');
+  assert.equal(s.list.current, id);
+  assert.deepEqual(s.fields, { [id]: ['Alte Antwort'] });
+  assert.equal(s.keys.includes('handschrift.sheet.v1'), false, 'der alte Schlüssel ist weg');
+  // Danach ein zweites Blatt: das übernommene bleibt in der Liste
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("findest du unter")', { timeout: 20000 });
+  assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Speichert der Browser keine Blätter (hier: Speicher voll), geht das offene beim Wechsel
+// verloren. Dann fragt die App, bevor es ersetzt wird, wenn Felder Text haben.
+test('Mehrere Arbeitsblätter: Speicher voll, Rückfrage vor dem Ersetzen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => { throw new DOMException('voll', 'QuotaExceededError'); };
+  });
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Der Speicher im Browser ist voll")', { timeout: 20000 });
+  await tapSheet(page, 100, TASKS.lines[0][0] - 2, false);
+  await page.keyboard.type('Nicht gespeichert');
+  await page.keyboard.press('Escape');
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 20000 });
+  assert.equal(await page.textContent('#ask-title'), 'Anderes Blatt öffnen?');
+  assert.match(await page.textContent('#ask-text'), /„Fotosynthese“ ist nicht gespeichert/);
+  await page.click('#ask-actions button:has-text("Abbrechen")');
+  assert.equal(await page.textContent('#sheet-name'), 'Fotosynthese', 'abgebrochen: das Blatt bleibt');
+  assert.deepEqual(await page.$$eval('#sheet-fields textarea', (a) => a.map((x) => x.value)), ['Nicht gespeichert']);
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 20000 });
+  await page.click('#ask-actions button:has-text("Anderes Blatt öffnen")');
+  await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Mathe');
+  assert.equal(await page.isVisible('#sheet-saved'), false, 'nichts gespeichert, keine Liste');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Zwei Tabs: Wird das offene Blatt im anderen Tab gelöscht, geht es hier zu, und die Liste folgt.
+test('Mehrere Arbeitsblätter: zwei Tabs', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  const other = await context.newPage();
+  const otherErrors = [];
+  other.on('pageerror', (e) => otherErrors.push(String(e)));
+  await openApp(other, `${site.url}app/?hand=print#setzen`);
+  await other.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese', null, { timeout: 20000 });
+  await other.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await other.waitForSelector('#toast:not([hidden]):has-text("findest du unter")', { timeout: 20000 });
+  // Der erste Tab sieht Mathe in der Liste
+  await page.waitForFunction(() => document.querySelector('#sheet-saved-list .ssheet-name')?.textContent === 'Mathe');
+  // Im anderen Tab Fotosynthese löschen: Hier geht sie zu
+  await other.click('#sheet-saved-list .sfield-del');
+  await page.waitForSelector('#toast:not([hidden]):has-text("in einem anderen Tab gelöscht")');
+  assert.equal(await page.textContent('#sheet-name'), '');
+  assert.deepEqual(await savedRows(page), [['Mathe', '1 Seite, noch keine Felder']]);
+  assert.deepEqual([...errors, ...otherErrors], []);
+  await context.close();
+});

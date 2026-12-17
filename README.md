@@ -82,6 +82,11 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   Schalter „Nur leere Felder füllen“. Noch vor dem Verteilen sagt der Dialog, wie viele Antworten
   ohne Feld bleiben und welche Felder mit Text überschrieben würden (`placeAnswers()`,
   `fillPlan()` in `src/worksheet.js`); die Meldung danach hat „Rückgängig“.
+- **Mehrere Blätter**: Jedes geöffnete Blatt bleibt samt Antworten im Browser. Unter
+  „Weitere Blätter“ stehen die anderen, zuletzt benutzte zuerst, mit Seitenzahl und wie viele
+  Felder Text haben; ein Tipp öffnet eins, × löscht es (mit Rückgängig). Ein neues Blatt ersetzt
+  nichts mehr; nur wenn der Browser das offene nicht speichern konnte (Speicher voll oder
+  gesperrt) und Felder Text haben, fragt die App vorher. „Entfernen“ löscht das offene Blatt.
 - **Ausgabe** wie sonst: PDF mit dem Blatt als Bild unter den Strichen, GoodNotes eine Datei je
   Seite, das Blatt als Seitenhintergrund, die Handschrift radierbar. Die Seiten haben die Größe des
   Blatts; das ist in GoodNotes ungetestet, deshalb „Beta“.
@@ -106,8 +111,15 @@ die kein PDF und kein Bild sind, sagt `fileKind()` (`src/worksheet.js`), woher s
 Pages, Excel und Co. bekommen den Hinweis, das Blatt dort als PDF zu speichern; HEIC-Fotos und
 TIFF-Scans, die der Browser nicht öffnet, den Hinweis auf JPG.
 
-Das Blatt bleibt im Browser: Seiten als JPEG in IndexedDB (`siebwrite` → `sheet`), die Felder im
-localStorage (`handschrift.sheet.v1`), der Modus unter `handschrift.mode.v1`. Mitnehmen-Link und
+Die Blätter bleiben im Browser: Seiten als JPEG in IndexedDB (`siebwrite` → `sheet`, Schlüssel ist
+die Id des Blatts), im localStorage die Liste (`handschrift.sheets.v1`: welches offen ist, Name,
+Seitenzahl, zuletzt geöffnet) und die Felder je Blatt (`handschrift.fields.v1.<Id>`, `src/sheetlist.js`),
+der Modus unter `handschrift.mode.v1`. Getrennte Schlüssel je Blatt, damit zwei Tabs mit
+verschiedenen Blättern sich nicht die Felder überschreiben; löscht ein Tab das Blatt, das im
+anderen offen ist, geht es dort zu. Das eine Blatt von früher (Schlüssel `current`, Felder unter
+`handschrift.sheet.v1`) zieht beim ersten Start samt Antworten unter seine Id um: erst Liste und
+Felder, dann in einem Schritt in IndexedDB; bricht etwas ab, läuft es beim nächsten Start noch einmal.
+„Sichern“ nimmt die Blätter nicht mit (mehrere MB je Blatt). Mitnehmen-Link und
 Google Drive nehmen das Blatt nicht mit. Für KI-Agenten (`agent/`) gibt es Arbeitsblätter nicht:
 PDFs zu rastern bräuchte in Node Pakete.
 
@@ -187,11 +199,12 @@ dem Neuladen. Kommen nur Kästchen dazu, wird nichts aufgehoben und nicht gefrag
 
 **Alles löschen** im Fuß fragt, was weg soll, und sagt dabei, was mit Google Drive passiert:
 
-- **Handschrift löschen** leert die Kästchen. Text, Einstellungen und Arbeitsblatt bleiben, die
+- **Handschrift löschen** leert die Kästchen. Text, Einstellungen und Arbeitsblätter bleiben, die
   bisherige Handschrift bleibt als vorige. Mit Google angemeldet ist sie danach auch in Drive leer.
 - **Alle Daten löschen** entfernt jeden Schlüssel `handschrift.*` aus dem localStorage (samt
   voriger Handschrift und Google-Anmeldung, das Token wird bei Google widerrufen) und die
-  IndexedDB `siebwrite` mit dem Arbeitsblatt, dann lädt die Seite neu wie beim ersten Besuch. Die
+  IndexedDB `siebwrite` mit allen Arbeitsblättern (Liste und Felder sind `handschrift.*`), dann
+  lädt die Seite neu wie beim ersten Besuch. Die
   Datei in Google Drive bleibt; der Dialog nennt den Weg, sie dort zu löschen. Lesen legt die
   IndexedDB nicht an (`src/sheet.js`), sonst stünde sie nach dem Löschen gleich wieder da.
   Andere offene Tabs der App laden ebenfalls neu: Zu Beginn setzt der löschende Tab
@@ -241,7 +254,8 @@ prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Te
 (Markdown), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
-Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`), die englische Fassung und
+Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
+`tests/sheetlist.test.mjs`), die englische Fassung und
 den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser. Den Abgleich
 spielt `tests/sync.test.mjs` mit mehreren Geräten über die echte `src/drive.js` durch; Google bildet
 `tests/fake-google.mjs` nach (Drive-API mit Versionen, Anmeldeskript, mehrere Konten), dieselbe
@@ -266,7 +280,9 @@ Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px 
 zugeschnitten und gerade gedreht, alle Linien sind gefunden; Word-Datei und HEIC-Foto bekommen
 einen Hinweis, ein PDF mit Passwort aus `tests/locked-pdf.mjs` fragt danach, auch noch einmal nach
 einem falschen; „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
-Rückgängig), Handschrift und
+Rückgängig; mehrere Blätter: zweites Blatt ohne Verlust, Liste, Wechseln, Löschen mit Rückgängig,
+Umzug des Blatts von früher, Rückfrage bei vollem Speicher, zwei Tabs, „Alle Daten löschen“),
+Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst
@@ -442,7 +458,8 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen, Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
-| `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB, Felder über der Vorschau |
+| `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB (je Blatt, Umzug vom einen Blatt von früher), Felder über der Vorschau |
+| `src/sheetlist.js` | Liste der gespeicherten Blätter und Felder je Blatt im localStorage (ohne Browser getestet) |
 | `vendor/pdfjs-6.4.299/` | PDF.js von Mozilla (Apache 2.0), unverändert aus `pdfjs-dist`; neue Fassung: Ordner mit neuer Nummer, Pfad in `src/sheet.js` |
 | `src/presets.js`, `src/presets-data.js` | Fertige Handschriften: Daten aus `tools/build-presets.mjs`, Varianten, Profil wie das eigene |
 | `src/i18n.js` | Sprache der Seite und Übersetzungen (`tr()`) |
