@@ -127,7 +127,7 @@ test('Schmale Spalten (320, 700, 720, 744 px): Segmentschalter bleiben in ihrem 
   for (const width of [320, 700, 720, 744]) for (const path of [TEXT, TEXT_EN]) {
     const { page, errors, context } = await site.newPage('phone', { viewport: { width, height: 1000 } });
     await openApp(page, `${site.url}${path}`);
-    const segs = await page.$$eval('#compose .seg', (els) => els.map((seg) => {
+    const segs = await page.$$eval('#compose .field .seg', (els) => els.map((seg) => {
       const s = seg.getBoundingClientRect();
       const f = seg.closest('.field').getBoundingClientRect();
       return { id: seg.getAttribute('aria-labelledby'), over: s.right - f.right, labels: [...seg.querySelectorAll('label')].map((el) => el.getBoundingClientRect()).map((b) => Math.min(b.width, b.height)) };
@@ -585,18 +585,33 @@ function linedSheetPdf() {
   return Buffer.from(doc.toBytes());
 }
 
-for (const [viewport, keyboard] of [[{ width: 1180, height: 820 }, 400], [{ width: 820, height: 1180 }, 500]]) {
-  test(`iPad ${viewport.width} × ${viewport.height}: Die Eingabe eines Arbeitsblatt-Felds bleibt an ihrem Feld, wenn die Tastatur das Blatt verkleinert`, { skip: site.skip }, async () => {
+// iPad quer bietet „Breite einpassen“ (Standard: Das Blatt bleibt mit Tastatur so breit wie die
+// Spalte) und „Seite einpassen“ (die Tastatur verkleinert das Blatt); hochkant gibt es nur das.
+for (const [viewport, keyboard, fit] of [[{ width: 1180, height: 820 }, 400, 'page'], [{ width: 1180, height: 820 }, 400, 'width'], [{ width: 820, height: 1180 }, 500, null]]) {
+  const how = fit ? `, ${fit === 'page' ? 'Seite' : 'Breite'} eingepasst` : '';
+  test(`iPad ${viewport.width} × ${viewport.height}${how}: Die Eingabe eines Arbeitsblatt-Felds bleibt an ihrem Feld, wenn die Tastatur aufgeht`, { skip: site.skip }, async () => {
     const { page, errors, context } = await site.newPage('ipad', { viewport });
     await fakeViewport(context);
     await openApp(page, `${site.url}app/?hand=print#setzen`);
     await page.click('label:has(#mode-sheet)');
     await page.setInputFiles('#sheet-file', { name: 'Arbeitsblatt.pdf', mimeType: 'application/pdf', buffer: linedSheetPdf() });
     await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
-    // Knapp über die vorletzte Linie tippen, dann aufs Feld: Die Eingabe bekommt den Fokus
-    const layer = await page.locator('#sheet-layer').boundingBox();
-    const k = layer.width / 595.28;
-    await page.touchscreen.tap(layer.x + 100 * MM * k, layer.y + 237 * MM * k);
+    assert.equal(await page.isVisible('#fit'), Boolean(fit), 'Wahl Breite/Seite nur quer');
+    if (fit) await page.locator(`label:has(#fit-${fit})`).tap();
+    // Knapp über die vorletzte Linie tippen, dann aufs Feld: Die Eingabe bekommt den Fokus. Das
+    // Blatt über die Breite reicht unter den Rand des Fensters: erst die Stelle in die Mitte rollen.
+    const spot = async () => {
+      const layer = await page.locator('#sheet-layer').boundingBox();
+      const k = layer.width / 595.28;
+      return { x: layer.x + 100 * MM * k, y: layer.y + 237 * MM * k };
+    };
+    let at = await spot();
+    if (at.y > viewport.height - 150) {
+      await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'instant' }), at.y - viewport.height / 2);
+      await settle(page);
+      at = await spot();
+    }
+    await page.touchscreen.tap(at.x, at.y);
     await page.waitForSelector('#sheet-layer .sbox.is-selected');
     await page.locator('#sheet-layer .sbox.is-selected').tap();
     await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
@@ -622,7 +637,8 @@ for (const [viewport, keyboard] of [[{ width: 1180, height: 820 }, 400], [{ widt
     await page.evaluate(() => window.__keyboard(null));
     await page.waitForFunction(() => !document.documentElement.classList.contains('has-keyboard'));
     await check('Tastatur wieder zu');
-    assert.notEqual(Math.round(widths[1]), Math.round(widths[0]), 'die Tastatur ändert die Breite des Blatts');
+    if (fit === 'width') assert.deepEqual(widths.map(Math.round), Array(3).fill(Math.round(widths[0])), 'Breite eingepasst: Das Blatt bleibt so breit');
+    else assert.notEqual(Math.round(widths[1]), Math.round(widths[0]), 'die Tastatur ändert die Breite des Blatts');
     assert.equal(await page.evaluate(() => document.activeElement?.closest('.sedit') != null), true, 'der Fokus bleibt in der Eingabe');
     assert.deepEqual(errors, []);
     await context.close();

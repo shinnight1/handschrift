@@ -183,6 +183,8 @@ for (const device of ['desktop', 'ipad', 'phone']) {
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.export')).visibility), 'hidden', `${when}: Speichern-Leiste macht Platz`);
     };
 
+    // iPad hochkant und Handy: Die Spalte ist schmaler als die ganze Seite, es gibt nichts zu wählen
+    if (touch) assert.equal(await page.isHidden('#fit'), true, 'keine Wahl Breite/Seite');
     // Aufgabe 1: ein Tipp, Feld da, Eingabe hat den Fokus
     await tapAt(100, TASKS.lines[0][0] - 2);
     assert.equal(await fieldCount(), 1);
@@ -243,6 +245,58 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     assert.equal(await page.locator('#sheet-layer .sbox.is-selected').count(), 0);
     assert.equal(await page.isHidden('.sedit'), true);
 
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// R36: Am Laptop war das Blatt im Arbeitsblatt-Modus 331 px breit, die Schrift darauf kaum zu
+// lesen. Jetzt füllt es zuerst die Spalte („Breite einpassen“), „Seite einpassen“ zeigt die ganze
+// Seite im Fenster. Die Wahl bleibt gespeichert und steht nur da, wo beides verschieden ist.
+for (const [lang, path, labels] of [['de', 'app/', ['Breite einpassen', 'Seite einpassen']], ['en', 'en/app/', ['Fit width', 'Fit page']]]) {
+  test(`Arbeitsblatt am Laptop 1366 × 768 (${lang}): Blatt so breit wie die Spalte, Seite einpassen auf Wunsch`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage('desktop', { viewport: { width: 1366, height: 768 } });
+    await openApp(page, `${site.url}${path}?hand=print`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    const width = async () => (await rect(page, '#page-frame')).width;
+
+    assert.equal(await page.isVisible('#fit'), true, 'Wahl zu sehen');
+    assert.deepEqual((await page.locator('#fit label').allTextContents()).map((t) => t.trim()), labels);
+    for (const box of await page.locator('#fit label').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) assert.ok(box >= 44, `Wahl ${box} px hoch`);
+    assert.equal(await page.isChecked('#fit-width'), true, 'Breite einpassen ist voreingestellt');
+    const wide = await width();
+    assert.ok(wide >= 600, `Blatt deutlich breiter als 338 px: ${wide}`);
+    // Tipp auf die erste Linie: Das Feld sitzt auch auf dem breiten Blatt an der Linie
+    await page.locator('#sheet-layer').scrollIntoViewIfNeeded();
+    const layer = await page.locator('#sheet-layer').boundingBox();
+    const k = layer.width / 595.28;
+    await page.mouse.click(layer.x + 100 * MM * k, layer.y + (TASKS.lines[0][0] - 2) * MM * k);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === 1);
+    const [field] = await storedFields(page);
+    assert.ok(Math.abs(field.y + field.h - TASKS.lines[0][2] * MM) < 2 * MM, `Feld bis zur dritten Linie: ${JSON.stringify(field)}`);
+    await page.keyboard.press('Escape');
+
+    // Seite einpassen: die ganze Seite im Fenster, wie vorher
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.click('label:has(#fit-page)');
+    await page.waitForFunction(() => document.getElementById('page-frame').getBoundingClientRect().width < 400);
+    const whole = await rect(page, '#page-frame');
+    assert.ok(Math.abs(whole.width - (768 - 300) / 1.4142) < 3, `Seite eingepasst: ${whole.width}`);
+    assert.ok(whole.bottom <= 768, `ganze Seite im Fenster: ${whole.bottom}`);
+    assert.equal(await page.evaluate(() => localStorage.getItem('handschrift.fit.v1')), '"page"');
+    // Bleibt nach dem Neuladen
+    await reloadApp(page);
+    await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+    assert.equal(await page.isChecked('#fit-page'), true);
+    assert.ok(Math.abs((await width()) - whole.width) < 1, 'nach dem Neuladen eingepasst');
+    await page.click('label:has(#fit-width)');
+    await page.waitForFunction(() => document.getElementById('page-frame').getBoundingClientRect().width >= 600);
+    // Leeres Blatt: keine Wahl, die Vorschau passt wie immer ins Fenster
+    await page.click('label:has(#mode-text)');
+    await page.waitForFunction(() => document.getElementById('fit').hidden);
+    assert.ok(Math.abs((await width()) - whole.width) < 3, 'Leeres Blatt: ganze Seite im Fenster');
     assert.deepEqual(errors, []);
     await context.close();
   });

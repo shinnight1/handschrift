@@ -715,6 +715,11 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   /* Mit Tastatur: Der Anfang der Seite bleibt über ihr sichtbar, die Knöpfe dürfen darunter
      verschwinden. Nicht schmaler als 300 px, sonst wäre die Schrift nicht mehr zu lesen. */
   .has-keyboard .page-frame { width: min(100%, max(300px, calc((var(--kb-h, 100svh) - 170px) / var(--aspect, 1.414)))); }
+  /* Arbeitsblatt, „Breite einpassen“ (R36, app.js setzt is-fit-width): Das Blatt füllt die Spalte,
+     auch mit Tastatur, und rollt mit der Seite. Klebte es, käme man bei vielen Feldern links nicht
+     an sein unteres Ende. „Seite einpassen“ ist die Regel darüber. */
+  .compose.is-fit-width .sheet { position: static; }
+  .compose.is-fit-width .page-frame { width: 100%; }
 }
 .export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .export .btn { flex: 1 1 160px; min-height: 54px; font-size: 15.5px; }

@@ -33,6 +33,7 @@ const EXTRA_KEY = 'handschrift.extra.v1';
 const INKS_KEY = 'handschrift.inks.v1';
 const MODE_KEY = 'handschrift.mode.v1';
 const BIG_KEY = 'handschrift.big.v1';
+const FIT_KEY = 'handschrift.fit.v1';
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -797,6 +798,7 @@ let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
 let mode = readJson(MODE_KEY) === 'sheet' ? 'sheet' : 'text';
 let sheet = null; // {id, name, pages}
 let sheetImages = []; // Bild je Seite für die Vorschau
+let fit = readJson(FIT_KEY) === 'page' ? 'page' : 'width'; // Arbeitsblatt: Breite oder Seite einpassen
 let sheetLoading = false;
 
 // „Nur ansehen“ (Mitnehmen-Link mit fremder Handschrift): {data, linked, table, text, settings}.
@@ -1174,9 +1176,31 @@ function compose() {
 const outputPaper = () => (mode === 'sheet' && !guest ? 'blank' : shown().paper);
 const backgroundOf = (page) => (page?.image ? sheetImages[currentLayout.pages.indexOf(page)] ?? null : null);
 
+// Breite oder Seite einpassen (R36): Auf einem Arbeitsblatt will man die gedruckte Schrift lesen
+// und genau tippen. Ab 700 px füllt das Blatt deshalb zuerst die Spalte (am Laptop mit 1366 × 768
+// 661 statt 331 px), man rollt die Seite; „Seite einpassen“ zeigt sie wieder ganz im Fenster. Die
+// Wahl steht nur da, wo beides verschieden ist; die Entscheidung bleibt gespeichert.
+function applyFit(page) {
+  const wide = mode === 'sheet' && !guest && Boolean(sheet && page) && matchMedia('(min-width: 700px)').matches;
+  // So breit wäre die ganze Seite im Fenster (style.css, .page-frame: 100svh - 300px durch das Seitenverhältnis)
+  const whole = wide ? ((document.documentElement.clientHeight - 300) * page.width) / page.height : 0;
+  const choice = wide && $('page-frame').parentElement.clientWidth > whole + 24;
+  $('fit').hidden = !choice;
+  $('compose').classList.toggle('is-fit-width', choice && fit === 'width');
+}
+for (const input of document.querySelectorAll('input[name="fit"]')) {
+  input.checked = input.value === fit;
+  input.addEventListener('change', () => {
+    fit = input.value === 'page' ? 'page' : 'width';
+    writeJson(FIT_KEY, fit);
+    renderSheet();
+  });
+}
+
 function renderSheet() {
   const isSheet = mode === 'sheet' && !guest;
   const waiting = isSheet && !sheet; // Arbeitsblatt-Modus, aber noch kein Blatt
+  applyFit(currentLayout?.pages[sheetPage]);
   $('sheet-drop').hidden = !waiting;
   $('preview').hidden = waiting;
   $('sheet-layer').hidden = !isSheet || !sheet;

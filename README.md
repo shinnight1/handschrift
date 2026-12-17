@@ -59,6 +59,11 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   antippbar. Ob unter ihr etwas gedruckt ist, zählt `inkIn()` (`src/worksheet.js`) im Bild der
   Seite. Am Handy wird sie beim Tippen zur Leiste über der Bildschirmtastatur (`visualViewport`),
   das Feld rückt darüber ins Bild, die Speichern-Leiste tritt so lange zurück.
+- **Breite einpassen / Seite einpassen** über dem Blatt (ab 700 px, wenn die Spalte breiter ist als
+  die ganze Seite im Fenster): Zuerst füllt das Blatt die Spalte, damit sich die gedruckte Schrift
+  lesen und genau antippen lässt (Laptop 1366 × 768: 661 statt 331 px), und rollt mit der Seite.
+  „Seite einpassen“ zeigt die ganze Seite samt Speichern im Fenster. Die Wahl liegt unter
+  `handschrift.fit.v1`; auf dem iPad hochkant und am Handy ist das Blatt ohnehin so breit wie die Spalte.
   Die Handschrift setzt sich auf
   die erkannten Linien im Feld; ohne Linien steht sie in niedrigen Feldern mittig, in großen oben.
   Passt der Text nicht, wird die Schrift bis 1,5 mm x-Höhe kleiner, danach wird das Feld rot.
@@ -231,7 +236,8 @@ beide Arten zu löschen, „Zuletzt gesichert“ und die Erinnerung ans Sichern 
 Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem
 im Test erzeugten PDF mit Feld per Tipp (ein Tipp je Feld, auch wenn eines gewählt ist, kein
 doppeltes Feld, Eingabe eine Zeile über oder unter dem Feld, am Handy als Leiste über der
-Tastatur), Handschrift und
+Tastatur; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
+Neuladen), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst
@@ -243,7 +249,8 @@ ab (Uhr der Seite vorgespult), Erinnerung ans Sichern mit Google, kaputte und ne
 Laden ohne Import Map wie auf iPadOS 15 (jedes
 Modul mit Version, keins doppelt) und iPad hochkant und Handy (`mobile.test.mjs`): „Setzen“ ab
 700 px zweispaltig, die Vorschau bleibt beim Tippen sichtbar, auch mit Bildschirmtastatur (eine
-Attrappe für `visualViewport`), die Eingabe eines Arbeitsblatt-Felds bleibt dabei an ihrem Feld,
+Attrappe für `visualViewport`), die Eingabe eines Arbeitsblatt-Felds bleibt dabei an ihrem Feld
+(iPad quer mit Breite und mit Seite eingepasst),
 am Handy steht die Vorschau gleich nach dem Text, ihre Speichern-Leiste liegt nie auf den Knöpfen
 über dem Blatt; Segmentschalter passen auch in schmale Spalten; das × eines Kästchens
 nimmt erst nach einer Pause Tipps an und hat 44 px Fläche, die nicht in die Schreibfläche reicht;
