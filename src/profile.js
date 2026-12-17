@@ -3,7 +3,7 @@
 // liegen unter `custom`, mit dem Zeichen selbst als Schlüssel.
 
 import { CELL_CHARS, BASE_CELLS, SITS_ON_BASELINE, X_HEIGHT_CHARS, GUIDES, isCustomChar } from './charset.js?v=21abbf36';
-import { tr } from './i18n.js?v=a2130930';
+import { tr } from './i18n.js?v=4fe448f7';
 import { vary } from './presets.js?v=eb2da8f7';
 
 const PROFILE_VERSION = 1;
@@ -29,6 +29,13 @@ function cleanStrokes(strokes) {
       .slice(0, MAX_POINTS)
       .map(([x, y]) => [x, y]))
     .filter((s) => s.length > 0);
+}
+
+// Name einer Handschrift (R49, „Oma“): eine Zeile ohne Steuerzeichen, höchstens 40 Zeichen.
+const MAX_NAME = 40;
+function cleanName(name) {
+  if (typeof name !== 'string') return '';
+  return [...name.replace(/[\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, MAX_NAME).join('').trim();
 }
 
 // Prüft eine geladene Profil-Datei und gibt ein sauberes Profil zurück.
@@ -58,7 +65,9 @@ function parseProfile(json) {
   // Einstellungen der App beim Sichern (Größe, Papier, Stift …). Geprüft wird beim Benutzen
   // (cleanSettings in compose.js, agent/make.mjs); ältere Dateien haben keine.
   const settings = data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) ? { ...data.settings } : null;
-  return { ...createProfile(), created: data.created ?? null, cells, custom, ...(settings ? { settings } : {}) };
+  // Name der Handschrift, falls sie einen hatte (Sichern einer weiteren Handschrift, R49)
+  const name = cleanName(data.name);
+  return { ...createProfile(), created: data.created ?? null, cells, custom, ...(settings ? { settings } : {}), ...(name ? { name } : {}) };
 }
 
 const filledCount = (profile) => Object.keys(profile.cells).length + Object.keys(profile.custom ?? {}).length;
@@ -144,4 +153,4 @@ function measureXHeight(table) {
   return m ?? GUIDES.baseline - GUIDES.xline;
 }
 
-export { PROFILE_VERSION, createProfile, cleanStrokes, parseProfile, filledCount, glyphTable, measureXHeight };
+export { PROFILE_VERSION, createProfile, cleanStrokes, cleanName, parseProfile, filledCount, glyphTable, measureXHeight };

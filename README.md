@@ -294,14 +294,17 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
     Drive durch diese ersetzen“ an (ersetzt nur, wenn sie dann immer noch unlesbar ist). Stammt sie
     von einer neueren Siebwrite-Version, gibt es stattdessen „Seite neu laden“; überschrieben wird
     sie nie.
-- **Mitnehmen:** erzeugt einen Link mit Handschrift, Text und Einstellungen (samt den einzeln neu
-  gewürfelten Wörtern, Feld `r` im Link; ältere Fassungen übergehen es). Auf iPad und Handy
+- **Mitnehmen:** erzeugt einen Link mit der gewählten Handschrift, Text und Einstellungen (samt den
+  einzeln neu gewürfelten Wörtern, Feld `r` im Link, und dem Namen der Handschrift, Feld `n`;
+  ältere Fassungen übergehen beides). Auf iPad und Handy
   über das Teilen-Menü, am PC in die Zwischenablage. Auf dem anderen Gerät öffnen, fertig. Die
   Daten stehen komprimiert hinter dem `#`; diesen Teil schickt der Browser nie an den Server, und
   die Seite nimmt ihn nach dem Laden aus der Adresszeile. Der Link ersetzt die Handschrift auf
-  dem Zielgerät. Liegt dort schon eine andere, fragt die App erst: die aus dem Link, die eigene
-  behalten oder **nur ansehen** (die Vorschau zeigt den Text in der Schrift aus dem Link, nichts
-  wird gespeichert, dazu „Eigene Handschrift schreiben“). „Rückgängig“ in der Meldung danach holt
+  dem Zielgerät. Liegt dort schon eine andere, fragt die App erst: **als neue Handschrift
+  speichern** (mit Namen, siehe unten), die gewählte ersetzen, die eigene behalten oder **nur
+  ansehen** (die Vorschau zeigt den Text in der Schrift aus dem Link, nichts wird gespeichert,
+  dazu „Eigene Handschrift schreiben“). Steckt eine andere eigene Handschrift dieses Geräts ganz
+  im Link (er bringt nur dazu), kommt er ohne Frage zu ihr, und sie wird gewählt. „Rückgängig“ in der Meldung danach holt
   Handschrift, Text und Einstellungen zurück. Der Fokus folgt der Wahl (aufs Bedienfeld beim
   Ansehen, auf die Antwort danach), damit Tastatur und Screenreader nicht am Seitenanfang landen.
   Vom Text reisen höchstens die ersten 20 000 Zeichen mit (mehr liest das andere Gerät nicht; es
@@ -309,9 +312,24 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   Zusatz-Durchgängen), sagt ein Fenster das und bietet die Profildatei an, auf iPad und Handy übers
   Teilen-Menü, dazu den Weg über Google. Ginge der Link ohne den Text, nennt das Fenster den Text
   als Grund: Mit einem kürzeren bleibt der Link der einfachste Weg.
-- **Sichern / Laden:** die Handschrift als Datei `Handschrift-Profil.json`, dazu die Einstellungen
-  der App (Feld `settings`; das Agenten-Paket nimmt sie als Grundlage, „Laden“ übernimmt nur die
-  Handschrift). Laden fragt wie der Link, bevor es eine andere Handschrift ersetzt.
+- **Sichern / Laden:** die gewählte Handschrift als Datei `Handschrift-Profil.json` (mit Namen
+  `Handschrift-Profil Oma.json` und Feld `name`), dazu die Einstellungen der App (Feld
+  `settings`; das Agenten-Paket nimmt sie als Grundlage und übergeht den Namen, „Laden“ übernimmt
+  nur die Handschrift). Laden fragt wie der Link, bevor es eine andere Handschrift ersetzt, und
+  bietet an, sie als neue zu speichern.
+
+**Mehrere Handschriften auf einem Gerät** (`src/store.js`): Unter „Handschrift“ im Setzen legt
+„Neue Handschrift“ eine weitere mit Namen an (etwa für Kind oder Oma), danach schreibt das Raster in
+sie. Die Auswahl zeigt alle eigenen vor den fertigen, jede mit ihrem Namen in ihrer Schrift;
+darunter „umbenennen“ und, außer bei der ersten, „löschen“ (mit Rückgängig). Die erste, die
+Haupt-Handschrift, liegt wie immer unter `handschrift.profile.v1`; jede weitere unter
+`handschrift.hand.<id>.v1`, Namen und Wahl unter `handschrift.hands.v1`. Vorige Handschrift und
+Sicherungsstand hat jede für sich (`handschrift.hand.<id>.prev.v1`, `….backup.v1`). Andere Tabs
+folgen der Wahl. **Mit Google abgeglichen wird nur die Haupt-Handschrift**, gleich, welche gewählt
+ist: `getProfile` in `src/cloud.js` liefert immer sie, ein Stand aus Drive ersetzt nur sie, und
+Striche in weiteren lösen keinen Abgleich aus. Weitere sind ehrlich als „nur auf diesem Gerät“
+gekennzeichnet (unter der Auswahl, beim Schreiben, im Fenster „Geräte verbinden“, beim Sichern).
+Mehrere Dateien in Drive abzugleichen ist für später vorgesehen.
 
 Ginge beim Ersetzen etwas verloren (Datei, Link, Löschen, Stand aus Google Drive), bleibt die
 bisherige als vorige Handschrift im Browser (`handschrift.profile.prev.v1`, `src/backup.js`), bis
@@ -320,10 +338,11 @@ dem Neuladen. Kommen nur Kästchen dazu, wird nichts aufgehoben und nicht gefrag
 
 **Alles löschen** im Fuß fragt, was weg soll, und sagt dabei, was mit Google Drive passiert:
 
-- **Handschrift löschen** leert die Kästchen. Text, Einstellungen und Arbeitsblätter bleiben, die
-  bisherige Handschrift bleibt als vorige. Mit Google angemeldet ist sie danach auch in Drive leer.
+- **Handschrift löschen** leert die Kästchen der gewählten Handschrift. Text, Einstellungen,
+  Arbeitsblätter und weitere Handschriften bleiben, die bisherige bleibt als vorige. Mit Google
+  angemeldet ist die Haupt-Handschrift danach auch in Drive leer.
 - **Alle Daten löschen** entfernt jeden Schlüssel `handschrift.*` aus dem localStorage (samt
-  voriger Handschrift und Google-Anmeldung, das Token wird bei Google widerrufen) und die
+  allen Handschriften, voriger und Google-Anmeldung, das Token wird bei Google widerrufen) und die
   IndexedDB `siebwrite` mit allen Arbeitsblättern (Liste und Felder sind `handschrift.*`), dann
   lädt die Seite neu wie beim ersten Besuch. Die
   Datei in Google Drive bleibt; der Dialog nennt den Weg, sie dort zu löschen. Lesen legt die
@@ -379,7 +398,7 @@ blockieren. Unbekannte Adressen bekommen wie bei GitHub Pages die `404.html` mit
 node --test
 ```
 
-prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug; Rahmen je Wort und einzeln neu gewürfelte Wörter in `tests/wuerfeln.test.mjs`), Text aus Chatbots
+prüft Mitnehmen-Link, Profil, mehrere Handschriften auf einem Gerät (`tests/handschriften.test.mjs`), Abgleich mit Google Drive, Satz (samt Einzug; Rahmen je Wort und einzeln neu gewürfelte Wörter in `tests/wuerfeln.test.mjs`), Text aus Chatbots
 (Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
@@ -395,7 +414,10 @@ Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium d
 Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbwörtern, Unbekanntes
 wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
 Rückgängig holt ihn), ein Tipp auf ein Wort der Vorschau (`wuerfeln.test.mjs`: neu würfeln samt
-Rückgängig und Mitnehmen-Link, Form neu schreiben, Form nicht mehr verwenden), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
+Rückgängig und Mitnehmen-Link, Form neu schreiben, Form nicht mehr verwenden), mehrere
+Handschriften (`handschriften.test.mjs`: anlegen, wechseln, umbenennen, löschen, aus Link und
+Datei als neue speichern; mit der Google-Attrappe, auch mitten im Abgleich, kommt nie eine weitere
+nach Drive), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
@@ -615,7 +637,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/app.js` | Steuerung beider Schritte |
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden, freiwillige Gruppen (Akzente, Mathe) und welche Akzente ein Buchstabe braucht |
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`); beim Blättern nehmen die Kästchen die Leinwände der vorigen Seite, übrige werden 0 × 0 (R38: zehnmal Blättern machte 176 neue Canvas, jetzt keine) |
-| `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
+| `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser, mehrere Handschriften mit Namen |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung zwischen Buchstaben, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt; einzeln neu gewürfelte Wörter über `rolls`, je Wort Rahmen und Schlüssel und je Glyphe ihr Kästchen in `pages[].words` für die Vorschau), Einzug, Überschriften, Listen mit hängendem Einzug, Unterstreichen, Durchstreichen, Textmarker und Rot von Hand gezogen, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`; Rot und Textmarker je Strich, der Textmarker multipliziert) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |

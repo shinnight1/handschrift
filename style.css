@@ -700,14 +700,18 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
 .hand-name { font: 500 var(--fs-xs)/1.25 var(--sans); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hand:has(input:checked) .hand-name { color: var(--bright); }
 /* Ohne Probe (eigene Schrift noch leer, fertige laden noch): der Name etwas größer;
-   „Meine“ sagt dazu, dass sie noch leer ist. Gibt es die eigene Handschrift,
-   zeigt die Karte sie wie die anderen fünf. */
+   eine leere eigene sagt dazu, dass sie noch leer ist. Gibt es die eigene Handschrift,
+   zeigt die Karte sie wie die anderen fünf. Weitere eigene (R49) sehen aus wie „Meine“. */
 .hand:not(.has-sample) { grid-template-rows: auto; align-content: center; min-height: 72px; }
 .hand:not(.has-sample) .hand-sample { display: none; }
 .hand:not(.has-sample) .hand-name { font: 500 var(--fs-sm)/1.2 var(--sans); color: inherit; }
-.hand-own:not(.has-sample) { grid-template-rows: auto auto; gap: 5px; }
-.hand-own:not(.has-sample)::after { content: "noch leer"; font: 400 var(--fs-xs)/1 var(--sans); color: var(--muted); }
-.hand-own:not(.has-sample):lang(en)::after { content: "nothing yet"; }
+.hand-own.is-empty { grid-template-rows: auto auto; gap: 5px; }
+.hand-own.is-empty::after { content: "noch leer"; font: 400 var(--fs-xs)/1 var(--sans); color: var(--muted); }
+.hand-own.is-empty:lang(en)::after { content: "nothing yet"; }
+/* Umbenennen und Löschen der gewählten eigenen, nur mit mehreren Handschriften */
+.hand-tools { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: -6px -12px -8px; }
+.hand-tools[hidden] { display: none; }
+.hand-tools .btn-mini { margin: 0; }
 /* Zwei je Reihe, wo die Spalte schmal ist: am Handy und zweispaltig bis 1000 px (iPad hochkant),
    sonst würden „Schreibschrift“ und „Druckschrift“ winzig und der Name abgeschnitten */
 @media (max-width: 420px), (min-width: 700px) and (max-width: 1000px) { .hands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

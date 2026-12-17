@@ -5,9 +5,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=15b80e0c';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=bac90dd2';
-import { lang, tr } from './i18n.js?v=a2130930';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=f682bc50';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=1894ee84';
+import { lang, tr } from './i18n.js?v=4fe448f7';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -90,7 +90,7 @@ function syncStatus({ busy = false, error = null, asking = false, dirty = false,
 
 /**
  * @param {object} hooks
- * @param {() => object} hooks.getProfile
+ * @param {() => object} hooks.getProfile  die Handschrift, die abgeglichen wird: immer die Haupt-Handschrift (R49)
  * @param {(profile: object, action: string, theirs: object|null) => boolean} hooks.applyProfile  false:
  *   gerade nicht (Strich läuft). action wie in sync.js, dazu 'choice': gewählt, die Handschrift aus
  *   Google Drive (theirs: die Kopie dort, wie sie gelesen wurde)
@@ -102,6 +102,7 @@ function syncStatus({ busy = false, error = null, asking = false, dirty = false,
  * @param {(theirs: object, next: object) => boolean} hooks.keep  die Handschrift aus Drive, die dort
  *   gerade durch `next` ersetzt wurde, als vorige aufheben; true, wenn sie aufgehoben ist
  * @param {() => void} hooks.askSignOut  Abmelden: fragen, ob die Handschrift auch hier weg soll
+ * @param {() => string} [hooks.handsNote]  Satz für das Fenster, wenn es weitere Handschriften gibt
  */
 function createCloud(hooks) {
   let seen = readRaw(); // so stand die Anmeldung zuletzt im localStorage (gelesen oder gespeichert)
@@ -471,6 +472,10 @@ function createCloud(hooks) {
 
   function renderDialog() {
     const on = Boolean(state.on);
+    // Mehrere Handschriften auf diesem Gerät (R49): Abgeglichen wird nur die Haupt-Handschrift
+    const hands = hooks.handsNote?.() ?? '';
+    $('cloud-hands').textContent = hands;
+    $('cloud-hands').hidden = !hands;
     $('cloud-title').textContent = on ? tr('Angemeldet') : tr('Geräte verbinden');
     $('cloud-intro').hidden = on;
     $('cloud-account').hidden = !on;

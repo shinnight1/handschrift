@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=672e0016';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=51846efb';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=edfa6b5f';
-import { layoutText, missingChars, fillTable } from './layout.js?v=4437ba22';
+import { DrawingGrid } from './draw.js?v=ea3ece8a';
+import { ProfileStore, PROFILE_KEY, HANDS_KEY, HAND_PREFIX, MAIN, MAX_HANDS, handKey } from './store.js?v=99c944e2';
+import { parseProfile, glyphTable, filledCount, createProfile, cleanName } from './profile.js?v=9f8eca4f';
+import { layoutText, missingChars, fillTable } from './layout.js?v=f9d75045';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=7acef310';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=d6673650';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls } from './handoff.js?v=222a02ec';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c6a54ef2';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4165a3a3';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls } from './handoff.js?v=c28e5831';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=9aefbbe3';
 import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { fingerprint, changes, contains } from './sync.js?v=bac90dd2';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=94edbd0e';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=06df8ac7';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=68d90ece';
+import { fingerprint, changes, contains } from './sync.js?v=1894ee84';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=f0b6cf31';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=9ef15058';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=3d18ec6d';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=d13223ff';
+import { createCloud } from './cloud.js?v=7d4ea236';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=a2130930';
+import { lang, tr } from './i18n.js?v=4fe448f7';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=0dbbbd45';
+} from './backup.js?v=f35b8c3f';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -170,53 +170,73 @@ const grid = new DrawingGrid($('grid'), {
   setCell: (key, strokes) => store.setCell(key, strokes),
 });
 
-// Ganze Handschrift austauschen (Datei, Link, Löschen, Google Drive). Ginge dabei etwas verloren,
-// bleibt die bisherige als vorige Handschrift im Browser (backup.js); „Vorige Handschrift
-// zurückholen“ im Fuß bringt sie wieder, auch Tage später. Die Meldung bietet kurz Rückgängig
-// an. false, solange gerade ein Strich läuft.
-function replaceProfile(profile, message) {
-  if (grid.active) return false;
-  const before = store.profile;
-  store.replaceAll(profile);
-  keepPrevious(before, store.profile);
-  updatePrevious();
-  grid.undoStack = [];
-  resetSlots();
-  updateProgress();
-  updatePageInfo();
-  ownChanged();
-  cloud.changed();
-  askPersist();
+// Ganze Handschrift austauschen (Datei, Link, Löschen, Google Drive). hand: welche (store.js),
+// sonst die gewählte. Google Drive ersetzt immer die Haupt-Handschrift, auch wenn gerade eine
+// andere gewählt ist (R49). Ginge dabei etwas verloren, bleibt die bisherige als vorige
+// Handschrift im Browser (backup.js); „Vorige Handschrift zurückholen“ im Fuß bringt sie wieder,
+// auch Tage später. Die Meldung bietet kurz Rückgängig an. false, solange gerade ein Strich in
+// diese Handschrift läuft oder es sie nicht mehr gibt.
+function replaceProfile(profile, message, hand = store.activeId) {
+  const active = hand === store.activeId;
+  if ((active && grid.active) || !store.has(hand)) return false;
+  const before = store.profileOf(hand);
+  store.replace(hand, profile);
+  keepPrevious(before, store.profileOf(hand), Date.now(), hand);
+  if (active) {
+    updatePrevious();
+    grid.undoStack = [];
+    resetSlots();
+    updateProgress();
+    updatePageInfo();
+    ownChanged();
+    askPersist();
+  } else {
+    handsChanged(hand);
+  }
+  if (hand === MAIN) cloud.changed();
   updateBackup();
-  const undo = filledCount(before) ? { label: tr('Rückgängig'), run: () => replaceProfile(before, tr('Zurückgeholt')) } : null;
+  const undo = filledCount(before) ? { label: tr('Rückgängig'), run: () => replaceProfile(before, tr('Zurückgeholt'), hand) } : null;
   if (message) toast(message, undo);
   return true;
 }
 
+// Google Drive kennt nur die Haupt-Handschrift (R49): Abgleich, Wahl und vorige gelten nur ihr,
+// gleich, welche Handschrift gerade gewählt ist. Weitere Handschriften schreibt er nie nach Drive.
 const cloud = createCloud({
-  getProfile: () => store.profile,
+  getProfile: () => store.main,
   applyProfile: (profile, action, theirs) => {
-    const n = changes(store.profile, profile);
+    const main = store.main;
+    const n = changes(main, profile);
     // Gewählt: die aus Google Drive, oder „Leer, wie in Google Drive“ (dann bleibt höchstens, was
     // seit der Wahl hier geschrieben wurde)
     const fromDrive = theirs ? filledCount(theirs) : filledCount(profile);
-    return replaceProfile(profile, !filledCount(store.profile) ? tr('Handschrift geladen')
-      : action === 'choice' ? (fromDrive ? tr('Handschrift aus Google Drive geladen')
-        : filledCount(profile) ? tr('Gelöscht, wie in Google Drive. Was du danach geschrieben hast, bleibt.') : tr('Gelöscht, wie in Google Drive'))
-        : !n.changed && !n.removed ? tr('{n} Kästchen von deinen anderen Geräten dazu', { n: n.added })
-          : tr('Neuer Stand von einem anderen Gerät'));
+    const message = action !== 'choice' && store.activeId !== MAIN
+      ? tr('„{name}“ hat einen neuen Stand aus Google Drive.', { name: handName(MAIN) })
+      : !filledCount(main) ? tr('Handschrift geladen')
+        : action === 'choice' ? (fromDrive ? tr('Handschrift aus Google Drive geladen')
+          : filledCount(profile) ? tr('Gelöscht, wie in Google Drive. Was du danach geschrieben hast, bleibt.') : tr('Gelöscht, wie in Google Drive'))
+          : !n.changed && !n.removed ? tr('{n} Kästchen von deinen anderen Geräten dazu', { n: n.added })
+            : tr('Neuer Stand von einem anderen Gerät');
+    return replaceProfile(profile, message, MAIN);
   },
   toast,
-  onChange: () => { updateProgress(); updatePageInfo(); updateBackup(); },
+  onChange: () => { updateProgress(); updatePageInfo(); updateBackup(); updateHandNote(); },
   onSynced: () => updateBackup(),
   choose: chooseProfile,
   keep: (theirs, next) => {
-    const kept = keepPrevious(theirs, next);
+    const kept = keepPrevious(theirs, next, Date.now(), MAIN);
     updatePrevious();
     return kept;
   },
   askSignOut,
+  // Steht im Fenster „Geräte verbinden“: was abgeglichen wird und was nicht
+  handsNote: () => onlyMainNote(),
 });
+
+// Gibt es weitere Handschriften, sagen Fenster rund um Google, dass nur eine abgeglichen wird.
+function onlyMainNote() {
+  return store.list.length ? tr('Mit Google abgeglichen wird nur „{name}“. Deine anderen Handschriften liegen nur auf diesem Gerät.', { name: handName(MAIN) }) : '';
+}
 
 // Erster Abgleich mit Google, und hier wie in Drive liegt je eine andere Handschrift (etwa ein
 // geteiltes iPad oder ein altes Handy): nicht still mischen, sondern fragen. Die andere bleibt
@@ -238,6 +258,7 @@ function chooseProfile({ local, theirs }) {
         n && part ? tr('Hast du sie auf einem anderen Gerät gelöscht, nimm die aus Google Drive. Hast du hier nur weitergeschrieben, nimm die von diesem Gerät.') : null,
         tr('Die andere bleibt auf diesem Gerät als vorige Handschrift. „Vorige Handschrift zurückholen“ bringt sie wieder.'),
         part ? null : tr('„Beide zusammenlegen“ nimmt aus Google Drive nur, was hier fehlt.'),
+        onlyMainNote(),
       ],
       choices: [
         { label: n ? tr('Die aus Google Drive') : tr('Leer, wie in Google Drive'), kind: 'primary', run: () => resolve('remote') },
@@ -255,7 +276,7 @@ function chooseProfile({ local, theirs }) {
 // erst abgleichen anbieten; danach fragt das Fenster wieder (synced), denn abgemeldet ist dann
 // noch niemand.
 function askSignOut(synced = false) {
-  const cells = filledCount(store.profile);
+  const cells = filledCount(store.main);
   const unsynced = cells > 0 && !cloud.current;
   askDialog({
     title: tr('Von Google abmelden?'),
@@ -263,6 +284,7 @@ function askSignOut(synced = false) {
       synced && !unsynced ? tr('Abgeglichen. Deine Handschrift bleibt in Google Drive.') : tr('Deine Handschrift bleibt in Google Drive.'),
       unsynced ? tr('Die letzten Änderungen sind aber noch nicht dort. Gleiche erst ab, sonst fehlen sie in Google Drive.') : null,
       cells ? tr('Auf einem geteilten Gerät, etwa in der Schule, lösch die Handschrift auch hier. Sonst kann jemand anderes mit ihr schreiben.') : null,
+      cells && store.list.length ? tr('„Abmelden und hier löschen“ löscht nur „{name}“. Deine anderen Handschriften bleiben auf diesem Gerät.', { name: handName(MAIN) }) : null,
     ],
     choices: [
       unsynced ? { label: tr('Erst abgleichen'), kind: 'primary', run: async () => { if (await cloud.syncNow() && cloud.on) askSignOut(true); } } : null,
@@ -274,19 +296,25 @@ function askSignOut(synced = false) {
 }
 
 // Handschrift von diesem Gerät nehmen, samt voriger, ohne Rückgängig (sonst läge sie ja noch
-// da). Text, Einstellungen und Arbeitsblätter bleiben; alles löscht „Alle Daten löschen“.
+// da). Text, Einstellungen und Arbeitsblätter bleiben; alles löscht „Alle Daten löschen“. Nur
+// die Haupt-Handschrift, die mit Google abgeglichene; weitere bleiben (R49).
 function removeHandwriting() {
-  store.replaceAll(createProfile());
-  forgetPrevious();
-  grid.undoStack = [];
-  resetSlots();
-  updateProgress();
-  updatePageInfo();
-  updatePrevious();
-  ownChanged();
+  store.replace(MAIN, createProfile());
+  forgetPrevious(MAIN);
+  if (store.activeId === MAIN) {
+    grid.undoStack = [];
+    resetSlots();
+    updateProgress();
+    updatePageInfo();
+    updatePrevious();
+    ownChanged();
+    grid.goTo(0);
+  } else {
+    handsChanged(MAIN);
+  }
   updateBackup();
-  grid.goTo(0);
-  toast(tr('Abgemeldet. Deine Handschrift ist nicht mehr auf diesem Gerät.'));
+  toast(store.list.length ? tr('Abgemeldet. „{name}“ ist nicht mehr auf diesem Gerät.', { name: handName(MAIN) })
+    : tr('Abgemeldet. Deine Handschrift ist nicht mehr auf diesem Gerät.'));
 }
 
 // Kästchen in Schreibreihenfolge: die feste Liste, dann freiwillige Gruppen (Akzente, Mathe), eigene
@@ -512,7 +540,7 @@ function cellsChanged() {
   updateProgress();
   updatePageInfo();
   ownChanged();
-  cloud.changed();
+  if (store.activeId === MAIN) cloud.changed(); // weitere Handschriften kommen nie nach Google Drive
   askPersist();
   laterBackup();
   // Gerade das letzte Zeichen der Basis geschrieben: jetzt lohnt sich Sichern.
@@ -581,13 +609,17 @@ document.addEventListener('keydown', (e) => {
 // Einstellungen (Größe, Papier, Stift …) kommen mit: Das Agenten-Paket (agent/make.mjs) nimmt sie
 // als Grundlage, damit eine Datei vom KI-Agenten aussieht wie aus der App. „Laden“ übernimmt nur
 // die Handschrift. shared: Meldung nach dem Teilen-Menü (Knopf „Als Datei teilen“), sonst „Gesichert“.
+// Gesichert wird die gewählte Handschrift, mit ihrem Namen, falls sie einen hat (R49).
 async function exportProfile({ shared = tr('Gesichert') } = {}) {
-  const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom, settings });
+  const hand = store.activeId;
+  const name = store.nameOf(hand);
+  const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom, settings, ...(name ? { name } : {}) });
   const print = fingerprint(store.profile);
   const basisDone = basisReady; // für den Stand in der Datei, nicht den nach dem Teilen-Menü
+  const fileName = name.replace(/[\\/:*?"<>|]+/g, ' ').trim();
   try {
-    const how = await saveFile(`${tr('Handschrift-Profil')}.json`, new TextEncoder().encode(json));
-    noteBackup(print, { basisDone });
+    const how = await saveFile(`${tr('Handschrift-Profil')}${fileName ? ` ${fileName}` : ''}.json`, new TextEncoder().encode(json));
+    noteBackup(print, { basisDone, hand });
     updateBackup();
     toast(how === 'shared' ? shared : tr('Gesichert'));
   } catch (e) {
@@ -596,7 +628,9 @@ async function exportProfile({ shared = tr('Gesichert') } = {}) {
 }
 $('export-profile').addEventListener('click', () => exportProfile());
 
-// Laden: Liegt hier schon eine andere Handschrift, erst fragen, wie beim Mitnehmen-Link.
+// Laden: Liegt hier schon eine andere Handschrift, erst fragen, wie beim Mitnehmen-Link: als
+// neue Handschrift speichern (R49) oder die gewählte ersetzen. Gehört die Datei zu einer anderen
+// eigenen Handschrift hier (sie bringt nur dazu), kommt sie dorthin.
 $('import-profile').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   e.target.value = '';
@@ -611,36 +645,71 @@ $('import-profile').addEventListener('change', async (e) => {
   // Die Handschrift liegt ja schon als Datei: Das zählt als gesichert, mit dem Datum der Datei.
   // Schreibt man danach die Basis fertig, kommt die Erinnerung trotzdem (backup.js).
   const fileAt = file.lastModified > 0 ? Math.min(file.lastModified, Date.now()) : Date.now();
-  const load = () => {
-    if (!replaceProfile(profile, tr('{n} Kästchen geladen', { n: filledCount(profile) }))) return;
-    noteBackup(fingerprint(store.profile), { basisDone: basisReady, at: fileAt });
+  const n = filledCount(profile);
+  const loaded = () => {
+    noteBackup(fingerprint(store.profile), { basisDone: basisReady, at: fileAt, hand: store.activeId });
     updateBackup();
     grid.goToFirstEmpty();
   };
+  const load = (hand = store.activeId) => {
+    const other = hand !== store.activeId;
+    if (other && !switchHand(hand)) return;
+    if (!replaceProfile(profile, other ? tr('Die Datei gehört zur Handschrift „{name}“: {n} Kästchen geladen.', { name: handName(hand), n }) : tr('{n} Kästchen geladen', { n }))) return;
+    loaded();
+  };
+  const loadNew = async () => {
+    const name = await askHandName({
+      title: tr('Als neue Handschrift speichern'),
+      text: tr('Die Handschrift aus der Datei kommt neben deine. Sie liegt nur auf diesem Gerät.'),
+      value: profile.name ?? '',
+      ok: tr('Speichern'),
+    });
+    if (name === null || !addHand(name, profile)) return;
+    chooseHand('own');
+    toast(tr('„{name}“ ist gespeichert und gewählt ({n} Kästchen).', { name, n }));
+    loaded();
+  };
   const mine = filledCount(store.profile);
-  if (!mine || !loses(store.profile, profile)) { load(); return; }
+  const fits = !loses(store.profile, profile);
+  const match = !fits || !mine ? matchingHand(profile) : null;
+  if (match) { load(match); return; }
+  if (!mine || fits) { load(); return; }
   askDialog({
     title: tr('Andere Handschrift laden?'),
     text: [
-      tr('Die Datei bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben?', { n: filledCount(profile), m: mine }),
-      tr('Nimmst du die aus der Datei, bleibt deine bisherige aufgehoben. Unten holt „Vorige Handschrift zurückholen“ sie wieder.'),
+      store.list.length || store.mainName
+        ? tr('Die Datei bringt eine Handschrift mit {n} Kästchen. Gewählt ist hier „{name}“ mit {m}. Willst du sie als neue Handschrift speichern oder „{name}“ ersetzen?', { n, m: mine, name: handName(store.activeId) })
+        : tr('Die Datei bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Willst du sie als neue Handschrift speichern oder deine ersetzen?', { n, m: mine }),
+      tr('Ersetzt du, bleibt die bisherige aufgehoben. Unten holt „Vorige Handschrift zurückholen“ sie wieder.'),
     ],
     choices: [
-      { label: tr('Die aus der Datei'), kind: 'primary', run: load },
+      { label: tr('Als neue Handschrift speichern'), kind: 'primary', run: loadNew },
+      { label: replaceLabel(), run: () => load() },
       { label: tr('Meine behalten'), run: () => toast(tr('Deine Handschrift bleibt')) },
     ],
   });
 });
 
+// Eine eigene Handschrift außer der gewählten, die in `profile` ganz steckt (Datei oder Link
+// bringen nur dazu): Dann gehört es zu ihr, und es braucht keine Frage.
+function matchingHand(profile) {
+  return store.hands.map((h) => h.id).find((id) => {
+    if (id === store.activeId) return false;
+    const theirs = store.profileOf(id);
+    return filledCount(theirs) && !loses(theirs, profile);
+  }) ?? null;
+}
+const replaceLabel = () => (store.activeId === MAIN ? tr('Meine ersetzen') : tr('„{name}“ ersetzen', { name: handName(store.activeId) }));
+
 // Vorige Handschrift (backup.js): nach jedem Ersetzen, bei dem etwas verloren ging. Zurückholen
 // tauscht, die gerade aktuelle wird dabei zur vorigen; so geht keine verloren.
 function updatePrevious() {
-  const prev = readPrevious();
+  const prev = readPrevious(store.activeId);
   $('restore-prev').hidden = !prev;
   $('restore-prev').title = prev ? tr('Handschrift mit {n} Kästchen, ersetzt: {date}', { n: prev.count, date: dayLabel(prev.at) }) : '';
 }
 $('restore-prev').addEventListener('click', () => {
-  const prev = readPrevious();
+  const prev = readPrevious(store.activeId);
   if (!prev) { updatePrevious(); return; }
   if (replaceProfile(prev.profile, tr('Vorige Handschrift zurückgeholt ({n} Kästchen)', { n: prev.count }))) grid.goToFirstEmpty();
 });
@@ -710,8 +779,9 @@ function askPersist() {
 
 // Zuletzt gesichert (im Fuß): als Datei oder per Google Drive (backup.js). Der Punkt leuchtet,
 // wenn der jetzige Stand gesichert ist, und ist rot, solange die fertige Basis nur hier liegt.
+// Mit Google gesichert ist nur die Haupt-Handschrift (R49).
 const currentBackup = () => backupState({
-  file: readBackup(), cloud: cloud.synced, print: fingerprint(store.profile), basisDone: basisReady,
+  file: readBackup(store.activeId), cloud: store.activeId === MAIN ? cloud.synced : null, print: fingerprint(store.profile), basisDone: basisReady,
 });
 let backupTimer = null;
 function updateBackup() {
@@ -734,25 +804,33 @@ function laterBackup() {
 // Sichern erklären und anbieten; auto: die einmalige Erinnerung (remindBackup).
 function askBackup(auto = false) {
   const { at, current } = currentBackup();
-  const google = cloud.available && !cloud.on;
+  // Weitere Handschriften (R49) kommen nie nach Google Drive: für sie zählt nur die Datei
+  const main = store.activeId === MAIN;
+  const google = main && cloud.available && !cloud.on;
   // Angemeldet, aber es wird gerade nicht abgeglichen (Token abgelaufen, Wahl offen, Fehler)
-  const paused = cloud.on && !cloud.live;
-  const where = cloud.live
+  const paused = main && cloud.on && !cloud.live;
+  const name = handName(store.activeId);
+  const where = main && cloud.live
     ? tr('Du bist mit Google angemeldet. Jede Änderung landet nach ein paar Sekunden auch in deinem Google Drive.')
     : paused
       ? tr('Du bist mit Google angemeldet, gerade wird aber nicht abgeglichen. Neues kommt erst mit dem nächsten Abgleich in dein Google Drive.')
-      : persisted
-        ? tr('Deine Handschrift liegt nur in diesem Browser. Er hat zugesagt, sie dauerhaft aufzubewahren. Löschst du die Browserdaten oder verlierst du das Gerät, ist sie trotzdem weg.')
-        : tr('Deine Handschrift liegt nur in diesem Browser. Der darf sie von selbst löschen. Safari etwa tut das, wenn du Siebwrite 7 Tage lang nicht öffnest.');
+      : !main
+        ? [cloud.on ? tr('Mit Google abgeglichen wird nur „{name}“.', { name: handName(MAIN) }) : '', tr('„{name}“ liegt nur in diesem Browser.', { name }),
+          persisted ? tr('Er hat zugesagt, sie dauerhaft aufzubewahren. Löschst du die Browserdaten oder verlierst du das Gerät, ist sie trotzdem weg.')
+            : tr('Der darf sie von selbst löschen. Safari etwa tut das, wenn du Siebwrite 7 Tage lang nicht öffnest.')].filter(Boolean).join(' ')
+        : persisted
+          ? tr('Deine Handschrift liegt nur in diesem Browser. Er hat zugesagt, sie dauerhaft aufzubewahren. Löschst du die Browserdaten oder verlierst du das Gerät, ist sie trotzdem weg.')
+          : tr('Deine Handschrift liegt nur in diesem Browser. Der darf sie von selbst löschen. Safari etwa tut das, wenn du Siebwrite 7 Tage lang nicht öffnest.');
   const when = at
     ? [tr('Zuletzt gesichert: {when}.', { when: dayLabel(at) }), current ? '' : tr('Seitdem hast du weitergeschrieben.')].join(' ').trim()
     : auto ? null : tr('Du hast sie noch nie gesichert.');
   askDialog({
-    title: auto ? tr('Alle Zeichen da. Jetzt sichern?') : tr('Handschrift sichern'),
+    title: auto ? tr('Alle Zeichen da. Jetzt sichern?') : main ? tr('Handschrift sichern') : tr('„{name}“ sichern', { name }),
     text: [
       where,
       when,
       tr('Sichere sie als Datei. Mit „Laden“ holst du sie jederzeit zurück, auch auf einem anderen Gerät.'),
+      store.list.length ? tr('Jede Handschrift sicherst du einzeln: Gesichert wird die gewählte.') : null,
       google ? tr('Oder melde dich mit Google an. Dann liegt sie auch in deinem Google Drive und kommt auf jedes Gerät, auf dem du dich anmeldest.') : null,
     ],
     choices: [
@@ -776,8 +854,9 @@ function remindBackup(delay = 700) {
     const asking = $('goodnotes-result').dataset.state === 'ask' && !$('goodnotes-result').hidden;
     if (guest || asking || document.querySelector('dialog[open]')) return;
     // Mit Google genügt es, wenn gerade abgeglichen wird oder der Stand schon in Drive liegt
-    if (!wantsReminder({ basisDone: basisReady, inCloud: cloud.live || cloud.current, file: readBackup(), print: fingerprint(store.profile) })) return;
-    noteReminded();
+    const main = store.activeId === MAIN;
+    if (!wantsReminder({ basisDone: basisReady, inCloud: main && (cloud.live || cloud.current), file: readBackup(store.activeId), print: fingerprint(store.profile) })) return;
+    noteReminded(Date.now(), store.activeId);
     askBackup(true);
   }, delay);
 }
@@ -845,26 +924,36 @@ addEventListener('storage', (e) => {
     return;
   }
   if (wipedBy) return;
-  if (e.key === null || e.key === PREV_KEY) updatePrevious();
-  if (e.key === null || e.key === BACKUP_KEY) updateBackup();
+  const ofHand = e.key?.startsWith(HAND_PREFIX); // weitere Handschriften: Kästchen, vorige, Sicherungsstand
+  if (e.key === null || e.key === PREV_KEY || ofHand) updatePrevious();
+  if (e.key === null || e.key === BACKUP_KEY || ofHand) updateBackup();
   if (e.key === null || e.key === LIST_KEY) sheetListChanged();
-  if (e.key !== null && e.key !== PROFILE_KEY) return;
+  if (e.key !== null && e.key !== PROFILE_KEY && e.key !== HANDS_KEY && !(ofHand && /\.v1$/.test(e.key) && !/\.(prev|backup)\.v1$/.test(e.key))) return;
+  // Hat der andere Tab eine andere Handschrift gewählt, gilt sie auch hier (store.js)
+  const before = store.activeId;
   store.reload();
-  grid.undoStack = [];
-  resetSlots();
-  updateProgress();
-  updatePageInfo();
-  ownChanged();
-  updateBackup();
+  if (e.key === null || e.key === HANDS_KEY || e.key === handKey(store.activeId) || store.activeId !== before) {
+    grid.undoStack = [];
+    resetSlots();
+    updateProgress();
+    updatePageInfo();
+    ownChanged();
+    updatePrevious();
+    updateBackup();
+  }
+  handsChanged();
+  updateHandNote();
 });
 
 function currentShareLink() {
-  return handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: $('text').value, settings, rolls });
+  return handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: $('text').value, settings, rolls, name: store.nameOf(store.activeId) });
 }
 
 // „Alles löschen“: zwei Wege. Nur die Handschrift (eine Kopie bleibt als vorige, mit Google
 // auch in Drive und auf den anderen Geräten) oder alle Daten auf diesem Gerät. Der Knopf ist
 // immer da: Auch Text und Arbeitsblatt allein sollen sich löschen lassen.
+// Mit mehreren Handschriften (R49) leert „Handschrift löschen“ die gewählte; nur die
+// Haupt-Handschrift ist dann auch in Google Drive leer. „Alle Daten löschen“ nimmt alle mit.
 function askClear() {
   const cells = filledCount(store.profile);
   if (!cells && !sheet && !hasLocalData()) {
@@ -872,12 +961,15 @@ function askClear() {
     return;
   }
   const google = cloud.on;
+  const many = store.list.length > 0;
   askDialog({
     title: tr('Was soll weg?'),
     text: [
-      cells ? tr('„Handschrift löschen“ leert alle Kästchen. Text, Einstellungen und Arbeitsblätter bleiben. Eine Kopie bleibt auf diesem Gerät, „Vorige Handschrift zurückholen“ bringt sie wieder.') : null,
-      cells && google ? tr('Du bist mit Google angemeldet. Deshalb ist die Handschrift dann auch in Google Drive und auf deinen anderen Geräten leer.') : null,
-      tr('„Alle Daten löschen“ entfernt alles, was Siebwrite in diesem Browser gespeichert hat: Handschrift samt Kopie, Text, Einstellungen und alle Arbeitsblätter mit ihren Antworten. Danach ist die Seite wie beim ersten Besuch.'),
+      cells && many ? tr('„Handschrift löschen“ leert alle Kästchen von „{name}“. Deine anderen Handschriften, Text, Einstellungen und Arbeitsblätter bleiben. Eine Kopie bleibt auf diesem Gerät, „Vorige Handschrift zurückholen“ bringt sie wieder.', { name: handName(store.activeId) })
+        : cells ? tr('„Handschrift löschen“ leert alle Kästchen. Text, Einstellungen und Arbeitsblätter bleiben. Eine Kopie bleibt auf diesem Gerät, „Vorige Handschrift zurückholen“ bringt sie wieder.') : null,
+      cells && google && store.activeId === MAIN ? tr('Du bist mit Google angemeldet. Deshalb ist die Handschrift dann auch in Google Drive und auf deinen anderen Geräten leer.') : null,
+      many ? tr('„Alle Daten löschen“ entfernt alles, was Siebwrite in diesem Browser gespeichert hat: alle Handschriften samt Kopien, Text, Einstellungen und alle Arbeitsblätter mit ihren Antworten. Danach ist die Seite wie beim ersten Besuch.')
+        : tr('„Alle Daten löschen“ entfernt alles, was Siebwrite in diesem Browser gespeichert hat: Handschrift samt Kopie, Text, Einstellungen und alle Arbeitsblätter mit ihren Antworten. Danach ist die Seite wie beim ersten Besuch.'),
       google ? tr('Dabei meldet Siebwrite dich hier von Google ab. In Google Drive und auf deinen anderen Geräten bleibt die Handschrift. In Drive löschst du sie unter Einstellungen → Apps verwalten → Siebwrite → Optionen → Ausgeblendete App-Daten löschen.') : null,
     ],
     choices: [
@@ -1076,28 +1168,42 @@ function drawSample(svg, table, word, preset) {
   return true;
 }
 
-// Auswahl: „Meine“ und die fünf fertigen, jede mit ihrem Namen in der eigenen Schrift.
+// Auswahl: die eigenen Handschriften und die fünf fertigen, jede mit ihrem Namen in der eigenen
+// Schrift. Eigene gibt es mehrere (R49): die Haupt-Handschrift („Meine“, Wert 'own'), die als
+// einzige mit Google abgeglichen wird, und weitere mit Namen (Wert 'own:<id>'), die nur auf
+// diesem Gerät liegen. settings.hand ist bei allen eigenen 'own'; welche, weiß store.activeId.
+function handValue(id) { return id === MAIN ? 'own' : `own:${id}`; }
+function handName(id) { return store.nameOf(id) || (id === MAIN ? tr('Meine') : tr('Ohne Namen')); }
+function checkedHand() { return settings.hand === 'own' ? handValue(store.activeId) : settings.hand; }
+const drawnHands = new Set(); // eigene Handschriften, deren Probe zum jetzigen Stand passt
+
+function handTile(value) {
+  const label = document.createElement('label');
+  const own = value === 'own' || value.startsWith('own:');
+  label.className = own ? `hand hand-own${value === 'own' ? '' : ' hand-other'}` : 'hand';
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'hand';
+  input.value = value;
+  const sample = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  sample.setAttribute('class', 'hand-sample');
+  sample.setAttribute('aria-hidden', 'true');
+  const name = document.createElement('span');
+  name.className = 'hand-name';
+  name.textContent = own ? '' : presetName(value);
+  label.append(input, sample, name);
+  return label;
+}
+
 function renderHands() {
   const wrap = $('hands');
-  if (!wrap.children.length) {
-    for (const id of ['own', ...PRESETS.map((p) => p.id)]) {
-      const label = document.createElement('label');
-      label.className = id === 'own' ? 'hand hand-own' : 'hand';
-      const input = document.createElement('input');
-      input.type = 'radio';
-      input.name = 'hand';
-      input.value = id;
-      const sample = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      sample.setAttribute('class', 'hand-sample');
-      sample.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('span');
-      name.className = 'hand-name';
-      name.textContent = id === 'own' ? tr('Meine') : presetName(id);
-      label.append(input, sample, name);
-      wrap.append(label);
-    }
+  const values = [...store.hands.map((h) => handValue(h.id)), ...PRESETS.map((p) => p.id)];
+  if ([...wrap.querySelectorAll('input')].map((i) => i.value).join('|') !== values.join('|')) {
+    wrap.replaceChildren(...values.map(handTile));
+    drawnHands.clear();
   }
-  for (const input of wrap.querySelectorAll('input')) input.checked = input.value === settings.hand;
+  for (const h of store.hands) wrap.querySelector(`input[value="${handValue(h.id)}"] ~ .hand-name`).textContent = handName(h.id);
+  for (const input of wrap.querySelectorAll('input')) input.checked = input.value === checkedHand();
   if (presetFonts) {
     for (const preset of PRESETS) {
       const svg = wrap.querySelector(`input[value="${preset.id}"] ~ .hand-sample`);
@@ -1109,30 +1215,221 @@ function renderHands() {
     }
   }
   renderOwnSample();
+  updateHandNote();
 }
 
-// „Meine“ zeigt die eigene Schrift, sobald es dafür genug Zeichen gibt.
+// Jede eigene Handschrift zeigt ihren Namen in ihrer Schrift, sobald es dafür genug Zeichen gibt.
+// Die gewählte immer neu (ownChanged), die anderen nur, wenn sie sich geändert haben (handsChanged).
 function renderOwnSample() {
-  const label = $('hands').querySelector('.hand-own');
-  if (!label) return;
-  const table = ownGlyphs();
-  const word = tr('Meine');
-  const ok = [...word].every((c) => table.has(c) || table.has(c.toLowerCase()) || table.has(c.toUpperCase()));
-  const drawn = ok && drawSample(label.querySelector('.hand-sample'), table, word, null);
-  if (!drawn) label.querySelector('.hand-sample').replaceChildren();
-  label.classList.toggle('has-sample', Boolean(drawn));
-  label.title = drawn ? '' : tr('Noch nicht geschrieben');
+  for (const { id } of store.hands) {
+    if (id !== store.activeId && drawnHands.has(id)) continue;
+    const label = $('hands').querySelector(`input[value="${handValue(id)}"]`)?.closest('label');
+    if (!label) continue;
+    const profile = store.profileOf(id);
+    const table = id === store.activeId ? ownGlyphs() : glyphTable(profile, ownTableOptions(settings));
+    const word = [...handName(id)].slice(0, 14).join('');
+    const ok = [...word].filter((c) => c.trim()).every((c) => table.has(c) || table.has(c.toLowerCase()) || table.has(c.toUpperCase()));
+    const drawn = ok && drawSample(label.querySelector('.hand-sample'), table, word, null);
+    if (!drawn) label.querySelector('.hand-sample').replaceChildren();
+    label.classList.toggle('has-sample', Boolean(drawn));
+    label.classList.toggle('is-empty', !filledCount(profile));
+    label.title = filledCount(profile) ? '' : tr('Noch nicht geschrieben');
+    drawnHands.add(id);
+  }
 }
 
+// Eine nicht gewählte Handschrift hat sich geändert (Google Drive, anderer Tab): ihre Probe neu.
+function handsChanged(id = null) {
+  if (id) drawnHands.delete(id);
+  else drawnHands.clear();
+  if (!$('view-setzen').hidden) renderHands();
+}
+
+// id: 'own' (die gewählte eigene), 'own:<id>' (eine bestimmte eigene) oder eine fertige.
 function chooseHand(id) {
+  if (id.startsWith('own:') && !switchHand(id.slice(4))) { renderHands(); return; }
   settings.hand = presetById(id) ? id : 'own';
   writeJson(SETTINGS_KEY, settings);
-  for (const input of $('hands').querySelectorAll('input')) input.checked = input.value === settings.hand;
+  for (const input of $('hands').querySelectorAll('input')) input.checked = input.value === checkedHand();
   if (settings.hand !== 'own') needFonts();
+  updateHandNote();
   scheduleCompose();
 }
 
-$('hands').addEventListener('change', (e) => { if (e.target.name === 'hand') chooseHand(e.target.value); });
+// Eine andere eigene Handschrift wählen: Ab jetzt schreibt das Raster in sie, und der Satz nimmt
+// sie. false mitten im Strich.
+function switchHand(id) {
+  if (id === store.activeId) return true;
+  if (grid.active || !store.switchTo(id)) return false;
+  handSwitched();
+  return true;
+}
+function handSwitched() {
+  grid.undoStack = [];
+  resetSlots();
+  grid.goToFirstEmpty();
+  updateProgress();
+  updatePageInfo();
+  ownChanged();
+  updatePrevious();
+  updateBackup();
+  renderHands();
+  askPersist();
+}
+
+// Was mit Google abgeglichen wird und was nur hier liegt, unter der Auswahl und beim Schreiben.
+// Nur, wenn es mehr als eine eigene Handschrift gibt.
+const emptyTitle = $('empty-title').textContent;
+const emptySub = $('empty-sub').textContent;
+function updateHandNote() {
+  const many = store.list.length > 0;
+  const own = settings.hand === 'own';
+  const active = store.activeId;
+  const name = handName(active);
+  const here = active === MAIN
+    ? cloud.on ? tr('„{name}“ wird mit Google abgeglichen. Deine anderen Handschriften liegen nur auf diesem Gerät.', { name }) : tr('Deine Handschriften liegen nur auf diesem Gerät. Sichere jede einzeln als Datei.')
+    : [tr('„{name}“ liegt nur auf diesem Gerät.', { name }), cloud.on ? tr('Mit Google abgeglichen wird nur „{name}“.', { name: handName(MAIN) }) : ''].filter(Boolean).join(' ');
+  $('hand-note').hidden = !many || !own;
+  $('hand-note').textContent = many ? here : '';
+  $('hand-tools').hidden = !many || !own;
+  $('hand-rename').textContent = tr('„{name}“ umbenennen', { name });
+  $('hand-delete').textContent = tr('„{name}“ löschen', { name });
+  $('hand-delete').hidden = active === MAIN;
+  $('hand-now').hidden = !many;
+  $('hand-now').textContent = !many ? '' : active === MAIN ? tr('Du schreibst die Handschrift „{name}“.', { name })
+    : tr('Du schreibst die Handschrift „{name}“. Sie liegt nur auf diesem Gerät.', { name });
+  // Ist die gewählte eigene noch leer, steht statt der Einstellungen die Bitte, sie zu schreiben.
+  // Dort geht es auch zurück zu einer, die schon Zeichen hat, oder die leere wieder weg.
+  const other = store.hands.find((h) => h.id !== active && filledCount(store.profileOf(h.id)));
+  $('empty-title').textContent = many ? tr('„{name}“ ist noch leer', { name }) : emptyTitle;
+  $('empty-sub').textContent = many ? tr('Schreib das Alphabet dafür oder nimm eine andere Handschrift.') : emptySub;
+  $('empty-other').hidden = !other;
+  if (other) {
+    $('empty-other').textContent = tr('„{name}“ nehmen', { name: handName(other.id) });
+    $('empty-other').dataset.hand = other.id;
+  }
+  $('empty-delete').hidden = active === MAIN;
+  $('empty-delete').textContent = tr('„{name}“ löschen', { name });
+}
+
+// Name für eine Handschrift erfragen (Neu, Umbenennen, Als neue speichern). Leer und doppelt
+// geht nicht. Abbrechen oder Esc: null.
+function askHandName({ title, text, value = '', ok, except = null }) {
+  return new Promise((resolve) => {
+    const dialog = $('hand-dialog');
+    const input = $('hand-name');
+    $('hand-dialog-title').textContent = title;
+    $('hand-dialog-text').textContent = text;
+    $('hand-dialog-ok').textContent = ok;
+    $('hand-dialog-note').textContent = '';
+    input.value = value;
+    const done = (result) => {
+      $('hand-dialog-form').onsubmit = null;
+      $('hand-dialog-cancel').onclick = null;
+      dialog.oncancel = null;
+      if (dialog.open) dialog.close();
+      resolve(result);
+    };
+    $('hand-dialog-form').onsubmit = (e) => {
+      e.preventDefault();
+      const name = cleanName(input.value);
+      const taken = store.hands.some((h) => h.id !== except && handName(h.id).toLocaleLowerCase(lang) === name.toLocaleLowerCase(lang));
+      if (!name || taken) {
+        $('hand-dialog-note').textContent = name ? tr('So heißt schon eine Handschrift. Nimm einen anderen Namen.') : tr('Gib der Handschrift einen Namen.');
+        input.focus();
+        return;
+      }
+      done(name);
+    };
+    $('hand-dialog-cancel').onclick = () => done(null);
+    dialog.oncancel = (e) => { e.preventDefault(); done(null); };
+    dialog.showModal();
+    input.focus();
+    input.select();
+  });
+}
+
+// Weitere Handschrift anlegen und wählen. null, wenn es nicht ging (zu viele, Speicher voll).
+function addHand(name, profile = createProfile()) {
+  const id = store.addHand(name, profile);
+  if (!id) {
+    toast(store.list.length >= MAX_HANDS ? tr('Mehr als {n} weitere Handschriften gehen auf einem Gerät nicht.', { n: MAX_HANDS })
+      : tr('Nicht gespeichert: Der Browser-Speicher ist voll oder gesperrt. Sichere die Handschrift als Datei.'));
+    return null;
+  }
+  switchHand(id);
+  return id;
+}
+
+$('hand-new').addEventListener('click', async () => {
+  const name = await askHandName({
+    title: tr('Neue Handschrift'),
+    text: tr('Etwa für jemanden aus der Familie. Sie liegt nur auf diesem Gerät, mit Google abgeglichen wird nur „{name}“.', { name: handName(MAIN) }),
+    ok: tr('Anlegen'),
+  });
+  if (name === null) return;
+  const before = store.activeId;
+  const handBefore = settings.hand;
+  const id = addHand(name);
+  if (!id) return;
+  chooseHand('own');
+  location.hash = HASH.schreiben;
+  toast(tr('„{name}“ ist angelegt. Schreib jetzt das Alphabet dafür.', { name }), {
+    label: tr('Rückgängig'),
+    run: () => {
+      // Hat sie schon Zeichen, bleibt sie: Löschen geht dann über „löschen“ unter der Auswahl
+      if (grid.active || !store.has(id) || filledCount(store.profileOf(id))) return;
+      store.removeHand(id);
+      store.switchTo(before);
+      handSwitched();
+      chooseHand(handBefore);
+    },
+  });
+});
+
+$('hand-rename').addEventListener('click', async () => {
+  const id = store.activeId;
+  const name = await askHandName({ title: tr('Handschrift umbenennen'), text: tr('Der Name steht nur auf diesem Gerät und in Dateien, die du sicherst.'), value: store.nameOf(id), ok: tr('Umbenennen'), except: id });
+  if (name === null || !store.renameHand(id, name)) return;
+  drawnHands.delete(id);
+  renderHands();
+  scheduleOutput(); // der Mitnehmen-Link trägt den Namen
+});
+
+// Eine weitere Handschrift löschen, samt voriger. Die Haupt-Handschrift leert „Alles löschen“.
+function askDeleteHand() {
+  const id = store.activeId;
+  if (id === MAIN) return;
+  const name = handName(id);
+  const n = filledCount(store.profile);
+  askDialog({
+    title: tr('„{name}“ löschen?', { name }),
+    text: [
+      n ? tr('Die Handschrift „{name}“ hat {n} Kästchen und liegt nur auf diesem Gerät. Hast du sie nicht als Datei gesichert, ist sie danach weg.', { name, n }) : tr('„{name}“ ist noch leer.', { name }),
+    ],
+    choices: [
+      { label: tr('Löschen'), kind: 'danger', run: () => deleteHand(id) },
+      { label: tr('Abbrechen'), kind: 'text' },
+    ],
+  });
+}
+function deleteHand(id) {
+  if (grid.active) return;
+  const name = handName(id);
+  const removed = store.removeHand(id);
+  if (!removed) return;
+  handSwitched();
+  scheduleCompose();
+  toast(tr('„{name}“ gelöscht', { name }), {
+    label: tr('Rückgängig'),
+    run: () => { if (store.restoreHand(removed)) handSwitched(); },
+  });
+}
+$('hand-delete').addEventListener('click', askDeleteHand);
+$('empty-delete').addEventListener('click', askDeleteHand);
+$('empty-other').addEventListener('click', () => chooseHand(`own:${$('empty-other').dataset.hand}`));
+
+$('hands').addEventListener('change', (e) => { if (e.target.name === 'hand') chooseHand(e.target.value === 'own' ? `own:${MAIN}` : e.target.value); });
 $('empty-preset').addEventListener('click', () => chooseHand(PRESETS[0].id));
 
 // ----- Farben: vier feste, eigene über „+“ -----
@@ -2422,16 +2719,31 @@ async function receiveHandoff() {
     // Ein Link ohne Kästchen (leer, neuere Version, nur Text) lässt die Handschrift stehen.
     const strokes = Object.keys(data.cells).length + Object.keys(data.custom).length > 0;
     // Gerundet gleiche Kästchen behalten die genaueren Striche von hier (Format v2, handoff.js)
-    const linked = keepFiner({ ...createProfile(), cells: data.cells, custom: data.custom }, store.profile);
+    const incoming = { ...createProfile(), cells: data.cells, custom: data.custom };
+    let linked = keepFiner(incoming, store.profile);
     const mine = filledCount(store.profile);
     const cut = data.cut ? ` ${cutNote()}` : '';
-    // Gibt es hier schon eine andere Handschrift, erst fragen: Ein alter oder fremder Link würde
-    // sie sonst ersetzen, mit Google auf allen Geräten. Bis zur Antwort bleibt alles, wie es ist.
-    if (strokes && mine && loses(store.profile, linked)) {
+    // Gehört der Link zu einer anderen eigenen Handschrift hier (er bringt nur dazu, R49), kommt
+    // er zu ihr, ohne Frage. Etwa wenn Mama ihren Link schickt und hier gerade Emil gewählt ist.
+    const fits = !loses(store.profile, linked);
+    const handBefore = store.activeId;
+    const match = strokes && (!fits || !mine) ? matchingHand(incoming) : null;
+    if (match && switchHand(match)) {
+      linked = keepFiner(incoming, store.profile);
+      takeLink(data, linked, 'match', cut, { handBefore });
+      return;
+    }
+    // Gibt es hier schon eine andere Handschrift, erst fragen: als neue Handschrift dazu oder die
+    // gewählte ersetzen. Ein alter oder fremder Link würde sie sonst ersetzen, mit Google auf
+    // allen Geräten. Bis zur Antwort bleibt alles, wie es ist.
+    if (strokes && mine && !fits) {
       showView();
-      showChoice(tr('Der Link bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Welche soll bleiben? Du kannst sie auch erst nur ansehen.',
-        { n: filledCount(linked), m: mine }) + cut, [
-        { label: tr('Die aus dem Link'), primary: true, run: () => takeLink(data, linked, 'replace') },
+      const n = filledCount(linked);
+      showChoice((store.list.length || store.mainName
+        ? tr('Der Link bringt eine Handschrift mit {n} Kästchen. Gewählt ist hier „{name}“ mit {m}. Willst du sie als neue Handschrift speichern oder „{name}“ ersetzen? Du kannst sie auch erst nur ansehen.', { n, m: mine, name: handName(store.activeId) })
+        : tr('Der Link bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Willst du sie als neue Handschrift speichern oder deine ersetzen? Du kannst sie auch erst nur ansehen.', { n, m: mine })) + cut, [
+        { label: tr('Als neue Handschrift speichern'), primary: true, run: () => takeLinkAsNew(data, linked, cut) },
+        { label: replaceLabel(), run: () => takeLink(data, linked, 'replace') },
         { label: tr('Meine behalten'), run: () => takeLink(data, linked, 'keep') },
         { label: tr('Nur ansehen'), run: () => viewGuest(data, linked) },
       ]);
@@ -2444,19 +2756,44 @@ async function receiveHandoff() {
   }
 }
 
+// Als neue Handschrift speichern (R49): erst den Namen erfragen (der Link bringt vielleicht
+// einen mit), dann anlegen, wählen und Text und Einstellungen übernehmen. Abbrechen: nichts.
+function askLinkName(data) {
+  return askHandName({
+    title: tr('Als neue Handschrift speichern'),
+    text: tr('Die Handschrift aus dem Link kommt neben deine. Sie liegt nur auf diesem Gerät.'),
+    value: data.name ?? '',
+    ok: tr('Speichern'),
+  });
+}
+function takeLinkNew(data, linked, name, cut = '') {
+  const handBefore = store.activeId;
+  if (!addHand(name, linked)) return false;
+  takeLink(data, linked, 'new', cut, { handBefore, added: store.activeId });
+  return true;
+}
+async function takeLinkAsNew(data, linked, cut = '') {
+  const name = await askLinkName(data);
+  if (name === null || !takeLinkNew(data, linked, name, cut)) return;
+  focusQuietly($('goodnotes-result'));
+}
+
 // Link übernehmen: Text und Einstellungen; how 'replace' auch die Handschrift, 'keep' behält die
-// eigene trotz anderer im Link, 'text' (Link ohne Kästchen) ebenso. Die Meldung holt Text und
-// Handschrift kurz zurück; die bisherige Handschrift bleibt außerdem als vorige aufgehoben.
-function takeLink(data, linked, how, cut = '') {
+// eigene trotz anderer im Link, 'text' (Link ohne Kästchen) ebenso. 'match': Der Link gehört zu
+// einer anderen eigenen Handschrift, die eben gewählt wurde (handBefore war es vorher); 'new': Er
+// liegt schon als neue Handschrift `added` da. Die Meldung holt Text, Handschrift und die vorher
+// gewählte kurz zurück; die bisherige Handschrift bleibt außerdem als vorige aufgehoben.
+function takeLink(data, linked, how, cut = '', { handBefore = null, added = null } = {}) {
+  const hand = store.activeId;
   const profileBefore = store.profile;
   const textBefore = $('text').value;
   const settingsBefore = { ...settings };
   const rollsBefore = rolls;
-  const swap = how === 'replace' && fingerprint(linked) !== fingerprint(profileBefore);
+  const swap = (how === 'replace' || how === 'match') && fingerprint(linked) !== fingerprint(profileBefore);
   if (swap && !replaceProfile(linked, null)) return; // gerade läuft ein Strich: die Frage bleibt stehen
   // Die fertige Basis liegt schon auf dem Gerät, von dem der Link kommt: dort kam die Erinnerung.
   // Ist sie noch nicht fertig, erinnert die App hier, sobald sie es ist.
-  if (swap && basisReady) noteReminded();
+  if (swap && basisReady) noteReminded(Date.now(), store.activeId);
   Object.assign(settings, cleanSettings(data.settings));
   writeJson(SETTINGS_KEY, settings);
   setRolls(data.rolls ?? {}); // neu gewürfelte Wörter gehören zum Text aus dem Link
@@ -2467,22 +2804,33 @@ function takeLink(data, linked, how, cut = '') {
   if (settings.hand !== 'own') needFonts();
   showView();
   updateProgress();
+  const n = filledCount(store.profile);
   showResult('ok', {
-    replace: tr('Handschrift übernommen ({n} Kästchen). Sie ersetzt die bisherige auf diesem Gerät.', { n: filledCount(store.profile) }),
+    replace: tr('Handschrift übernommen ({n} Kästchen). Sie ersetzt die bisherige auf diesem Gerät.', { n }),
     keep: tr('Deine Handschrift bleibt. Text und Einstellungen kommen aus dem Link.'),
     text: tr('Text aus dem Link übernommen. Die Handschrift auf diesem Gerät bleibt.'),
+    match: tr('Der Link gehört zur Handschrift „{name}“. Sie ist jetzt gewählt und hat {n} Kästchen.', { name: handName(hand), n }),
+    new: tr('„{name}“ ist als neue Handschrift gespeichert und gewählt ({n} Kästchen). Deine bisherige bleibt.', { name: handName(hand), n }),
   }[how] + cut);
-  // Ein Rückgängig für alles: bisherige Handschrift, bisherigen Text und Einstellungen
+  // Ein Rückgängig für alles: bisherige Handschrift, bisherigen Text und Einstellungen, die vorher
+  // gewählte Handschrift; eine eben angelegte ist dann wieder weg
   const oldText = textBefore.trim() && textBefore !== data.text && textBefore !== EXAMPLE_TEXT ? textBefore : null;
   const oldProfile = swap && filledCount(profileBefore) ? profileBefore : null;
   const oldSettings = JSON.stringify(settingsBefore) !== JSON.stringify(settings) ? settingsBefore : null;
-  if (oldText !== null || oldProfile || oldSettings) {
-    const what = oldProfile ? tr('Bisherige Handschrift ersetzt')
-      : oldText !== null ? tr('Text aus dem Link übernommen') : tr('Einstellungen aus dem Link übernommen');
+  const switched = handBefore !== null && handBefore !== hand;
+  if (oldText !== null || oldProfile || oldSettings || switched) {
+    const what = added ? tr('Neue Handschrift gespeichert') : oldProfile ? tr('Bisherige Handschrift ersetzt')
+      : switched ? tr('Handschrift aus dem Link gewählt')
+        : oldText !== null ? tr('Text aus dem Link übernommen') : tr('Einstellungen aus dem Link übernommen');
     toast(what, {
       label: tr('Rückgängig'),
       run: () => {
-        if (oldProfile) replaceProfile(oldProfile, tr('Zurückgeholt'));
+        if (oldProfile) replaceProfile(oldProfile, tr('Zurückgeholt'), hand);
+        if (switched && !grid.active) {
+          if (added) store.removeHand(added);
+          if (store.has(handBefore)) store.switchTo(handBefore);
+          handSwitched();
+        }
         if ($('text').value !== textBefore) { setText(textBefore); updateTextClear(); }
         setRolls(rollsBefore);
         if (oldSettings) {
@@ -2524,6 +2872,7 @@ function endGuest() {
 function applyGuest() {
   const on = Boolean(guest);
   $('guest-field').hidden = !on;
+  if (on) $('guest-take').textContent = replaceLabel(); // ersetzt würde die gewählte
   $('mode-text').closest('.field').hidden = on;
   $('hands').closest('.field').hidden = on;
   $('settings-panel').hidden = on;
@@ -2539,6 +2888,16 @@ $('guest-take').addEventListener('click', () => {
   endGuest();
   takeLink(data, linked, 'replace');
   // Das Bedienfeld ist weg; unten steht, was passiert ist
+  focusQuietly($('goodnotes-result').hidden ? document.querySelector('input[name="mode"]:checked') : $('goodnotes-result'));
+});
+// Als neue Handschrift speichern (R49): erst der Name, dann endet das Ansehen
+$('guest-new').addEventListener('click', async () => {
+  const { data, linked } = guest ?? {};
+  if (!data) return;
+  const name = await askLinkName(data);
+  if (name === null || guest?.data !== data) return;
+  endGuest();
+  takeLinkNew(data, linked, name);
   focusQuietly($('goodnotes-result').hidden ? document.querySelector('input[name="mode"]:checked') : $('goodnotes-result'));
 });
 $('guest-close').addEventListener('click', () => {
@@ -2693,6 +3052,7 @@ restoreSheet().then((saved) => {
 applyGridColors();
 document.fonts.ready.then(applyGridColors); // Vorlagen-Zeichen erst mit geladener Schrift richtig
 resetSlots();
+updateHandNote(); // mehrere Handschriften: welche gerade geschrieben wird
 setBig(readJson(BIG_KEY) === true);
 grid.goToFirstEmpty();
 showView();
