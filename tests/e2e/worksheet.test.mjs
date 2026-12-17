@@ -637,3 +637,81 @@ for (const [device, lang] of [['desktop', 'de'], ['phone', 'en']]) {
     await context.close();
   });
 }
+
+// R15: „Antworten einfügen“ überschrieb eigene Antworten ohne Rückgängig, und Antworten ohne Feld
+// fielen ohne Hinweis weg. Jetzt: Schalter „Nur leere Felder füllen“, Hinweis im Dialog, Rückgängig.
+for (const device of ['desktop', 'phone']) {
+  const touch = device !== 'desktop';
+  test(`Antworten einfügen (${device}): nur leere Felder, ohne Feld, Rückgängig`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    // Drei Felder: Aufgabe 1 (drei Linien), 2 und 3
+    for (const [i, y] of [[1, 58], [2, 98], [3, 126]]) {
+      await tapSheet(page, 100, y, touch);
+      await page.waitForFunction((n) => document.querySelectorAll('#sheet-fields li').length === n, i);
+      await page.keyboard.press('Escape');
+    }
+    const texts = () => page.$$eval('#sheet-fields li textarea', (all) => all.map((a) => a.value));
+    await page.fill('#sheet-fields li:nth-child(2) textarea', 'Mein Chlorophyll');
+    const PASTE = '1. Licht wird zu Zucker\n2. Chlorophyll\n3. Im Chloroplasten\n4. Zusatz\n5. Noch einer';
+    const note = () => page.textContent('#paste-note');
+    const toastText = () => page.evaluate(() => [...document.getElementById('toast').childNodes].filter((n) => n.nodeName !== 'BUTTON').map((n) => n.textContent).join(''));
+
+    // Mit eigenem Text: Schalter da, der Dialog sagt, was wegfällt und was überschrieben wird
+    await page.locator('#sheet-paste').scrollIntoViewIfNeeded();
+    await page.click('#sheet-paste');
+    await page.waitForSelector('#paste-dialog[open]');
+    assert.equal(await page.isVisible('#paste-only-empty-row'), true, 'Schalter, weil ein Feld Text hat');
+    assert.equal(await page.isChecked('#paste-only-empty'), false);
+    assert.equal(await note(), '');
+    await page.fill('#paste-text', PASTE);
+    assert.equal(await note(), '2 Antworten bleiben ohne Feld. Ein Feld mit Text wird überschrieben.');
+    await page.check('#paste-only-empty');
+    assert.equal(await note(), '2 Antworten bleiben ohne Feld. Eine Antwort fällt weg, weil ihr Feld schon Text hat.');
+    const box = await page.locator('#paste-only-empty-row').boundingBox();
+    assert.ok(box.height >= 44, `Schalter mindestens 44 px hoch: ${box.height}`);
+    await page.click('#paste-apply');
+    await page.waitForSelector('#toast:not([hidden])');
+    assert.equal(await toastText(),
+      '2 Felder ausgefüllt. 2 Antworten bleiben ohne Feld. Eine Antwort fällt weg, weil ihr Feld schon Text hat.');
+    assert.deepEqual(await texts(), ['Licht wird zu Zucker', 'Mein Chlorophyll', 'Im Chloroplasten'], 'eigene Antwort bleibt');
+    // Rückgängig: wie vorher
+    await page.click('#toast button:has-text("Rückgängig")');
+    assert.deepEqual(await texts(), ['', 'Mein Chlorophyll', '']);
+
+    // Ohne Schalter überschreibt „Verteilen“; Rückgängig holt die eigene Antwort zurück, auch nach Neuladen
+    await page.click('#sheet-paste');
+    await page.waitForSelector('#paste-dialog[open]');
+    assert.equal(await page.isChecked('#paste-only-empty'), true, 'der Schalter bleibt, wie er war');
+    await page.uncheck('#paste-only-empty');
+    await page.fill('#paste-text', '1. Licht wird zu Zucker\n2. Chlorophyll\n3. Im Chloroplasten');
+    assert.equal(await note(), 'Ein Feld mit Text wird überschrieben.');
+    await page.click('#paste-apply');
+    await page.waitForSelector('#toast:not([hidden])');
+    assert.equal(await toastText(), '3 Felder ausgefüllt.');
+    assert.deepEqual(await texts(), ['Licht wird zu Zucker', 'Chlorophyll', 'Im Chloroplasten']);
+    await page.click('#toast button:has-text("Rückgängig")');
+    assert.deepEqual(await texts(), ['', 'Mein Chlorophyll', '']);
+    await reloadApp(page);
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-fields li').length === 3);
+    assert.deepEqual(await texts(), ['', 'Mein Chlorophyll', ''], 'Rückgängig ist gespeichert');
+
+    // Ohne Text in den Feldern gibt es keinen Schalter; nur Antworten ohne Feld füllen nichts
+    await page.fill('#sheet-fields li:nth-child(2) textarea', '');
+    await page.locator('#sheet-paste').scrollIntoViewIfNeeded();
+    await page.click('#sheet-paste');
+    await page.waitForSelector('#paste-dialog[open]');
+    assert.equal(await page.isVisible('#paste-only-empty-row'), false);
+    await page.fill('#paste-text', '5. Zu weit\n6. Auch zu weit');
+    assert.equal(await note(), '2 Antworten bleiben ohne Feld.');
+    await page.click('#paste-apply');
+    await page.waitForSelector('#toast:not([hidden])');
+    assert.equal(await toastText(), 'Kein Feld ausgefüllt. 2 Antworten bleiben ohne Feld.');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}

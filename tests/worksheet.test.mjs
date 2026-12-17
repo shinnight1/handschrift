@@ -15,7 +15,7 @@ import { ProtoWriter } from '../src/goodnotes/proto.js';
 import { DEFAULT_SETTINGS, pickSettings, cleanSettings, lineSpacing, layoutOptions } from '../src/compose.js';
 import { loadFonts, presetProfile, presetById } from '../src/presets.js';
 import {
-  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers,
+  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers, placeAnswers, fillPlan,
 } from '../src/worksheet.js';
 import { encodeJpeg } from '../agent/thumbnail.mjs';
 import { photoSheet, deskPhoto, shrink } from './desk-photo.mjs';
@@ -336,6 +336,25 @@ test('Antworten aufteilen: Markdown, Unterpunkte, doppelte Nummern, Aufgabe/Frag
   assert.deepEqual(splitAnswers('1. rot\n2. blau\n1. Teil zwei', 2), ['rot', 'blau\n1. Teil zwei'], 'zweite 1 gehört zur Antwort davor');
   assert.deepEqual(splitAnswers('1. Es wiegt\n1.5 kg', 1), ['1. Es wiegt\n1.5 kg']);
   assert.deepEqual(splitAnswers('1. Es wiegt\n2. Es hat\n-5 Grad', 2), ['Es wiegt', 'Es hat\n-5 Grad'], 'Zahlen mit Punkt oder Minus sind keine Marken');
+});
+
+// R15: Antworten ohne Feld zählen, und was „Verteilen“ mit Feldern macht, die schon Text haben
+test('Antworten einfügen: ohne Feld, nur leere Felder, überschrieben', () => {
+  assert.deepEqual(placeAnswers('1. a\n7. g\n9. i', 3), { answers: ['a'], unplaced: 2 }, 'Nummern über der Zahl der Felder');
+  assert.deepEqual(placeAnswers('- eins\n- zwei\n- drei', 2), { answers: ['eins', 'zwei'], unplaced: 1 }, 'mehr Striche als Felder');
+  assert.deepEqual(placeAnswers('eins\n\nzwei\n\ndrei\n\nvier', 2), { answers: ['eins', 'zwei'], unplaced: 2 }, 'mehr Absätze als Felder');
+  assert.deepEqual(placeAnswers('1. a\n2. b', 2), { answers: ['a', 'b'], unplaced: 0 });
+  assert.deepEqual(placeAnswers('1. a\n2. b', 1), { answers: ['1. a\n2. b'], unplaced: 0 }, 'ein Feld bekommt alles');
+  assert.deepEqual(placeAnswers('a', 0), { answers: [], unplaced: 1 }, 'kein Feld');
+  assert.deepEqual(placeAnswers('  ', 3), { answers: [], unplaced: 0 });
+
+  const answers = ['neu 1', undefined, 'neu 3', 'neu 4'];
+  const texts = ['eigene Antwort', '', '  ', 'neu 4'];
+  assert.deepEqual(fillPlan(answers, texts), { texts: ['neu 1', , 'neu 3', 'neu 4'], filled: 3, kept: 0, replaced: 1 },
+    'überschreibt, zählt aber nur Text, der sich ändert');
+  assert.deepEqual(fillPlan(answers, texts, { onlyEmpty: true }), { texts: [, , 'neu 3'], filled: 1, kept: 2, replaced: 0 },
+    'nur leere Felder: Felder mit Text (auch nur Leerzeichen zählen als leer) behalten ihn');
+  assert.deepEqual(fillPlan(['x', 'y', 'z'], ['', ''], {}).filled, 2, 'Antworten ohne Feld füllen nichts');
 });
 
 test('Felder: nebeneinander nach der Oberkante, nicht nach der Mitte', () => {

@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=cdadc671';
+import { layoutBox } from './layout.js?v=5ae44945';
 import { plainText } from './plaintext.js?v=57467da8';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -769,15 +769,18 @@ function layoutSheet(pages, fields, table, options = {}) {
  * nach; ein einzelner Absatz mit mehreren Zeilen zeilenweise, wenn es mehrere Felder gibt.
  * @param {string} text
  * @param {number} count  Zahl der Felder
- * @returns {(string|undefined)[]}  Index = Feld (in Lesereihenfolge); undefined = Feld bleibt, wie es ist
+ * @returns {{answers: (string|undefined)[], unplaced: number}}  answers: Index = Feld (in
+ *   Lesereihenfolge), undefined = Feld bleibt, wie es ist; unplaced: Antworten ohne Feld (eine
+ *   Nummer über der Zahl der Felder, mehr Absätze als Felder)
  */
-function splitAnswers(text, count) {
+function placeAnswers(text, count) {
   // Markdown aus Chatbots fällt weg, bevor nach Nummern gesucht wird (plaintext.js, wie beim
   // Textfeld): sonst wird „**1.**“ nicht erkannt und alles rutscht ein Feld weiter. Lücken
   // („____“) bleiben, Spiegelstriche werden zu „– “.
   const clean = plainText(text).trim();
-  if (!clean || count < 1) return [];
-  if (count === 1) return [clean];
+  if (!clean) return { answers: [], unplaced: 0 };
+  if (count < 1) return { answers: [], unplaced: 1 };
+  if (count === 1) return { answers: [clean], unplaced: 0 };
   // Marken: „1.“ „1)“ „1:“, „a)“ „(a)“, Aufzählungszeichen, auch „Aufgabe 1:“, „Frage 2“, „Task 3)“
   // als eigene Zeile oder vor der Antwort.
   const all = [...clean.matchAll(/^([ \t]*)(?:(?:(\d{1,2})[.):]|\(?([a-z])\)|([-*•–]))[ \t]+|(?:aufgabe|frage|nr\.?|nummer|task|question|exercise)[ \t]*(\d{1,2})[.):]?(?:[ \t]+|(?=\n|$)))/gim)];
@@ -804,16 +807,50 @@ function splitAnswers(text, count) {
   if (marks.length >= 2) {
     // Was vor der Liste steht („Hier die Antworten:“), fällt weg.
     const out = [];
+    let unplaced = 0;
     marks.forEach((m, i) => {
       const text = clean.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : clean.length).trim();
       const at = key ? key(m) - 1 : i;
       if (at < count) out[at] = text;
+      else unplaced++;
     });
-    return out;
+    return { answers: out, unplaced };
   }
   let parts = clean.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean);
   if (parts.length === 1) parts = clean.split('\n').map((p) => p.trim()).filter(Boolean);
-  return parts.slice(0, count);
+  return { answers: parts.slice(0, count), unplaced: Math.max(0, parts.length - count) };
 }
 
-export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, splitAnswers };
+/** Wie placeAnswers(), nur die Antworten je Feld. */
+function splitAnswers(text, count) {
+  return placeAnswers(text, count).answers;
+}
+
+/**
+ * Was „Verteilen“ mit den Feldern macht.
+ * @param {(string|undefined)[]} answers  aus placeAnswers(), Index = Feld in Lesereihenfolge
+ * @param {string[]} texts  bisheriger Text der Felder, in Lesereihenfolge
+ * @param {{onlyEmpty?: boolean}} [o]  onlyEmpty: Felder mit Text behalten ihn
+ * @returns {{texts: (string|undefined)[], filled: number, kept: number, replaced: number}}
+ *   texts: neuer Text je Feld (undefined = bleibt); filled: Felder, die eine Antwort bekommen;
+ *   kept: Antworten, die wegfallen, weil ihr Feld schon Text hat; replaced: Felder, deren Text
+ *   durch einen anderen ersetzt wird
+ */
+function fillPlan(answers, texts, { onlyEmpty = false } = {}) {
+  const out = [];
+  let filled = 0;
+  let kept = 0;
+  let replaced = 0;
+  texts.forEach((old, i) => {
+    const answer = answers[i];
+    if (typeof answer !== 'string') return;
+    const has = Boolean(old?.trim());
+    if (has && onlyEmpty) { kept++; return; }
+    if (has && old !== answer) replaced++;
+    out[i] = answer;
+    filled++;
+  });
+  return { texts: out, filled, kept, replaced };
+}
+
+export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, placeAnswers, splitAnswers, fillPlan };

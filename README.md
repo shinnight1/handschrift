@@ -78,7 +78,10 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   „Größe“ ist dabei die größte Schrift.
 - **Antworten einfügen** verteilt mehrere Antworten auf einmal, etwa aus den eigenen Notizen: „1. … 2. …“
   oder „a) … b) …“ in die Felder mit dieser Nummer (Lesereihenfolge: Seite, dann von oben nach
-  unten), sonst der Reihe nach, getrennt durch Leerzeilen.
+  unten), sonst der Reihe nach, getrennt durch Leerzeilen. Haben Felder schon Text, gibt es den
+  Schalter „Nur leere Felder füllen“. Noch vor dem Verteilen sagt der Dialog, wie viele Antworten
+  ohne Feld bleiben und welche Felder mit Text überschrieben würden (`placeAnswers()`,
+  `fillPlan()` in `src/worksheet.js`); die Meldung danach hat „Rückgängig“.
 - **Ausgabe** wie sonst: PDF mit dem Blatt als Bild unter den Strichen, GoodNotes eine Datei je
   Seite, das Blatt als Seitenhintergrund, die Handschrift radierbar. Die Seiten haben die Größe des
   Blatts; das ist in GoodNotes ungetestet, deshalb „Beta“.
@@ -262,7 +265,8 @@ Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px 
 „Speichern“ steht mit „Seite einpassen“ im Fenster; ein Handyfoto mit Tisch wird aufs Blatt
 zugeschnitten und gerade gedreht, alle Linien sind gefunden; Word-Datei und HEIC-Foto bekommen
 einen Hinweis, ein PDF mit Passwort aus `tests/locked-pdf.mjs` fragt danach, auch noch einmal nach
-einem falschen), Handschrift und
+einem falschen; „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
+Rückgängig), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst

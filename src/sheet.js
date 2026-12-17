@@ -4,8 +4,8 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=568189c5';
-import { tr } from './i18n.js?v=34734238';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=54940bdd';
+import { tr } from './i18n.js?v=b4640ee9';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -641,14 +641,28 @@ class SheetEditor {
     this.onChange('text');
   }
 
-  // Antworten aus splitAnswers(): Index = Feld in Lesereihenfolge
-  fill(answers) {
-    let n = 0;
-    orderFields(this.fields).forEach((f, i) => {
-      if (typeof answers[i] !== 'string') return;
-      f.text = answers[i];
-      n++;
-    });
+  // Antworten aus placeAnswers(): Index = Feld in Lesereihenfolge. onlyEmpty: Felder mit Text
+  // behalten ihn. Liefert fillPlan() (worksheet.js): wie viele Felder Text bekamen und mehr.
+  fill(answers, { onlyEmpty = false } = {}) {
+    const order = orderFields(this.fields);
+    const plan = fillPlan(answers, this.orderedTexts(), { onlyEmpty });
+    this.setTexts(new Map(order.flatMap((f, i) => (typeof plan.texts[i] === 'string' ? [[f.id, plan.texts[i]]] : []))));
+    return plan;
+  }
+
+  // Text der Felder in Lesereihenfolge
+  orderedTexts() {
+    return orderFields(this.fields).map((f) => f.text ?? '');
+  }
+
+  // Text aller Felder (Id → Text), etwa um „Verteilen“ rückgängig zu machen
+  texts() {
+    return new Map(this.fields.map((f) => [f.id, f.text ?? '']));
+  }
+
+  // Text mehrerer Felder auf einmal (Id → Text); Felder, die es nicht mehr gibt, fallen weg
+  setTexts(texts) {
+    for (const f of this.fields) if (texts.has(f.id)) f.text = texts.get(f.id);
     this.render();
     if (this.selected) {
       this.editorText.value = this.field(this.selected)?.text ?? '';
@@ -656,7 +670,6 @@ class SheetEditor {
     }
     for (const [id, li] of this.items) li.querySelector('textarea').value = this.field(id)?.text ?? '';
     this.onChange('text');
-    return n;
   }
 
   select(id, { focus = false } = {}) {

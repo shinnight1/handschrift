@@ -550,6 +550,14 @@ textarea::placeholder { color: var(--muted); }
   border: 0; background: rgba(0, 0, 0, 0.5); color: var(--bright); font-size: 16px; box-shadow: var(--well);
   transition: box-shadow .4s var(--ease), background-color var(--t-2);
 }
+/* Ankreuzen (Antworten einfügen: nur leere Felder): die ganze Zeile ist das Ziel */
+.check {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 10px; cursor: pointer;
+  color: var(--text); font-size: var(--fs-body);
+}
+.check[hidden] { display: none; }
+.check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--moon); cursor: pointer; }
+.check input:focus-visible { outline: 2px solid var(--moon); outline-offset: 3px; }
 .input:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
 @media (max-width: 699px) { #text { min-height: 150px; } }

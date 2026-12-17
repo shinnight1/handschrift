@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=b857a048';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=0801be58';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=34e9370f';
-import { layoutText, missingChars, fillTable } from './layout.js?v=cdadc671';
+import { DrawingGrid } from './draw.js?v=c8925535';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=dc77686f';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=10647f97';
+import { layoutText, missingChars, fillTable } from './layout.js?v=5ae44945';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=0c4a4cc1';
-import { handoffLink, readHandoff } from './handoff.js?v=784549be';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=dfa12ba3';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=9b5167a2';
+import { handoffLink, readHandoff } from './handoff.js?v=dca73de5';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=9888db7d';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=33955db6';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=4212556f';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=568189c5';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=4cb9f628';
-import { createCloud } from './cloud.js?v=5d1997fc';
+import { fingerprint, changes, contains } from './sync.js?v=a5e6830b';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=160bf6d6';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=54940bdd';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=94ff2ad7';
+import { createCloud } from './cloud.js?v=b27e795c';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=34734238';
+import { lang, tr } from './i18n.js?v=b4640ee9';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=f52f7849';
+} from './backup.js?v=8f4cfa28';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1720,17 +1720,49 @@ $('compose').addEventListener('drop', (e) => {
   loadSheetFile(file);
 });
 
-// Alle Antworten auf einmal (worksheet.js, splitAnswers)
+// Alle Antworten auf einmal (worksheet.js, placeAnswers). Haben schon Felder Text, lässt sich
+// wählen, nur die leeren zu füllen; der Dialog sagt vorher, was wegfällt oder überschrieben wird.
+// Rückgängig holt den Text von vorher.
+const onlyEmpty = () => !$('paste-only-empty-row').hidden && $('paste-only-empty').checked;
+
+function pasteNotes({ unplaced, kept, replaced = 0 }) {
+  const out = [];
+  if (unplaced) out.push(unplaced === 1 ? tr('Eine Antwort bleibt ohne Feld.') : tr('{n} Antworten bleiben ohne Feld.', { n: unplaced }));
+  if (kept) out.push(kept === 1 ? tr('Eine Antwort fällt weg, weil ihr Feld schon Text hat.') : tr('{n} Antworten fallen weg, weil ihre Felder schon Text haben.', { n: kept }));
+  if (replaced) out.push(replaced === 1 ? tr('Ein Feld mit Text wird überschrieben.') : tr('{n} Felder mit Text werden überschrieben.', { n: replaced }));
+  return out.join(' ');
+}
+
+function updatePasteNote() {
+  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.fields.length);
+  $('paste-note').textContent = pasteNotes({ unplaced, ...fillPlan(answers, editor.orderedTexts(), { onlyEmpty: onlyEmpty() }) });
+}
+
 $('sheet-paste').addEventListener('click', () => {
   $('paste-text').value = '';
+  $('paste-only-empty-row').hidden = !editor.orderedTexts().some((t) => t.trim());
+  updatePasteNote();
   $('paste-dialog').showModal();
   $('paste-text').focus();
 });
+$('paste-text').addEventListener('input', updatePasteNote);
+$('paste-only-empty').addEventListener('change', updatePasteNote);
 $('paste-close').addEventListener('click', () => $('paste-dialog').close());
 $('paste-apply').addEventListener('click', () => {
-  const n = editor.fill(splitAnswers($('paste-text').value, editor.fields.length));
+  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.fields.length);
+  const before = { sheet, texts: editor.texts() };
+  const { filled, kept } = editor.fill(answers, { onlyEmpty: onlyEmpty() });
   $('paste-dialog').close();
-  toast(n ? tr(n === 1 ? '{n} Feld ausgefüllt' : '{n} Felder ausgefüllt', { n }) : tr('Nichts zum Verteilen gefunden'));
+  const notes = pasteNotes({ unplaced, kept });
+  if (!filled) {
+    toast(notes ? `${tr('Kein Feld ausgefüllt.')} ${notes}` : tr('Nichts zum Verteilen gefunden.'));
+    return;
+  }
+  const done = filled === 1 ? tr('Ein Feld ausgefüllt.') : tr('{n} Felder ausgefüllt.', { n: filled });
+  toast(notes ? `${done} ${notes}` : done, {
+    label: tr('Rückgängig'),
+    run: () => { if (sheet === before.sheet) editor.setTexts(before.texts); },
+  });
 });
 
 // ---------- Ankommender Link ----------
