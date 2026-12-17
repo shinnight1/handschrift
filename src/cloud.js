@@ -5,9 +5,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=419e5dc3';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=354d00d8';
-import { lang, tr } from './i18n.js?v=7cae331b';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=0c0d44ca';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=2a3a752f';
+import { lang, tr } from './i18n.js?v=98c1033a';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -91,8 +91,9 @@ function syncStatus({ busy = false, error = null, asking = false, dirty = false,
 /**
  * @param {object} hooks
  * @param {() => object} hooks.getProfile
- * @param {(profile: object, action: string) => boolean} hooks.applyProfile  false: gerade nicht (Strich
- *   läuft). action wie in sync.js, dazu 'choice': gewählt, die Handschrift aus Google Drive
+ * @param {(profile: object, action: string, theirs: object|null) => boolean} hooks.applyProfile  false:
+ *   gerade nicht (Strich läuft). action wie in sync.js, dazu 'choice': gewählt, die Handschrift aus
+ *   Google Drive (theirs: die Kopie dort, wie sie gelesen wurde)
  * @param {(message: string, action?: {label: string, run: () => void}) => void} hooks.toast
  * @param {() => void} hooks.onChange  nach An- und Abmelden
  * @param {() => void} [hooks.onSynced]  nach jedem Abgleich (auch einem gescheiterten)
@@ -119,6 +120,10 @@ function createCloud(hooks) {
   let expiryTimer = null;
   let running = null; // Ende des laufenden Abgleichs (Promise), solange busy
   let chosen = false; // „Die aus Google Drive“ gewählt, kommt aber erst im nächsten Durchgang an
+  let unasked = false; // nach dem Anmelden: noch kein Abgleich mit Frage kam zu einem Ergebnis (sonst fragt connect)
+  let last = null; // Ergebnis des letzten gültigen Abgleichs (für die Meldung nach dem Anmelden)
+  const taps = new Set(); // laufende Abgleiche auf Tipp (syncNow), samt ihrer Frage
+  let choosing = null; // die offene Frage nach der Handschrift (Promise ihres Ergebnisses)
   let nudged = false; // Hinweis „Abgleichen“ seit dem Ablauf des Tokens schon gezeigt
   let hiddenAt = 0; // seit wann die Seite im Hintergrund ist
   let stopped = false; // nach forget() und stop(): nichts mehr speichern, kein Abgleich mehr
@@ -225,7 +230,7 @@ function createCloud(hooks) {
    * @param {'remote'|'local'|'merge'|'replace'|null} [o.prefer]  Wahl, siehe syncProfile()
    * @param {boolean} [o.ask]  auf Tipp: bei zwei verschiedenen Handschriften gleich fragen
    */
-  async function sync({ prefer = null, ask = false } = {}) {
+  async function sync({ prefer = null, ask = false, local = null } = {}) {
     if (stopped) return null;
     follow();
     if (!state.on || !state.token) { render(); return null; }
@@ -241,9 +246,12 @@ function createCloud(hooks) {
     // Während des Abgleichs von einem anderen Tab ersetzt (abgemeldet, alles gelöscht)?
     const gone = () => { follow(); return stopped || run !== epoch; };
     try {
-      const before = copyOf(hooks.getProfile());
+      // Ausgangsstand: jetzt, oder bei einer Wahl der beim Wählen (local). Hat inzwischen ein
+      // Abgleich entschieden (Basis da), zählt die Wahl nicht mehr (sync.js legt zusammen): jetzt.
+      const before = local && !state.base ? local : copyOf(hooks.getProfile());
       const remote = appFile(state.token, state.fileId ?? null, (id) => { if (run === epoch) state.fileId = id; });
       result = await syncProfile({ local: before, base: readBase(state.base), basePrint: state.base ?? null, prefer, remote });
+      if (!gone() && ask) unasked = false;
       if (gone()) {
         result = null; // nichts übernehmen und nichts speichern: der andere Tab hat entschieden
       } else if (result.action === 'ask') {
@@ -256,7 +264,7 @@ function createCloud(hooks) {
         if ((prefer === 'local' || prefer === 'merge') && result.theirs) result.kept = hooks.keep(result.theirs, result.profile ?? before);
         const choice = prefer === 'remote' || chosen;
         if (result.profile && (fingerprint(hooks.getProfile()) !== fingerprint(before)
-          || !hooks.applyProfile(result.profile, choice ? 'choice' : result.action))) {
+          || !hooks.applyProfile(result.profile, choice ? 'choice' : result.action, result.theirs))) {
           // Hier kam während des Abgleichs ein Strich dazu, oder einer läuft noch: Den neuen Stand
           // übernimmt der nächste Durchgang. Seine Basis ist der Stand von vorhin. Was hier seitdem
           // gleich blieb, nimmt er aus Drive, was neu ist, von hier. So bleiben Strich und Wahl.
@@ -271,10 +279,14 @@ function createCloud(hooks) {
           state.base = result.base;
           state.behind = false;
           writeBase(result.text);
+          // Seit dem Ausgangsstand kam hier etwas dazu (etwa während auf die Wahl gewartet wurde,
+          // da gleicht der Timer nicht ab): Das lädt der nächste Durchgang hoch.
+          if (!result.profile && fingerprint(hooks.getProfile()) !== fingerprint(before)) again = true;
         }
         state.syncedAt = Date.now();
         save();
       }
+      if (result) last = result;
     } catch (e) {
       if (gone()) { /* Fehler eines Abgleichs, der nicht mehr gilt */ }
       else if (e.code === 'auth') { state.token = null; save(); }
@@ -293,17 +305,36 @@ function createCloud(hooks) {
       hooks.onSynced?.();
       if (again) { again = false; changed(); }
     }
-    if (ask && result?.action === 'ask') return choose(result.theirs);
+    // Steht die Frage schon offen (ein zweiter Abgleich mit Frage, etwa „Erst abgleichen“ beim
+    // Abmelden während der Anmeldung), gilt deren Antwort: nicht zweimal fragen.
+    if (ask && result?.action === 'ask') return choosing ?? choose(result.theirs);
     return result;
   }
 
   // Zwei verschiedene Handschriften beim ersten Abgleich: fragen, welche bleibt, und dann mit
   // der Wahl neu abgleichen (Drive kann sich beim Überlegen geändert haben).
-  async function choose(theirs) {
-    $('cloud-dialog').close();
-    const pick = await hooks.choose({ local: hooks.getProfile(), theirs });
-    if (!pick || stopped || !state.on) return null;
-    return sync({ prefer: pick });
+  function choose(theirs) {
+    const asked = (async () => {
+      $('cloud-dialog').close();
+      const login = state.login;
+      const pick = await hooks.choose({ local: hooks.getProfile(), theirs });
+      // Der Stand beim Wählen gilt als Ausgangsstand: Was danach dazukommt, bleibt auch, wenn die
+      // Wahl noch auf einen laufenden Abgleich warten muss (etwa nach dem Zurückkehren in die App).
+      const at = copyOf(hooks.getProfile());
+      follow();
+      // Inzwischen (in einem anderen Tab) abgemeldet oder neu angemeldet: Die Wahl galt der
+      // vorigen Anmeldung.
+      if (!pick || stopped || !state.on || state.login !== login) return null;
+      // Muss die Wahl erst auf das Google-Fenster warten, ist die Frage beantwortet: Wer jetzt
+      // abgleicht (mit einem Token aus einem anderen Tab), bekommt sie neu, statt still zu warten.
+      if (!hasToken() && choosing === asked) choosing = null;
+      // Wie ein Abgleich auf Tipp: holt bei Bedarf ein neues Token und wartet einen laufenden ab.
+      // Die Wahl gilt nur für die Anmeldung, bei der gefragt wurde.
+      return syncNow({ prefer: pick, local: at, login });
+    })();
+    choosing = asked;
+    asked.finally(() => { if (choosing === asked) choosing = null; }).catch(() => {});
+    return asked;
   }
 
   // Nach einem Abgleich auf Tipp sagen, was passiert ist. Kam ein neuer Stand, meldet app.js
@@ -320,19 +351,60 @@ function createCloud(hooks) {
   async function syncNow(o = {}) {
     follow();
     if (stopped || !state.on) { renderDialog(); return null; }
+    // Der Abgleich gilt dieser Anmeldung (bei einer Wahl: der, bei der gefragt wurde). Meldet
+    // sich hier oder in einem anderen Tab inzwischen jemand ab und ein anderes Konto an, landet
+    // er nicht in dessen Drive.
+    const login = 'login' in o ? o.login : state.login;
+    const same = () => { follow(); return !stopped && Boolean(state.on) && state.login === login; };
+    if (!same()) return null;
     if (!hasToken()) {
+      const email = state.email;
+      let fresh;
       try {
-        Object.assign(state, await requestToken(state.email));
-        save();
-        if (!state.photo) refreshWho();
+        fresh = await requestToken(email);
       } catch (e) {
+        if (e.code === 'superseded') return null; // ein neuerer Versuch läuft schon
         $('cloud-dialog').close(); // sonst liegt die Meldung hinter dem Fenster
         hooks.toast(e.code === 'blocked' ? tr('Das Google-Fenster wurde blockiert. Pop-ups erlauben.') : e.message);
         return null;
       }
+      // Im Google-Fenster lässt sich ein anderes Konto wählen (die Adresse ist nur ein Vorschlag).
+      // Dessen Token gleicht nicht ab: Sonst landete die Handschrift in dessen Drive. Es wird nur
+      // verworfen (läuft nach einer Stunde ab): revoke() nähme dem Konto den Zugang auch auf
+      // seinen anderen Geräten.
+      let who = null;
+      try { who = await whoAmI(fresh.token); } catch { /* nicht prüfbar (kein Netz): Der Abgleich sagt es dann */ }
+      if (!same()) return null;
+      if (email && who?.email && who.email !== email) {
+        $('cloud-dialog').close();
+        hooks.toast(tr('Im Google-Fenster war ein anderes Konto gewählt. Nichts wurde abgeglichen. Wähle dort {email}.', { email }), { label: tr('Abgleichen'), run: resume });
+        return null;
+      }
+      Object.assign(state, fresh, who?.email ? who : {}); // Name und Bild gleich mit
+      save();
+      render();
     }
-    while (busy) await running;
-    return sync({ ask: true, ...o });
+    // Die Anmeldung wartet auf diesen Abgleich samt Frage, statt selbst zu fragen
+    const run = (async () => {
+      while (busy) await running;
+      if (!same()) return null; // inzwischen ab- oder anders angemeldet: nichts abgleichen
+      // Der Abgleich, auf den gewartet wurde, hat das Token verloren (Google hat den Zugang
+      // zurückgezogen): Ohne Tipp darf kein Google-Fenster aufgehen. Also sagen, und „Abgleichen“
+      // fragt dann neu, statt dass die Wahl still verloren geht.
+      if (!hasToken()) {
+        $('cloud-dialog').close(); // sonst liegt die Meldung hinter dem Fenster
+        if (o.prefer) hooks.toast(tr('Anmeldung abgelaufen, deine Wahl kam nicht an. Tippe auf Abgleichen und wähle noch einmal.'), { label: tr('Abgleichen'), run: resume });
+        else nudge();
+        return null;
+      }
+      return sync({ ask: true, ...o });
+    })();
+    taps.add(run);
+    try {
+      return await run;
+    } finally {
+      taps.delete(run);
+    }
   }
   // Abgleich auf Tipp mit Meldung danach. Scheitert er, sagt die Meldung warum (außer das Fenster
   // ist offen: Dort steht es schon). Ergebnis wie sync(), null wenn nichts abgeglichen wurde.
@@ -444,6 +516,7 @@ function createCloud(hooks) {
     try {
       token = await requestToken();
     } catch (e) {
+      if (e.code === 'superseded') return; // ein neuerer Versuch läuft schon
       // Das erste Mal nach dem Laden kann der Browser das Fenster sperren (älteres Safari ohne
       // navigator.userActivation): Der zweite Tipp öffnet es sofort.
       if (e.code === 'blocked' && late) {
@@ -457,22 +530,53 @@ function createCloud(hooks) {
     $('cloud-dialog').close();
     // Neues Konto: nichts vom vorigen übernehmen, auch nicht den Stand (base). Der erste Abgleich
     // fragt, wenn hier und in Drive zwei verschiedene Handschriften liegen.
-    state = { on: true, ...token, base: null, fileId: null };
+    clearTimeout(timer);
+    // login: kennt diese Anmeldung, auch wenn ein anderer Tab sie neu speichert oder das Token erneuert
+    const login = globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2);
+    state = { on: true, ...token, base: null, fileId: null, login };
     writeBase(null);
     asking = false;
     chosen = false;
+    unasked = true;
+    last = null;
     epoch++;
     save(true);
-    try { Object.assign(state, await whoAmI(state.token)); } catch { /* Name ist nur Anzeige */ }
+    dirty = true; // noch nicht abgeglichen: nicht „auf allen Geräten“
+    render(); // angemeldet, auch solange Google den Namen holt
+    // Noch dieselbe Anmeldung? Ein anderer Tab, der sie nur neu speichert, ändert daran nichts.
+    const same = () => !stopped && state.on && state.login === login;
+    let who = {};
+    try { who = await whoAmI(token.token); } catch { /* Name ist nur Anzeige */ }
+    follow();
+    if (!same()) return; // inzwischen ab- oder anders angemeldet, auch in einem anderen Tab
+    Object.assign(state, who);
     save();
+    render();
     hooks.onChange();
+    // Lief inzwischen schon ein Abgleich (etwa nach einem Strich, während Google den Namen
+    // lieferte) oder einer auf Tipp samt Frage, dessen Ende abwarten: Sonst käme nichts zurück,
+    // oder es käme eine zweite Frage.
+    for (;;) {
+      if (busy) await running;
+      else if (taps.size) await Promise.allSettled([...taps]);
+      else break;
+    }
+    // Hat inzwischen ein Abgleich mit Frage ein Ergebnis gehabt, fragt die Anmeldung nicht noch
+    // einmal. Scheiterte er (kein Netz), fragt sie selbst.
+    if (!same() || !unasked) return;
+    // Ist schon abgeglichen (dann war keine Frage nötig), dessen Meldung: Eine Meldung mit
+    // „Rückgängig“ bleibt stehen.
+    if (state.base) { report(last, true); return; }
+    clearTimeout(timer);
     report(await sync({ ask: true }), true);
   }
 
   // Abmelden. message: Meldung danach (null: die macht, wer abmeldet).
   function disconnect(message = tr('Abgemeldet')) {
+    clearTimeout(timer); // ein anstehender Abgleich gehört zur alten Anmeldung
     revoke(state.token);
     state = {};
+    unasked = false;
     writeBase(null);
     epoch++;
     save(true);

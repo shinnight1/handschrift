@@ -4,7 +4,7 @@
 // "drive.appdata" sieht nur den eigenen Ordner der App, keine anderen Dateien.
 // Neue Tokens gibt Google nur nach einem Tipp heraus (Anmeldefenster).
 
-import { tr } from './i18n.js?v=7cae331b';
+import { tr } from './i18n.js?v=98c1033a';
 
 // OAuth-Client-ID aus der Google Cloud Console, Projekt "siebwrite" (öffentlich, kein Geheimnis).
 // Erlaubte Adressen dort: https://siebwrite.de, https://www.siebwrite.de, http://localhost:5190.
@@ -87,7 +87,8 @@ const ready = () => Boolean(tokenClient);
  */
 function requestToken(email) {
   if (!tokenClient) return Promise.reject(new DriveError('load', tr('Google ist noch nicht geladen.')));
-  pending?.reject(new DriveError('closed', tr('Anmeldung abgebrochen.')));
+  // Ein älteres Google-Fenster ist noch offen: Dessen Anfrage gilt nicht mehr (ohne Meldung)
+  pending?.reject(new DriveError('superseded', tr('Anmeldung abgebrochen.')));
   return new Promise((resolve, reject) => {
     pending = { resolve, reject };
     tokenClient.requestAccessToken(email ? { prompt: '', login_hint: email } : { prompt: 'select_account' });

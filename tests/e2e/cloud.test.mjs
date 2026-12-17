@@ -748,6 +748,620 @@ test('Google Drive: Wieder anmelden, nachdem anderswo gelöscht wurde: fragt, st
   await context.close();
 });
 
+test('Google Drive: Gleich nach einem Strich ab- und wieder angemeldet: Die Frage beim Anmelden bleibt nicht aus', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await until(() => drive.cells().length === 2, 'hochgeladen');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+
+  // Ein Strich, und bevor er hochgeht (2 s nach dem letzten Strich), ab- und wieder anmelden.
+  // Ein anderes Gerät hat inzwischen alles gelöscht. Google antwortet langsam: Der Abgleich, der
+  // für den Strich anstand, darf nicht unter der neuen Anmeldung laufen und ihre Frage schlucken.
+  await writeCells(page, 3);
+  await signOut(page);
+  await toastWith(page, 'Abgemeldet');
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  await context.route('https://www.googleapis.com/drive/v3/about**', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.fallback();
+  });
+  drive.afterRead = () => new Promise((r) => setTimeout(r, 3000));
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 15_000 });
+  assert.match((await dialogTexts(page))[0], /^Die Handschrift in deinem Google Drive ist leer\. .* noch eine mit 3 Kästchen\.$/);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => drive.cells().length === 3, 'hochgeladen nach der Wahl');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen nach der Wahl');
+  assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Zählt, wie oft die Frage aufgeht (Dialog #ask-dialog)
+const countAsks = (context) => context.addInitScript(() => {
+  window.asks = 0;
+  const show = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    if (this.id === 'ask-dialog') window.asks++;
+    return show.call(this);
+  };
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Google liefert den Namen erst nach ms (whoAmI beim Anmelden)
+const slowName = (context, ms) => context.route('https://www.googleapis.com/drive/v3/about**', async (route) => {
+  await sleep(ms);
+  await route.fallback();
+});
+// Anmelden, ohne darauf zu warten, dass Google den Namen geliefert hat
+async function startSignIn(page) {
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-connect:not([disabled])');
+  await page.click('#cloud-connect');
+  await page.waitForSelector('#cloud-dialog:not([open])', { state: 'attached' });
+}
+
+test('Google Drive: Ein Strich, während Google beim Anmelden noch den Namen holt: Die Frage kommt trotzdem', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  const { page, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  // Der Strich geht 2 s später von selbst in einen Abgleich. Der läuft noch (Drive antwortet
+  // langsam), wenn die Anmeldung den Namen hat und selbst abgleichen will: Sie wartet und fragt.
+  await slowName(context, 4000);
+  drive.afterRead = () => sleep(3000);
+  await startSignIn(page);
+  await writeCells(page, 3);
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 15_000 });
+  assert.match((await dialogTexts(page))[0], /^Die Handschrift in deinem Google Drive ist leer\. .* noch eine mit 3 Kästchen\.$/);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => drive.cells().length === 3, 'hochgeladen nach der Wahl');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.equal(await page.evaluate(() => window.asks), 1, 'genau eine Frage');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: „Abgleichen“ getippt, während die Anmeldung noch läuft: eine Frage, und die Wahl gilt', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  const { page, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await slowName(context, 3000);
+  const slowRead = () => { drive.afterRead = slowRead; return sleep(2000); };
+  drive.afterRead = slowRead;
+  await startSignIn(page);
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await page.click('#cloud-sync-now');
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 15_000 });
+  // Beim Überlegen hat Google den Namen geliefert, die Anmeldung ist durch: Sie fragt nicht
+  // noch einmal (eine zweite Frage schlösse die erste, deren Antwort ginge verloren)
+  await sleep(4000);
+  assert.equal(await page.evaluate(() => window.asks), 1, 'nicht noch einmal gefragt');
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => drive.cells().length === 2, 'hochgeladen nach der Wahl');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.equal(await page.evaluate(() => window.asks), 1, 'auch danach nicht');
+  assert.equal(await page.isVisible('#ask-dialog'), false);
+  assert.equal(await buttonState(page), 'cloud');
+  assert.deepEqual(drive.cells(), ['0', '1']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Die Wahl, während beim Zurückkehren in die App abgeglichen wird, geht nicht verloren', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['0', '1', '2']));
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  // Kurz in einer anderen App nachgesehen (etwa auf dem anderen Gerät), zurück: Das löst einen
+  // Abgleich aus, der noch läuft, während man wählt
+  drive.afterRead = () => sleep(2000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(300);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => drive.cells().length === 2, 'Wahl angekommen');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.equal(await page.isVisible('#ask-dialog'), false);
+  assert.deepEqual((await storedCells(page)).sort(), ['0', '1']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+for (const pick of ['Die aus Google Drive', 'Die von diesem Gerät']) {
+  test(`Google Drive: „${pick}“ gewählt, während ein Abgleich läuft, gleich danach ein Strich: Der Strich bleibt`, { skip: site.skip }, async () => {
+    const drive = fakeDrive();
+    drive.put(otherHand(['5', '6', '7']));
+    const { page, errors, context } = await site.newPage('desktop');
+    await drive.install(context);
+    await openApp(page, `${site.url}app/`);
+    await writeCells(page, 2);
+    await signIn(page);
+    await page.waitForSelector('#ask-dialog[open]');
+    // Zurück in die App: Ein Abgleich läuft an (Drive langsam), die Wahl muss auf ihn warten.
+    // In der Zeit wird schon geschrieben.
+    const slowRead = () => { drive.afterRead = slowRead; return sleep(3000); };
+    drive.afterRead = slowRead;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await sleep(300);
+    await page.click(`#ask-actions button:has-text("${pick}")`);
+    await writeCells(page, 3);
+    drive.afterRead = null;
+    const want = pick === 'Die aus Google Drive' ? ['2', '5', '6', '7'] : ['0', '1', '2'];
+    await until(async () => JSON.stringify((await storedCells(page)).sort()) === JSON.stringify(want) && JSON.stringify(drive.cells().sort()) === JSON.stringify(want), `hier und in Drive ${want}`);
+    await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+    assert.equal(await page.isVisible('#ask-dialog'), false);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+test('Google Drive: „Erst abgleichen“ beim Abmelden, während die Anmeldung noch auf einen Abgleich wartet: nur eine Frage', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  const { page, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await slowName(context, 3000);
+  const slowRead = () => { drive.afterRead = slowRead; return sleep(5000); };
+  drive.afterRead = slowRead;
+  await startSignIn(page);
+  await writeCells(page, 3); // 2 s danach ein Abgleich ohne Frage, Drive antwortet langsam
+  // Der Name ist da, die Anmeldung wartet auf diesen Abgleich: jetzt abmelden wollen
+  await page.waitForSelector('#cloud-btn[title^="Testperson"]', { timeout: 10_000 });
+  await page.click('#cloud-btn');
+  await page.click('#cloud-disconnect');
+  await page.waitForSelector('#ask-dialog[open]');
+  await page.click('#ask-actions button:text-is("Erst abgleichen")');
+  await page.waitForSelector('#ask-title:text-is("Welche Handschrift soll bleiben?")', { timeout: 20_000 });
+  assert.equal(await page.evaluate(() => window.asks), 2, 'Abmelden, dann eine Frage nach der Handschrift');
+  drive.afterRead = null;
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  // Abgeglichen: Erst jetzt fragt das Abmelden wieder, nach der Handschrift fragt keiner mehr
+  await page.waitForSelector('#ask-title:text-is("Von Google abmelden?")', { timeout: 15_000 });
+  assert.equal(await page.evaluate(() => window.asks), 3);
+  assert.deepEqual(drive.cells(), ['0', '1', '2']);
+  await page.click('#ask-actions button:text-is("Abbrechen")');
+  await sleep(1500);
+  assert.equal(await page.evaluate(() => window.asks), 3, 'keine Frage mehr');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Ein zweiter Tab gleicht ab, während dieser sich anmeldet: Die Frage kommt trotzdem', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  const { page: a, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(a, `${site.url}app/`);
+  const b = await site.newTab(context, errors);
+  await openApp(b, `${site.url}app/`);
+  await writeCells(a, 2);
+  await slowName(context, 3000);
+  await startSignIn(a);
+  await sleep(500);
+  // Tab B übernimmt die Anmeldung, kommt nach vorn und gleicht ab: Er speichert die Anmeldung
+  // neu (Datei in Drive), bleibt aber dieselbe Anmeldung
+  await b.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await a.waitForSelector('#ask-dialog[open]', { timeout: 15_000 });
+  assert.equal(await a.evaluate(() => window.asks), 1);
+  await a.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => drive.cells().length === 2, 'hochgeladen nach der Wahl');
+  await until(async () => (await buttonState(a)) === 'cloud', 'abgeglichen');
+  assert.equal(await a.getAttribute('#cloud-btn', 'title'), 'Testperson: Auf allen Geräten');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Die Wahl, nachdem Google den Zugang zurückgezogen hat, geht nicht verloren', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  // Beim Zurückkehren in die App antwortet Google mit 401: Das Token gilt nicht mehr
+  drive.fail = 401;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(800);
+  drive.fail = 0;
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => drive.cells().length === 2, 'Wahl angekommen (mit neuem Token)');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: Abgeglichen, bevor Google den Namen liefert: Knopf zeigt gleich die Anmeldung, dann den Namen', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await slowName(context, 3000);
+  await startSignIn(page);
+  // Das Google-Fenster ist zu: angemeldet, auch ohne Namen, und nicht schon „auf allen Geräten“
+  await page.waitForSelector('#cloud-btn.is-on', { timeout: 1000 });
+  assert.notEqual(await buttonState(page), 'cloud');
+  // Zurück in die App: Ein Abgleich lädt hoch, bevor der Name da ist
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await until(() => drive.cells().length === 2, 'hochgeladen');
+  await toastWith(page, 'Angemeldet');
+  assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Testperson: Auf allen Geräten');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Ein Abgleich auf Tipp während der Anmeldung scheitert: Die Anmeldung fragt danach selbst', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const { page, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await slowName(context, 3000);
+  await startSignIn(page);
+  drive.fail = 500; // kein Netz zu Google Drive
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await page.click('#cloud-sync-now');
+  await page.waitForSelector('#cloud-state:has-text("Google nicht erreichbar")');
+  drive.fail = 0;
+  await page.click('#cloud-close');
+  // Der Name kommt, die Anmeldung gleicht selbst ab und fragt
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  assert.equal(await page.evaluate(() => window.asks), 1);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => JSON.stringify(drive.cells()) === '["0","1"]', 'Wahl angekommen');
+  assert.deepEqual(errors.filter((e) => !/500/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: „Erst abgleichen“ beim Abmelden, während die Anmeldung schon selbst abgleicht: nur eine Frage', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  const { page, errors, context } = await site.newPage('phone');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2, { pointer: 'touch' });
+  const slowRead = () => { drive.afterRead = slowRead; return sleep(4000); };
+  drive.afterRead = slowRead;
+  await startSignIn(page);
+  await page.waitForSelector('#cloud-btn[title="Testperson: Gleiche ab"]', { timeout: 10_000 });
+  await page.click('#cloud-btn');
+  await page.click('#cloud-disconnect');
+  await page.waitForSelector('#ask-dialog[open]');
+  await page.click('#ask-actions button:text-is("Erst abgleichen")');
+  await page.waitForSelector('#ask-title:text-is("Welche Handschrift soll bleiben?")', { timeout: 20_000 });
+  drive.afterRead = null;
+  // Beide Abgleiche (Anmeldung und „Erst abgleichen“) warten auf diese eine Antwort
+  await sleep(5000);
+  assert.equal(await page.evaluate(() => window.asks), 2, 'Abmelden, dann eine Frage nach der Handschrift');
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await page.waitForSelector('#ask-title:text-is("Von Google abmelden?")', { timeout: 15_000 });
+  assert.deepEqual(drive.cells(), ['0', '1']);
+  await page.click('#ask-actions button:text-is("Abbrechen")');
+  await sleep(1500);
+  assert.equal(await page.evaluate(() => window.asks), 3, 'keine zweite Frage nach der Handschrift');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Google zieht den Zugang zurück, während die Wahl auf einen Abgleich wartet: Hinweis, und „Abgleichen“ fragt neu', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const { page, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  // Zurück in die App: Die erste Anfrage hängt 1,5 s und kommt dann mit 401 zurück
+  let armed = true;
+  await context.route('https://www.googleapis.com/drive/v3/files**', async (route) => {
+    if (!armed || route.request().method() === 'OPTIONS') return route.fallback();
+    armed = false;
+    await sleep(1500);
+    drive.fail = 401;
+    await route.fallback();
+    setTimeout(() => { drive.fail = 0; }, 400);
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(300);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  // Ohne Tipp darf kein Google-Fenster aufgehen: Die Wahl kommt nicht an, das wird gesagt
+  await toastWith(page, 'Anmeldung abgelaufen, deine Wahl kam nicht an.');
+  assert.deepEqual(drive.cells(), ['5', '6', '7']);
+  await until(() => !drive.fail, 'Google antwortet wieder');
+  await page.click('#toast button:has-text("Abgleichen")');
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  assert.equal(await page.evaluate(() => window.asks), 2);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => JSON.stringify(drive.cells()) === '["0","1"]', 'Wahl angekommen');
+  assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: Wahl, während ein Abgleich das Zusammengelegte holt: In Drive fehlt zwischendurch nichts', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  const writes = [];
+  await context.route((url) => url.pathname.startsWith('/upload/drive/v3/files/'), async (route) => {
+    if (route.request().method() === 'PATCH') writes.push(Object.keys(JSON.parse(route.request().postData()).cells).sort().join(','));
+    return route.fallback();
+  });
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  // Ein anderes Gerät hat beide zusammengelegt; der Abgleich beim Zurückkehren holt das
+  const mine = await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.profile.v1')).cells);
+  const data = JSON.parse(drive.text());
+  drive.put(JSON.stringify({ ...data, cells: { ...data.cells, ...mine } }));
+  drive.afterRead = () => sleep(2000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(400);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(async () => (await storedCells(page)).length === 5 && (await buttonState(page)) === 'cloud', 'abgeglichen');
+  await sleep(3000); // ein Nachlauf hätte jetzt geschrieben
+  assert.deepEqual(writes.filter((w) => w !== '0,1,5,6,7'), [], `nichts Veraltetes nach Drive: ${writes}`);
+  assert.deepEqual(drive.cells(), ['0', '1', '5', '6', '7']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Ein anderer Tab meldet mit einem anderen Konto an, während hier die Frage offen ist: Die Wahl gilt nicht für das neue Konto', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const ben = drive.google.account('ben', 'Ben');
+  ben.put(otherHand(['8', '9'], 3));
+  const bens = ben.text();
+  const { page: a, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(a, `${site.url}app/`);
+  const b = await site.newTab(context, errors);
+  await openApp(b, `${site.url}app/`);
+  await writeCells(a, 2);
+  await signIn(a);
+  await a.waitForSelector('#ask-dialog[open]');
+  // Tab B: abmelden und mit Ben anmelden; Bens Name kommt spät (die Adresse fehlt noch)
+  await signOut(b);
+  await slowName(context, 6000);
+  await b.evaluate(() => { window.__googleToken = 'ben'; });
+  await startSignIn(b);
+  await sleep(500);
+  // Zurück in Tab A: die Frage galt Testpersons Drive
+  await a.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await sleep(3000);
+  assert.equal(ben.text(), bens, 'Bens Drive unverändert');
+  assert.deepEqual(drive.cells(), ['5', '6', '7'], 'Testpersons Drive unverändert (dort ist abgemeldet)');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: „Leer, wie in Google Drive“ gewählt, gleich danach ein Strich: Meldung sagt, dass er bleibt', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(JSON.stringify({ app: 'handschrift', v: 1, cells: {}, custom: {} }));
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  const slowRead = () => { drive.afterRead = slowRead; return sleep(3000); };
+  drive.afterRead = slowRead;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(300);
+  await page.click('#ask-actions button:has-text("Leer, wie in Google Drive")');
+  await writeCells(page, 3);
+  drive.afterRead = null;
+  await toastWith(page, 'Gelöscht, wie in Google Drive. Was du danach geschrieben hast, bleibt.');
+  await until(async () => JSON.stringify(await storedCells(page)) === '["2"]' && JSON.stringify(drive.cells()) === '["2"]', 'nur der neue Strich, hier und in Drive');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Das Google-Fenster der Wahl bleibt offen, dann „Abgleichen“: keine Meldung „abgebrochen“', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  // Das Token gilt nicht mehr (401 beim Zurückkehren): Die Wahl öffnet das Google-Fenster, das offen bleibt
+  drive.fail = 401;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(800);
+  drive.fail = 0;
+  await page.evaluate(() => { window.__googleWaits = true; });
+  await page.click('#ask-actions button:has-text("Die aus Google Drive")');
+  await sleep(500);
+  // Lieber neu abgleichen: Der erste Versuch gilt nicht mehr, und das ohne Meldung
+  await page.evaluate(() => { window.__googleWaits = false; });
+  await page.click('#cloud-btn');
+  await page.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await page.click('#cloud-sync-now');
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  assert.equal(await page.isVisible('#toast:has-text("abgebrochen")'), false);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => JSON.stringify(drive.cells()) === '["0","1"]', 'Wahl angekommen');
+  assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
+  await context.close();
+});
+
+for (const out of ['Abmelden', 'Abmelden und hier löschen']) {
+  test(`Google Drive: Die Wahl wartet auf einen Abgleich, dann „${out}“ und ein anderes Konto meldet sich an: Dessen Drive bleibt`, { skip: site.skip }, async () => {
+    const drive = fakeDrive();
+    drive.put(otherHand(['5', '6', '7']));
+    const ben = drive.google.account('ben', 'Ben');
+    ben.put(otherHand(['8', '9'], 3));
+    const bens = ben.text();
+    const { page, errors, context } = await site.newPage('desktop');
+    await drive.install(context);
+    await openApp(page, `${site.url}app/`);
+    await writeCells(page, 2);
+    await signIn(page);
+    await page.waitForSelector('#ask-dialog[open]');
+    // Zurück in die App: Drive antwortet erst nach 3 s, die Wahl wartet auf diesen Abgleich
+    drive.afterRead = () => sleep(3000);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await sleep(300);
+    await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+    await sleep(300);
+    // Sichtbar passiert nichts: abmelden, und Ben meldet sich an
+    await signOut(page, out);
+    await page.evaluate(() => { window.__googleToken = 'ben'; });
+    await signIn(page);
+    if (out === 'Abmelden') {
+      // Hier und in Bens Drive liegen zwei verschiedene Handschriften: Ben wird gefragt
+      await page.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+      assert.ok((await dialogButtons(page)).some((b) => b.includes('Die aus Google Drive')), 'Frage nach der Handschrift');
+    } else {
+      // Hier ist nichts mehr: Bens Handschrift kommt her
+      await until(async () => JSON.stringify((await storedCells(page)).sort()) === '["8","9"]', 'Bens Handschrift geladen');
+    }
+    await sleep(1000);
+    assert.equal(ben.text(), bens, 'Bens Drive unverändert');
+    assert.deepEqual(drive.cells(), ['5', '6', '7'], 'die Wahl kam auch bei Testperson nicht mehr an (abgemeldet)');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+test('Google Drive: Im Google-Fenster ein anderes Konto gewählt: Nichts wird abgeglichen, die Meldung sagt, welches Konto', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const ben = drive.google.account('ben', 'Ben');
+  ben.put(otherHand(['8', '9'], 3));
+  const bens = ben.text();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 3);
+  await signIn(page);
+  await until(() => drive.cells().length === 3, 'hochgeladen');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  // Über Nacht abgelaufen; am Morgen wählt jemand im Google-Fenster das Konto von Ben
+  await expireToken(page);
+  await reloadApp(page);
+  await page.evaluate(() => { window.__googleToken = 'ben'; });
+  await page.waitForSelector('#toast:not([hidden]) button:has-text("Abgleichen")');
+  await page.click('#toast button:has-text("Abgleichen")');
+  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt. Nichts wurde abgeglichen. Wähle dort testperson@example.com.');
+  await sleep(1000);
+  assert.equal(ben.text(), bens, 'Bens Drive unverändert');
+  assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2'], 'Bens Handschrift kam nicht her');
+  assert.notEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.google.v1')).token), 'ben', 'Bens Token nicht gespeichert');
+  // Noch einmal, diesmal mit dem richtigen Konto
+  await page.evaluate(() => { delete window.__googleToken; });
+  await page.click('#toast button:has-text("Abgleichen")');
+  await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+  assert.deepEqual(drive.cells(), ['0', '1', '2']);
+  assert.equal(ben.text(), bens);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Die Wahl braucht ein neues Token, im Google-Fenster ist ein anderes Konto gewählt: Dessen Drive bleibt', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const ben = drive.google.account('ben', 'Ben');
+  ben.put(otherHand(['8', '9'], 3));
+  const bens = ben.text();
+  const { page, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2);
+  await signIn(page);
+  await page.waitForSelector('#ask-dialog[open]');
+  // Das Token gilt nicht mehr (401 beim Zurückkehren); die Wahl holt ein neues
+  drive.fail = 401;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(800);
+  drive.fail = 0;
+  await page.evaluate(() => { window.__googleToken = 'ben'; });
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await toastWith(page, 'Im Google-Fenster war ein anderes Konto gewählt.');
+  await sleep(1000);
+  assert.equal(ben.text(), bens, 'Bens Drive unverändert');
+  assert.deepEqual(drive.cells(), ['5', '6', '7']);
+  // Mit dem richtigen Konto fragt „Abgleichen“ noch einmal
+  await page.evaluate(() => { delete window.__googleToken; });
+  await page.click('#toast button:has-text("Abgleichen")');
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  assert.equal(await page.evaluate(() => window.asks), 2);
+  await page.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => JSON.stringify(drive.cells()) === '["0","1"]', 'Wahl angekommen');
+  assert.equal(ben.text(), bens);
+  assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
+  await context.close();
+});
+
+test('Google Drive: Die Wahl wartet auf das Google-Fenster, ein anderer Tab bringt ein Token: „Abgleichen“ fragt neu', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  drive.put(otherHand(['5', '6', '7']));
+  const { page: a, errors, context } = await site.newPage('desktop');
+  await countAsks(context);
+  await drive.install(context);
+  await openApp(a, `${site.url}app/`);
+  const b = await site.newTab(context, errors);
+  await openApp(b, `${site.url}app/`);
+  await writeCells(a, 2);
+  await signIn(a);
+  await a.waitForSelector('#ask-dialog[open]');
+  drive.fail = 401;
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(800);
+  drive.fail = 0;
+  // Tab A: Die Wahl öffnet das Google-Fenster, das offen bleibt
+  await a.evaluate(() => { window.__googleWaits = true; });
+  await a.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await sleep(500);
+  // Tab B gleicht ab (neues Token) und lässt die Frage dort offen
+  await b.click('#cloud-btn');
+  await b.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await b.click('#cloud-sync-now');
+  await b.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  await b.keyboard.press('Escape');
+  // Zurück in Tab A: „Abgleichen“ fragt, statt still auf das Google-Fenster zu warten
+  await a.bringToFront();
+  await a.click('#cloud-btn');
+  await a.waitForSelector('#cloud-sync-now:visible:not([disabled])');
+  await a.click('#cloud-sync-now');
+  await a.waitForSelector('#ask-dialog[open]', { timeout: 10_000 });
+  assert.equal(await a.evaluate(() => window.asks), 2);
+  await a.click('#ask-actions button:has-text("Die von diesem Gerät")');
+  await until(() => JSON.stringify(drive.cells()) === '["0","1"]', 'Wahl angekommen');
+  assert.deepEqual(errors.filter((e) => !/401/.test(e)), []);
+  await context.close();
+});
+
 test('Google Drive: Token läuft bei offener Seite ab, Rückkehr nach einer Weile bietet den Abgleich an; „Erst abgleichen“ fragt danach wieder', { skip: site.skip }, async () => {
   const drive = fakeDrive();
   const { page, errors, context } = await site.newPage('ipad');

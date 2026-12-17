@@ -5,8 +5,8 @@
 // dürfen den Speicher einer Seite von selbst löschen. Und das Gegenteil: „Alle Daten löschen“
 // entfernt alles, was die App im localStorage hat (Schlüssel handschrift.*).
 
-import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=b60bbe95';
-import { filledCount } from './profile.js?v=2b49088c';
+import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=006f9bc8';
+import { filledCount } from './profile.js?v=821a8214';
 
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';

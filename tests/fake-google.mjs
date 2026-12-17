@@ -10,10 +10,11 @@ export const TOKEN = 'test-token';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PATCH' };
 
 // Google Identity Services, so weit drive.js es braucht: Token sofort, alle Rechte erteilt. Das
-// Token kommt aus window.__googleToken (anderes Konto), sonst TOKEN.
+// Token kommt aus window.__googleToken (anderes Konto), sonst TOKEN. Mit window.__googleWaits
+// bleibt das Google-Fenster offen (keine Antwort).
 const GIS = `window.google = { accounts: { oauth2: {
   initTokenClient(config) {
-    return { requestAccessToken() { setTimeout(() => config.callback({ access_token: window.__googleToken ?? '${TOKEN}', expires_in: 3600, scope: config.scope }), 10); } };
+    return { requestAccessToken() { if (window.__googleWaits) return; setTimeout(() => config.callback({ access_token: window.__googleToken ?? '${TOKEN}', expires_in: 3600, scope: config.scope }), 10); } };
   },
   hasGrantedAllScopes: () => true,
   revoke: (token, done) => { window.__revoked = token; window.__onRevoke?.(token); done?.(); },

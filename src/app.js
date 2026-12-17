@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=63f8f0f6';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=b60bbe95';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=2b49088c';
-import { layoutText, missingChars, fillTable } from './layout.js?v=e8476e6d';
+import { DrawingGrid } from './draw.js?v=46f9df3e';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=006f9bc8';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=821a8214';
+import { layoutText, missingChars, fillTable } from './layout.js?v=1a3557b5';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=84a6a1b9';
-import { handoffLink, readHandoff } from './handoff.js?v=72811b17';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=ad39de53';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=f85f3b93';
+import { handoffLink, readHandoff } from './handoff.js?v=a0c27ae9';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=141caa96';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=354d00d8';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=6e4b2273';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=2949ae38';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=6ba5bdf7';
-import { createCloud } from './cloud.js?v=185d9a12';
+import { fingerprint, changes, contains } from './sync.js?v=2a3a752f';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=9bf7b03b';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=052aaf9f';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=98b298af';
+import { createCloud } from './cloud.js?v=46037e6c';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=7cae331b';
+import { lang, tr } from './i18n.js?v=98c1033a';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=4e7a8d02';
+} from './backup.js?v=99bf5c69';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -192,10 +192,14 @@ function replaceProfile(profile, message) {
 
 const cloud = createCloud({
   getProfile: () => store.profile,
-  applyProfile: (profile, action) => {
+  applyProfile: (profile, action, theirs) => {
     const n = changes(store.profile, profile);
+    // Gewählt: die aus Google Drive, oder „Leer, wie in Google Drive“ (dann bleibt höchstens, was
+    // seit der Wahl hier geschrieben wurde)
+    const fromDrive = theirs ? filledCount(theirs) : filledCount(profile);
     return replaceProfile(profile, !filledCount(store.profile) ? tr('Handschrift geladen')
-      : action === 'choice' ? (filledCount(profile) ? tr('Handschrift aus Google Drive geladen') : tr('Gelöscht, wie in Google Drive'))
+      : action === 'choice' ? (fromDrive ? tr('Handschrift aus Google Drive geladen')
+        : filledCount(profile) ? tr('Gelöscht, wie in Google Drive. Was du danach geschrieben hast, bleibt.') : tr('Gelöscht, wie in Google Drive'))
         : !n.changed && !n.removed ? tr('{n} Kästchen von deinen anderen Geräten dazu', { n: n.added })
           : tr('Neuer Stand von einem anderen Gerät'));
   },
