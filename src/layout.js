@@ -928,13 +928,19 @@ function layoutText(text, table, options = {}) {
       return;
     }
     if (line.gap && slot % linesPerPage === 0) return;
-    // Übungszeile (R47): eine beschriebene Zeile und die leere darunter bleiben auf einer Seite
-    if (o.practice && line.length && slot % linesPerPage === linesPerPage - 1 && linesPerPage > 1) slot++;
+    // Übungszeile (R47): eine beschriebene Zeile und die leere darunter bleiben auf einer Seite.
+    // Passt nur eine Zeile auf die Seite (große Schrift auf Karte oder Umschlag), steht die
+    // Übungszeile allein auf der nächsten Seite; auch die gibt es dann, mit ihrer Lineatur.
+    const practice = o.practice && line.length > 0;
+    if (practice && slot % linesPerPage === linesPerPage - 1 && linesPerPage > 1) slot++;
     const pageIndex = Math.floor(slot / linesPerPage);
     const baseline = top + ((slot % linesPerPage) + 1) * lineH;
     t.placeLine(page(pageIndex).strokes, line, t.lineStart(line, i, left, maxWidth), baseline, pages[pageIndex].blanks, i);
-    slot += o.practice && line.length ? 2 : 1;
+    if (practice) page(Math.floor((slot + 1) / linesPerPage));
+    slot += practice ? 2 : 1;
   });
+  // Keine Lücken: Vorschau und PDF gehen jede Seite von der ersten bis zur letzten durch
+  for (let k = 0; k < pages.length; k++) page(k);
   if (!pages.length) page(0);
 
   // xHeight (Punkte): für die Schullineatur (render.js) und die Striche zum Nachspuren

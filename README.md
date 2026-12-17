@@ -63,6 +63,8 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    Blatt) macht die Schrift hell (halb zur Papierfarbe) und gestrichelt (Strich 0,14, Lücke 0,07
    x-Höhen, mindestens 0,8 und 0,5 mm), setzt an den Anfang jedes Strichs einen Punkt in voller
    Farbe und lässt unter jeder Zeile mit Text eine leere zum Üben; beide stehen auf derselben Seite.
+   Passt nur eine Zeile auf die Seite (etwa die Postkarte ab etwa 9 mm, A7 quer ab gut 6 mm), steht die
+   Übungszeile mit ihrer Lineatur allein auf der nächsten Seite.
    Vorschau und PDF zeigen das; „Als GoodNotes importieren“ ist dann aus, darunter steht, dass es
    das vorerst nur als PDF gibt. Gliederung und Farbe (R30, `src/markup.js`), so wie
    Chatbots Markdown schreiben: Eine Zeile mit `# ` am Anfang wird eine Überschrift (`#` 1,4-fach,

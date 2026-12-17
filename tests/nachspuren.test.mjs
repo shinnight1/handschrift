@@ -74,6 +74,28 @@ test('Übungszeile: unter jeder Zeile mit Text eine leere, beide auf derselben S
   assert.equal(layoutOptions(school(), null).practice, false);
 });
 
+test('Übungszeile, wenn nur eine Zeile auf die Seite passt: allein auf der nächsten Seite, keine Lücken', () => {
+  // Postkarte, A6, Umschläge und A7 quer mit großer Schrift: eine Zeile je Seite
+  for (const [format, size] of [['a6-landscape', 9], ['a6-landscape', 12], ['a6', 13], ['dl', 9], ['c6', 10], ['a7-landscape', 6.5]]) {
+    const settings = school({ format, size, trace: true });
+    const layout = layoutText('Anna\nBen\n\nOma', table, layoutOptions(settings, null));
+    assert.equal(layout.linesPerPage, 1, `${format} ${size} mm`);
+    const pages = Array.from(layout.pages);
+    assert.ok(pages.every(Boolean), `${format}: keine Lücke in den Seiten`);
+    // Anna, Übung, Ben, Übung, leere Zeile, Oma, Übung
+    assert.deepEqual(pages.map((p) => p.strokes.length > 0), [true, false, true, false, false, true, false], format);
+    for (const page of pages) {
+      assert.equal(page.width, FORMATS[format].width);
+      assert.equal(paperLines(page, 'school', layout).length, 4, `${format}: jede Seite mit Lineatur, auch die zum Üben`);
+    }
+    const pdf = latin1(pagesToPdf(layout.pages, { paper: 'school', layout, trace: true }));
+    assert.equal((pdf.match(/\/Type \/Page\b/g) ?? []).length, pages.length, `${format}: PDF mit allen Seiten`);
+  }
+  // Ein „---“ direkt nach einer Übungsseite lässt keine leere Seite dazwischen
+  const o = layoutOptions(school({ format: 'a6-landscape', size: 12, trace: true }), null);
+  assert.equal(layoutText('Anna\n---\nBen', table, o).pages.length, 4);
+});
+
 test('PDF zum Nachspuren: hell, gestrichelt, Startpunkte in voller Farbe; ohne bleibt es wie bisher', () => {
   const settings = school({ trace: true });
   const layout = layoutText('Anna', table, layoutOptions(settings, null));

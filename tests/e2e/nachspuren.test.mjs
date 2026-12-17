@@ -71,6 +71,19 @@ for (const device of ['desktop', 'phone']) {
     assert.match(pdf, /\[[\d.]+ [\d.]+\] 0 d/);
     assert.ok((pdf.match(/ c f/g) ?? []).length >= 5, 'Startpunkte');
 
+    // Postkarte mit 12 mm: nur eine Zeile je Seite, die Übungszeile steht auf der nächsten.
+    // Blättern und PDF gehen über alle Seiten.
+    await page.selectOption('#format', 'a6-landscape');
+    await settle(page);
+    assert.equal(await page.textContent('#sheet-info'), '1/4');
+    for (let i = 0; i < 3; i++) await page.click('#page-next');
+    await settle(page);
+    assert.equal(await page.textContent('#sheet-info'), '4/4');
+    const card = latin1((await download(page, '#save-pdf')).bytes);
+    assert.equal((card.match(/\/Type \/Page\b/g) ?? []).length, 4);
+    await page.selectOption('#format', 'a4');
+    await settle(page);
+
     // Nach dem Neuladen noch da; heraus aus der Schullineatur: Größe wieder wie auf liniert breit
     await reloadApp(page);
     await ready(page);
