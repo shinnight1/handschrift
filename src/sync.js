@@ -22,6 +22,7 @@
 import { createProfile, parseProfile } from './profile.js?v=ad15d3e6';
 import { encodeStrokes, decodeStrokes } from './store.js?v=2e14f2d3';
 import { tr } from './i18n.js?v=c9e76fdd';
+import { keepFiner } from './handoff.js?v=7438be16';
 
 const byNumber = (a, b) => Number(a) - Number(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -187,7 +188,9 @@ async function syncOnce({ local, base = null, basePrint = null, prefer = null, r
   else if (prefer === 'remote') merged = theirs;
   else if (prefer === 'local') merged = local;
   else if (prefer === 'merge') merged = mergeProfiles(local, theirs);
-  else if (contains(theirs, local)) merged = theirs; // hier leer oder nur ein Teil der Kopie
+  // Hier leer oder nur ein Teil der Kopie. Auch, wenn die Handschrift per Mitnehmen-Link herkam
+  // (auf Tausendstel gerundet, handoff.js): Dann ist es dieselbe wie in der Kopie, nur ungenauer.
+  else if (contains(theirs, keepFiner(local, theirs))) merged = theirs;
   else return { action: 'ask', profile: null, base: null, text: null, theirs }; // auch: Kopie leer oder ein Teil von hier
 
   const both = fingerprint(merged);

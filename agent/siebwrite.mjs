@@ -8,7 +8,7 @@
 // Nur Node.js ab Version 18, keine Pakete, kein Netz. Anleitung für Agenten: agent/SKILL.md,
 // für Menschen: siebwrite.de/ki/. Texte für Agenten auf Englisch, die verstehen das überall.
 
-import { readFile, writeFile, mkdir, stat, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat, access, unlink } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
@@ -16,13 +16,15 @@ import { homedir } from 'node:os';
 import { join, resolve, extname } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { makeHandwriting, UsageError, HANDS, CHOICES } from './make.mjs';
+import { makeHandwriting, UsageError, Cancelled, HANDS, CHOICES } from './make.mjs';
 import { textLink, readSeed } from '../src/textlink.js';
 import { pickSettings } from '../src/compose.js';
 import { plainText } from '../src/plaintext.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 globalThis.crypto ??= webcrypto; // Node 18 hat crypto noch nicht global
+// Längere Links im JSON kosten Agenten nur Kontext; in Chats und auf dem Handy taugen sie kaum.
+const MAX_JSON_LINK = 2000;
 
 const HELP = `Siebwrite: turn text into handwriting as an erasable GoodNotes file or a PDF.
 
@@ -38,11 +40,18 @@ Text (one of):
 Options:
   --hand cursive            ready-made: cursive (default), elegant, quill, print, playful
   --profile, -p file.json   the user's own handwriting (Handschrift-Profil.json, exported
-                            with "Sichern"/"Save" in the app at https://siebwrite.de/app/)
+                            with "Sichern"/"Back up" in the app at https://siebwrite.de/app/).
+                            Files from recent app versions also carry the app's settings
+                            (paper, ink, size, pen, format …); they are the starting point,
+                            options given here win
   --paper lined             lined (wide ruled, default), narrow (narrow ruled), grid, blank
   --ink blau                blau (default), schwarz, dunkelblau, grau, a colour word
                             (rot/red, grün/green, lila/purple …) or #rrggbb
   --format a4               a4 (default), a5, a3 or standard (GoodNotes' own page size)
+  --size 3.2                x-height in mm, 2 to 6 (default 3.2; smaller on narrow paper)
+  --pen 0.35                pen width in mm, 0.15 to 0.9
+  --spacing 9               line spacing in mm, 6 to 14, on grid and blank paper only
+                            (ruled paper has its own)
   --pdf                     write a PDF instead of .goodnotes files
   --out, -o folder          where to save (default: current folder)
   --name "…"                file name without extension
@@ -51,7 +60,9 @@ Options:
   --max-pages 30            stop if the text needs more .goodnotes files than this
   --keep-markdown           write # * | == ~~ !! literally instead of cleaning up Markdown
   --link                    only print a siebwrite.de link that opens the text in the app
-  --json                    print the result as JSON
+  --json                    print the result as JSON (with the link only if it is shorter
+                            than 2000 characters; otherwise linkOmitted names the --link
+                            options that print it anyway)
 
 GoodNotes gets one .goodnotes file per page. Existing files are never overwritten: a
 second run gets " (2)" etc. Markdown from a chat is cleaned up: **bold** loses its stars,
@@ -105,7 +116,8 @@ async function freeNames(dir, names) {
   throw new UsageError(`Too many files with this name in ${dir}. Use another name.`);
 }
 
-// Erzeugen und speichern; Pfade absolut, damit Agenten sie weiterreichen können.
+// Erzeugen und speichern; Pfade absolut, damit Agenten sie weiterreichen können. Kommt der
+// Abbruch (options.signal) mitten im Schreiben, verschwinden die Dateien dieses Laufs wieder.
 async function create(options, outDir) {
   const result = await makeHandwriting(options);
   const dir = resolve(expandHome(outDir));
@@ -114,11 +126,17 @@ async function create(options, outDir) {
     await mkdir(dir, { recursive: true });
     const names = await freeNames(dir, result.files.map((f) => f.name));
     for (const [i, f] of result.files.entries()) {
+      if (options.signal?.aborted) throw new Cancelled();
       const path = join(dir, names[i]);
       await writeFile(path, f.bytes, { flag: 'wx' });
       paths.push(path);
     }
+    if (options.signal?.aborted) throw new Cancelled();
   } catch (e) {
+    if (e instanceof Cancelled) {
+      await Promise.all(paths.map((p) => unlink(p).catch(() => {})));
+      throw e;
+    }
     if (e instanceof UsageError || !e?.code) throw e;
     throw new UsageError(`Cannot save into ${dir} (${e.code}). Check that the folder exists and is writable, and that the name is not too long.`);
   }
@@ -128,7 +146,7 @@ async function create(options, outDir) {
 function summary(r, output) {
   const kind = output === 'pdf' ? 'PDF' : `GoodNotes file${r.files.length > 1 ? 's' : ''}`;
   const lines = [
-    `Saved ${r.files.length} ${kind} (${r.pages} page${r.pages > 1 ? 's' : ''}), handwriting ${r.settings.hand}, paper ${r.settings.paper}, ink ${r.settings.ink}, format ${r.settings.format}:`,
+    `Saved ${r.files.length} ${kind} (${r.pages} page${r.pages > 1 ? 's' : ''}), handwriting ${r.settings.hand}, paper ${r.settings.paper}, ink ${r.settings.ink}, format ${r.settings.format}, size ${r.settings.size} mm, pen ${r.settings.pen} mm:`,
     ...r.files,
   ];
   if (r.markdownRemoved) lines.push('Markdown cleaned up (bold, links and tables removed, bullets as "–"; headings, lists, ==highlight==, ~~strike~~ and !!red!! are drawn). To write # and * literally, set keep_markdown / --keep-markdown.');
@@ -142,6 +160,23 @@ function summary(r, output) {
 
 // ---------- Kommandozeile ----------
 
+// Im JSON nur kurze Links: Bei langen Texten wäre der Link fast die ganze Ausgabe. Wer ihn doch
+// will, bekommt die Schalter, mit denen --link genau diesen Link ausgibt: --link allein nimmt nur
+// genannte Einstellungen, nicht die aus der Profildatei und keine Standardwerte. Immer mit „=“,
+// damit „--seed=-3“ und „--ink=#1e3a9b“ auch in der Shell heil bleiben.
+function linkOptions(r, { lang, keepMarkdown }) {
+  const { hand, paper, ink, format, seed } = r.settings;
+  const options = ['--link', `--hand=${hand}`, `--paper=${paper}`, `--ink=${ink}`, `--format=${format}`, `--seed=${seed}`];
+  if (lang === 'en') options.push('--lang=en');
+  if (keepMarkdown) options.push('--keep-markdown');
+  return options.join(' ');
+}
+
+function withShortLink(r, how) {
+  if (r.link.length <= MAX_JSON_LINK) return r;
+  return { ...r, link: null, linkOmitted: `The link would have ${r.link.length} characters, too long to be useful. To get it anyway, run with the same text and only these options: ${linkOptions(r, how)}` };
+}
+
 async function cli(argv) {
   const { values: v, positionals } = parseArgs({
     args: argv,
@@ -154,6 +189,9 @@ async function cli(argv) {
       paper: { type: 'string' },
       ink: { type: 'string' },
       format: { type: 'string' },
+      size: { type: 'string' },
+      pen: { type: 'string' },
+      spacing: { type: 'string' },
       pdf: { type: 'boolean' },
       out: { type: 'string', short: 'o' },
       name: { type: 'string' },
@@ -192,6 +230,8 @@ async function cli(argv) {
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${v[k]}". Use ${CHOICES[k]}.`).join(' '));
     if (v.seed !== undefined && v.seed !== '' && readSeed(v.seed) === null) throw new UsageError('seed must be a number like 42.');
     const keepMarkdown = Boolean(v['keep-markdown']);
+    // Wie beim Erzeugen (make.mjs): Zeilenenden vereinheitlichen, dann derselbe Link
+    text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     const link = textLink({ text: keepMarkdown ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, seed: v.seed, lang: v.lang, keepMarkdown });
     console.log(v.json ? JSON.stringify({ ok: true, link }) : link);
     return;
@@ -200,7 +240,7 @@ async function cli(argv) {
   const output = v.pdf ? 'pdf' : 'goodnotes';
   const profile = v.profile ? await readProfile(v.profile) : undefined;
   const r = await create({ ...v, text, profile, output, maxPages: v['max-pages'], keepMarkdown: v['keep-markdown'] }, v.out ?? '.');
-  if (v.json) console.log(JSON.stringify({ ok: true, ...r }, null, 2));
+  if (v.json) console.log(JSON.stringify({ ok: true, ...withShortLink(r, { lang: v.lang, keepMarkdown: v['keep-markdown'] }) }, null, 2));
   else console.log(summary(r, output));
 }
 
@@ -234,8 +274,11 @@ const TOOLS = [
       properties: {
         text: TEXT_PROP,
         hand: HAND_PROP,
-        profile_path: { type: 'string', description: 'Path to the user\'s Handschrift-Profil.json (exported with "Sichern"/"Save" in the Siebwrite app). Implies hand "own".' },
+        profile_path: { type: 'string', description: 'Path to the user\'s Handschrift-Profil.json (exported with "Sichern"/"Back up" in the Siebwrite app). Implies hand "own". Files from recent app versions also carry the app\'s settings (paper, ink, size, pen …); they are the starting point, arguments given here win.' },
         ...STYLE_PROPS,
+        size: { type: 'number', minimum: 2, maximum: 6, description: 'x-height in mm. Default 3.2, smaller on narrow paper, or what the user set in the app (from the profile).' },
+        pen: { type: 'number', minimum: 0.15, maximum: 0.9, description: 'Pen width in mm. Default 0.35, or what the user set in the app.' },
+        spacing: { type: 'number', minimum: 6, maximum: 14, description: 'Line spacing in mm, only on grid and blank paper (ruled paper has its own). Default 9, or what the user set in the app.' },
         output: { type: 'string', enum: ['goodnotes', 'pdf'], description: 'goodnotes (default) or pdf.' },
         out_dir: { type: 'string', description: 'Folder to save into. Default: the SIEBWRITE_OUT setting, else the Downloads folder.' },
         name: { type: 'string', description: 'File name without extension. Default: from the first words of the text.' },
@@ -279,7 +322,7 @@ async function defaultOutDir() {
   return homedir();
 }
 
-async function callTool(name, args = {}) {
+async function callTool(name, args = {}, signal = undefined) {
   if (name === 'handwriting_link') {
     if (typeof args.text !== 'string' || !args.text.trim()) throw new UsageError('The text is empty.');
     const { invalid } = pickSettings(args);
@@ -292,10 +335,30 @@ async function callTool(name, args = {}) {
     const output = args.output ?? 'goodnotes';
     const profilePath = args.profile_path ?? (args.hand === undefined || args.hand === 'own' ? process.env.SIEBWRITE_PROFILE : undefined);
     const profile = profilePath ? await readProfile(profilePath) : undefined;
-    const r = await create({ ...args, profile, output, maxPages: args.max_pages, keepMarkdown: args.keep_markdown === true }, args.out_dir ?? await defaultOutDir());
+    const r = await create({ ...args, profile, output, maxPages: args.max_pages, keepMarkdown: args.keep_markdown === true, signal }, args.out_dir ?? await defaultOutDir());
     return summary(r, output);
   }
   throw Object.assign(new Error(`Unknown tool: ${name}`), { rpc: -32602 });
+}
+
+// Laufende und wartende Werkzeug-Aufrufe: id → AbortController. notifications/cancelled bricht
+// einen ab; er schreibt dann keine Dateien (mehr) und bekommt keine Antwort, wie MCP es will.
+// Die Aufrufe laufen nacheinander (nie zwei große im Speicher, keine zwei um denselben
+// Dateinamen); ping, Abbruch und alles andere kommen sofort dran.
+const running = new Map();
+let toolQueue = Promise.resolve();
+const idKey = (id) => JSON.stringify(id ?? null);
+
+function runTool(msg) {
+  const abort = new AbortController();
+  const key = idKey(msg.id);
+  if (msg.id !== undefined && msg.id !== null) running.set(key, abort);
+  const job = toolQueue.then(() => {
+    if (abort.signal.aborted) throw new Cancelled();
+    return callTool(msg.params?.name, msg.params?.arguments ?? {}, abort.signal);
+  });
+  toolQueue = job.catch(() => {});
+  return job.finally(() => { if (running.get(key) === abort) running.delete(key); });
 }
 
 async function handle(msg) {
@@ -320,24 +383,35 @@ async function handle(msg) {
       return reply({ tools: TOOLS });
     case 'tools/call': {
       try {
-        const text = await callTool(msg.params?.name, msg.params?.arguments ?? {});
+        const text = await runTool(msg);
         return reply({ content: [{ type: 'text', text }] });
       } catch (e) {
+        if (e instanceof Cancelled) return null;
         if (e.rpc) return fail(e.rpc, e.message);
         // Fehler beim Ausführen gehören ins Ergebnis, damit das Modell sie sieht und korrigiert.
         const message = e instanceof UsageError ? e.message : `Siebwrite failed: ${e?.message ?? e}`;
         return reply({ content: [{ type: 'text', text: message }], isError: true });
       }
     }
+    case 'notifications/cancelled':
+      running.get(idKey(msg.params?.requestId))?.abort();
+      return null;
     default:
       if (!isRequest || msg.method.startsWith('notifications/')) return null;
       return fail(-32601, `Method not found: ${msg.method}`);
   }
 }
 
+// Jede Nachricht sofort annehmen, die Antwort kommt, wenn sie fertig ist: So beantwortet der
+// Server ping und bemerkt einen Abbruch, während ein Werkzeug noch Seiten erzeugt.
 async function serveMcp() {
   const send = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const pending = new Set();
+  const track = (p) => {
+    const done = p.catch((e) => process.stderr.write(`Siebwrite failed: ${e?.stack ?? e}\n`)).finally(() => pending.delete(done));
+    pending.add(done);
+  };
   for await (const line of lines) {
     if (!line.trim()) continue;
     let msg;
@@ -347,18 +421,16 @@ async function serveMcp() {
       send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
       continue;
     }
-    if (Array.isArray(msg)) { // Stapel aus älteren Protokollversionen
-      const replies = [];
-      for (const m of msg) {
-        const r = await handle(m);
-        if (r) replies.push(r);
-      }
-      if (replies.length) send(replies);
+    if (Array.isArray(msg)) { // Stapel aus älteren Protokollversionen: Antworten zusammen
+      track(Promise.all(msg.map(handle)).then((rs) => {
+        const replies = rs.filter(Boolean);
+        if (replies.length) send(replies);
+      }));
     } else {
-      const r = await handle(msg);
-      if (r) send(r);
+      track(handle(msg).then((r) => { if (r) send(r); }));
     }
   }
+  await Promise.all(pending);
 }
 
 // ---------- Start ----------

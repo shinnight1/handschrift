@@ -20,7 +20,7 @@ Write the text to a file first (keeps quotes and line breaks intact), then run, 
 node agent/siebwrite.mjs --text-file /tmp/text.txt --hand cursive --out <output-folder> --json
 ```
 
-The JSON lists the saved `files`, the number of `pages`, the characters the handwriting does not have (`missing`, each leaves a gap), whether Markdown was cleaned up (`markdownRemoved`) and a `link` (see below). Save into the folder your environment hands to the user (on claude.ai that is `/mnt/user-data/outputs/`) and give the user the files.
+The JSON lists the saved `files`, the number of `pages`, the characters the handwriting does not have (`missing`, each leaves a gap), whether Markdown was cleaned up (`markdownRemoved`), the `settings` used and a `link` (see below). For long texts the link would be thousands of characters; then `link` is `null`, and `linkOmitted` says why and lists the `--link` options that print exactly this link anyway (with the settings from the profile file; `--link` on its own does not read it). Save into the folder your environment hands to the user (on claude.ai that is `/mnt/user-data/outputs/`) and give the user the files.
 
 | Option | Values |
 | --- | --- |
@@ -29,6 +29,9 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 | `--paper` | `lined` wide ruled (default), `narrow` narrow ruled, `grid`, `blank` |
 | `--ink` | `blau` blue ballpoint (default), `schwarz` black, `dunkelblau` ink, `grau` pencil, a colour word (`rot`/`red`, `grün`/`green`, `lila`/`purple`, `orange`, `pink`, `braun`, `türkis`), or `#rrggbb` |
 | `--format` | `a4` (default), `a5`, `a3` or `standard` (GoodNotes' own page size) |
+| `--size <mm>` | x-height in mm, 2 to 6 (default 3.2, smaller on `narrow` paper) |
+| `--pen <mm>` | pen width in mm, 0.15 to 0.9 (default 0.35) |
+| `--spacing <mm>` | line spacing in mm, 6 to 14, only on `grid` and `blank` paper (ruled paper has its own) |
 | `--pdf` | a PDF instead of `.goodnotes` files |
 | `--seed <n>` | other letter variants, if the user wants it to look different. The `link` carries it as `&seed=<n>`, so the app shows the same variants |
 | `--lang en` | English file names and link (default `de`) |
@@ -36,7 +39,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 
 ## Whose handwriting
 
-- **The user's own:** they write each character once at https://siebwrite.de/app/ (about five minutes), then save it with "Sichern" (English app: "Back up"). That gives `Handschrift-Profil.json` (English app: `Handwriting-Profile.json`); both are the same format. If they upload it, pass `--profile <path>`.
+- **The user's own:** they write each character once at https://siebwrite.de/app/ (about five minutes), then save it with "Sichern" (English app: "Back up"). That gives `Handschrift-Profil.json` (English app: `Handwriting-Profile.json`); both are the same format. If they upload it, pass `--profile <path>`. Files saved by recent versions of the app also carry the user's settings from the app (paper, ink, size, pen, format, letter variants). They are the starting point; options you pass win, so only pass what the user asked for.
 - **Ready-made:** without a profile, pick one of the five. Ask if the user cares; `cursive` is a good default.
 - **Handwriting only in their browser:** use the link instead of a file (below).
 
@@ -63,4 +66,4 @@ prints `https://siebwrite.de/app/#text=…`. Opening it shows the text in the Si
 
 ## As an MCP server
 
-`node agent/siebwrite.mjs mcp` serves the same over MCP (stdio) with the tools `create_handwriting` and `handwriting_link`. Optional environment: `SIEBWRITE_PROFILE` (path to the user's Handschrift-Profil.json or Handwriting-Profile.json) and `SIEBWRITE_OUT` (output folder, default Downloads).
+`node agent/siebwrite.mjs mcp` serves the same over MCP (stdio) with the tools `create_handwriting` (also takes `size`, `pen` and `spacing`) and `handwriting_link`. A long text takes a few seconds; the server answers `ping` meanwhile, and `notifications/cancelled` stops it without saving files. Optional environment: `SIEBWRITE_PROFILE` (path to the user's Handschrift-Profil.json or Handwriting-Profile.json) and `SIEBWRITE_OUT` (output folder, default Downloads).

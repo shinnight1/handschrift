@@ -128,24 +128,28 @@ function addPaper(doc, pdfPage, page, paper, layout) {
   for (const l of lines) pdfPage.line(...l);
 }
 
-// Farbe und Mischmodus wechseln nur, wo ein Strich sie ändert (R30: rot, Textmarker).
-function pagesToPdf(pages, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
-  const doc = new PdfDoc();
-  for (const page of pages) {
-    const p = doc.addPage(page.width, page.height);
-    addPaper(doc, p, page, paper, layout);
-    p.round();
-    let width = null;
-    let color = null;
-    let mark = false;
-    for (const st of drawOrder(page.strokes)) {
-      const c = st.color ?? ink;
-      if (color === null || c.some((v, i) => v !== color[i])) { p.strokeColor(...c); color = c; }
-      if ((st.kind === 'mark') !== mark) { mark = !mark; p.blend(mark ? 'multiply' : 'normal'); }
-      if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
-      p.polyline(simplify(st.points, PDF_TOLERANCE));
-    }
+// Eine Seite an das PDF `doc` hängen. Einzeln, damit agent/ zwischen den Seiten anderes
+// erledigen kann (Abbruch, ping im MCP-Server). Farbe und Mischmodus wechseln nur, wo ein
+// Strich sie ändert (R30: rot, Textmarker).
+function addPdfPage(doc, page, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
+  const p = doc.addPage(page.width, page.height);
+  addPaper(doc, p, page, paper, layout);
+  p.round();
+  let width = null;
+  let color = null;
+  let mark = false;
+  for (const st of drawOrder(page.strokes)) {
+    const c = st.color ?? ink;
+    if (color === null || c.some((v, i) => v !== color[i])) { p.strokeColor(...c); color = c; }
+    if ((st.kind === 'mark') !== mark) { mark = !mark; p.blend(mark ? 'multiply' : 'normal'); }
+    if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
+    p.polyline(simplify(st.points, PDF_TOLERANCE));
   }
+}
+
+function pagesToPdf(pages, options) {
+  const doc = new PdfDoc();
+  for (const page of pages) addPdfPage(doc, page, options);
   return doc.toBytes();
 }
 
@@ -171,4 +175,4 @@ function pagesToGoodNotes(pages, options = {}) {
   return pages.map((page) => pageToGoodNotes(page, options));
 }
 
-export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };
+export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, addPdfPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };

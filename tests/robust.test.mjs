@@ -283,7 +283,7 @@ test('Mitnehmen-Link öffnet sich auch ohne DecompressionStream (iPadOS 15)', as
   // ganzer Weg: Link mit Kompression bauen, ohne DecompressionStream lesen
   const st = [[[0.2, -0.1], [0.5, -0.4]]];
   const link = await handoffLink({ cells: { 0: st, 5: st }, text, settings: {} }, 'https://siebwrite.de/app/');
-  assert.match(link, /#gn1=/);
+  assert.match(link, /#gn2=/);
   const saved = globalThis.DecompressionStream;
   globalThis.DecompressionStream = undefined;
   try {

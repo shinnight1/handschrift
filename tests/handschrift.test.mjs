@@ -53,13 +53,16 @@ function setText(cells, text, format = 'standard') {
   return layoutText(text, glyphTable({ cells }), { format: FORMATS[format], seed: 5 });
 }
 
-test('Mitnehmen-Link bringt Striche, Text und Einstellungen unverändert zurück', async () => {
+// Mitnehmen-Link rundet auf Tausendstel einer Kästchenhöhe (Format v2, tests/handoff.test.mjs).
+const toThousandths = (cells) => Object.fromEntries(Object.entries(cells).map(([k, strokes]) => [k, strokes.map((st) => st.map(([x, y]) => [Math.round(x * 1000) / 1000 || 0, Math.round(y * 1000) / 1000 || 0]))]));
+
+test('Mitnehmen-Link bringt Striche, Text und Einstellungen zurück', async () => {
   const cells = fakeCells();
   const text = 'Grüße „aus“ Beesten – 100 € & mehr!\nZweite Zeile.';
   const link = await handoffLink({ cells, text, settings: SETTINGS }, 'https://example.org/handschrift/');
-  assert.match(link, /^https:\/\/example\.org\/handschrift\/#gn1=[A-Za-z0-9_-]+$/);
+  assert.match(link, /^https:\/\/example\.org\/handschrift\/#gn2=[A-Za-z0-9_-]+$/);
   const back = await readHandoff(link.slice(link.indexOf('#')));
-  assert.deepEqual(back.cells, cells);
+  assert.deepEqual(back.cells, toThousandths(cells));
   assert.equal(back.text, text);
   assert.deepEqual(back.settings, SETTINGS);
 });
@@ -116,7 +119,7 @@ test('Eigene Zeichen: schließen die Lücke und reisen mit Datei und Link', asyn
 
   const link = await handoffLink({ cells, custom: profile.custom, text: 'a*', settings: SETTINGS }, 'https://example.org/');
   const back = await readHandoff(link.slice(link.indexOf('#')));
-  assert.deepEqual(back.custom, profile.custom);
+  assert.deepEqual(back.custom, toThousandths(profile.custom));
   const old = await handoffLink({ cells, text: 'a', settings: SETTINGS }, 'https://example.org/');
   assert.deepEqual((await readHandoff(old.slice(old.indexOf('#')))).custom, {}, 'Links ohne eigene Zeichen (Artifact) gehen weiter');
 });

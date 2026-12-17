@@ -55,7 +55,10 @@ function parseProfile(json) {
     const clean = isCustomChar(char) ? cleanStrokes(strokes) : [];
     if (clean.length) custom[char] = clean;
   }
-  return { ...createProfile(), created: data.created ?? null, cells, custom };
+  // Einstellungen der App beim Sichern (Größe, Papier, Stift …). Geprüft wird beim Benutzen
+  // (cleanSettings in compose.js, agent/make.mjs); ältere Dateien haben keine.
+  const settings = data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) ? { ...data.settings } : null;
+  return { ...createProfile(), created: data.created ?? null, cells, custom, ...(settings ? { settings } : {}) };
 }
 
 const filledCount = (profile) => Object.keys(profile.cells).length + Object.keys(profile.custom ?? {}).length;

@@ -9,7 +9,7 @@ import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, i
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=da2d82d2';
-import { handoffLink, readHandoff } from './handoff.js?v=9637cbe5';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=9637cbe5';
 import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=8f0179d9';
 import { stripMarkdown } from './plaintext.js?v=2cc8939a';
 import { fingerprint, changes, contains } from './sync.js?v=6f7143a5';
@@ -574,19 +574,24 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-$('export-profile').addEventListener('click', async () => {
-  const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom });
+// Sichern als Datei. Auch für „Mitnehmen“, wenn der Link zu lang würde (askLongLink). Die
+// Einstellungen (Größe, Papier, Stift …) kommen mit: Das Agenten-Paket (agent/make.mjs) nimmt sie
+// als Grundlage, damit eine Datei vom KI-Agenten aussieht wie aus der App. „Laden“ übernimmt nur
+// die Handschrift. shared: Meldung nach dem Teilen-Menü (Knopf „Als Datei teilen“), sonst „Gesichert“.
+async function exportProfile({ shared = tr('Gesichert') } = {}) {
+  const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom, settings });
   const print = fingerprint(store.profile);
   const basisDone = basisReady; // für den Stand in der Datei, nicht den nach dem Teilen-Menü
   try {
-    await saveFile(`${tr('Handschrift-Profil')}.json`, new TextEncoder().encode(json));
+    const how = await saveFile(`${tr('Handschrift-Profil')}.json`, new TextEncoder().encode(json));
     noteBackup(print, { basisDone });
     updateBackup();
-    toast(tr('Gesichert'));
+    toast(how === 'shared' ? shared : tr('Gesichert'));
   } catch (e) {
     if (e?.code !== 'declined') toast(e?.message ?? tr('Sichern fehlgeschlagen'));
   }
-});
+}
+$('export-profile').addEventListener('click', () => exportProfile());
 
 // Laden: Liegt hier schon eine andere Handschrift, erst fragen, wie beim Mitnehmen-Link.
 $('import-profile').addEventListener('change', async (e) => {
@@ -679,6 +684,13 @@ function askDialog({ title, text, choices, onDismiss = null }) {
   $('ask-actions').replaceChildren(...buttons.filter((b) => !quiet.includes(b)), spacer, ...quiet);
   dialog.showModal();
   if (choices.some((c) => c.kind === 'danger')) quiet[0]?.focus();
+  // Ist das Fenster höher als der Bildschirm (Handy quer), oben anfangen: Der Browser setzt den
+  // Fokus auf den ersten Knopf und scrollt dafür, die Überschrift wäre dann angeschnitten. Tab
+  // führt von hier zum ersten Knopf.
+  else if (dialog.scrollHeight > dialog.clientHeight + 1) {
+    dialog.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  }
 }
 
 // Dauerhafter Speicher: Sonst darf der Browser den Speicher der Seite von selbst löschen, bei
@@ -775,6 +787,7 @@ $('share-profile').addEventListener('click', async () => {
   if (!filledCount(store.profile)) { toast(tr('Noch nichts geschrieben')); return; }
   try {
     const url = shareLink ?? await currentShareLink();
+    if (url.length > MAX_LINK) { await askLongLink(url.length); return; }
     if (isTouch() && navigator.share) {
       await navigator.share({ title: tr('Meine Handschrift'), url });
       return;
@@ -785,6 +798,39 @@ $('share-profile').addEventListener('click', async () => {
     if (e?.name !== 'AbortError') toast(tr('Link ging nicht, „Sichern“ geht immer'));
   }
 });
+
+// Mit vielen Kästchen (Zusatz-Durchgänge) wird der Link so lang, dass Messenger und Mail ihn
+// kürzen oder ablehnen (MAX_LINK, handoff.js). Dann die Profildatei übers Teilen-Menü (am
+// Rechner als Download); mit Google kommt die Handschrift ohne Datei hinüber. Der Knopf im
+// Fenster ist ein neuer Tipp: Erst damit öffnet Safari das Teilen-Menü sicher. Ginge der Link
+// ohne den Text (bis MAX_LINK_TEXT Zeichen reisen mit), liegt es am Text: Das sagt das Fenster,
+// denn mit einem kürzeren Text bleibt der Link der einfachste Weg.
+async function askLongLink(length) {
+  const touch = isTouch();
+  const google = cloud.available && !cloud.on;
+  const bare = await handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: '', settings });
+  const n = length.toLocaleString(lang);
+  askDialog({
+    title: tr('Der Link wäre zu lang'),
+    text: [
+      bare.length <= MAX_LINK
+        ? tr('Mit dem langen Text hätte der Link {n} Zeichen. So lange Links kommen in manchen Apps nicht ganz an. Mit einem kürzeren Text geht es.', { n })
+        : tr('Deine Handschrift hat so viele Kästchen, dass der Link {n} Zeichen hätte. So lange Links kommen in manchen Apps nicht ganz an.', { n }),
+      touch
+        ? tr('Teile die Handschrift als Datei, etwa per AirDrop oder Nachricht. Auf dem anderen Gerät tippst du unten auf „Laden“ und wählst die Datei.')
+        : tr('Sichere die Handschrift als Datei und bring sie auf das andere Gerät. Dort tippst du unten auf „Laden“ und wählst die Datei.'),
+      tr('Der Text kommt dabei nicht mit, und das andere Gerät behält seine Einstellungen.'),
+      cloud.on
+        ? tr('Du bist mit Google angemeldet. Meldest du dich auf dem anderen Gerät auch an, kommt die Handschrift ohne Datei dorthin.')
+        : google ? tr('Ohne Datei geht es mit Google: Meldest du dich auf beiden Geräten an, kommt die Handschrift von selbst hinüber, auch jede Änderung.') : null,
+    ],
+    choices: [
+      { label: touch ? tr('Als Datei teilen') : tr('Als Datei sichern'), kind: 'primary', run: () => exportProfile({ shared: tr('Geteilt') }) },
+      google ? { label: tr('Mit Google anmelden'), run: () => cloud.open() } : null,
+      { label: tr('Abbrechen'), kind: 'text' },
+    ].filter(Boolean),
+  });
+}
 
 // Zweiter Tab (etwa ein Text-Link aus dem Chatbot): Schreibt der andere Tab, dessen Stand
 // übernehmen. Sonst überschriebe der nächste Strich hier alles, was dort dazukam.
@@ -2183,7 +2229,8 @@ async function receiveHandoff() {
     if (!data) throw new Error(tr('Der Link ist unvollständig. Am besten neu erzeugen und ganz kopieren.'));
     // Ein Link ohne Kästchen (leer, neuere Version, nur Text) lässt die Handschrift stehen.
     const strokes = Object.keys(data.cells).length + Object.keys(data.custom).length > 0;
-    const linked = { ...createProfile(), cells: data.cells, custom: data.custom };
+    // Gerundet gleiche Kästchen behalten die genaueren Striche von hier (Format v2, handoff.js)
+    const linked = keepFiner({ ...createProfile(), cells: data.cells, custom: data.custom }, store.profile);
     const mine = filledCount(store.profile);
     const cut = data.cut ? ` ${cutNote()}` : '';
     // Gibt es hier schon eine andere Handschrift, erst fragen: Ein alter oder fremder Link würde

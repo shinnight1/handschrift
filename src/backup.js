@@ -7,6 +7,7 @@
 
 import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=2e14f2d3';
 import { filledCount } from './profile.js?v=ad15d3e6';
+import { sameRounded } from './handoff.js?v=7438be16';
 
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';
@@ -15,9 +16,12 @@ const BACKUP_KEY = 'handschrift.backup.v1'; // {at, print, reminded}
 // nichts mehr speichern dürfen, und laden neu, sobald der Schlüssel wieder weg ist. {at, google}
 const WIPE_KEY = 'handschrift.wipe.v1';
 
-/** Ginge etwas verloren, wenn `next` an die Stelle von `before` tritt? (Neue Kästchen allein nicht.) */
+/**
+ * Ginge etwas verloren, wenn `next` an die Stelle von `before` tritt? (Neue Kästchen allein nicht,
+ * Striche, die sich nur unter einem Tausendstel unterscheiden, wie nach einem Mitnehmen-Link, auch nicht.)
+ */
 function loses(before, next) {
-  const gone = (a = {}, b = {}) => Object.entries(a).some(([k, strokes]) => !b[k] || encodeStrokes(b[k]) !== encodeStrokes(strokes));
+  const gone = (a = {}, b = {}) => Object.entries(a).some(([k, strokes]) => !b[k] || (encodeStrokes(b[k]) !== encodeStrokes(strokes) && !sameRounded(b[k], strokes)));
   return gone(before.cells, next.cells) || gone(before.custom, next.custom);
 }
 

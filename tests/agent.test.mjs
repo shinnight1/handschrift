@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -173,7 +173,7 @@ test('Agent: .goodnotes wie aus der App, mit Vorschaubild, eine Datei pro Seite'
   assert.equal(r.pages, 1);
   assert.deepEqual(r.missing, []);
   assert.equal(r.files[0].name, 'Handschrift - Liebe Oma vielen.goodnotes');
-  assert.deepEqual(r.settings, { hand: 'cursive', paper: 'lined', ink: 'blau', format: 'a4', seed: 1, size: 3.2 });
+  assert.deepEqual(r.settings, { hand: 'cursive', paper: 'lined', ink: 'blau', format: 'a4', seed: 1, size: 3.2, pen: 0.35, spacing: 8.7 });
   const entries = readStoredZip(r.files[0].bytes);
   for (const name of ['schema.pb', 'index.events.pb', 'index.notes.pb', 'index.attachments.pb', 'document.info.pb', 'thumbnail.jpg']) {
     assert.ok(entries.has(name), name);
@@ -207,6 +207,50 @@ test('Agent: eigene Handschrift aus der Profildatei, fehlende Zeichen werden gem
   await assert.rejects(makeHandwriting({ text: 'x', output: 'docx' }), /goodnotes or pdf/);
 });
 
+test('Agent: Einstellungen aus der Profildatei sind die Grundlage, Größe, Stift und Abstand lassen sich setzen', async () => {
+  // So schreibt die App beim Sichern (src/app.js exportProfile)
+  const saved = { ...JSON.parse(PROFILE), settings: { format: 'a5', paper: 'grid', ink: '#c62828', size: 4.1, lines: 11, letters: 0.2, words: 1.1, natural: 0.3, pen: 0.5, seed: 42, hand: 'cursive' } };
+  const r = await makeHandwriting({ text: 'Hallo', profile: saved, output: 'pdf' });
+  assert.deepEqual(r.settings, { hand: 'own', paper: 'grid', ink: '#c62828', format: 'a5', seed: 42, size: 4.1, pen: 0.5, spacing: 11 }, 'die Profildatei bringt die eigene Handschrift, nicht die zuletzt gewählte');
+  assert.match(r.link, /&paper=grid&ink=%23c62828&format=a5&seed=42$/);
+  // Genanntes gilt davor; anderes Papier nimmt die Größe mit wie in der App
+  const narrow = await makeHandwriting({ text: 'Hallo', profile: saved, paper: 'narrow', seed: 3, output: 'pdf' });
+  assert.deepEqual([narrow.settings.paper, narrow.settings.seed, narrow.settings.size, narrow.settings.spacing], ['narrow', 3, 2.4, 6.35]);
+  const set = await makeHandwriting({ text: 'Hallo', profile: saved, size: '3,5', pen: 0.2, spacing: '13', output: 'pdf' });
+  assert.deepEqual([set.settings.size, set.settings.pen, set.settings.spacing], [3.5, 0.2, 13]);
+  // Ältere Dateien ohne Einstellungen und Unsinn darin: Standardwerte
+  assert.equal((await makeHandwriting({ text: 'Hallo', profile: PROFILE, output: 'pdf' })).settings.size, 3.2);
+  const junk = await makeHandwriting({ text: 'Hallo', profile: { ...saved, settings: { size: 'riesig', paper: 'gold', pen: 99 } }, output: 'pdf' });
+  assert.deepEqual([junk.settings.size, junk.settings.paper, junk.settings.pen], [3.2, 'lined', 0.9]);
+  // Die Datei wird anders, wenn sich die Größe ändert
+  const big = await makeHandwriting({ text: 'Hallo Welt', hand: 'print', size: 6, output: 'pdf' });
+  const small = await makeHandwriting({ text: 'Hallo Welt', hand: 'print', size: 2, output: 'pdf' });
+  assert.ok(!Buffer.from(big.files[0].bytes).equals(Buffer.from(small.files[0].bytes)));
+  // Fehler verständlich
+  await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', size: 9 }), /size must be a number from 2 to 6/);
+  await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', pen: 'dick' }), /pen must be a number from 0\.15 to 0\.9/);
+  // Zahlen, wie Menschen sie tippen: ohne Null vorn, mit Punkt hinten, mit Komma
+  const typed = await makeHandwriting({ text: 'x', hand: 'print', pen: '.3', size: '3.', output: 'pdf' });
+  assert.deepEqual([typed.settings.pen, typed.settings.size], [0.3, 3]);
+  assert.equal((await makeHandwriting({ text: 'x', hand: 'print', pen: ',5', output: 'pdf' })).settings.pen, 0.5);
+  for (const pen of ['.', ',', '1e-1', '0x1', '-0.3']) {
+    await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', pen }), /pen must be a number from 0\.15 to 0\.9/, pen);
+  }
+  await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', spacing: 10 }), /spacing only works on grid and blank paper; lined paper/);
+  assert.equal((await makeHandwriting({ text: 'x', hand: 'print', paper: 'blank', spacing: 10, output: 'pdf' })).settings.spacing, 10);
+});
+
+test('Agent: Abbruch zwischen den Seiten', async () => {
+  const stop = new AbortController();
+  stop.abort();
+  await assert.rejects(makeHandwriting({ text: 'Hallo', hand: 'print', signal: stop.signal }), (e) => e.constructor.name === 'Cancelled');
+  // Mitten im Erzeugen: nach der ersten Seite
+  const later = new AbortController();
+  const run = makeHandwriting({ text: 'Wort '.repeat(1500), hand: 'print', signal: later.signal });
+  setImmediate(() => setImmediate(() => later.abort()));
+  await assert.rejects(run, (e) => e.constructor.name === 'Cancelled');
+});
+
 test('Vorschaubild: JPEG mit den Standard-Tabellen der Norm', () => {
   for (const t of [DC_LUMA, DC_CHROMA, AC_LUMA, AC_CHROMA]) {
     assert.equal(t.bits.reduce((a, b) => a + b, 0), t.vals.length);
@@ -219,12 +263,41 @@ test('Vorschaubild: JPEG mit den Standard-Tabellen der Norm', () => {
 
 // ---------- Kommandozeile und MCP ----------
 
-test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-Code 1', () => {
+test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-Code 1', async () => {
   const dir = tempDir();
   try {
     const r = JSON.parse(execFileSync(process.execPath, [CLI, '--text', 'Hallo Welt', '--hand', 'quill', '--out', dir, '--json'], { encoding: 'utf8' }));
     assert.equal(r.ok, true);
     assert.ok(existsSync(r.files[0]) && r.files[0].startsWith(dir));
+    assert.equal(r.link, 'https://siebwrite.de/app/#text=Hallo%20Welt&hand=quill&paper=lined&ink=blau&format=a4&seed=1');
+    // Größe, Stift, Abstand; ein langer Text bekommt im JSON keinen Link (der kostet nur Kontext)
+    const long = JSON.parse(execFileSync(process.execPath, [CLI, '-t', 'Langer Text '.repeat(300), '--hand', 'print', '--paper', 'grid', '--size', '4', '--pen', '0.5', '--spacing', '12', '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
+    assert.deepEqual([long.settings.size, long.settings.pen, long.settings.spacing], [4, 0.5, 12]);
+    assert.equal(long.link, null);
+    // linkOmitted nennt die Schalter, mit denen --link genau diesen Link ausgibt
+    const linkFor = (omitted, text) => {
+      const [, length, options] = /^The link would have (\d+) characters, too long to be useful\. To get it anyway, run with the same text and only these options: (--link .+)$/.exec(omitted);
+      const link = execFileSync(process.execPath, [CLI, '-t', text, ...options.split(' ')], { encoding: 'utf8' }).trim();
+      assert.equal(link.length, Number(length));
+      return { link, options };
+    };
+    const longText = 'Langer Text '.repeat(300);
+    const again = linkFor(long.linkOmitted, longText);
+    assert.equal(again.options, '--link --hand=print --paper=grid --ink=blau --format=a4 --seed=1');
+    assert.equal(again.link, (await makeHandwriting({ text: longText, hand: 'print', paper: 'grid', output: 'pdf' })).link);
+    // Mit Profildatei: Papier, Farbe, Format und Mischung aus der Datei; englisch, Zeilenenden von Windows
+    const saved = { ...JSON.parse(PROFILE), settings: { format: 'a5', paper: 'grid', ink: '#1e3a9b', seed: -3 } };
+    writeFileSync(join(dir, 'saved.json'), JSON.stringify(saved));
+    const crlf = 'Zeile mit Windows-Ende\r\n'.repeat(120);
+    const fromFile = JSON.parse(execFileSync(process.execPath, [CLI, '-t', crlf, '-p', join(dir, 'saved.json'), '--lang', 'en', '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
+    const same = linkFor(fromFile.linkOmitted, crlf);
+    assert.equal(same.options, '--link --hand=own --paper=grid --ink=#1e3a9b --format=a5 --seed=-3 --lang=en');
+    assert.equal(same.link, (await makeHandwriting({ text: crlf, profile: saved, lang: 'en', output: 'pdf' })).link);
+    assert.throws(() => execFileSync(process.execPath, [CLI, '-t', 'Hallo', '--size', '1', '-o', dir], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
+      assert.equal(e.status, 1);
+      assert.match(e.stderr, /size must be a number from 2 to 6 \(x-height in mm\)/);
+      return true;
+    });
     assert.equal(execFileSync(process.execPath, [CLI, '--link', '-t', 'Hallo Welt', '--hand', 'print'], { encoding: 'utf8' }).trim(),
       'https://siebwrite.de/app/#text=Hallo%20Welt&hand=print');
     assert.equal(execFileSync(process.execPath, [CLI, '--link', '-t', 'Hallo', '--seed', '9'], { encoding: 'utf8' }).trim(),
@@ -308,7 +381,55 @@ test('MCP-Server: Handshake, Werkzeuge, Aufrufe und Fehler nach Protokoll', asyn
   }
 });
 
+test('MCP-Server: beantwortet ping, während ein Werkzeug läuft; Abbruch schreibt keine Dateien', async () => {
+  const dir = tempDir();
+  const child = spawn(process.execPath, [CLI, 'mcp'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const replies = [];
+  let buffer = '';
+  const waiters = [];
+  child.stdout.on('data', (d) => {
+    buffer += d;
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const l of lines.filter(Boolean)) replies.push(JSON.parse(l));
+    for (const w of waiters.splice(0)) w();
+  });
+  const send = (m) => child.stdin.write(`${JSON.stringify(m)}\n`);
+  const replyTo = async (id) => {
+    while (!replies.some((r) => r.id === id)) await new Promise((res) => waiters.push(res));
+    return replies.find((r) => r.id === id);
+  };
+  try {
+    send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+    await replyTo(1);
+    // Ein langer Text: viele Seiten, jede braucht ihre Zeit
+    send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'create_handwriting', arguments: { text: 'Liebe Oma, danke für alles. '.repeat(1200), hand: 'print', out_dir: dir, max_pages: 100 } } });
+    send({ jsonrpc: '2.0', id: 3, method: 'ping' });
+    assert.deepEqual((await replyTo(3)).result, {}, 'ping kommt, bevor das Werkzeug fertig ist');
+    assert.equal(replies.some((r) => r.id === 2), false, 'das Werkzeug läuft noch');
+    send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 2, reason: 'Nutzer hat abgebrochen' } });
+    // Danach geht es normal weiter: ein kurzer Aufruf bekommt seine Antwort
+    send({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'handwriting_link', arguments: { text: 'Hallo' } } });
+    assert.equal((await replyTo(4)).result.content[0].text, 'https://siebwrite.de/app/#text=Hallo');
+    child.stdin.end();
+    await new Promise((res) => child.on('close', res));
+    assert.equal(replies.some((r) => r.id === 2), false, 'auf einen abgebrochenen Aufruf keine Antwort');
+    assert.deepEqual(readdirSync(dir), [], 'keine Dateien');
+  } finally {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ---------- Paket zum Herunterladen ----------
+
+test('Die Seiten „Mit KI“ nennen die Größe des ZIPs, auf 10 % genau', () => {
+  const kb = readFileSync(join(ROOT, ZIP_PATH)).length / 1024;
+  for (const page of ['ki/index.html', 'en/ai/index.html']) {
+    const said = Number(/siebwrite-skill\.zip<\/a> \((\d+) KB\)/.exec(readFileSync(join(ROOT, page), 'utf8'))?.[1]);
+    assert.ok(Math.abs(said - kb) <= kb * 0.1, `${page}: ${said} KB, das ZIP hat ${Math.round(kb)} KB`);
+  }
+});
 
 test('ZIP zum Herunterladen ist aktuell (sonst node tools/build-agent.mjs) und läuft entpackt', async () => {
   // Ohne .nojekyll macht GitHub Pages aus agent/SKILL.md (Kopfzeilen!) eine HTML-Seite, und der Link auf /ki/ geht ins Leere.
