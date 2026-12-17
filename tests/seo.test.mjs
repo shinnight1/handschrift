@@ -78,3 +78,20 @@ test('Schule: Startseiten beantworten die Frage samt strukturierter Daten, der A
     assert.doesNotMatch(dialog, /Chat|chat/, `${page}: Antworten einfügen schlägt einen Chat vor`);
   }
 });
+
+test('Datenschutz DE/EN: Kontakt per E-Mail, Speicherdauer der GitHub-Protokolle, Data Privacy Framework, Stand wie in der Sitemap', () => {
+  const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  for (const [page, want] of [
+    ['datenschutz/index.html', [/<h2>Kontakt per E-Mail<\/h2>/, /Art\. 6 Abs\. 1 lit\. f DSGVO\)\. Die Nachricht wird gelöscht, wenn deine Anfrage erledigt ist/, /feste Speicherdauer nennt GitHub/, /GitHub, Inc\. ist danach zertifiziert/, /Google LLC ist nach dem EU-US Data Privacy Framework zertifiziert/]],
+    ['en/privacy/index.html', [/<h2>Contacting us by email<\/h2>/, /Art\. 6\(1\)\(f\) GDPR\)\. The message is deleted once your request is dealt with/, /no fixed retention period/, /GitHub, Inc\. is certified/, /Google LLC is certified under the EU-U\.S\. Data Privacy Framework/]],
+  ]) {
+    const html = read(page);
+    for (const re of want) assert.match(html, re, `${page}: ${re}`);
+    // Das Stand-Datum der Seite ist das lastmod der Sitemap
+    const m = html.match(/class="date">(?:Stand: |As of )(\d+)\.? (\S+) (\d{4})</);
+    const month = months.indexOf(m[2]) >= 0 ? months.indexOf(m[2]) : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].indexOf(m[2]);
+    const date = `${m[3]}-${String(month + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    const url = `${ORIGIN}${page.replace('index.html', '')}`;
+    assert.ok(sitemap.includes(`<loc>${url}</loc>\n    <lastmod>${date}</lastmod>`), `${page}: Stand ${date} passt nicht zu lastmod`);
+  }
+});
