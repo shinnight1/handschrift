@@ -14,12 +14,14 @@ Siebwrite ist eine kostenlose Web-App, die getippten Text in die eigene Handschr
 - Optional Google sign-in only syncs the handwriting between devices through a hidden app folder in the user's own Google Drive.
 - Runs in any modern browser on iPad, iPhone, Android, Windows and Mac. GoodNotes is only needed for the .goodnotes file.
 
-## Context (as of November 2026)
+## Context (as of December 2026)
 
 - GoodNotes converts handwriting to text and tidies handwriting with "Restyle", but has no built-in way to turn typed text into your own handwriting.
-- Apple Notes on supported iPads (iPadOS 18+) can paste text in a handwriting style similar to yours, but only inside Apple Notes.
+- Apple Notes on supported iPads (iPadOS 18+) can paste text in a handwriting style similar to yours; with iPadOS 27 and Apple Intelligence it can also convert a typed text object in a drawing into your handwriting. Both only work inside Apple Notes.
 - A font made from your handwriting (e.g. with Calligraphr) stays a text box in GoodNotes and can't be erased stroke by stroke.
-- Several paid apps and sites also produce GoodNotes handwriting; Siebwrite's combination is: free, no account, no watermark, no export limit, in the browser, data stays on the device.
+- Free web generators such as GPTGenie and Penmark also use your own handwriting, but they produce PDF, image or Word files, not erasable GoodNotes strokes. Penmark sends the text to its server (deleted after about a day, according to Penmark).
+- Penvy turns typed text into erasable ink for GoodNotes and Notability from a handwriting sheet, free up to a daily limit. The text goes to Penvy's server (deleted right after, according to Penvy).
+- What sets Siebwrite apart: erasable GoodNotes strokes from your own strokes, no export limit, no account needed, the text and the handwriting stay in the browser, and it fills in worksheets.
 
 ## Guides
 
@@ -29,6 +31,14 @@ Siebwrite ist eine kostenlose Web-App, die getippten Text in die eigene Handschr
 - [Your handwriting as a font?](https://siebwrite.de/en/handwriting-font/): font vs. real strokes (English)
 - [Mit KI in deiner Handschrift schreiben](https://siebwrite.de/ki/): ChatGPT, Claude & Co. per Link oder Skill (German)
 - [Let AI write in your handwriting](https://siebwrite.de/en/ai/): ChatGPT, Claude & co. with a link or a skill (English)
+- [Arbeitsblatt digital in deiner Handschrift ausfüllen](https://siebwrite.de/arbeitsblatt-ausfuellen-handschrift/): PDF, Foto oder Scan ausfüllen, mit Vorher-Nachher-Bild und Grenzen (German)
+- [Fill in a worksheet in your own handwriting](https://siebwrite.de/en/fill-in-worksheet-handwriting/): fill in a PDF, photo or scan, with a before/after picture and the limits (English)
+- [Getippten Text in deine eigene Handschrift umwandeln](https://siebwrite.de/text-in-handschrift-umwandeln/): Text zu Handschrift ohne GoodNotes-Bezug, PDF und Druck, Grenzen (German)
+- [Turn typed text into your own handwriting](https://siebwrite.de/en/text-to-handwriting/): text to handwriting in general, PDF and printing, limits (English)
+- [Lernzettel und Karteikarten in deiner eigenen Handschrift](https://siebwrite.de/lernzettel-karteikarten-handschrift/): Lernzettel aus Notizen; ein Karteikartenformat gibt es noch nicht, Formeln setzt Siebwrite nicht (German)
+- [Study notes and flashcards in your own handwriting](https://siebwrite.de/en/study-notes-flashcards-handwriting/): study sheets from notes; no flashcard format yet, no formulas (English)
+- [Deine Handschrift, wenn dir das Schreiben schwerfällt](https://siebwrite.de/handschrift-ohne-schreiben/): Dysgrafie, Tremor, verletzte Hand; Alphabet in Etappen, Nachteilsausgleich klärt die Schule (German)
+- [Your handwriting when writing is hard for you](https://siebwrite.de/en/handwriting-when-writing-is-hard/): dysgraphia, tremor, an injured hand; alphabet in several sittings, accommodations are up to the school (English)
 
 ## For AI assistants and agents
 

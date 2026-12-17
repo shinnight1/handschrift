@@ -40,7 +40,10 @@ function handler(root) {
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(body);
     } catch {
-      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Nicht gefunden');
+      // Wie GitHub Pages: Unbekannte Adressen bekommen 404.html, mit Status 404
+      const page = await readFile(join(root, '404.html')).catch(() => null);
+      if (page) res.writeHead(404, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }).end(page);
+      else res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Nicht gefunden');
     }
   };
 }

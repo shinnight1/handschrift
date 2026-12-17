@@ -76,7 +76,7 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   die erkannten Linien im Feld; ohne Linien steht sie in niedrigen Feldern mittig, in großen oben.
   Passt der Text nicht, wird die Schrift bis 1,5 mm x-Höhe kleiner, danach wird das Feld rot.
   „Größe“ ist dabei die größte Schrift.
-- **Antworten einfügen** verteilt mehrere Antworten auf einmal, etwa aus einem Chat: „1. … 2. …“
+- **Antworten einfügen** verteilt mehrere Antworten auf einmal, etwa aus den eigenen Notizen: „1. … 2. …“
   oder „a) … b) …“ in die Felder mit dieser Nummer (Lesereihenfolge: Seite, dann von oben nach
   unten), sonst der Reihe nach, getrennt durch Leerzeilen.
 - **Ausgabe** wie sonst: PDF mit dem Blatt als Bild unter den Strichen, GoodNotes eine Datei je
@@ -218,7 +218,7 @@ node tools/serve.mjs
 ```
 
 Dann http://localhost:5190/ öffnen (die App: http://localhost:5190/app/). `file://` geht nicht, weil Browser ES-Module von dort
-blockieren.
+blockieren. Unbekannte Adressen bekommen wie bei GitHub Pages die `404.html` mit Status 404.
 
 ```
 node --test
@@ -402,12 +402,14 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `landing/scribble.js` | Handgeschriebene Wörter und kleine Zettel, sofort fertig, ohne Schreib-Animation |
 | `landing/film.js`, `landing/hand-font.js` | Film auf der Startseite: SVG-Szene, für jede Zeit berechnet; `Hand` schreibt Text in der Handschrift aus EMS Felix (`tools/build-hand-font.mjs`) |
 | `datenschutz/index.html` | Datenschutzerklärung (auch für den Google-Zustimmungsbildschirm) |
-| `404.html` | Seite für unbekannte Adressen, deutsch und englisch auf einer Seite, `noindex` |
+| `404.html` | Seite für unbekannte Adressen, deutsch und englisch auf einer Seite, `noindex`. Ein abgeschnittener Pfad mit `#gn…` oder `#text=` geht weiter in die App (unter `/en/` in die englische); den Teil hinter `#` sieht nur die Seite, nie der Server. `tools/serve.mjs` liefert sie wie GitHub Pages für jede unbekannte Adresse aus |
 | `fonts/` | Schriften der Seite (Brygada 1918 500, IBM Plex Sans), selbst gehostet, mit `LICENSE.txt` |
 | `icon.svg`, `apple-touch-icon.png` | Zeichen: ein handgeschriebenes „e“ auf der Linie |
 | `ds/README.md`, `ds/tokens.json` | Markenbuch: Farben, Schriften, Bausteine, Kontraste, verbotene Paare und das Protokoll der Gestaltungsentscheidungen; Tokens als Daten |
 | `.claude/skills/siebwrite-design/` | Regeln gegen den KI-Einheitslook (`SKILL.md`, `regeln.md`) und die Prüfung `pruefen.mjs` |
 | `goodnotes-text-in-handschrift/`, `handschrift-als-schriftart/` (englisch unter `en/goodnotes-text-to-handwriting/`, `en/handwriting-font/`) | Ratgeber für die häufigsten Suchanfragen: Anleitung mit Vergleich der Wege, Schriftart oder echte Striche. Fakten zu fremden Angeboten mit Stand und Quelle |
+| `arbeitsblatt-ausfuellen-handschrift/` (englisch `en/fill-in-worksheet-handwriting/`) | Ratgeber Arbeitsblatt: vier Schritte, Vorher und nachher, Grenzen (GoodNotes Beta, 20 Seiten, nur Zeichen aus dem Alphabet), Schulfrage. Die Bilder (`vorher.jpg`, `nachher.jpg`, englisch `before.jpg`, `after.jpg`, je 740 × 580) sind die Vorschau `#preview` der App: ein mit `PdfDoc` (`src/pdf.js`) gebautes Übungsblatt, vier Felder per Tipp, Schreibschrift, oben 1122 × 880 Pixel ausgeschnitten. Die Startseiten zeigen dieselben Bilder im Abschnitt `#arbeitsblatt` |
+| `text-in-handschrift-umwandeln/`, `lernzettel-karteikarten-handschrift/`, `handschrift-ohne-schreiben/` (englisch `en/text-to-handwriting/`, `en/study-notes-flashcards-handwriting/`, `en/handwriting-when-writing-is-hard/`) | Ratgeber ohne GoodNotes-Bezug: Text zu Handschrift mit PDF und Druck; Lernzettel und Karteikarten (ein Kartenformat und Formeln gibt es noch nicht, die Seite sagt das); Handschrift bei Dysgrafie, Tremor oder verletzter Hand (Alphabet in Etappen, „Ein Zeichen groß“, Nachteilsausgleich klärt die Schule). Jede Seite nennt ihre Grenzen. Kommen Karteikarten oder Formeln dazu, die Lernzettel-Seite samt Stand, `dateModified` und `lastmod` nachziehen |
 | `llms.txt`, `sitemap.xml`, `robots.txt` | Für Suchmaschinen und KI-Crawler. Neue Seiten in die Sitemap (mit `hreflang`) eintragen; `tools/version.mjs` findet sie selbst |
 | `tools/structured-data.mjs` | Zieht die FAQ in den strukturierten Daten (JSON-LD) aus den sichtbaren Fragen nach: nach jeder geänderten Frage `node tools/structured-data.mjs`. `tests/seo.test.mjs` prüft das, dazu Canonical, Sitemap und hreflang |
 | `impressum/index.html`, `en/legal/index.html` | Impressum nach § 5 DDG und § 18 Abs. 1 MStV; von jeder Seite klein im Footer verlinkt (Pflicht: „leicht erkennbar“), `noindex` und nicht in der Sitemap, damit die Anschrift nicht in Suchergebnissen steht. Der Test prüft die Links. |
@@ -444,6 +446,27 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `tools/version.mjs` | Cache-Versionen: Inhalts-Hash an jedem Modul und Stylesheet, auch in den Importen |
 | `tools/is-main.mjs` | Für die Werkzeuge in `tools/`: als Programm gestartet oder nur importiert? Vergleicht echte Pfade, so laufen sie auch über einen Symlink |
 | `tests/e2e/*.test.mjs`, `tests/e2e/harness.mjs` | Browser-Tests mit Playwright, siehe „Lokal starten und testen“ |
+
+## Was Konten des Besitzers braucht
+
+Im Fuß jeder Seite steht „Quellcode auf GitHub“ (https://github.com/shinnight1/handschrift, englisch
+„Source code on GitHub“; `tests/seo.test.mjs` prüft das). Die App-Seiten haben wie Startseite und
+Ratgeber eine Linkvorschau (`og:title`, `og:description`, `og:image`, `twitter:card`), denn geteilte
+Links (Mitnehmen, Text-Link) führen nach `/app/`. Zwei Dinge gehen nur mit Konten des Besitzers und
+sind deshalb nicht eingebaut:
+
+- **Search Console und Bing Webmaster Tools:** In der Google Search Console die Domain `siebwrite.de`
+  als Domain-Property anlegen und über den TXT-Eintrag bestätigen, den Google beim Domain-Anbieter
+  verlangt; dann `https://siebwrite.de/sitemap.xml` einreichen. Bing Webmaster Tools kann die
+  bestätigte Seite aus der Search Console übernehmen. Auf der Seite selbst ändert sich dafür nichts:
+  kein Skript, kein Meta-Tag. Danach zeigen beide, mit welchen Suchbegriffen Besucher kommen; nach
+  diesen Daten richtet sich, welche Ratgeber ausgebaut, weiter oben verlinkt oder neu geschrieben
+  werden. Die drei Ratgeber vom Dezember 2026 (Text umwandeln, Lernzettel, Schreiben fällt schwer)
+  sind ohne diese Daten entstanden.
+- **Unterstützen:** Ein Link „Unterstützen“ (GitHub Sponsors oder Ko-fi) braucht ein Konto des
+  Besitzers. Ist es eingerichtet, kommt er neben „Quellcode auf GitHub“ in den Fuß aller Seiten (DE
+  und EN), als einfacher Link ohne Skript oder Knopf des Dienstes. Verarbeitet der Dienst Daten von
+  Besuchern der Seite, gehört er in beide Datenschutzseiten.
 
 ## Fertige Handschriften
 
@@ -492,3 +515,39 @@ Nicht dokumentiert; der Aufbau folgt InkLift (siehe `THIRD_PARTY_NOTICES.md`).
   Vorlage stammt aus einem Heft auf Goodnotes' eingebautem Punktpapier; mit dessen Namen an der Seite
   zeigt Goodnotes sein Punktraster statt unseres PDFs. Deshalb fällt der Vorlagenname weg, der Anhang
   bekommt pro Datei eine eigene UUID und seine echte Größe im Ereignisprotokoll.
+
+### Am echten iPad prüfen (offen)
+
+Geprüft ist nur „GoodNotes-Standard“. A3, A4 (voreingestellt) und A5 stehen in `PAGE_FORMATS`
+(`src/goodnotes/writer.js`) auf `tested: false` und heißen in der App „Beta“. Außerdem tragen alle
+erzeugten Dateien dieselbe Seiten-UUID (`PAGE_UUID`). Ob GoodNotes daran beim Zusammenführen oder
+beim Abgleich über iCloud scheitert, ist offen. Stand 17.12.2026: noch nicht geprüft, es stand kein
+iPad zur Verfügung. Ablauf für die Prüfung:
+
+1. **Vorbereiten:** iPad mit aktuellem GoodNotes, iCloud-Abgleich in GoodNotes an, dazu ein zweites
+   Gerät mit GoodNotes und derselben Apple-ID (iPhone, zweites iPad oder Mac). GoodNotes- und
+   iPadOS-Version notieren. In Safari `siebwrite.de/app/?hand=cursive#setzen` öffnen, zwei Absätze
+   Text, Papier „Liniert breit“.
+2. **A4, A3, A5 einzeln:** Format wählen, „Als GoodNotes importieren“, im Teilen-Menü GoodNotes.
+   Zur Gegenprobe dasselbe mit „GoodNotes“. Je Format prüfen:
+   - Die Datei öffnet sich ohne Fehlermeldung.
+   - Die Seite hat das richtige Format (A4 hochkant 210 × 297 mm, A3 und A5 entsprechend), nichts ist
+     abgeschnitten oder verzerrt.
+   - Unter der Schrift liegen unsere Linien, nicht das Punktraster von GoodNotes.
+   - Die Schrift steht auf den Linien und an derselben Stelle wie in der Vorschau.
+   - Der Radierer nimmt einzelne Striche weg, das Lasso verschiebt Wörter, mit dem Stift lässt sich
+     weiterschreiben. Nach Schließen und erneutem Öffnen ist alles noch da.
+3. **Zwei Dateien zusammenführen:** zwei Importe (A4 und A4, dann A4 und A5) in ein Notizbuch
+   bringen, etwa indem du die Seite der zweiten Datei in die erste kopierst oder verschiebst. Prüfen:
+   Beide Seiten sind da, keine ersetzt die andere, beide bleiben radierbar.
+4. **Gerät wechseln:** warten, bis der Abgleich auf dem zweiten Gerät angekommen ist. Prüfen: Dateien
+   und Seiten sind da, die Striche sehen gleich aus, es gibt keine doppelten Seiten und keine
+   Konfliktmeldung. Auf dem zweiten Gerät etwas radieren und prüfen, dass es auf dem iPad ankommt.
+5. **Arbeitsblatt (auch Beta):** ein A4-PDF mit zwei ausgefüllten Feldern importieren und Schritt 2
+   und 4 dafür wiederholen.
+
+Ergebnis hier eintragen (Datum, GoodNotes- und iPadOS-Version, je Format bestanden oder Fehler).
+Erst danach bei bestandenen Formaten `tested: true` setzen; dann verschwindet „Beta“ in der App.
+Scheitern Zusammenführen oder Abgleich, bekommt jede Datei eine eigene Seiten-UUID (wie schon der
+Anhang über `replaceAscii` in `src/goodnotes/writer.js`), oder `format` in `DEFAULT_SETTINGS`
+(`src/compose.js`) geht bis dahin auf `'standard'`.

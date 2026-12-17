@@ -15,6 +15,14 @@ export const FAQ_PAGES = [
   'en/goodnotes-text-to-handwriting/index.html',
   'handschrift-als-schriftart/index.html',
   'en/handwriting-font/index.html',
+  'arbeitsblatt-ausfuellen-handschrift/index.html',
+  'en/fill-in-worksheet-handwriting/index.html',
+  'text-in-handschrift-umwandeln/index.html',
+  'en/text-to-handwriting/index.html',
+  'lernzettel-karteikarten-handschrift/index.html',
+  'en/study-notes-flashcards-handwriting/index.html',
+  'handschrift-ohne-schreiben/index.html',
+  'en/handwriting-when-writing-is-hard/index.html',
 ];
 
 // Sichtbarer Text ohne Tags, so wie ihn Suchmaschinen lesen

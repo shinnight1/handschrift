@@ -2,28 +2,28 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://siebwrite.de/</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/goodnotes-text-in-handschrift/</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/goodnotes-text-in-handschrift/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/goodnotes-text-to-handwriting/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/goodnotes-text-to-handwriting/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/goodnotes-text-to-handwriting/</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/goodnotes-text-in-handschrift/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/goodnotes-text-to-handwriting/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/goodnotes-text-to-handwriting/"/>
@@ -44,40 +44,96 @@
   </url>
   <url>
     <loc>https://siebwrite.de/app/</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/app/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/app/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/app/</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/app/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/app/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/datenschutz/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/datenschutz/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/privacy/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/privacy/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/datenschutz/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/privacy/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/ki/</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/ki/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/ai/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/ai/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/ai/</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/ki/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/ai/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/ai/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/arbeitsblatt-ausfuellen-handschrift/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/arbeitsblatt-ausfuellen-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/fill-in-worksheet-handwriting/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/arbeitsblatt-ausfuellen-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/text-in-handschrift-umwandeln/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/text-in-handschrift-umwandeln/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/text-to-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/text-to-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/text-to-handwriting/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/text-in-handschrift-umwandeln/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/text-to-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/text-to-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/lernzettel-karteikarten-handschrift/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/lernzettel-karteikarten-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/study-notes-flashcards-handwriting/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/lernzettel-karteikarten-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/handschrift-ohne-schreiben/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/handschrift-ohne-schreiben/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/handwriting-when-writing-is-hard/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/handschrift-ohne-schreiben/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
   </url>
 </urlset>

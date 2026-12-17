@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSite, openApp, writeCells, download, lastCopied, storedCells, latin1, textOf } from './harness.mjs';
 import { fileBase } from '../../src/compose.js';
+import { handoffLink } from '../../src/handoff.js';
 
 const site = await openSite();
 
@@ -139,4 +140,42 @@ test('Sichern und Laden als Datei; eine falsche Datei gibt eine verständliche M
     assert.deepEqual(d.errors, []);
     await d.context.close();
   }
+});
+
+test('Unbekannte Adresse: 404 in beiden Sprachen; abgeschnittene Links mit #text= und #gn kommen in der App an', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  // Ohne # bleibt die 404 stehen, mit Status 404 wie bei GitHub Pages
+  const res = await page.goto(`${site.url}ap`);
+  assert.equal(res.status(), 404);
+  assert.equal(await page.textContent('h1'), 'Diese Seite gibt es nicht');
+  assert.equal(await page.textContent('#en-title'), 'This page doesn\'t exist');
+  assert.equal(await page.getAttribute('meta[name="robots"]', 'content'), 'noindex');
+
+  // Ein Text-Link, dem vom Pfad etwas fehlt (jede Adresse ein eigenes Dokument, sonst lädt nichts neu)
+  await page.goto(`${site.url}ap-text#text=Vom%20Rand&hand=print`);
+  await page.waitForURL(/\/app\/#setzen$/);
+  await page.waitForSelector('html[data-ready]', { state: 'attached' });
+  assert.equal(await page.inputValue('#text'), 'Vom Rand');
+  assert.equal(await page.isChecked('input[name="hand"][value="print"]'), true);
+
+  // Unter /en/ in die englische App
+  await page.goto(`${site.url}en/ap-text#text=From%20the%20edge`);
+  await page.waitForURL(/\/en\/app\/#compose$/);
+  await page.waitForSelector('html[data-ready]', { state: 'attached' });
+  assert.equal(await page.inputValue('#text'), 'From the edge');
+
+  // Mitnehmen-Link mit falschem Pfad
+  const link = await handoffLink({ cells: {}, text: 'Mitgenommen', settings: {} }, `${site.url}app-alt/`);
+  await page.goto(link);
+  await page.waitForURL(/\/app\/#setzen$/);
+  await page.waitForFunction(() => document.getElementById('text').value === 'Mitgenommen');
+
+  // Andere Anker bleiben auf der 404
+  await page.goto(`${site.url}ap-anker#fragen`);
+  await page.waitForTimeout(300);
+  assert.match(page.url(), /\/ap-anker#fragen$/);
+
+  const expected = ['ap', 'ap-text', 'en/ap-text', 'app-alt/', 'ap-anker'].map((p) => `404 ${site.url}${p}`);
+  assert.deepEqual(errors.filter((e) => !expected.includes(e)), []);
+  await context.close();
 });
