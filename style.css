@@ -694,6 +694,9 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
    Ausschnitts (--kb-top, app.js), sonst stünde sie dahinter. */
 @media (min-width: 700px) { .sheet { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 90px + var(--kb-top, 0px)); } }
 .sheet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* „Breite / Seite einpassen“ ragt mit seiner Rinne 3 px über und unter die Zeile: Die Leiste bleibt
+   44 px hoch, ob der Schalter steht oder nicht, und das Blatt springt nicht */
+.sheet-bar .seg { margin-block: -3px; }
 /* Blatt und Speichern-Leiste. Am Handy klebt die Leiste unten, aber nur innerhalb dieses Teils:
    So steigt sie nie über die Knöpfe über dem Blatt (Neu mischen, Seiten), auch nicht im ersten
    Bildschirm, wenn das Blatt erst am unteren Rand beginnt. */
