@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=eb099efb';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=2e14f2d3';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ad15d3e6';
-import { layoutText, missingChars, fillTable } from './layout.js?v=83368132';
-import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=afc7a4c5';
+import { DrawingGrid } from './draw.js?v=ef49fa24';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=3e6a7173';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=c4562d85';
+import { layoutText, missingChars, fillTable } from './layout.js?v=b9f544f4';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=7acef310';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=da2d82d2';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=9637cbe5';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=8f0179d9';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=ce0ca9a7';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=886d604a';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c5934a96';
 import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { fingerprint, changes, contains } from './sync.js?v=6f7143a5';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=e919a629';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=439ee131';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=9ac3c5a0';
+import { fingerprint, changes, contains } from './sync.js?v=ef5e41b6';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=752b0a4b';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b41a01cc';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=409c57b1';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=58b407a9';
+import { createCloud } from './cloud.js?v=16989a50';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=c9e76fdd';
+import { lang, tr } from './i18n.js?v=dee4bba4';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=9789fa0f';
+} from './backup.js?v=ba24cffa';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
