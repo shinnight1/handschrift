@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=15f902c0';
-import { layoutBox } from './layout.js?v=8ba59e4a';
+import { layoutBox } from './layout.js?v=78c16f66';
 import { plainText } from './plaintext.js?v=57245301';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte

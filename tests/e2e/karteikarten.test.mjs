@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSite, openApp, reloadApp, download, latin1, settle } from './harness.mjs';
+import { readStoredZip } from '../../src/goodnotes/zip.js';
 
 const site = await openSite();
 
@@ -80,9 +81,10 @@ for (const device of ['desktop', 'phone']) {
     const a7 = await download(page, '#save-pdf');
     assert.deepEqual(boxes(a7), Array(4).fill('297.64 × 209.76'));
     assert.match(await page.textContent('#goodnotes-note'), /A7 quer ist Beta/);
-    // GoodNotes: eine Datei je Seite
+    // GoodNotes: eine Datei je Seite, am Rechner zusammen in einem ZIP (R10)
     const gn = await download(page, '#save-goodnotes');
-    assert.match(gn.name, /\.goodnotes$/);
+    assert.match(gn.name, /^Karteikarten - Hund\.zip$/);
+    assert.deepEqual([...readStoredZip(gn.bytes).keys()].map((n) => n.replace(/^.* \(/, '(')), ['(Seite 1 von 4).goodnotes', '(Seite 2 von 4).goodnotes', '(Seite 3 von 4).goodnotes', '(Seite 4 von 4).goodnotes']);
 
     // Nach dem Neuladen: Karten, Größe und Wahl sind noch da
     await reloadApp(page);

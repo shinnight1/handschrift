@@ -1,31 +1,31 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=c9758626';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=5259d2c4';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=95ded9dd';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=8ba59e4a';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=877a0ca2';
+import { DrawingGrid } from './draw.js?v=eb9f4665';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=097985f0';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d1ec2461';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=78c16f66';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=a369d590';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=b13d2768';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=9b8c0ac4';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=7fcb6dfe';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=0e5e191e';
+import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=06750b8e';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=fa80fc32';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=83811671';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=251c6f70';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=8998af8f';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=2fa8695c';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=050c4457';
+import { fingerprint, changes, contains } from './sync.js?v=8b53d7ff';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=dc7135bf';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=ac574870';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=40a43ee0';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=a7c8111c';
+import { createCloud } from './cloud.js?v=0643c7c0';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=d9767e25';
+import { lang, tr } from './i18n.js?v=87f12265';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=dff854c3';
+} from './backup.js?v=b8e1baaa';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1494,12 +1494,18 @@ function renderSheet() {
 // Name eines Formats in der Sprache der Seite (PAGE_FORMATS nennt es auf Deutsch)
 const formatName = (key) => ({ 'a6-landscape': tr('A6 quer'), 'a7-landscape': tr('A7 quer') })[key] ?? PAGE_FORMATS[key].label;
 
-// Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt.
+// Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt. Ob das Teilen-Menü sie nimmt,
+// fragt canShareFiles vorab (R10): Android lädt .goodnotes-Dateien herunter. Mehrere Seiten
+// kommen am PC als ein ZIP; zu einem Heft führt man sie in GoodNotes zusammen.
 function updateGoodNotesNote() {
   if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: Speichern geht erst, wenn du die Handschrift übernimmst.'); return; }
   if (tracing()) { $('goodnotes-note').textContent = tr('Nachspuren gibt es vorerst nur als PDF.'); return; }
-  const parts = [isTouch() ? tr('Im Teilen-Menü GoodNotes wählen.') : tr('Lädt die .goodnotes-Datei herunter.')];
-  if (currentLayout?.pages.length > 1) parts.push(tr('Eine Datei pro Seite.'));
+  const many = currentLayout?.pages.length > 1;
+  const share = canShareFiles('goodnotes');
+  const parts = [share ? tr('Im Teilen-Menü GoodNotes wählen.')
+    : many ? tr('Lädt ein ZIP mit einer .goodnotes-Datei pro Seite herunter.') : tr('Lädt die .goodnotes-Datei herunter.')];
+  if (many && share) parts.push(tr('Eine Datei pro Seite.'));
+  if (many) parts.push(tr('In GoodNotes führst du sie zu einem Heft zusammen: Dokumente markieren, dann „Zusammenführen“.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
   else if (mode === 'cards') parts.push(tr('{format} ist Beta.', { format: formatName(settings.card) }));
   else if (!PAGE_FORMATS[settings.format].tested) parts.push(tr('{format} ist Beta.', { format: formatName(settings.format) }));
@@ -1541,9 +1547,14 @@ function pageFile(page, layout) {
   return bytes;
 }
 
+// Mehrere Seiten: „(Seite 01 von 12)“, mit führender Null, damit Ordner und GoodNotes sie der
+// Reihe nach sortieren (R10).
 function goodNotesNames(count) {
   const base = fileBase();
-  return Array.from({ length: count }, (_, i) => (count > 1 ? `${base} (${tr('Seite')} ${i + 1}).goodnotes` : `${base}.goodnotes`));
+  const digits = String(count).length;
+  return Array.from({ length: count }, (_, i) => (count > 1
+    ? `${base} (${tr('Seite {n} von {count}', { n: String(i + 1).padStart(digits, '0'), count })}).goodnotes`
+    : `${base}.goodnotes`));
 }
 
 function buildGoodNotes() {
@@ -1608,12 +1619,11 @@ async function exportGoodNotes() {
   try {
     // Vorbereitete Dateien nehmen: das Teilen-Menü muss kurz nach dem Tippen aufgehen.
     const { files, names } = prepared?.layout === currentLayout ? prepared : buildGoodNotes();
-    const how = await saveFiles(files.map((bytes, i) => ({ name: names[i], bytes })));
+    const how = await saveFiles(files.map((bytes, i) => ({ name: names[i], bytes })), { zip: fileBase() });
     $('goodnotes-result').hidden = true;
-    // Am PC fragen Chrome und Safari ab der zweiten Datei, ob mehrere Downloads erlaubt sind.
-    if (how === 'downloaded' && files.length > 1) {
-      savedToast(tr('{n} Dateien geladen. Fragt der Browser nach mehreren Downloads: bitte erlauben.', { n: files.length }));
-    } else savedToast(files.length > 1 ? tr('{n} Dateien gespeichert', { n: files.length }) : tr('Gespeichert'));
+    // Am PC ein ZIP statt einzelner Downloads (R10): Browser fragten ab der zweiten Datei nach.
+    if (how === 'zipped') savedToast(tr('ZIP mit {n} Dateien geladen. Entpacke es und importiere die Dateien in GoodNotes.', { n: files.length }));
+    else savedToast(files.length > 1 ? tr('{n} Dateien gespeichert', { n: files.length }) : tr('Gespeichert'));
   } catch (e) {
     saveFailed(e);
   }

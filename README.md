@@ -444,7 +444,7 @@ Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und Go
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern, die Hilfe dazu bricht nicht mitten in `->Titel<-` oder `---` um (`karten.test.mjs`), Karteikarten als dritte Wahl, je Karte vorn und hinten, PDF als Kartenpaare oder Druckbogen, Anki-Export unverändert eingefügt, gespeichert bis „Alle Daten löschen“ (`karteikarten.test.mjs`), Schullineatur und Nachspuren in Vorschau und PDF, GoodNotes dabei aus (`nachspuren.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
-ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage (mit allen
+ohne Meldung, bei anderen Fehlern Download; mehrere Seiten heißen „(Seite 01 von 12)“, am Rechner kommen sie als ein ZIP, Android ohne Teilen-Menü für `.goodnotes` bekommt den passenden Hinweis und ebenfalls das ZIP), Mitnehmen-Link hin und zurück samt Rückfrage (mit allen
 Kästchen statt Link die Datei, am Handy übers Teilen-Menü, danach „Geteilt“; ein langer Text allein
 macht den Link nicht zu lang, liegt es am Text, sagt das Fenster es; auf dem Handy quer beginnt das
 hohe Fenster oben), Sichern
@@ -685,7 +685,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/drive.js` | Google-Anmeldung (Token) und die Datei im App-Ordner von Google Drive, Versionsprüfung vor dem Schreiben |
 | `src/cloud.js` | Konto oben rechts (ruhiger Knopf „Geräte verbinden“ oder Profilbild mit Punkt für den Abgleich), Fenster zum An- und Abmelden mit dem Google-Knopf (Google lädt erst nach dem Tipp darauf), Abgleich nach Änderungen, Basis des letzten Abgleichs, ehrlicher Stand ohne Token |
 | `tests/fake-google.mjs` | Attrappe von Google für Node- und Browser-Tests: Drive-API mit Versionen, Anmeldeskript, mehrere Konten |
-| `src/save.js` | Teilen-Menü oder Download |
+| `src/save.js` | Teilen-Menü oder Download; mehrere Dateien zum Herunterladen als ein ZIP (`src/goodnotes/zip.js`), damit der Browser nicht ab der zweiten nachfragt; `canShareFiles()` fragt vorab, ob das Teilen-Menü die Dateiart nimmt (Android nimmt keine `.goodnotes`), der Hinweis unter dem Knopf richtet sich danach (R10) |
 | `src/goodnotes/*` | `.goodnotes`-Writer |
 | `tests/*.test.mjs` | Tests ohne Browser (`node --test`) |
 | `.github/workflows/test.yml` | Prüfung bei jedem Push und Pull Request (Versionen, Gestaltungsregeln, Tests, Browser-Tests, Agenten-Paket unter Node 18) |
