@@ -4,11 +4,11 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=135cfb5f';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=20977ab7';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
 } from './sheetlist.js?v=58afe2ef';
-import { tr } from './i18n.js?v=3756da5a';
+import { tr } from './i18n.js?v=4ff51a09';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
