@@ -843,7 +843,10 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 
 /* Papier: kleine Ausschnitte wie in GoodNotes' Vorlagenwahl. Breit (8,7 mm) und schmal
    (6,35 mm) stehen hier als 9 und 6,6 px Linienabstand, also im selben Verhältnis. */
-.papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.papers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+/* Fünf Papiere brauchen gut 380 px. In schmaleren Spalten (Handy, „Setzen“ zweispaltig bis
+   999 px) stehen sie in zwei Reihen zu drei und zwei, jedes mindestens 69 px breit (R47). */
+@media (max-width: 459px), (min-width: 700px) and (max-width: 999px) { .papers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .paper {
   position: relative; display: grid; gap: 8px; justify-items: center; align-content: start; min-width: 0; padding: 10px 6px 9px;
   border-radius: var(--r-md); cursor: pointer; color: var(--muted); background: rgba(0, 0, 0, 0.34); box-shadow: var(--well);
@@ -859,6 +862,8 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 }
 .paper-lined { background-image: repeating-linear-gradient(180deg, transparent 0 8px, #a9c0e2 8px 9px); background-size: 100% calc(100% - 7px); background-position: 0 7px; }
 .paper-narrow { background-image: repeating-linear-gradient(180deg, transparent 0 5.6px, #a9c0e2 5.6px 6.6px); background-size: 100% calc(100% - 7px); background-position: 0 7px; }
+/* Schullineatur: vier Linien je Zeile (Ober-, Mittel-, Grund- und Unterlinie), dann Abstand */
+.paper-school { background-image: repeating-linear-gradient(180deg, #a9c0e2 0 1px, transparent 1px 4px, #a9c0e2 4px 5px, transparent 5px 8px, #a9c0e2 8px 9px, transparent 9px 12px, #a9c0e2 12px 13px, transparent 13px 19px); background-size: 100% calc(100% - 6px); background-position: 0 6px; }
 .paper-grid { background-image: linear-gradient(#c6d4ea 1px, transparent 1px), linear-gradient(90deg, #c6d4ea 1px, transparent 1px); background-size: 6px 6px; background-repeat: repeat; }
 .paper-name { font: 500 var(--fs-xs)/1.25 var(--sans); text-align: center; text-wrap: balance; }
 #lines-field:has(input:disabled) input { opacity: 0.45; cursor: default; }

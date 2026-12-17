@@ -3,28 +3,38 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=658de734';
-import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=f90ca12f';
+import { FORMATS } from './layout.js?v=a3f918c8';
+import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=c802ab6c';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { presetById } from './presets.js?v=eb2da8f7';
-import { CARD_FORMATS } from './cards.js?v=ca60e82e';
+import { CARD_FORMATS } from './cards.js?v=20aa424e';
 
 // hand: 'own' = eigene Handschrift, sonst die Id einer fertigen (presets.js).
 // ink: Name aus INKS oder eine eigene Farbe als "#rrggbb".
 // format: a3, a4, a5, letter, standard (GoodNotes' eigene Seitengröße), a6, Karten quer
 // (a6-landscape: Postkarte, a7-landscape) oder Umschläge (dl, c6), siehe FORMATS in layout.js.
-// paper: lined (liniert breit), narrow (liniert schmal), grid, blank. Bei liniertem Papier
-// gibt das Papier den Zeilenabstand vor; lines gilt für kariert und leer.
+// paper: lined (liniert breit), narrow (liniert schmal), grid, blank, school (Schullineatur mit
+// vier Linien je Zeile, R47). Bei liniertem Papier gibt das Papier den Zeilenabstand vor, bei der
+// Schullineatur die Schrift; lines gilt für kariert und leer.
 // card: Format der Karteikarten (cards.js, R31); cardSheet: im PDF je vier A6-Karten auf A4.
+// trace: zum Nachspuren (R47), hell und gestrichelt mit Startpunkten, unter jeder Zeile eine leere.
 const DEFAULT_SETTINGS = {
   format: 'a4', paper: 'lined', ink: 'blau', size: 3.2, lines: 9, letters: 0.18, words: 0.9, natural: 0.5, pen: 0.35, seed: 1, hand: 'own',
-  card: 'a6-landscape', cardSheet: false,
+  card: 'a6-landscape', cardSheet: false, trace: false,
 };
 
 // Bereiche der Regler in der App (app/index.html). Werte von außen (Link, Speicher) werden
 // darauf geklemmt: size 100000 aus einem manipulierten Link legte sonst den Satz lahm. Der
 // Zeilenabstand geht von 6 bis 14 mm, bei Karo rastet er auf 5, 10 und 15 mm ein (GRID_SPACINGS).
-const RANGES = { size: [2, 6], lines: [5, 15], letters: [0, 0.6], words: [0.4, 2], natural: [0, 1], pen: [0.15, 0.9] };
+// Die Schrift geht bis 15 mm nur auf der Schullineatur (zum Nachspuren, R47), sonst bis SIZE_MAX.
+const RANGES = { size: [2, 15], lines: [5, 15], letters: [0, 0.6], words: [0.4, 2], natural: [0, 1], pen: [0.15, 0.9] };
+const SIZE_MAX = 6;
+const sizeMax = (paper) => (paper === 'school' ? RANGES.size[1] : SIZE_MAX);
+
+// Schullineatur: Oberlänge, Mittelband und Unterlänge je eine x-Höhe, dazu zwei bis zur nächsten
+// Zeile, damit die vier Linien einer Zeile als Gruppe zu sehen sind; der Zeilenabstand ist fünf
+// x-Höhen (render.js zeichnet die vier Linien).
+const SCHOOL_BANDS = 5;
 
 // Nur eigene Schlüssel: FORMATS['constructor'] o. ä. wäre sonst eine geerbte Funktion.
 const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
@@ -42,6 +52,8 @@ function cleanSettings(s) {
   if (!has(INKS, out.ink) && !isCustomInk(out.ink)) delete out.ink;
   if (!has(FORMATS, out.format) || !has(PAGE_FORMATS, out.format)) delete out.format;
   if (!has(PAPERS, out.paper)) delete out.paper;
+  // Über 6 mm nur auf der Schullineatur; ohne Papier gilt das voreingestellte (liniert breit)
+  if ('size' in out) out.size = Math.min(out.size, sizeMax(out.paper));
   if (!CARD_FORMATS.includes(out.card)) delete out.card;
   if (out.hand !== 'own' && !presetById(out.hand)) delete out.hand;
   return out;
@@ -65,6 +77,7 @@ const ALIASES = {
     schmal: 'narrow', eng: 'narrow', 'liniert-schmal': 'narrow', 'narrow-ruled': 'narrow', 'ruled-narrow': 'narrow',
     kariert: 'grid', squared: 'grid', karo: 'grid', kästchen: 'grid', kaestchen: 'grid',
     blanko: 'blank', plain: 'blank', leer: 'blank', weiß: 'blank', weiss: 'blank', white: 'blank',
+    schullineatur: 'school', lineatur: 'school', 'lineatur-1': 'school', schule: 'school', 'primary-ruled': 'school', primary: 'school', 'handwriting-lines': 'school', 'school-ruled': 'school',
   },
   ink: {
     black: 'schwarz', blue: 'blau', ballpoint: 'blau', kuli: 'blau', 'kuli-blau': 'blau',
@@ -122,9 +135,11 @@ function pickSettings(input = {}) {
 const GRID_SPACINGS = [5, 10, 15];
 const gridSpacing = (lines) => GRID_SPACINGS.reduce((best, v) => (Math.abs(v - lines) < Math.abs(best - lines) ? v : best));
 
-// Zeilenabstand: bei liniertem Papier der Linienabstand, bei Karo eingerastet, sonst der eingestellte.
+// Zeilenabstand: bei liniertem Papier der Linienabstand, bei Karo eingerastet, auf der
+// Schullineatur fünf x-Höhen, sonst der eingestellte.
 function lineSpacing(settings) {
   if (has(RULINGS, settings.paper)) return RULINGS[settings.paper];
+  if (settings.paper === 'school') return Math.round(SCHOOL_BANDS * settings.size * 100) / 100;
   return settings.paper === 'grid' ? gridSpacing(settings.lines) : settings.lines;
 }
 
@@ -132,8 +147,18 @@ function lineSpacing(settings) {
 // wie man auf schmal liniertem Papier kleiner schreibt. Für App, Text-Link und agent/.
 function sizeForSpacing(size, fromSpacing, toSpacing) {
   if (!(fromSpacing > 0) || !(toSpacing > 0) || fromSpacing === toSpacing) return size;
-  const [lo, hi] = RANGES.size;
-  return Math.round(Math.max(lo, Math.min(hi, (size * toSpacing) / fromSpacing)) * 10) / 10;
+  const lo = RANGES.size[0];
+  return Math.round(Math.max(lo, Math.min(SIZE_MAX, (size * toSpacing) / fromSpacing)) * 10) / 10;
+}
+
+// Schrift beim Wechsel des Papiers (from, to: Einstellungen davor und danach), für App, Text-Link
+// und agent/. Auf der Schullineatur richten sich die Linien nach der Schrift: Hinein bleibt sie,
+// wie sie ist; heraus bekommt sie das Verhältnis wie auf liniert breit, sonst stünden 12 mm auf
+// liniertem Papier.
+function sizeForPaper(size, from, to) {
+  if (to.paper === 'school') return size;
+  if (from.paper === 'school') return sizeForSpacing(DEFAULT_SETTINGS.size, RULINGS.lined, lineSpacing(to));
+  return Math.min(SIZE_MAX, sizeForSpacing(size, lineSpacing(from), lineSpacing(to)));
 }
 
 // Vor dem Einrasten galt auf Karo jeder Abstand von 6 bis 14 mm, die gespeicherte Schrift passte
@@ -151,7 +176,7 @@ function settleGrid(settings) {
 function layoutOptions(settings, preset, overrides = {}) {
   return {
     format: FORMATS[settings.format],
-    xHeightMm: settings.size,
+    xHeightMm: Math.min(settings.size, sizeMax(settings.paper)),
     lineSpacingMm: lineSpacing(settings),
     letterSpacing: settings.letters + (preset?.spacing ?? 0),
     minGap: preset ? -0.06 : 0.02,
@@ -159,6 +184,7 @@ function layoutOptions(settings, preset, overrides = {}) {
     natural: settings.natural,
     penWidthMm: settings.pen,
     seed: settings.seed,
+    practice: settings.trace === true, // Übungszeile unter jeder Zeile (R47)
     ...overrides,
   };
 }
@@ -179,4 +205,4 @@ function fileBase(text, name) {
   return words ? `${name} - ${words}` : name;
 }
 
-export { DEFAULT_SETTINGS, RANGES, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase };
+export { DEFAULT_SETTINGS, RANGES, SIZE_MAX, sizeMax, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, layoutOptions, ownTableOptions, fileBase };

@@ -47,13 +47,24 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    „Stift erkannt“ steht rechts neben dem Fortschritt; so verschiebt der erste Stiftstrich nichts.
 2. **Setzen:** Oben die Handschrift wählen: „Meine“ oder eine der fünf fertigen (Schreibschrift,
    Elegant, Feder, Druckschrift, Verspielt). Text eintippen, Format (Seiten A4, A5, A3, Letter und GoodNotes, Karten A6, A6 quer und A7 quer, Umschläge DL und C6; eine Auswahl statt Knöpfen, R45), Papier
-   (liniert breit, liniert schmal, kariert, leer), Farbe und Abstände einstellen. Liniertes Papier gibt
+   (liniert breit, liniert schmal, kariert, leer, Schullineatur), Farbe und Abstände einstellen. Liniertes Papier gibt
    den Zeilenabstand vor (breit 8,7 mm, schmal 6,35 mm; Goodnotes nennt keine Maße, das sind die
    amerikanischen Linierungen, die zu Messungen von Nutzern passen, nicht an Goodnotes nachgemessen);
    beim Wechsel wächst oder schrumpft die Schrift im selben Verhältnis mit. Auf Karo rastet der
    Zeilenabstand auf 5, 10 oder 15 mm ein (die Schrift rastet mit, auch am Regler; der Abstand für
    leeres Papier bleibt dabei, wie er war), und das Karo läuft durch die erste Grundlinie: Jede Zeile
-   sitzt auf einer Karolinie wie im Heft. Gliederung und Farbe (R30, `src/markup.js`), so wie
+   sitzt auf einer Karolinie wie im Heft. **Schullineatur und Nachspuren** (R47): Die Schullineatur
+   hat je Zeile vier Linien (zwei und eine x-Höhe über der Grundlinie, die Grundlinie, eine x-Höhe
+   darunter), der Zeilenabstand ist fünf x-Höhen, damit die vier Linien als Gruppe zu sehen sind.
+   Dort geht die Größe bis 15 mm, sonst bis 6 mm (`RANGES`, `SIZE_MAX` in `src/compose.js`; ein
+   größerer Wert aus Link oder Speicher setzt auf anderem Papier mit 6 mm). Auf die Schullineatur
+   wechselt die Schrift ohne Umrechnen, heraus bekommt sie das Verhältnis wie auf liniert breit
+   (`sizeForPaper`, auch für Text-Link und Agenten). „Zum Nachspuren“ (nur für Text auf dem leeren
+   Blatt) macht die Schrift hell (halb zur Papierfarbe) und gestrichelt (Strich 0,14, Lücke 0,07
+   x-Höhen, mindestens 0,8 und 0,5 mm), setzt an den Anfang jedes Strichs einen Punkt in voller
+   Farbe und lässt unter jeder Zeile mit Text eine leere zum Üben; beide stehen auf derselben Seite.
+   Vorschau und PDF zeigen das; „Als GoodNotes importieren“ ist dann aus, darunter steht, dass es
+   das vorerst nur als PDF gibt. Gliederung und Farbe (R30, `src/markup.js`), so wie
    Chatbots Markdown schreiben: Eine Zeile mit `# ` am Anfang wird eine Überschrift (`#` 1,4-fach,
    `##` 1,2-fach, ab `###` in Textgröße, immer von Hand unterstrichen; passt sie so nicht in eine
    Zeile, wird sie kleiner, bis sie passt, oder bricht in Textgröße um; unter einer Überschrift
@@ -395,7 +406,7 @@ node --test
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
 (Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
-das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Karteikarten aus „vorn = hinten“, Anki und Quizlet, mittig gesetzt, und der Druckbogen (`tests/karteikarten.test.mjs`), Arbeitsblätter
+das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Karteikarten aus „vorn = hinten“, Anki und Quizlet, mittig gesetzt, und der Druckbogen (`tests/karteikarten.test.mjs`), Schullineatur, Größe bis 15 mm, Übungszeilen und das PDF zum Nachspuren (`tests/nachspuren.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
 `tests/sheetlist.test.mjs`), die englische Fassung und
@@ -409,7 +420,7 @@ Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbw�
 wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
 Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
-abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern (`karten.test.mjs`), Karteikarten als dritte Wahl, je Karte vorn und hinten, PDF als Kartenpaare oder Druckbogen, Anki-Export unverändert eingefügt, gespeichert bis „Alle Daten löschen“ (`karteikarten.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
+abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern (`karten.test.mjs`), Karteikarten als dritte Wahl, je Karte vorn und hinten, PDF als Kartenpaare oder Druckbogen, Anki-Export unverändert eingefügt, gespeichert bis „Alle Daten löschen“ (`karteikarten.test.mjs`), Schullineatur und Nachspuren in Vorschau und PDF, GoodNotes dabei aus (`nachspuren.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,

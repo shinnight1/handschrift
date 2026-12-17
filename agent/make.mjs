@@ -7,7 +7,7 @@ import { layoutText } from '../src/layout.js';
 import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
 import { pagesToGoodNotes, pagesToPdf, inkRgb } from '../src/render.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
-import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
+import { DEFAULT_SETTINGS, pickSettings, sizeForPaper, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
 import { textLink, readSeed } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
 import { escapeMarkup } from '../src/markup.js';
@@ -78,7 +78,7 @@ async function makeHandwriting(o) {
   if (seed === null) throw new UsageError('seed must be a number like 42.');
   const settings = { ...DEFAULT_SETTINGS, ...picked, hand, seed };
   // Wie in der App: auf schmal liniertem Papier schreibt man kleiner, sonst überlappen die Zeilen
-  settings.size = sizeForSpacing(DEFAULT_SETTINGS.size, lineSpacing(DEFAULT_SETTINGS), lineSpacing(settings));
+  settings.size = sizeForPaper(DEFAULT_SETTINGS.size, DEFAULT_SETTINGS, settings);
 
   const preset = presetById(hand);
   const table = preset

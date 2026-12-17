@@ -6,7 +6,7 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=3a744a00';
-import { measureXHeight } from './profile.js?v=cd050062';
+import { measureXHeight } from './profile.js?v=e406845e';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
@@ -937,7 +937,8 @@ function layoutText(text, table, options = {}) {
   });
   if (!pages.length) page(0);
 
-  return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage };
+  // xHeight (Punkte): für die Schullineatur (render.js) und die Striche zum Nachspuren
+  return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage, xHeight: o.xHeightMm * MM };
 }
 
 /**

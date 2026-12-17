@@ -5,9 +5,9 @@
 // (Felder mit Tab getrennt) geht auch: Anki schreibt Kopfzeilen wie „#separator:tab“, setzt
 // Felder mit Zeilenumbruch in Anführungszeichen und Formatierung als HTML.
 
-import { FORMATS, layoutBox } from './layout.js?v=658de734';
+import { FORMATS, layoutBox } from './layout.js?v=a3f918c8';
 import { PdfDoc, MM } from './pdf.js?v=3a744a00';
-import { drawPdfPage } from './render.js?v=f90ca12f';
+import { drawPdfPage } from './render.js?v=c802ab6c';
 import { hash } from './random.js?v=100ea841';
 
 // Formate für Karten; den Druckbogen gibt es für A6 (vier passen genau auf A4 quer).
@@ -139,7 +139,7 @@ function cardBox(format, lineHeight, ruled) {
  * @param {object} [cache]  leeres Objekt, das zwischen zwei Aufrufen bleibt: Karten, deren Text
  *   gleich ist, werden dann nicht neu gesetzt
  * @returns {{pages: object[], missing: string[], approx: string[], overflow: {card: number, side: string}[],
- *   top: number, lineHeight: number}}
+ *   top: number, lineHeight: number, linesPerPage: number, xHeight: number}}
  */
 function cardPages(cards, table, options, cache = null) {
   const { ruled = false, ...o } = options;
@@ -168,7 +168,8 @@ function cardPages(cards, table, options, cache = null) {
       pages.push({ width: format.width, height: format.height, strokes: res.strokes, blanks: res.blanks, card: i + 1, side });
     }
   });
-  return { pages, missing: [...missing], approx: [...approx], overflow, top: box.y, lineHeight };
+  // Wie layoutText: Linien des Papiers (render.js), auch die vier der Schullineatur
+  return { pages, missing: [...missing], approx: [...approx], overflow, top: box.y, lineHeight, linesPerPage: box.rules?.length ?? 0, xHeight: o.xHeightMm * MM };
 }
 
 // Schnittmarken: kurze Striche an den Schnittlinien, außen am Rand und in der Mitte ein Kreuz.
