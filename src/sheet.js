@@ -3,8 +3,8 @@
 // die Felder über der Vorschau: antippen, aufziehen, verschieben, Größe ändern, Text tippen.
 // Nichts davon verlässt das Gerät.
 
-import { MM } from './pdf.js?v=3a744a00';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=cda677a2';
+import { MM } from './pdf.js?v=15f902c0';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=2fa8695c';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
 } from './sheetlist.js?v=05edd9d8';

@@ -22,7 +22,7 @@
 import { createProfile, parseProfile } from './profile.js?v=95ded9dd';
 import { encodeStrokes, decodeStrokes } from './store.js?v=5259d2c4';
 import { tr } from './i18n.js?v=d9767e25';
-import { keepFiner } from './handoff.js?v=4a090484';
+import { keepFiner } from './handoff.js?v=7fcb6dfe';
 
 const byNumber = (a, b) => Number(a) - Number(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);

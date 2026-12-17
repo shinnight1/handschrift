@@ -68,6 +68,9 @@ test('Gliederung: PDF und GoodNotes tragen Rot und Textmarker', { skip: site.ski
   assert.match(pdf, /\/Bmultiply gs/);
   assert.match(pdf, /^0\.78 0\.16 0\.16 RG$/m, 'rot');
   assert.match(pdf, /^1 0\.91 0\.4 RG$/m, 'gelb');
+  // Durchsuchbar (R41): der Text unsichtbar über der Schrift, ohne Auszeichnung; Titel und Programm
+  assert.match(pdf, /q BT 3 Tr \/F1 [\d.]+ Tf [\d.]+ Tz [\d.]+ [\d.]+ Td \(Lernzettel\) Tj ET Q/);
+  assert.match(pdf, /\/Title <FEFF[0-9A-F]+> \/Producer \(Siebwrite\) \/CreationDate \(D:\d{14}/);
 
   const gn = await download(page, '#save-goodnotes');
   const entries = readStoredZip(gn.bytes);

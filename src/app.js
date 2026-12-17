@@ -4,28 +4,28 @@ import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustom
 import { DrawingGrid } from './draw.js?v=c9758626';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=5259d2c4';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=95ded9dd';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=eb7cd0bb';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=71387386';
-import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=87d0b4ec';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=8ba59e4a';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=877a0ca2';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=b13d2768';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=9b8c0ac4';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=4a090484';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=94ee2939';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=7fcb6dfe';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=0e5e191e';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=8fb5985b';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=3c3f2fb4';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=cda677a2';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a719de50';
+import { fingerprint, changes, contains } from './sync.js?v=251c6f70';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=8998af8f';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=2fa8695c';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=050c4457';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=51518a35';
+import { createCloud } from './cloud.js?v=a7c8111c';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
 import { lang, tr } from './i18n.js?v=d9767e25';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=c2daf414';
+} from './backup.js?v=dff854c3';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -160,12 +160,17 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-// Dateiname aus den ersten Wörtern des Texts bzw. dem Namen des Arbeitsblatts (compose.js).
-function fileBase() {
-  if (mode === 'sheet' && sheet) return textFileBase(sheet.name, tr('Handschrift'));
-  if (mode === 'cards' && !guest) return textFileBase(parseCards($('cards-text').value)[0]?.front ?? '', tr('Karteikarten'));
-  return textFileBase($('text').value, tr('Handschrift'));
+// Woraus Dateiname und Titel kommen: die ersten Wörter des Texts, der Name des Arbeitsblatts
+// oder die erste Karte, dazu das Wort davor.
+function nameSource() {
+  if (mode === 'sheet' && sheet) return [sheet.name, tr('Handschrift')];
+  if (mode === 'cards' && !guest) return [parseCards($('cards-text').value)[0]?.front ?? '', tr('Karteikarten')];
+  return [$('text').value, tr('Handschrift')];
 }
+
+// Dateiname nur aus ASCII, Titel im PDF mit Umlauten (R41; compose.js).
+function fileBase() { return textFileBase(...nameSource()); }
+function pdfTitle() { return textDocTitle(...nameSource()); }
 
 // ---------- Schritt 1: Kästchen ----------
 
@@ -1617,7 +1622,7 @@ async function exportGoodNotes() {
 async function exportPdf() {
   if (!currentLayout || guest) return;
   try {
-    const options = { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, trace: tracing() };
+    const options = { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, trace: tracing(), title: pdfTitle() };
     // Karteikarten A6 auf Wunsch je vier auf einem A4-Bogen, mit Schnittmarken (cards.js)
     const sheetOfCards = mode === 'cards' && !guest && settings.cardSheet && settings.card === SHEET_FORMAT;
     const pdf = sheetOfCards ? cardSheetPdf(currentLayout.pages, options) : pagesToPdf(currentLayout.pages, options);

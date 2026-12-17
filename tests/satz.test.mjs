@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { CELL_CHARS, FIRST_PASS, BASE_CELLS } from '../src/charset.js';
 import { glyphTable } from '../src/profile.js';
 import { layoutText } from '../src/layout.js';
-import { DEFAULT_SETTINGS, layoutOptions, ownTableOptions } from '../src/compose.js';
+import { DEFAULT_SETTINGS, layoutOptions, ownTableOptions, docTitle } from '../src/compose.js';
 import { pagesToPdf, inkRgb } from '../src/render.js';
 import { makeHandwriting } from '../agent/make.mjs';
 
@@ -109,12 +109,14 @@ test('Agent: eigene Handschrift bekommt dieselben Auto-Varianten wie die App', a
   const text = 'eee nennen sehen, Seele';
   const r = await makeHandwriting({ text, profile, output: 'pdf' });
   const settings = { ...DEFAULT_SETTINGS, hand: 'own' };
+  // Gleich bis auf die Uhrzeit in /CreationDate (R41)
+  const undated = (bytes) => new TextDecoder('latin1').decode(bytes).replace(/\/CreationDate \(D:\d{14}[^)]*\)/, '/CreationDate ()');
   const pdf = (table) => {
     const layout = layoutText(text, table, layoutOptions(settings, null));
-    return pagesToPdf(layout.pages, { paper: settings.paper, ink: inkRgb(settings.ink), layout });
+    return pagesToPdf(layout.pages, { paper: settings.paper, ink: inkRgb(settings.ink), layout, title: docTitle(text, 'Handschrift') });
   };
-  assert.ok(Buffer.from(r.files[0].bytes).equals(Buffer.from(pdf(glyphTable({ cells }, ownTableOptions(settings))))), 'dieselbe Datei');
-  assert.ok(!Buffer.from(r.files[0].bytes).equals(Buffer.from(pdf(glyphTable({ cells })))), 'nicht die ohne Auto-Varianten');
+  assert.equal(undated(r.files[0].bytes), undated(pdf(glyphTable({ cells }, ownTableOptions(settings)))), 'dieselbe Datei');
+  assert.notEqual(undated(r.files[0].bytes), undated(pdf(glyphTable({ cells }))), 'nicht die ohne Auto-Varianten');
 });
 
 // ---------- Zufall je Wort (R21) ----------

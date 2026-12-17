@@ -5,9 +5,9 @@
 // (Felder mit Tab getrennt) geht auch: Anki schreibt Kopfzeilen wie „#separator:tab“, setzt
 // Felder mit Zeilenumbruch in Anführungszeichen und Formatierung als HTML.
 
-import { FORMATS, layoutBox } from './layout.js?v=eb7cd0bb';
-import { PdfDoc, MM } from './pdf.js?v=3a744a00';
-import { drawPdfPage } from './render.js?v=87d0b4ec';
+import { FORMATS, layoutBox } from './layout.js?v=8ba59e4a';
+import { PdfDoc, MM } from './pdf.js?v=15f902c0';
+import { drawPdfPage } from './render.js?v=b13d2768';
 import { hash } from './random.js?v=100ea841';
 
 // Formate für Karten; den Druckbogen gibt es für A6 (vier passen genau auf A4 quer).
@@ -183,7 +183,7 @@ function cardPages(cards, table, options, cache = null) {
       res.missing.forEach((c) => missing.add(c));
       res.approx.forEach((c) => approx.add(c));
       if (res.overflow) overflow.push({ card: i + 1, side });
-      pages.push({ width: format.width, height: format.height, strokes: res.strokes, blanks: res.blanks, card: i + 1, side });
+      pages.push({ width: format.width, height: format.height, strokes: res.strokes, blanks: res.blanks, texts: res.texts, card: i + 1, side });
     }
   });
   // Wie layoutText: Linien des Papiers (render.js), auch die vier der Schullineatur
@@ -210,7 +210,7 @@ function cutMarks(p, x, y, w, h) {
  * getauscht): Beidseitig gedruckt und an der kurzen Kante gewendet, liegt jede Rückseite hinter
  * ihrer Vorderseite.
  * @param {object[]} pages  aus cardPages, A6 quer: vorn, hinten, vorn, hinten …
- * @param {object} options  wie pagesToPdf (paper, ink, layout)
+ * @param {object} options  wie pagesToPdf (paper, ink, layout, title)
  * @returns {Uint8Array}
  */
 function cardSheetPdf(pages, options = {}) {
@@ -231,7 +231,7 @@ function cardSheetPdf(pages, options = {}) {
       cutMarks(p, x, y, w, h);
     }
   }
-  return doc.toBytes();
+  return doc.toBytes({ title: options.title, date: options.date });
 }
 
 export { CARD_FORMATS, SHEET_FORMAT, SHEET, parseCards, cardPages, cardSheetPdf };

@@ -8,7 +8,7 @@ import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
 import { pageToGoodNotes, addPdfPage, inkRgb, RULINGS } from '../src/render.js';
 import { PdfDoc } from '../src/pdf.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
-import { DEFAULT_SETTINGS, RANGES, SIZE_MAX, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForPaper, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
+import { DEFAULT_SETTINGS, RANGES, SIZE_MAX, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForPaper, layoutOptions, ownTableOptions, fileBase, docTitle } from '../src/compose.js';
 import { textLink, readSeed } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
 import { escapeMarkup } from '../src/markup.js';
@@ -147,6 +147,8 @@ async function makeHandwriting(o) {
   // Eigener Name: ohne Pfadtrenner und Zeichen, die Windows nicht erlaubt; nicht mit Punkt beginnen
   const own = String(o.name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s-]+|[.\s]+$/g, '').slice(0, 120).trim();
   const name = own || fileBase(text, lang === 'en' ? 'Handwriting' : 'Handschrift');
+  // Titel im PDF mit Umlauten (R41): „Köln“, wo der Dateiname „Koeln“ sagt
+  const title = own || docTitle(text, lang === 'en' ? 'Handwriting' : 'Handschrift');
   // Seite für Seite, mit einer Pause dazwischen: Ein langer Text braucht Sekunden, und der
   // MCP-Server soll derweil ping beantworten und einen Abbruch bemerken.
   let files;
@@ -157,7 +159,7 @@ async function makeHandwriting(o) {
       stop();
       addPdfPage(doc, page, { paper: settings.paper, ink, layout });
     }
-    files = [{ name: `${name}.pdf`, bytes: doc.toBytes() }];
+    files = [{ name: `${name}.pdf`, bytes: doc.toBytes({ title }) }];
   } else {
     const pageWord = lang === 'en' ? 'Page' : 'Seite';
     const thumbnail = (page) => thumbnailJpeg(page, { paper: settings.paper, ink, layout });

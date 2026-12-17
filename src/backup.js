@@ -7,7 +7,7 @@
 
 import { encodeStrokes, packProfile, unpackProfile } from './store.js?v=5259d2c4';
 import { filledCount } from './profile.js?v=95ded9dd';
-import { sameRounded } from './handoff.js?v=4a090484';
+import { sameRounded } from './handoff.js?v=7fcb6dfe';
 
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';

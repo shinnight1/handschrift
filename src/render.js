@@ -2,7 +2,7 @@
 // Eine Seite ist {width, height, strokes}; Seiten eines Arbeitsblatts tragen dazu image:
 // {jpeg} (das Blatt als Bild, worksheet.js), das unter der Handschrift liegt.
 
-import { PdfDoc, MM } from './pdf.js?v=3a744a00';
+import { PdfDoc, MM } from './pdf.js?v=15f902c0';
 import { writeGoodNotes } from './goodnotes/writer.js?v=f16fc91f';
 import { simplify } from './geometry.js?v=fb287a83';
 
@@ -183,15 +183,18 @@ function drawPdfPage(doc, p, page, { paper = 'blank', ink = INKS.schwarz.rgb, la
     if (want !== dash) { p.dash(...(dashed ? [look.on, look.gap + st.width] : [0])); dash = want; }
     p.polyline(simplify(st.points, PDF_TOLERANCE));
   }
-  if (!look) return;
-  if (dash) p.dash(0);
-  if (mark) p.blend('normal');
-  let fill = null;
-  for (const st of page.strokes.filter(traced)) {
-    const c = st.color ?? ink;
-    if (!same(c, fill)) { p.fillColor(...c); fill = c; }
-    p.circle(st.points[0][0], st.points[0][1], look.dot);
+  if (look) {
+    if (dash) p.dash(0);
+    if (mark) p.blend('normal');
+    let fill = null;
+    for (const st of page.strokes.filter(traced)) {
+      const c = st.color ?? ink;
+      if (!same(c, fill)) { p.fillColor(...c); fill = c; }
+      p.circle(st.points[0][0], st.points[0][1], look.dot);
+    }
   }
+  // Der Text jeder Zeile unsichtbar über der Schrift (R41): Suche, Kopieren und Vorlesen
+  for (const t of page.texts ?? []) p.hiddenText(t.x, t.y, t.xHeight, t.text, t.width);
 }
 
 // Eine Seite an das PDF `doc` hängen. Einzeln, damit agent/ zwischen den Seiten anderes
@@ -200,10 +203,11 @@ function addPdfPage(doc, page, options = {}) {
   drawPdfPage(doc, doc.addPage(page.width, page.height), page, options);
 }
 
+// options.title: Titel des Dokuments (R41), den PDF-Programme in Listen und im Fenster zeigen.
 function pagesToPdf(pages, options = {}) {
   const doc = new PdfDoc();
   for (const page of pages) addPdfPage(doc, page, options);
-  return doc.toBytes();
+  return doc.toBytes({ title: options.title, date: options.date });
 }
 
 // Ein .goodnotes-Dokument für eine Seite, in der Größe der Seite (A3, A4, A5, GoodNotes-Standard
