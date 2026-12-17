@@ -178,13 +178,30 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .account-label { display: none; }
   .account-signin { width: 40px; padding: 0; justify-content: center; }
 }
-/* Schmal passt der Kopf nicht in eine Reihe: oben Name und Konto in der Ecke, darunter Schritte und Sprache */
+/* iPhone hochkant: Der Kopf bleibt eine Zeile, sonst nähme er 98 px und mit Tastatur fast alles
+   (R26). Das Zeichen steht für den Namen, der Name bleibt für Screenreader im Link; Schritte und
+   Knöpfe rücken zusammen. */
 @media (max-width: 520px) {
+  .top { flex-wrap: nowrap; gap: 2px; padding: 4px; }
+  .word { justify-content: center; min-width: 44px; }
+  .word-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .top-end { gap: 0; }
+  .step { gap: 6px; padding: 0 8px 0 6px; }
+}
+/* 375 px (iPhone SE, mini) und 360 px (viele Android-Handys): ohne die Ziffern vor den Schritten
+   passt die Zeile noch */
+@media (max-width: 389px) {
+  .step-n { display: none; }
+  .step { padding: 0 10px; }
+}
+/* Sehr schmal (unter 352 px) passt auch das nicht: oben Zeichen und Konto, darunter Schritte und Sprache */
+@media (max-width: 351px) {
   html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 136px); }
-  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; border-radius: var(--r-md); padding: 6px 6px 6px 18px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .word { justify-self: start; }
   .top-end { display: contents; }
   .account { grid-area: 1 / 2; }
-  .steps { grid-area: 2 / 1; margin-left: -12px; }
+  .steps { grid-area: 2 / 1; }
   .lang { grid-area: 2 / 2; }
 }
 .account-face {
@@ -361,7 +378,9 @@ kbd {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 0 0 2px var(--moon);
 }
-.cell-head { display: flex; align-items: center; gap: 8px; height: 22px; padding-inline: 4px 0; min-width: 0; overflow: hidden; }
+/* Ohne overflow: hidden, sonst schnitte der Kopf die Trefferfläche des × auf 22 px ab; lange
+   Nummern kürzt .cell-num selbst */
+.cell-head { display: flex; align-items: center; gap: 8px; height: 22px; padding-inline: 4px 0; min-width: 0; }
 .cell-char { display: inline-grid; place-items: center; height: 22px; min-width: 22px; margin-left: -4px; padding: 0 4px; border-radius: 6px; font: 600 17px/1 var(--sans); color: var(--paper-text); transition: background-color var(--t-2), color var(--t-2); }
 /* Hier geht es weiter: der Buchstabe steht auf Mondgold (11.4:1), nicht nur am Saum erkennbar */
 .cell.next .cell-char { background: var(--moon); color: var(--on-moon); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.3); }
@@ -372,11 +391,16 @@ kbd {
   color: var(--paper-ink); font-size: 14px; line-height: 1; cursor: pointer; visibility: hidden; opacity: 0; scale: 0.6;
   transition: color .2s, background-color .2s, rotate .25s var(--ease), scale .25s var(--ease), opacity .25s, visibility 0s .25s;
 }
-/* Tippziel 44 px, sichtbar bleibt der kleine Kreis */
-.cell-clear::after { content: ""; position: absolute; inset: -11px; }
+/* Tippziel 44 × 44 px, sichtbar bleibt der kleine Kreis. Die Fläche reicht nach oben in den Rand
+   und endet unten genau an der Schreibfläche (6 px Lücke): Wer oben rechts schreibt, trifft nie
+   das × (R26). */
+.cell-clear::after { content: ""; position: absolute; inset: -16px -11px -6px; }
 .cell-clear:hover { color: #fff; background: var(--paper-ink); rotate: 90deg; }
 .cell-clear:active { scale: 0.85; }
 .cell.filled .cell-clear { visibility: visible; opacity: 1; scale: 1; transition-delay: 0s; }
+/* Während des Schreibens und kurz danach (draw.js, .is-writing) ist das × weg und nimmt keinen
+   Tipp an: Der nächste Strich, etwa der Punkt auf dem i, löscht so nie das Kästchen. */
+.cell.is-writing .cell-clear { visibility: hidden; opacity: 0; scale: 0.6; pointer-events: none; }
 /* Fokus auf Papier: Tinte statt Gold (Gold hätte dort 1.2:1). Der Kopf schneidet einen äußeren Ring
    ab, deshalb wird der Kreis selbst zur Tintenmarke; dazu bekommt das Kästchen seinen Goldrand. */
 .cell-clear:focus-visible { outline: none; color: #fff; background: var(--paper-ink); box-shadow: inset 0 0 0 2px var(--paper-ink), inset 0 0 0 3.5px var(--paper-lit); }
@@ -514,20 +538,21 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
 .seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .swatches label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* Farben: runde Farbfelder; das gewählte bekommt einen Goldring */
-.swatches { display: flex; flex-wrap: wrap; gap: 4px; margin: -5px; }
+/* Farbfelder: 40 px sichtbar, 48 px Trefferfläche mit dem Goldring der Wahl außen herum (R26) */
+.swatches { display: flex; flex-wrap: wrap; gap: 0; margin: -4px; }
 .swatches label {
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
   box-shadow: 0 0 0 0 transparent; transition: box-shadow .2s var(--ease);
 }
 .swatches label:hover { box-shadow: inset 0 0 0 1px var(--edge-hi); }
 .swatches label:has(input:checked) { box-shadow: inset 0 0 0 2px var(--moon); }
 .swatch {
-  width: 26px; height: 26px; border-radius: 50%; display: block; position: relative;
+  width: 40px; height: 40px; border-radius: 50%; display: block; position: relative;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 /* „+“: Farbfeld des Browsers liegt unsichtbar über dem Regenbogenring, ein Tipp öffnet es
    direkt. Beim Ziehen zeigt der Ring innen die Farbe, die gerade in der Vorschau steht. */
-.swatch-add { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; transition: box-shadow .2s var(--ease); }
+.swatch-add { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; transition: box-shadow .2s var(--ease); }
 .swatch-add:hover { box-shadow: inset 0 0 0 1px var(--edge-hi); }
 .swatches .swatch-add input[type="color"] {
   position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%;
@@ -538,11 +563,11 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
   display: grid; place-items: center;
 }
 .swatch-plus::after {
-  content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--pick, var(--raise-2));
+  content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--pick, var(--raise-2));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   /* Plus als zwei Balken, damit es ohne Schrift scharf bleibt */
   background-image: linear-gradient(var(--bright), var(--bright)), linear-gradient(var(--bright), var(--bright));
-  background-size: 8px 1.6px, 1.6px 8px; background-position: center; background-repeat: no-repeat;
+  background-size: 10px 1.8px, 1.8px 10px; background-position: center; background-repeat: no-repeat;
 }
 .swatch-add.is-picking { box-shadow: inset 0 0 0 2px var(--moon); }
 .swatch-add.is-picking .swatch-plus::after { background-image: none; }

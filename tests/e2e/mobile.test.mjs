@@ -5,7 +5,7 @@
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, settle } from './harness.mjs';
+import { openSite, openApp, settle, stroke, textOf } from './harness.mjs';
 
 const site = await openSite();
 
@@ -107,3 +107,94 @@ for (const [lang, path] of [['de', TEXT], ['en', TEXT_EN]]) {
     await context.close();
   });
 }
+
+// ---------- R26: Tippziele und Kopf ----------
+
+for (const device of ['phone', 'ipad']) test(`${device}: Das × eines Kästchens trifft man erst nach einer Pause, mit 44 px Fläche über der Schreibfläche`, { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage(device);
+  await openApp(page, `${site.url}app/`);
+  const cell = page.locator('#grid .cell').first();
+  await stroke(page, cell.locator('canvas'), { pointer: 'touch' });
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  // Gleich nach dem Strich: Ein Tipp aufs × (etwa der Finger für den nächsten Strich) löscht nichts
+  const x = await cell.locator('.cell-clear').boundingBox();
+  const hit = (dx, dy) => page.evaluate(([px, py]) => {
+    const el = document.elementFromPoint(px, py);
+    return el?.closest('.cell-clear') ? 'clear' : el?.tagName.toLowerCase();
+  }, [x.x + x.width / 2 + dx, x.y + x.height / 2 + dy]);
+  assert.notEqual(await hit(0, 0), 'clear', 'während des Schreibens kein ×');
+  await page.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2);
+  await settle(page);
+  assert.equal(await page.textContent('#count'), '1');
+  // Nach der Pause: das × ist da und hat 44 × 44 px, die nach oben reichen, nicht in die Schreibfläche
+  await page.waitForFunction(() => {
+    const x = document.querySelector('#grid .cell .cell-clear');
+    return !x.closest('.cell').classList.contains('is-writing') && getComputedStyle(x).scale === '1' && getComputedStyle(x).opacity === '1';
+  });
+  assert.equal(await hit(0, 0), 'clear');
+  assert.equal(await hit(-20, 0), 'clear', '20 px links vom Kreis');
+  assert.equal(await hit(20, 0), 'clear', '20 px rechts vom Kreis');
+  assert.equal(await hit(0, -20), 'clear', '20 px über dem Kreis');
+  const canvasTop = (await cell.locator('canvas').boundingBox()).y;
+  assert.equal(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName, [x.x + x.width / 2, canvasTop + 1]), 'CANVAS', 'Schreibfläche direkt darunter gehört dem Strich');
+  await page.touchscreen.tap(x.x + x.width / 2, x.y - 12);
+  assert.equal(await textOf(page, '#count', '0'), '0');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Kopf: eine Zeile, nichts ragt hinaus, jedes Ziel mindestens 44 px. Das Konto zeigt cloud.js nur
+// mit Google-Zugang; hier steht es da, wie auf siebwrite.de.
+for (const width of [390, 375, 360, 320]) {
+  for (const [lang, path] of [['de', 'app/#schreiben'], ['en', 'en/app/#write']]) {
+    test(`Kopf bei ${width} px (${lang}): ${width >= 352 ? 'eine Zeile' : 'zwei Zeilen'}, Ziele ≥ 44 px`, { skip: site.skip }, async () => {
+      const { page, errors, context } = await site.newPage('phone', { viewport: { width, height: 700 } });
+      await openApp(page, `${site.url}${path}`);
+      await page.evaluate(() => { document.getElementById('cloud-btn').hidden = false; });
+      const top = await page.evaluate(() => {
+        const t = document.querySelector('.top');
+        const parts = ['.word', '.step[data-view="schreiben"]', '.step[data-view="setzen"]', '.lang', '.account'].map((s) => document.querySelector(s).getBoundingClientRect());
+        const r = t.getBoundingClientRect();
+        return {
+          height: r.height, left: r.left, right: r.right,
+          inside: parts.every((p) => p.left >= r.left - 0.5 && p.right <= r.right + 0.5),
+          rows: new Set(parts.map((p) => Math.round(p.top + p.height / 2))).size,
+          small: parts.filter((p) => p.width < 44 || p.height < 44).length,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      assert.ok(top.inside, `alles im Kopf: ${JSON.stringify(top)}`);
+      assert.equal(top.overflow, 0, 'kein Querscrollen');
+      assert.equal(top.small, 0, 'Ziele ≥ 44 px');
+      if (width >= 352) {
+        assert.equal(top.rows, 1, `eine Zeile: ${JSON.stringify(top)}`);
+        assert.ok(top.height <= 56, `Kopf ${top.height} px hoch`);
+      } else {
+        assert.equal(top.rows, 2);
+      }
+      // Der Name steht nur noch im Zeichen, für Screenreader bleibt er
+      assert.equal(await page.getByRole('link', { name: 'Siebwrite' }).count(), 1);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+}
+
+for (const device of ['phone', 'ipad']) test(`${device}: Farbfelder 40 px mit 44 px Fläche, Segmente 44 px`, { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage(device);
+  await openApp(page, `${site.url}${TEXT}`);
+  assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), true);
+  const sizes = await page.evaluate(() => ({
+    swatch: [...document.querySelectorAll('#inks .swatch')].map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
+    target: [...document.querySelectorAll('#inks > label')].map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
+    seg: [...document.querySelectorAll('.seg label')].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
+  }));
+  assert.ok(sizes.swatch.length >= 5 && sizes.swatch.every((v) => v >= 40), `Farbfelder sichtbar: ${sizes.swatch}`);
+  assert.ok(sizes.target.length >= 5 && sizes.target.every((v) => v >= 44), `Farbfelder Ziel: ${sizes.target}`);
+  assert.ok(sizes.seg.length >= 6 && sizes.seg.every((v) => v >= 44), `Segmente: ${sizes.seg}`);
+  // Ein Tipp auf das Farbfeld wählt die Farbe
+  await page.locator('#inks > label').nth(3).tap();
+  assert.equal(await page.locator('#inks > label').nth(3).locator('input').isChecked(), true);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

@@ -231,7 +231,9 @@ Token läuft bei offener Seite ab (Uhr der Seite vorgespult), Erinnerung ans Sic
 kaputte und neuere Kopie), das Laden ohne Import Map wie auf iPadOS 15 (jedes
 Modul mit Version, keins doppelt) und iPad hochkant und Handy (`mobile.test.mjs`): „Setzen“ ab
 700 px zweispaltig, die Vorschau bleibt beim Tippen sichtbar, auch mit Bildschirmtastatur (eine
-Attrappe für `visualViewport`), am Handy steht sie gleich nach dem Text. Jede Testdatei startet den Server selbst auf einem freien Port
+Attrappe für `visualViewport`), am Handy steht sie gleich nach dem Text; das × eines Kästchens
+nimmt erst nach einer Pause Tipps an und hat 44 px Fläche, die nicht in die Schreibfläche reicht;
+der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß genug. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
 laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der

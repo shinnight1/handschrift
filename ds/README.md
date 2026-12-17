@@ -192,18 +192,18 @@ Alle Klassen stehen in `style.css` (App) bzw. `landing/style.css` (Landing, Ratg
 
 | Komponente | Klassen | Kurz |
 |---|---|---|
-| Kopfleiste | `.top`, `.word`, `.top-end`, `.sep`, `.lang` | Glasleiste mit `--r-md`, klebt oben; Wortmarke in Plex Sans 600 |
+| Kopfleiste | `.top`, `.word`, `.word-name`, `.top-end`, `.sep`, `.lang` | Glasleiste mit `--r-md`, klebt oben; Wortmarke in Plex Sans 600, am Handy nur das Zeichen |
 | Schritte | `.steps`, `.step`, `.step-n` (+ `.lg-thumb`) | Aktiver Schritt: helle Fläche, Ziffer in Gold |
 | Konto | `.account`, `.account-signin`, `.account-face`, `.account-who`, `.account-card` | Google-Anmeldung in Googles dunkler Variante |
 | Knöpfe | `.btn`, `.btn-primary`, `.btn-text`, `.btn-quiet`, `.btn-icon`, `.btn-mini`, `.btn-more`, `.btn-danger`, `.btn-google` | Dunkle Fläche mit `--r-sm`; Hauptknopf flach gold, Kapsel, Tastenkante |
 | Titel und Fortschritt | `.intro`, `.title`, `.sub`, `.progress`, `.progress-row`, `.num`, `.of`, `.bar`, `.bar-fill`, `.bar-tick` | „Basis: 0 von 87“ als Satz, flache Goldleiste; der Hinweis nennt fehlende Zeichen |
 | Hinweis | `.tips`, `kbd` | Glas-Leiste mit Tastenkürzeln, schließbar |
-| Schreibkästchen | `.grid`, `.cell`, `.cell-head`, `.cell-char`, `.cell-num`, `.cell-clear`, `.cell-canvas`, Zustände `.filled`, `.next` | Kühles leeres Papier, warmes gefülltes, nächstes mit Gold-Chip |
+| Schreibkästchen | `.grid`, `.cell`, `.cell-head`, `.cell-char`, `.cell-num`, `.cell-clear`, `.cell-canvas`, Zustände `.filled`, `.next`, `.is-writing` | Kühles leeres Papier, warmes gefülltes, nächstes mit Gold-Chip |
 | Panel und Felder | `.panel`, `.panel-text`, `.panel-settings`, `.compose`, `.field`, `.field-row`, `.field-actions`, `.label`, `.label-value`, `.settings`, `.more`, `.more-grid`, `.hint`, `.hint-warn` | Dunkle Fläche, Beschriftungen in Plex Sans 600, 14 px, Satzschreibung |
 | Segment | `.seg` (+ `.lg-thumb`) | Rinne mit gleitender, flacher Goldkapsel |
 | Handschrift-Wahl | `.hands`, `.hand`, `.hand-own`, `.hand-sample`, `.hand-name` | Probe plus sichtbarer Name (13 px); gewählt: Goldrand innen |
 | Papier-Wahl | `.papers`, `.paper`, `.paper-sheet`, `.paper-name`, `.paper-lined`, `.paper-grid`, `.paper-narrow` | Miniaturen der Lineaturen, Name 13 px |
-| Farben | `.swatches`, `.swatch`, `.swatch-add`, `.swatch-plus` | Runde Felder, gewählt mit 2px Goldring |
+| Farben | `.swatches`, `.swatch`, `.swatch-add`, `.swatch-plus` | Runde Felder, 40 px in 48 px Fläche, gewählt mit 2px Goldring |
 | Regler und Textfeld | `input[type=range]`, `textarea` | Spur und Feld als Mulde, Fokus golden |
 | Vorschau und Export | `.sheet`, `.sheet-bar`, `.sheet-layer`, `.page-frame`, `.pager`, `.pager-label`, `.toolbar`, `.export`, `.file-actions`, `.gn-choices`, `.gn-result` | Immer helles Papier, nur dunkler Schatten |
 | Arbeitsblatt | `.sheet-drop`, `.sheet-drop-icon`, `.sheet-drop-title`, `.sheet-drop-sub`, `.sheet-drop-status`, `.sbox`, `.sbox-*`, `.sedit`, `.sedit-bar`, `.sfields`, `.sfield`, `.sfield-num`, `.sfield-del` | Felder auf dem Blatt, Bearbeitung in Glas |
@@ -286,6 +286,7 @@ Prüfung: `node .claude/skills/siebwrite-design/pruefen.mjs`. Regeln und Belege:
 | Die Meldung fängt jeden Tipp auf ihrer Fläche ab und liegt nie auf der Exportleiste (sie rückt darüber). | Ließ sie Tipps durch, öffnete ein Tipp auf ihren Text den Knopf darunter; am Handy traf „Als GoodNotes importieren“ kurz vor dem Seitenende ihr „Rückgängig“. | Q-Leitplanke Tippziele |
 | Mond-Siegel „echt von Hand“ gestrichen. | Irreführend (die Schrift ist gesetzt, nicht von Hand geschrieben) und eine Endlos-Drehung. Die Angaben aus dem Ring stehen schon in FAQ und Datenschutz-Abschnitt. | G25, G05 |
 | „Setzen“ ab 700 px zweispaltig (vorher 900 px); das Bedienfeld ist in Text (`.panel-text`) und Einstellungen (`.panel-settings`) geteilt, die Vorschau steht dazwischen. Schmaler: Handschrift, Text, Vorschau mit Fehlt-Hinweis und Speichern, danach Format, Papier, Farbe. Mit Bildschirmtastatur rücken Kopf und Vorschau an den sichtbaren Ausschnitt (`--kb-top`, `--kb-h` aus `visualViewport`). | Auf dem iPad hochkant begann die Vorschau bei 1098 von 1194 px und war beim Tippen verdeckt, am Handy lag sie zwei Bildschirme tief (Roadmap R09, gemessen). Die Reihenfolge im HTML ist die schmale, so folgt die Tab-Reihenfolge dem Bild; zweispaltig stellt das Raster die Vorschau rechts daneben. Die Handschrift-Karten stehen dort zu zweit, sonst würde „Schreibschrift“ abgeschnitten. | Q-Leitplanke Tippziele, CLS |
+| Handy: Der Kopf bleibt bis 352 px Breite eine Zeile (52 statt 98 px); dort steht nur das Zeichen, der Name bleibt im Link für Screenreader, unter 390 px fallen die Ziffern vor den Schritten weg. Das × eines Kästchens nimmt erst 1,2 s nach dem letzten Strich Tipps an und ist so lange weg; seine 44-px-Fläche reicht nach oben in den Rand und endet an der Schreibfläche. Farbfelder 40 px in 48 px Fläche. | Auf dem iPhone nahm der zweizeilige Kopf mit Tastatur fast den ganzen Ausschnitt; das × war nur 22 px groß (der Kopf schnitt seine Fläche ab) und lag direkt über der Schreibfläche, ein Finger für den nächsten Strich löschte das Kästchen (Roadmap R26, gemessen). Das Zeichen ist überall dasselbe „e“ und trägt den Namen allein. | Q-Leitplanke Tippziele, G16 |
 
 ## Dateien
 

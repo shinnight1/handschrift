@@ -9,6 +9,9 @@ import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
 import { tr } from './i18n.js?v=278bb053';
 
 const SIMPLIFY_EPS = 0.002;
+// Pause nach dem letzten Strich (ms): Erst dann wandert die Markierung weiter und nimmt das ×
+// des Kästchens wieder Tipps an. Bei i, j, ä oder ! setzt man ab und schreibt weiter.
+const PAUSE = 1200;
 
 class DrawingGrid {
   /**
@@ -144,8 +147,19 @@ class DrawingGrid {
   // und schreibt im selben Feld weiter, da soll nichts springen.
   changed() {
     clearTimeout(this.nextTimer);
-    this.nextTimer = setTimeout(() => this.markNext(), 1200);
+    this.nextTimer = setTimeout(() => this.markNext(), PAUSE);
     this.root.dispatchEvent(new CustomEvent('change'));
+  }
+
+  // Solange in einem Kästchen geschrieben wird und eine Pause lang danach, ist sein × weg und
+  // nimmt keinen Tipp an (style.css, .is-writing): Sonst löschte ein Finger, der für den nächsten
+  // Strich oben rechts ansetzt, das ganze Kästchen.
+  writing(key, on) {
+    const cell = this.cells.get(key);
+    if (!cell) return;
+    clearTimeout(cell.unlock);
+    if (on) cell.el.classList.add('is-writing');
+    else cell.unlock = setTimeout(() => cell.el.classList.remove('is-writing'), PAUSE);
   }
 
   size(cell) {
@@ -234,6 +248,7 @@ class DrawingGrid {
         const palm = this.active.key;
         this.active = null;
         this.paint(palm);
+        this.writing(palm, false);
       }
       if (this.active) return;
       e.preventDefault();
@@ -242,6 +257,7 @@ class DrawingGrid {
       clearTimeout(this.nextTimer);
       if (!this.hooks.getCell(key)?.length) this.markNext();
       this.active = { pointerId: e.pointerId, type: e.pointerType, key, points: [toGlyph(e)] };
+      this.writing(key, true);
       this.paint(key);
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -255,6 +271,7 @@ class DrawingGrid {
       if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
       const { points } = this.active;
       this.active = null;
+      this.writing(key, false);
       // Was über den Kästchenrand rutscht, zeigt das Kästchen nicht. Es wird auch nicht
       // gespeichert: Sonst wäre der Buchstabe im Satz breiter, als man ihn geschrieben sieht.
       const parts = clipToRect(points, 0, toGlyphY(0), BOX_ASPECT, toGlyphY(1));
