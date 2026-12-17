@@ -68,7 +68,7 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    Aufzählungszeichen werden zu „– “, Tabellenzeilen zu „Zelle – Zelle“; Nummern bleiben, und
    Leerzeichen am Zeilenanfang rücken die Zeile ein (Unterpunkte). Was in Code steht, wird
    maskiert und wörtlich geschrieben. „Rückgängig“ in der Meldung setzt
-   den Text so ein, wie er kam. Auf Arbeitsblättern werden Überschriften zur Zeile. Formeln (R33): `x^{2}` steht hoch, `H_{2}O` tief, `{a + b}/{2}`
+   den Text so ein, wie er kam. Auf Arbeitsblättern gibt es keine Überschriften: „Antworten einfügen“ und Einfügen in ein Feld machen aus `## Titel` eine Zeile, ein getipptes `# ` bleibt im Feld Text. Formeln (R33): `x^{2}` steht hoch, `H_{2}O` tief, `{a + b}/{2}`
    wird ein Bruch mit kleinerem Zähler und Nenner und dem eigenen Bindestrich als Bruchstrich,
    auf die Breite des Bruchs gezogen. Nur mit geschweiften Klammern, damit km/h, und/oder, 24/7,
    12/24/2026, Mail-Adressen, snake_case und x^2 bleiben, wie sie sind; eine Ebene Klammern darf

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { openSite, openApp, download, latin1 } from './harness.mjs';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
 import { decodeRecords, decodeMessage, first } from '../../src/goodnotes/proto.js';
+import { PdfDoc, MM } from '../../src/pdf.js';
 
 const site = await openSite();
 
@@ -78,6 +79,41 @@ test('Gliederung: PDF und GoodNotes tragen Rot und Textmarker', { skip: site.ski
   assert.ok(all.includes([0.78, 0.16, 0.16, 1].join()), 'rote Striche');
   assert.ok(all.filter((c) => c === all.at(-1)).length > 20, 'die Schrift in der Farbe der Datei');
 
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Ein Arbeitsblatt mit einer Antwortlinie
+const LINE_Y = 110;
+function sheetPdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Arbeitsblatt Biologie', true);
+  page.text(25 * MM, 100 * MM, 11, '2. Wie heißt das grüne Blattpigment?');
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  page.line(25 * MM, LINE_Y * MM, 185 * MM, LINE_Y * MM);
+  return Buffer.from(doc.toBytes());
+}
+
+test('Gliederung im Arbeitsblatt: Einfügen in ein Feld macht aus „## Titel“ eine Zeile', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Bio.pdf', mimeType: 'application/pdf', buffer: sheetPdf() });
+  await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+  await page.locator('#sheet-layer').scrollIntoViewIfNeeded();
+  const box = await page.locator('#sheet-layer').boundingBox();
+  const k = box.width / 595.28;
+  await page.mouse.click(box.x + 100 * MM * k, box.y + (LINE_Y - 2) * MM * k);
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '## Chlorophyll');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Markdown aufgeräumt")');
+  assert.equal(await page.evaluate(() => document.activeElement.value), 'Chlorophyll', 'in ein Feld gehört keine Überschrift');
   assert.deepEqual(errors, []);
   await context.close();
 });

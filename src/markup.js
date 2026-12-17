@@ -48,15 +48,17 @@ const HEADING_SCALE = [1.4, 1.2, 1, 1, 1, 1];
 /**
  * Eine Zeile (ein Absatz) lesen.
  * @param {string} line  ohne Zeilenumbruch, aus cleanText()
+ * @param {{headings?: boolean}} [o]  headings: false in Feldern eines Arbeitsblatts, dort gehört
+ *   keine Überschrift hin (wie worksheet.js placeAnswers): „# “ bleibt dann Text
  * @returns {{spaces: number, heading: number, list: boolean, text: string}}  spaces: Leerzeichen
  *   am Anfang; heading: Ebene 1–6 oder 0; list: beginnt mit einer Listenmarke; text: die Zeile
  *   ohne Leerzeichen am Anfang und ohne „# “, Auszeichnung und wörtliche Zeichen als Platzhalter
  */
-function readLine(line) {
+function readLine(line, { headings = true } = {}) {
   const spaces = line.match(/^ */)[0].length;
   let text = line.slice(spaces).replace(CODES, '').replace(ESCAPE, (m, c) => LITERAL[c]);
   let heading = 0;
-  const h = text.match(HEADING);
+  const h = headings && text.match(HEADING);
   if (h) {
     heading = h[1].length;
     text = text.slice(h[0].length);
@@ -66,10 +68,10 @@ function readLine(line) {
   return { spaces, heading, list, text };
 }
 
-/** Text ohne Auszeichnung, wie er geschrieben wird (etwa um fehlende Zeichen zu finden). */
-function markupPlain(text) {
+/** Text ohne Auszeichnung, wie er geschrieben wird (etwa um fehlende Zeichen zu finden). o wie readLine. */
+function markupPlain(text, o) {
   return String(text).split('\n').map((line) => {
-    const r = readLine(line);
+    const r = readLine(line, o);
     return ' '.repeat(r.spaces) + r.text.replace(CODES, (c) => FROM_LITERAL[c] ?? '');
   }).join('\n');
 }

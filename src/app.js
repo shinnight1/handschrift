@@ -4,18 +4,18 @@ import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustom
 import { DrawingGrid } from './draw.js?v=11eb4c6f';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=56cc6d8b';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=1f5c2dfc';
-import { layoutText, missingChars, fillTable } from './layout.js?v=3af4271c';
+import { layoutText, missingChars, fillTable } from './layout.js?v=a3768174';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=b4240d63';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=ac827703';
-import { handoffLink, readHandoff } from './handoff.js?v=d41459ec';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=6cafba9d';
-import { stripMarkdown } from './plaintext.js?v=0154d35a';
+import { handoffLink, readHandoff } from './handoff.js?v=cc4a5d28';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=7c274a61';
+import { stripMarkdown } from './plaintext.js?v=9fcdb6c6';
 import { fingerprint, changes, contains } from './sync.js?v=bdc419ba';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=6629d1a4';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=1ec2adf7';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=2b8295b2';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=94354926';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b523a86b';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=cb36eed2';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=58afe2ef';
 import { createCloud } from './cloud.js?v=572bd3fe';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
@@ -972,7 +972,7 @@ function activeTable(text = '') {
   const own = ownGlyphs();
   const fallback = fillMissing ? presetTable(FILL_HAND) : null;
   if (!fallback) return { table: own, preset: null };
-  const chars = missingChars(text, own);
+  const chars = missingChars(text, own, { headings: mode !== 'sheet' }); // in Feldern bleibt „# “ Text
   const key = chars.join('');
   if (filledCache?.own !== own || filledCache.key !== key) filledCache = { own, key, value: fillTable(own, fallback, chars) };
   return { table: filledCache.value.table, preset: null, filled: filledCache.value.filled };
@@ -1560,16 +1560,17 @@ $('text-clear').addEventListener('click', () => {
   updateTextClear();
 });
 // Einfügen aus dem Chat, ins Textfeld oder in ein Feld des Arbeitsblatts: Markdown wird gleich
-// aufgeräumt (plaintext.js), „**fett**“ wird „fett“, „- Punkt“ wird „– Punkt“; Überschriften und
-// was der Satz sonst zeichnet (markup.js), bleiben. Rückgängig in der Meldung setzt den Text
-// wieder so ein, wie er kam, falls * gewollt waren. „Antworten einfügen“ räumt selbst auf
-// (splitAnswers).
+// aufgeräumt (plaintext.js), „**fett**“ wird „fett“, „- Punkt“ wird „– Punkt“; was der Satz sonst
+// zeichnet (markup.js), bleibt. Überschriften bleiben nur im Textfeld, in einem Feld wird
+// „## Titel“ zu „Titel“ (dort gehört keine hin, wie bei „Antworten einfügen“). Rückgängig in der
+// Meldung setzt den Text wieder so ein, wie er kam, falls * gewollt waren. „Antworten einfügen“
+// räumt selbst auf (splitAnswers).
 document.addEventListener('paste', (e) => {
   const area = e.target;
   if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.readOnly || area.disabled) return;
   const raw = e.clipboardData?.getData('text/plain');
   if (!raw) return;
-  const { text, changed } = stripMarkdown(raw);
+  const { text, changed } = stripMarkdown(raw, { headings: area.id === 'text' });
   if (!changed) return;
   e.preventDefault();
   const start = area.selectionStart;

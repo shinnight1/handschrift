@@ -5,7 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readLine, markupPlain, escapeMarkup, ON, OFF } from '../src/markup.js';
-import { layoutText, breakText, missingChars, FORMATS, INK_RED, INK_MARK } from '../src/layout.js';
+import { layoutText, layoutBox, breakText, missingChars, FORMATS, INK_RED, INK_MARK } from '../src/layout.js';
+import { stripMarkdown } from '../src/plaintext.js';
+import { MM } from '../src/pdf.js';
 import { pagesToPdf, pagesToGoodNotes, drawOrder, inkRgb } from '../src/render.js';
 import { glyphTable } from '../src/profile.js';
 import { FIRST_PASS } from '../src/charset.js';
@@ -206,4 +208,24 @@ test('Rot im Text ist das Rot der Tintenfarbe „rot“, Arbeitsblatt-Antworten 
   assert.deepEqual(placeAnswers('## Aufgabe 1\nAntwort eins\n\n## Aufgabe 2\nAntwort zwei', 2),
     placeAnswers('Aufgabe 1\nAntwort eins\n\nAufgabe 2\nAntwort zwei', 2));
   assert.deepEqual(placeAnswers('## Aufgabe 1\nAntwort eins\n\n## Aufgabe 2\nAntwort zwei', 2).answers, ['Antwort eins', 'Antwort zwei']);
+});
+
+test('Felder auf Arbeitsblättern: „# “ bleibt Text, keine größere Schrift, nichts ragt aus dem Feld', () => {
+  // Ein 9 mm hohes Feld mit einer gedruckten Linie, wie „Name: ______“
+  const box = { x: 100, y: 100, w: 300, h: 9 * MM, rules: [{ y: 100 + 8 * MM, x0: 100, x1: 400 }] };
+  const tall = tableOf();
+  for (const [c, vs] of tall) if (/[A-Z]/.test(c)) tall.set(c, vs.map((v) => ({ ...v, minY: v.minY * 2.5 })));
+  const literal = layoutBox('\\# Antwort Klasse', tall, box, { natural: 0 });
+  const heading = layoutBox('# Antwort Klasse', tall, box, { natural: 0 });
+  assert.deepEqual(heading.strokes, literal.strokes, 'wie ein wörtliches #, ohne Linie');
+  assert.equal(heading.xHeightMm, layoutBox('Antwort Klasse', tall, box, { natural: 0 }).xHeightMm, 'nicht größer');
+  assert.ok(Math.min(...ys(heading.strokes)) >= box.y - 1e-6, 'nichts über dem Feld');
+  assert.equal(heading.overflow, false);
+  // Fehlende Zeichen wie im Feld: das # fehlt, wenn die Handschrift keins hat
+  const letters = tableOf((c) => /\p{L}/u.test(c));
+  assert.deepEqual(missingChars('# Antwort', letters, { headings: false }), ['#']);
+  assert.deepEqual(missingChars('# Antwort', letters), []);
+  // Einfügen in ein Feld (app.js): ohne Überschrift, wie „Antworten einfügen“
+  assert.equal(stripMarkdown('## Chlorophyll', { headings: false }).text, 'Chlorophyll');
+  assert.equal(stripMarkdown('## Chlorophyll').text, '## Chlorophyll');
 });

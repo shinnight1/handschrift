@@ -10,7 +10,7 @@ import { measureXHeight } from './profile.js?v=1f5c2dfc';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
-import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=8a0d2eb2';
+import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=9323a0eb';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.
@@ -31,6 +31,7 @@ const DEFAULTS = {
   natural: 0.5, // 0 = gleichmäßig, 1 = sehr unruhig
   penWidthMm: 0.35,
   seed: 1,
+  headings: true, // „# “ am Zeilenanfang als Überschrift (markup.js); in Feldern nicht
 };
 
 // Platz, den eine Zeile über und unter der Grundlinie braucht, als Vielfaches der x-Höhe.
@@ -651,7 +652,7 @@ function typesetter(table, o) {
     const lines = [];
     for (const paragraph of cleanText(text).split('\n')) {
       // Auszeichnung der Zeile (R30, markup.js): Überschrift, Liste, Abschnitte im Text
-      const { spaces, heading, list, text: body } = readLine(paragraph);
+      const { spaces, heading, list, text: body } = readLine(paragraph, { headings: o.headings });
       // Leerzeichen am Anfang (ein Tab zählt vier) rücken den ganzen Absatz ein, etwa die
       // Unterpunkte einer Liste aus dem Chat. Höchstens 40 % der Zeile.
       const lead = Math.min(spaces * LEAD * xhPt, 0.4 * widthFor(lines.length));
@@ -925,7 +926,9 @@ function boxGeometry(box, rules, xhPt, ratio) {
  * @returns {{strokes: Array, missing: string[], overflow: boolean, xHeightMm: number, lines: number}}
  */
 function layoutBox(text, table, box, options = {}) {
-  const o = { ...DEFAULTS, ...options };
+  // In ein Feld gehört keine Überschrift (wie worksheet.js placeAnswers): „# “ bleibt Text, und
+  // die Schrift bleibt so groß, wie das Feld sie erlaubt
+  const o = { ...DEFAULTS, ...options, headings: false };
   const ratio = Math.max(2.2, o.lineSpacingMm / o.xHeightMm);
   const rules = usableRules(box);
 
@@ -963,11 +966,11 @@ function layoutBox(text, table, box, options = {}) {
 
 /**
  * Zeichen des Texts, die die Handschrift nicht hat (wie layoutText sie in missing meldet), ohne
- * zu setzen: schnell genug für jede Taste.
+ * zu setzen: schnell genug für jede Taste. o.headings: false für Felder (wie layoutBox).
  */
-function missingChars(text, table) {
+function missingChars(text, table, o) {
   const out = new Set();
-  for (const u of new Set(formulaText(markupPlain(cleanText(text)).replaceAll(SHY, '')).split(/\s+/).flatMap(units))) {
+  for (const u of new Set(formulaText(markupPlain(cleanText(text), o).replaceAll(SHY, '')).split(/\s+/).flatMap(units))) {
     const p = plan(u, table);
     if (p.missing) out.add(p.missing);
     else for (const c of p.chars) if (!resolve(c, table)) out.add(c);
