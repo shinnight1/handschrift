@@ -97,3 +97,32 @@ test('Felder auf Arbeitsblättern brechen genauso um', () => {
   const right = Math.max(...r.strokes.flatMap((st) => st.points.map(([x]) => x)));
   assert.ok(right <= box.x + box.w, `rechts bei ${right}, Feld endet bei ${box.w}`);
 });
+
+test('Zwangsteilung: Trennstrich nur zwischen Buchstaben, nicht in Zahlen und Rechnungen', () => {
+  for (const [text, head] of [
+    ['Rechnung: 1+2+3+4+5+6+7+8+9', 'Rechnung: 1+2+3+'],
+    ['x=1234567890123', 'x=12345678'],
+    ['IBAN DE12500105170648489890', 'DE1250010517'],
+    ['Telefon 0123456789012345', 'Telefon 0123456789'],
+  ]) {
+    const out = lines(text, justFits(head));
+    assert.ok(out.length >= 2, JSON.stringify(out));
+    assert.ok(!out.some((l) => l.includes('\u2010')), `${text}: ${JSON.stringify(out)}`);
+    assert.equal(out.join('').replace(/ /g, ''), text.replace(/ /g, ''), 'kein Zeichen geht verloren');
+  }
+  // Buchstaben zählen, nicht Zeichen: „ten.“ hat drei Buchstaben, „en.“ nur zwei
+  assert.deepEqual(lines('Rechtsschutzversicherungsgesellschaften.', justFits('Rechtsschutzversicherungsgesellschaft')),
+    ['Rechtsschutzversicherungsgesellschaf\u2010', 'ten.']);
+  assert.deepEqual(lines('Covid19Pandemiebekämpfung', justFits('Covid19Pandemie-')), ['Covid19Pandemie\u2010', 'bekämpfung']);
+});
+
+test('Listenpunkt mit langem ersten Wort: die Marke steht nicht allein, das Wort wird hinter ihr geteilt', () => {
+  const word = 'Rechtsschutzversicherungsgesellschaften';
+  for (const marker of ['1.', '-', 'a)']) {
+    const out = lines(`${marker} ${word} und Lehrer`, justFits(`${marker} Rechtsschutzversiche-`));
+    assert.ok(out[0].startsWith(`${marker} Rechts`) && out[0].endsWith('\u2010'), JSON.stringify(out));
+    assert.equal(out.join('').replaceAll('\u2010', '').replace(/ /g, ''), `${marker}${word}undLehrer`);
+  }
+  // Ohne Marke wie bisher: das lange Wort auf eine eigene Zeile
+  assert.equal(lines(`Die ${word}`, justFits('Die Rechtsschutzversiche-'))[0], 'Die');
+});

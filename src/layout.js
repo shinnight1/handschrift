@@ -116,7 +116,8 @@ const MIN_FIT = 0.5;
 // Umbruch in einem Wort (R40): nach Bindestrich, Gedankenstrich und Schrägstrich, wenn davor und
 // danach je mindestens zwei Zeichen stehen und nicht beides Ziffern sind (km/h, 24/7, 12/24/2026
 // und 1-2 bleiben ganz). Am weichen Trennstrich mit Trennstrich. Passt ein Wort gar nicht in die
-// Zeile, wird es mit Trennstrich geteilt, mindestens MIN_PART Zeichen je Teil.
+// Zeile, wird es zwischen zwei Buchstaben mit Trennstrich geteilt, mindestens MIN_PART Buchstaben
+// je Teil (forceSplit).
 const BREAK_AFTER = new Set(['-', '–', '/']);
 const MIN_PART = 3;
 const canBreakAfter = (us, k) => BREAK_AFTER.has(us[k]) && k >= 2 && us.length - k - 1 >= 2
@@ -630,16 +631,24 @@ function typesetter(table, o) {
   }
 
   // Ein Wort, das allein nicht in die Zeile passt, zwangsweise teilen: in einer Formel an einem
-  // ihrer Leerzeichen (es fällt weg), sonst mit Trennstrich und mindestens MIN_PART Zeichen je
-  // Teil. Geht beides nicht (schmales Feld, kurzes Wort), so viel wie passt, ohne Trennstrich.
+  // ihrer Leerzeichen (es fällt weg), sonst mit Trennstrich zwischen zwei Buchstaben, mindestens
+  // MIN_PART Buchstaben je Teil. In Zahlen und Rechnungen („x=1234567“, „1+2+3“, eine IBAN) läse
+  // sich ein Trennstrich als Minus oder Bereich: Dort, und wo es sonst nicht geht (schmales Feld,
+  // kurzes Wort), so viel wie passt, ohne Trennstrich.
   function forceSplit(glyphs, maxWidth, word, piece) {
     let k = 1;
     while (k < glyphs.length && wordWidth(glyphs.slice(0, k + 1)) <= maxWidth) k++;
     if (k < glyphs.length) for (let j = k; j > 0; j--) if (glyphs[j].spacer) return { head: glyphs.slice(0, j), tail: glyphs.slice(j) };
     if (resolve('-', table)) {
-      for (let j = Math.min(k, glyphs.length - MIN_PART); j >= MIN_PART; j--) {
-        const head = [...glyphs.slice(0, j), ...dash(word, piece, glyphs[j - 1])];
-        if (wordWidth(head) <= maxWidth) return { head, tail: glyphs.slice(j) };
+      const letter = glyphs.map((g) => !g.parts && !g.spacer && /\p{L}/u.test(g.variant?.char ?? g.blank ?? ''));
+      const total = letter.filter(Boolean).length;
+      let before = letter.slice(0, Math.min(k, glyphs.length - 1)).filter(Boolean).length; // Buchstaben vor j
+      for (let j = Math.min(k, glyphs.length - 1); j >= 1; j--) {
+        if (letter[j - 1] && letter[j] && before >= MIN_PART && total - before >= MIN_PART) {
+          const head = [...glyphs.slice(0, j), ...dash(word, piece, glyphs[j - 1])];
+          if (wordWidth(head) <= maxWidth) return { head, tail: glyphs.slice(j) };
+        }
+        if (letter[j - 1]) before--;
       }
     }
     return { head: glyphs.slice(0, k), tail: glyphs.slice(k) };
@@ -726,12 +735,16 @@ function typesetter(table, o) {
             piece++;
             continue;
           }
-          if (line.length) { flush(); continue; }
-          // Allein auf der Zeile und zu breit. Formeln, die so nicht auf die Zeile passen, passend
-          // machen (R33): Hoch- und Tiefgestelltes breiter als die Zeile überall im Wort, einen
-          // Bruch, wenn er vorn steht. Was ihm folgt, etwa ein Punkt, soll mit auf die Zeile, wenn
-          // es kurz ist.
-          const maxWidth = room(i);
+          // Steht schon etwas auf der Zeile, kommt das Wort auf die nächste. Außer es ist nur die
+          // Marke eines Listenpunkts („1.“, „–“): Dahinter passt es auch auf der nächsten Zeile
+          // nicht (hängender Einzug), es wird gleich hier geteilt, sonst stünde die Marke allein.
+          const marker = list && i === first && line.length === 1 && room(i) - used - space >= 0.5 * room(i);
+          if (line.length && !marker) { flush(); continue; }
+          // Allein auf der Zeile (oder hinter der Marke) und zu breit. Formeln, die so nicht auf die
+          // Zeile passen, passend machen (R33): Hoch- und Tiefgestelltes breiter als die Zeile
+          // überall im Wort, einen Bruch, wenn er vorn steht. Was ihm folgt, etwa ein Punkt, soll
+          // mit auf die Zeile, wenn es kurz ist.
+          const maxWidth = room(i) - used - space;
           const rest = wordWidth(glyphs) - glyphs[0].width;
           const fit = rest < 0.25 * maxWidth ? maxWidth - rest : maxWidth;
           const wide = (g, at) => (g.kind === 'row' ? g.width > maxWidth : g.kind === 'fraction' && at === 0 && g.width > fit);
@@ -740,7 +753,10 @@ function typesetter(table, o) {
             continue;
           }
           const split = forceSplit(glyphs, maxWidth, word, piece);
-          push([{ glyphs: split.head, space: 0 }]);
+          if (marker) {
+            line.push({ glyphs: split.head, space });
+            flush();
+          } else push([{ glyphs: split.head, space: 0 }]);
           glyphs = split.tail;
           piece++;
           while (glyphs[0]?.spacer) glyphs = glyphs.slice(1);
