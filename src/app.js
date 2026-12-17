@@ -13,7 +13,7 @@ import { handoffLink, readHandoff } from './handoff.js?v=fce0a2be';
 import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=fb7ff39c';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 import { fingerprint, changes, contains } from './sync.js?v=0f0a28e8';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=b896e255';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=85d28865';
 import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=88a69e04';
 import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=b07bc0ee';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
@@ -881,8 +881,9 @@ $('clear-all').addEventListener('click', askClear);
 
 // ---------- Schritt 2: Setzen ----------
 
-// Standardwerte und Prüfung der Einstellungen: compose.js (teilt sich die App mit agent/).
-const settings = { ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY)) };
+// Standardwerte und Prüfung der Einstellungen: compose.js (teilt sich die App mit agent/). Karo
+// von vor dem Einrasten mit Schrift, die jetzt überlappte: einmal passend machen (settleGrid).
+const settings = settleGrid({ ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY)) });
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
@@ -974,7 +975,7 @@ function activeTable(text = '') {
   const own = ownGlyphs();
   const fallback = fillMissing ? presetTable(FILL_HAND) : null;
   if (!fallback) return { table: own, preset: null };
-  const chars = missingChars(text, own);
+  const chars = missingChars(text, own, { headings: mode !== 'sheet' }); // in Feldern bleibt „# “ Text
   const key = chars.join('');
   if (filledCache?.own !== own || filledCache.key !== key) filledCache = { own, key, value: fillTable(own, fallback, chars) };
   return { table: filledCache.value.table, preset: null, filled: filledCache.value.filled };
@@ -1175,10 +1176,26 @@ function showRange(key) {
 // Liniertes Papier gibt den Zeilenabstand vor (render.js, RULINGS); der Regler zeigt ihn dann
 // nur. Auf Arbeitsblättern gilt der eigene Wert, für Felder ohne Linien.
 const ruledLines = () => (mode === 'sheet' ? null : RULINGS[settings.paper] ?? null);
+// Bei Karo rastet der Regler auf 5, 10 und 15 mm ein (R24), sonst geht er von 6 bis 14 mm.
+const gridLines = () => mode !== 'sheet' && settings.paper === 'grid';
+const linesRange = () => (gridLines() ? [GRID_SPACINGS[0], GRID_SPACINGS[GRID_SPACINGS.length - 1], GRID_SPACINGS[1] - GRID_SPACINGS[0]] : [6, 14, 0.05]);
+// 5 oder 15 mm von Karo passen nicht auf den Regler der anderen Papiere: dorthin klemmen
+function fitLines() {
+  if (gridLines()) return;
+  const [min, max] = linesRange();
+  settings.lines = Math.min(max, Math.max(min, settings.lines));
+}
 function syncLines() {
   const ruled = ruledLines();
-  $('lines').disabled = Boolean(ruled);
-  $('lines').value = ruled ?? settings.lines;
+  const grid = gridLines();
+  const input = $('lines');
+  const [min, max, step] = linesRange();
+  fitLines();
+  input.min = min;
+  input.max = max;
+  input.step = step;
+  input.disabled = Boolean(ruled);
+  input.value = ruled ?? (grid ? gridSpacing(settings.lines) : settings.lines);
   $('lines-field').title = ruled ? tr('Liniertes Papier gibt den Zeilenabstand vor') : '';
 }
 
@@ -1195,20 +1212,26 @@ function syncControls() {
   $('ink-name').textContent = inkLabel(settings.ink);
 }
 
-function readControls() {
+// target: das Bedienelement, das sich geändert hat
+function readControls(target) {
   const before = { paper: settings.paper, spacing: lineSpacing(settings) };
   for (const key of Object.keys(RANGE_FORMAT)) {
     if (key === 'lines' && $('lines').disabled) continue; // zeigt gerade den Linienabstand
+    // Bei Karo zeigt der Regler den eingerasteten Abstand. Übernommen wird er nur, wenn man ihn
+    // selbst bewegt, sonst stünde nach Farbe oder Format auf Karo zurück auf Leer 10 statt 9 mm.
+    if (key === 'lines' && gridLines() && target !== $('lines')) continue;
     settings[key] = Number($(key).value);
   }
   for (const name of ['format', 'paper', 'ink']) {
     const input = document.querySelector(`input[name="${name}"]:checked`);
     if (input) settings[name] = input.value;
   }
+  fitLines();
   // Anderes Papier, anderer Zeilenabstand: die Schrift wächst oder schrumpft mit, wie man auf
-  // schmal liniertem Papier auch kleiner schreibt.
+  // schmal liniertem Papier auch kleiner schreibt. Bei Karo auch am Regler: Ein Schritt sind dort
+  // 5 mm, mit gleicher Schrift liefen die Zeilen bei 5 mm ineinander.
   const spacing = lineSpacing(settings);
-  if (settings.paper !== before.paper && spacing !== before.spacing) {
+  if (spacing !== before.spacing && (settings.paper !== before.paper || gridLines())) {
     settings.size = sizeForSpacing(settings.size, before.spacing, spacing);
     $('size').value = settings.size;
   }
@@ -1575,16 +1598,18 @@ $('text-clear').addEventListener('click', () => {
   }
   updateTextClear();
 });
-// Einfügen aus dem Chat, ins Textfeld oder in ein Feld des Arbeitsblatts: Markdown fällt gleich
-// weg (plaintext.js), „## Titel“ wird „Titel“, „- Punkt“ wird „– Punkt“. Rückgängig in der Meldung
-// setzt den Text wieder so ein, wie er kam, falls # oder * gewollt waren. „Antworten einfügen“
+// Einfügen aus dem Chat, ins Textfeld oder in ein Feld des Arbeitsblatts: Markdown wird gleich
+// aufgeräumt (plaintext.js), „**fett**“ wird „fett“, „- Punkt“ wird „– Punkt“; was der Satz sonst
+// zeichnet (markup.js), bleibt. Überschriften bleiben nur im Textfeld, in einem Feld wird
+// „## Titel“ zu „Titel“ (dort gehört keine hin, wie bei „Antworten einfügen“). Rückgängig in der
+// Meldung setzt den Text wieder so ein, wie er kam, falls * gewollt waren. „Antworten einfügen“
 // räumt selbst auf (splitAnswers).
 document.addEventListener('paste', (e) => {
   const area = e.target;
   if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.readOnly || area.disabled) return;
   const raw = e.clipboardData?.getData('text/plain');
   if (!raw) return;
-  const { text, changed } = stripMarkdown(raw);
+  const { text, changed } = stripMarkdown(raw, { headings: area.id === 'text' });
   if (!changed) return;
   e.preventDefault();
   const start = area.selectionStart;
@@ -1593,7 +1618,7 @@ document.addEventListener('paste', (e) => {
     area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
     area.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  toast(tr('Markdown entfernt'), {
+  toast(tr('Markdown aufgeräumt'), {
     label: tr('Rückgängig'),
     run: () => {
       if (!area.isConnected || area.value.slice(start, start + text.length) !== text) { toast(tr('Nichts rückgängig zu machen')); return; }
@@ -1602,7 +1627,7 @@ document.addEventListener('paste', (e) => {
     },
   });
 });
-document.querySelector('.settings').addEventListener('input', () => { readControls(); scheduleCompose(); });
+document.querySelector('.settings').addEventListener('input', (e) => { readControls(e.target); scheduleCompose(); });
 $('reshuffle').addEventListener('click', () => {
   settings.seed = (settings.seed % 100000) + 1 + Math.floor(Math.random() * 1000);
   writeJson(SETTINGS_KEY, settings);
@@ -2304,12 +2329,12 @@ function receiveTextLink() {
   syncControls();
   if (settings.hand !== 'own') needFonts();
   showView();
-  // Eine Meldung für alles: übernommen (Rückgängig holt den Text von vorher), Markdown entfernt
+  // Eine Meldung für alles: übernommen (Rückgängig holt den Text von vorher), Markdown aufgeräumt
   // (gab es vorher keinen Text, holt Rückgängig den Text, wie er im Link stand; sonst tut das ein
   // zweiter Knopf „Mit Markdown“), zu lang, und was der Link wollte, die App aber nicht kennt
   // (hand=Comic): sonst wunderte man sich still.
   const replaced = before.trim() && before !== link.text && before !== EXAMPLE_TEXT;
-  const said = [replaced ? tr('Text aus dem Link übernommen') : '', link.raw ? tr('Markdown entfernt') : ''].filter(Boolean).join(', ');
+  const said = [replaced ? tr('Text aus dem Link übernommen') : '', link.raw ? tr('Markdown aufgeräumt') : ''].filter(Boolean).join(', ');
   const unknown = [
     ...Object.entries(link.invalid ?? {}).map(([key, value]) => tr('{name} „{value}“', { name: SETTING_NAMES[key](), value })),
     ...Object.entries(link.unknown ?? {}).map(([name, value]) => tr('„{part}“', { part: `${name}=${value}` })),

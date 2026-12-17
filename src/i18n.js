@@ -118,7 +118,7 @@ const EN = {
   'Handschrift übernommen ({n} Kästchen). Sie ersetzt die bisherige auf diesem Gerät.': 'Handwriting received ({n} boxes). It replaces the previous one on this device.',
   'Einstellungen aus dem Link übernommen': 'Settings taken from the link',
   'Text aus dem Link übernommen': 'Text taken from the link',
-  'Markdown entfernt': 'Markdown removed',
+  'Markdown aufgeräumt': 'Markdown cleaned up',
   'Mit Markdown': 'With Markdown',
   '{name} „{value}“': '{name} “{value}”',
   '„{part}“': '“{part}”',

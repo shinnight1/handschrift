@@ -10,6 +10,7 @@ import { measureXHeight } from './profile.js?v=3859a515';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
+import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=2b9b1444';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.
@@ -30,6 +31,7 @@ const DEFAULTS = {
   natural: 0.5, // 0 = gleichmäßig, 1 = sehr unruhig
   penWidthMm: 0.35,
   seed: 1,
+  headings: true, // „# “ am Zeilenanfang als Überschrift (markup.js); in Feldern nicht
 };
 
 // Platz, den eine Zeile über und unter der Grundlinie braucht, als Vielfaches der x-Höhe.
@@ -42,6 +44,21 @@ const DESCENT = 0.8;
 // rücken etwa so weit ein wie „1. “ breit ist.
 const LEAD = 0.6;
 
+// Auszeichnung (R30, markup.js): Farben am Strich, als [r, g, b] von 0 bis 1. Rot wie die Farbe
+// „rot“ im Text-Link (compose.js), Textmarker in Gelb. Ein Strich ohne color hat die Farbe der Datei.
+const INK_RED = [198 / 255, 40 / 255, 40 / 255];
+const INK_MARK = [1, 0.91, 0.4];
+// Gezogene Linien, in x-Höhen: y über (negativ) oder unter der Grundlinie, Überstand links und
+// rechts; width: Breite des Textmarkers (sonst die Stiftbreite). Der Textmarker bleibt über der
+// Grundlinie, damit die Papierlinie zu sehen ist (in GoodNotes deckt er).
+const DECOR = {
+  under: { y: 0.3, pad: [0.05, 0.15] },
+  strike: { y: -0.45, pad: [0.1, 0.1] },
+  mark: { y: -0.66, pad: [0.06, 0.06], width: 1 },
+};
+const STYLES = ['under', 'strike', 'mark', 'red'];
+const styleOf = (g) => Object.fromEntries(STYLES.filter((k) => g[k]).map((k) => [k, g[k]]));
+
 const SUBSTITUTES = {
   '“': '"', '”': '"', '„': '"', '‟': '"', '«': '"', '»': '"', '″': '"',
   '‘': "'", '’': "'", '‚': "'", '‹': "'", '›': "'", '`': "'", '´': "'", '′': "'",
@@ -52,16 +69,18 @@ const SUBSTITUTES = {
 
 // Kopierter Text (PDF, Webseite, Word, Chatbot) bringt unsichtbare oder zerlegte Zeichen mit:
 // „u“ + Trema statt „ü“, geschützte und schmale Leerzeichen, Zeilentrenner, Null-Breite-Zeichen,
-// weiche Trennstriche, BOM, Steuerzeichen, Emoji-Varianten und Hautfarben (die Handschrift hat
-// eine Farbe). Ohne Aufräumen fehlen Umlaut-Punkte, Wörter kleben zusammen und „Fehlt“ zeigt
-// Zeichen, die man nicht sieht. Der Verbinder in Emoji wie 👨‍👩‍👧 bleibt: Sie sind ein Zeichen.
+// BOM, Steuerzeichen, Emoji-Varianten und Hautfarben (die Handschrift hat eine Farbe). Ohne
+// Aufräumen fehlen Umlaut-Punkte, Wörter kleben zusammen und „Fehlt“ zeigt Zeichen, die man nicht
+// sieht. Der Verbinder in Emoji wie 👨‍👩‍👧 bleibt: Sie sind ein Zeichen. Der weiche Trennstrich
+// (SHY) bleibt auch: Dort darf breakLines() ein Wort mit Trennstrich teilen (R40).
+const SHY = '\u00ad';
 function cleanText(text) {
   const s = String(text).normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .replace(/[\u2028\u2029\u0085\v\f]/g, '\n')
     .replace(/\t/g, '    ')
     .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
-    .replace(/[^\P{Cc}\n]|[^\P{Cf}\u200d]|[\ufe0e\ufe0f\u{1F3FB}-\u{1F3FF}]/gu, '');
+    .replace(/[^\P{Cc}\n]|[^\P{Cf}\u200d\u00ad]|[\ufe0e\ufe0f\u{1F3FB}-\u{1F3FF}]/gu, '');
   const parts = s.split('\u200d');
   let out = parts[0];
   for (let i = 1; i < parts.length; i++) {
@@ -93,6 +112,16 @@ const formulaText = (s) => s.replace(FORMULA, (m, op, inner, num, den) => ` ${fo
 const FRACTION = 0.7;
 // So weit wird ein Bruch, der breiter ist als die Zeile, höchstens verkleinert
 const MIN_FIT = 0.5;
+
+// Umbruch in einem Wort (R40): nach Bindestrich, Gedankenstrich und Schrägstrich, wenn davor und
+// danach je mindestens zwei Zeichen stehen und nicht beides Ziffern sind (km/h, 24/7, 12/24/2026
+// und 1-2 bleiben ganz). Am weichen Trennstrich mit Trennstrich. Passt ein Wort gar nicht in die
+// Zeile, wird es zwischen zwei Buchstaben mit Trennstrich geteilt, mindestens MIN_PART Buchstaben
+// je Teil (forceSplit).
+const BREAK_AFTER = new Set(['-', '–', '/']);
+const MIN_PART = 3;
+const canBreakAfter = (us, k) => BREAK_AFTER.has(us[k]) && k >= 2 && us.length - k - 1 >= 2
+  && !(/\p{N}/u.test(us[k - 1]) && /\p{N}/u.test(us[k + 1]));
 
 // Wie ein Zeichen aus mehreren Codepunkten gesetzt wird. chars: einzeln zu setzen (fehlt eins
 // davon, wird nur das zur Lücke); missing: das Ganze fehlt (ein Emoji); approx: ohne Akzent
@@ -379,23 +408,56 @@ function typesetter(table, o) {
     return [{ blank: char, width: k * xhPt, f: 1, rot: 0, dy: 0, gap: xhPt * Math.max(o.minGap, o.letterSpacing) }];
   }
 
+  // Auszeichnung, die gerade gilt (markup.js): je Art die Nummer ihres Abschnitts oder 0. Jede
+  // Glyphe trägt sie (paint); placeLine() zieht danach Linien unter, durch oder hinter gleich
+  // ausgezeichnete Glyphen. Die Nummer trennt zwei Abschnitte, die zufällig aneinanderstoßen.
+  let style = {};
+  let spans = 0;
+  const paint = (g) => Object.assign(g, style);
+
   // Ein Wort mit seinem Zufall r. Im selben Wort kommt dieselbe Variante nicht zweimal
   // hintereinander („Kaffee“), über Wörter hinweg darf sie: Sonst hinge jedes Wort am vorigen.
   // Formeln darin (FORMULA) werden je eine Glyphe aus Teilen, ihr Inhalt ist wieder ein Wort.
   function wordGlyphs(w, r, lastVariant = new Map()) {
-    // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück
+    // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück.
+    // Platzhalter aus markup.js schalten Auszeichnung an und aus oder stehen für ein Zeichen.
     const unit = (u) => {
+      const sign = SIGNS.get(u);
+      if (sign?.style) {
+        const { [sign.style]: was, ...rest } = style;
+        style = sign.on ? { ...rest, [sign.style]: ++spans } : rest;
+        return [];
+      }
+      if (sign) u = sign.char;
       const p = plan(u, table);
-      if (p.missing) return blank(p.missing);
+      if (p.missing) return blank(p.missing).map(paint);
       if (p.approx) approx.add(u);
-      return p.chars.flatMap((c) => instance(c, r, lastVariant));
+      return p.chars.flatMap((c) => instance(c, r, lastVariant)).map(paint);
     };
-    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [spacer()] : []), ...units(part).flatMap(unit)]);
+    // Trennstellen merkt sich die Glyphe davor: hard (nach - – /), soft (weicher Trennstrich, der
+    // selbst nichts zeichnet). breakLines() teilt dort, wenn das Wort nicht mehr in die Zeile passt.
+    const run = (part) => {
+      const us = units(part).filter((u, k, all) => u !== SHY || (k > 0 && k < all.length - 1 && all[k - 1] !== SHY));
+      const out = [];
+      us.forEach((u, k) => {
+        if (u === SHY) {
+          if (out.length) out[out.length - 1].soft = true;
+          return;
+        }
+        const gs = unit(u);
+        if (gs.length && canBreakAfter(us, k)) gs[gs.length - 1].hard = true;
+        out.push(...gs);
+      });
+      return out;
+    };
+    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [paint(spacer())] : []), ...run(part)]);
     if (!w.includes('{')) return plain(w);
     const out = [];
     let at = 0;
     for (const m of w.matchAll(FORMULA)) {
-      out.push(...plain(w.slice(at, m.index)), formula(m, r, lastVariant));
+      out.push(...plain(w.slice(at, m.index)));
+      const outer = style;
+      out.push(Object.assign(formula(m, r, lastVariant), outer));
       at = m.index + m[0].length;
     }
     return [...out, ...plain(w.slice(at))];
@@ -464,7 +526,7 @@ function typesetter(table, o) {
     }
     const k = (width / g.width) * (1 - 1e-9); // knapp darunter, damit es sicher passt
     const flat = k < MIN_FIT && g.inline ? g.inline() : null;
-    if (flat) return flat;
+    if (flat) return flat.map((x) => ({ ...x, ...styleOf(g) }));
     return [{ ...shrink(g, k), dy: g.dy, gap: g.gap }];
   }
 
@@ -549,62 +611,156 @@ function typesetter(table, o) {
 
   const wordWidth = (glyphs) => glyphs.reduce((sum, g, i) => sum + g.width + (i ? glyphs[i - 1].gap : 0), 0);
 
-  // Absätze → Zeilen aus Wörtern (greedy Umbruch, überlange Wörter werden geteilt).
-  // widthFor(i): Breite, die Zeile i zur Verfügung hat. Jede Zeile trägt in lead ihren Einzug.
+  // Trennstrich am Ende einer geteilten Zeile (R40): der eigene Bindestrich, mit eigenem Zufall
+  // aus Wort und Stelle, damit die Zeichen davor bleiben, wie sie sind. Leer, wenn er fehlt.
+  // In einer Überschrift so groß wie sie und ausgezeichnet wie die Glyphe davor (prev).
+  const dash = (word, piece, prev) => (resolve('-', table)
+    ? instance('-', rng(hash(o.seed, word.key, piece, SHY)), new Map()).map((g) => ({ ...shrink(g, word.scale), ...styleOf(prev), added: true }))
+    : []);
+
+  // Größter Anfang des Worts bis zu einer Trennstelle, der in avail passt: {head, tail} oder null.
+  // Am weichen Trennstrich kommt ein Trennstrich dazu.
+  function breakAt(glyphs, avail, word, piece) {
+    for (let j = glyphs.length - 1; j >= 1; j--) {
+      const g = glyphs[j - 1];
+      if (!g.hard && !g.soft) continue;
+      const head = g.soft ? [...glyphs.slice(0, j), ...dash(word, piece, g)] : glyphs.slice(0, j);
+      if (wordWidth(head) <= avail) return { head, tail: glyphs.slice(j) };
+    }
+    return null;
+  }
+
+  // Ein Wort, das allein nicht in die Zeile passt, zwangsweise teilen: in einer Formel an einem
+  // ihrer Leerzeichen (es fällt weg), sonst mit Trennstrich zwischen zwei Buchstaben, mindestens
+  // MIN_PART Buchstaben je Teil. In Zahlen und Rechnungen („x=1234567“, „1+2+3“, eine IBAN) läse
+  // sich ein Trennstrich als Minus oder Bereich: Dort, und wo es sonst nicht geht (schmales Feld,
+  // kurzes Wort), so viel wie passt, ohne Trennstrich.
+  function forceSplit(glyphs, maxWidth, word, piece) {
+    let k = 1;
+    while (k < glyphs.length && wordWidth(glyphs.slice(0, k + 1)) <= maxWidth) k++;
+    if (k < glyphs.length) for (let j = k; j > 0; j--) if (glyphs[j].spacer) return { head: glyphs.slice(0, j), tail: glyphs.slice(j) };
+    if (resolve('-', table)) {
+      const letter = glyphs.map((g) => !g.parts && !g.spacer && /\p{L}/u.test(g.variant?.char ?? g.blank ?? ''));
+      const total = letter.filter(Boolean).length;
+      let before = letter.slice(0, Math.min(k, glyphs.length - 1)).filter(Boolean).length; // Buchstaben vor j
+      for (let j = Math.min(k, glyphs.length - 1); j >= 1; j--) {
+        if (letter[j - 1] && letter[j] && before >= MIN_PART && total - before >= MIN_PART) {
+          const head = [...glyphs.slice(0, j), ...dash(word, piece, glyphs[j - 1])];
+          if (wordWidth(head) <= maxWidth) return { head, tail: glyphs.slice(j) };
+        }
+        if (letter[j - 1]) before--;
+      }
+    }
+    return { head: glyphs.slice(0, k), tail: glyphs.slice(k) };
+  }
+
+  // Absätze → Zeilen aus Wörtern (greedy Umbruch; Wörter brechen an Trennstellen um, überlange
+  // werden geteilt). widthFor(i): Breite, die Zeile i zur Verfügung hat. Jede Zeile trägt in lead
+  // ihren Einzug.
   function breakLines(text, widthFor) {
     const lines = [];
+    let afterHeading = false; // die Zeile davor ist eine Überschrift
     for (const paragraph of cleanText(text).split('\n')) {
+      // Auszeichnung der Zeile (R30, markup.js): Überschrift, Liste, Abschnitte im Text
+      const { spaces, heading, list, text: body } = readLine(paragraph, { headings: o.headings });
       // Leerzeichen am Anfang (ein Tab zählt vier) rücken den ganzen Absatz ein, etwa die
       // Unterpunkte einer Liste aus dem Chat. Höchstens 40 % der Zeile.
-      const lead = Math.min(paragraph.match(/^ */)[0].length * LEAD * xhPt, 0.4 * widthFor(lines.length));
-      const room = (i) => Math.max(xhPt, widthFor(i) - lead);
-      const push = (l) => { l.lead = lead; lines.push(l); };
+      const lead = Math.min(spaces * LEAD * xhPt, 0.4 * widthFor(lines.length));
+      // Eine Überschrift ist unterstrichen, über alle ihre Zeilen
+      style = heading ? { under: ++spans } : {};
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
-      // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt.
+      // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt. Weiche
+      // Trennstriche und Auszeichnung zählen dabei nicht: Sie ändern nichts am Aussehen des Worts.
       const seen = new Map();
-      const words = tieFormulas(paragraph).split(/ +/).filter(Boolean).map((text) => {
-        const k = seen.get(text) ?? 0;
-        seen.set(text, k + 1);
-        const r = rng(hash(o.seed, text, k));
+      const words = tieFormulas(body).split(/ +/).filter(Boolean).map((text) => {
+        const key = [...text].map((c) => (c === SHY ? '' : SIGNS.has(c) ? SIGNS.get(c).char ?? '' : c)).join('');
+        const k = seen.get(key) ?? 0;
+        seen.set(key, k + 1);
+        const r = rng(hash(o.seed, key, k));
         const glyphs = wordGlyphs(text, r);
-        return { glyphs, space: xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss()) };
+        const space = xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
+        return { glyphs, space, key: `${key}${SHY}${k}`, scale: 1 };
       }).filter((w) => w.glyphs.length);
+      style = {};
+      // Größer ist eine Überschrift (#: 1,4-fach, ##: 1,2-fach) nur auf einer Zeile: Passt sie so
+      // nicht, wird sie kleiner, bis sie passt, und bricht erst in Textgröße um. Zwei große Zeilen
+      // untereinander liefen ineinander, die Linie der einen durch die Großbuchstaben der nächsten.
+      const free = lines.length > 0 && lines[lines.length - 1].length > 0; // Zeile davor beschrieben
+      let scale = 1;
+      if (heading && words.length) {
+        const width = words.reduce((sum, w, k) => sum + (k ? w.space : 0) + wordWidth(w.glyphs), 0);
+        const fit = (widthFor(lines.length + (free ? 1 : 0)) - lead) / width;
+        scale = Math.max(1, Math.min(HEADING_SCALE[heading - 1], fit * (1 - 1e-9)));
+      }
+      if (scale > 1) {
+        for (const w of words) {
+          w.glyphs = w.glyphs.map((g) => shrink(g, scale));
+          w.space *= scale;
+          w.scale = scale;
+        }
+      }
+      // Unter einer Überschrift bleibt eine Zeile frei (gap), wie im Heft, über einer großen auch:
+      // Ihre Ober- und Unterlängen reichen weiter als eine Zeile, und die Linie stieße an die
+      // Großbuchstaben darunter. Am Anfang und neben einer leeren Zeile nicht; oben auf einer
+      // Seite fällt sie weg (layoutText).
+      if (words.length && (scale > 1 || afterHeading) && free) lines.push(Object.assign([], { lead: 0, gap: true }));
+      afterHeading = heading > 0 && words.length > 0;
+      // Ein Listenpunkt hat einen hängenden Einzug: Seine weiteren Zeilen beginnen unter dem Text
+      // nach der Marke („– “, „1. “), nicht unter der Marke.
+      const first = lines.length;
+      let hang = 0;
+      const room = (i) => Math.max(xhPt, widthFor(i) - lead - (i > first ? hang : 0));
+      const push = (l) => { l.lead = lead + (lines.length > first ? hang : 0); lines.push(l); };
+      if (list && words.length > 1) hang = Math.min(wordWidth(words[0].glyphs) + words[1].space, 0.3 * room(first));
       let line = [];
       let used = 0;
-      for (let { glyphs: word, space: wordSpace } of words) {
-        let w = wordWidth(word);
-        while (w > room(lines.length + (line.length ? 1 : 0))) {
-          if (line.length) { push(line); line = []; used = 0; }
-          const maxWidth = room(lines.length);
-          // Formeln, die so nicht auf die Zeile passen, passend machen (R33): Hoch- und
-          // Tiefgestelltes breiter als die Zeile überall im Wort, einen Bruch, wenn er vorn steht.
-          // Was ihm folgt, etwa ein Punkt, soll mit auf die Zeile, wenn es kurz ist.
-          const rest = wordWidth(word) - word[0].width;
-          const lead = rest < 0.25 * maxWidth ? maxWidth - rest : maxWidth;
-          const wide = (g, i) => (g.kind === 'row' ? g.width > maxWidth : g.kind === 'fraction' && i === 0 && g.width > lead);
-          if (word.some(wide)) {
-            word = word.flatMap((g, i) => (wide(g, i) ? fitFormula(g, lead) : [g]));
-            w = wordWidth(word);
+      const flush = () => { push(line); line = []; used = 0; };
+      for (const word of words) {
+        let glyphs = word.glyphs;
+        let piece = 0; // wievielter Teil des Worts, für den Zufall des Trennstrichs
+        while (glyphs.length) {
+          const i = lines.length;
+          const space = line.length ? word.space : 0;
+          if (used + space + wordWidth(glyphs) <= room(i)) {
+            line.push({ glyphs, space });
+            used += space + wordWidth(glyphs);
+            break;
+          }
+          // Bis zu einer Trennstelle auf diese Zeile, der Rest auf die nächste
+          const cut = breakAt(glyphs, room(i) - used - space, word, piece);
+          if (cut) {
+            line.push({ glyphs: cut.head, space });
+            flush();
+            glyphs = cut.tail;
+            piece++;
             continue;
           }
-          let k = 1;
-          while (k < word.length && wordWidth(word.slice(0, k + 1)) <= maxWidth) k++;
-          // In einer Formel lieber an einem ihrer Leerzeichen, das dann wegfällt
-          if (k < word.length) for (let j = k; j > 0; j--) if (word[j].spacer) { k = j; break; }
-          push([{ glyphs: word.slice(0, k), space: 0 }]);
-          word = word.slice(k);
-          while (word[0]?.spacer) word = word.slice(1);
-          w = wordWidth(word);
+          // Steht schon etwas auf der Zeile, kommt das Wort auf die nächste. Außer es ist nur die
+          // Marke eines Listenpunkts („1.“, „–“): Dahinter passt es auch auf der nächsten Zeile
+          // nicht (hängender Einzug), es wird gleich hier geteilt, sonst stünde die Marke allein.
+          const marker = list && i === first && line.length === 1 && room(i) - used - space >= 0.5 * room(i);
+          if (line.length && !marker) { flush(); continue; }
+          // Allein auf der Zeile (oder hinter der Marke) und zu breit. Formeln, die so nicht auf die
+          // Zeile passen, passend machen (R33): Hoch- und Tiefgestelltes breiter als die Zeile
+          // überall im Wort, einen Bruch, wenn er vorn steht. Was ihm folgt, etwa ein Punkt, soll
+          // mit auf die Zeile, wenn es kurz ist.
+          const maxWidth = room(i) - used - space;
+          const rest = wordWidth(glyphs) - glyphs[0].width;
+          const fit = rest < 0.25 * maxWidth ? maxWidth - rest : maxWidth;
+          const wide = (g, at) => (g.kind === 'row' ? g.width > maxWidth : g.kind === 'fraction' && at === 0 && g.width > fit);
+          if (glyphs.some(wide)) {
+            glyphs = glyphs.flatMap((g, at) => (wide(g, at) ? fitFormula(g, fit) : [g]));
+            continue;
+          }
+          const split = forceSplit(glyphs, maxWidth, word, piece);
+          if (marker) {
+            line.push({ glyphs: split.head, space });
+            flush();
+          } else push([{ glyphs: split.head, space: 0 }]);
+          glyphs = split.tail;
+          piece++;
+          while (glyphs[0]?.spacer) glyphs = glyphs.slice(1);
         }
-        if (!word.length) continue;
-        const space = line.length ? wordSpace : 0;
-        if (line.length && used + space + w > room(lines.length)) {
-          push(line);
-          line = [];
-          used = 0;
-        }
-        line.push({ glyphs: word, space: line.length ? space : 0 });
-        used += (line.length > 1 ? space : 0) + w;
       }
       push(line);
     }
@@ -648,19 +804,54 @@ function typesetter(table, o) {
             const ly = (v + variant.shift) * s * f;
             return [x + cx + lx * cos - ly * sin, by + lx * sin + ly * cos];
           }),
+          ...(g.red ? { color: INK_RED } : {}),
         });
       }
     };
 
+    // Gleich ausgezeichnete Glyphen nebeneinander (auch über Wortabstände): je Art ein Lauf
+    // {kind, id, x0, x1, f, red}
+    const runs = [];
+    const open = {};
     let x = left;
     for (const word of line) {
       x += word.space;
       word.glyphs.forEach((g, gi) => {
         if (gi) x += word.glyphs[gi - 1].gap;
         draw(g, x, baseline + wander(x - left));
+        for (const kind of ['under', 'strike', 'mark']) {
+          const run = open[kind];
+          if (!g[kind]) open[kind] = null;
+          else if (run?.id === g[kind]) { run.x1 = x + g.width; run.f = Math.max(run.f, g.f); }
+          else runs.push(open[kind] = { kind, id: g[kind], x0: x, x1: x + g.width, f: g.f, red: Boolean(g.red) });
+        }
         x += g.width;
       });
     }
+    runs.forEach((run, i) => decorate(sink, run, (at) => baseline + wander(at - left), lineRng(o.seed, index, `${run.kind}${i}`)));
+  }
+
+  // Unterstreichen, Durchstreichen, Markieren: ein gezogener Strich mit der Welle der Zeile, von
+  // Hand leicht schief und gebogen. Der Textmarker ist breit und gelb (kind 'mark': render.js
+  // zeichnet ihn unter die Schrift), die Linien haben die Stiftbreite und die Farbe des Texts.
+  function decorate(sink, run, baselineAt, r) {
+    const d = DECOR[run.kind];
+    const size = xhPt * run.f;
+    const width = d.width ? d.width * size : penPt;
+    const cap = d.width ? width / 2 : 0; // runde Enden ragen um die halbe Breite über
+    let x0 = run.x0 - d.pad[0] * size + cap;
+    let x1 = run.x1 + d.pad[1] * size - cap;
+    if (x1 < x0) x0 = x1 = (x0 + x1) / 2;
+    const tilt = n * 0.08 * xhPt * r.gauss();
+    const bow = n * 0.06 * xhPt * r.gauss();
+    const count = Math.max(2, Math.ceil((x1 - x0) / (2 * MM)) + 1);
+    const points = Array.from({ length: count }, (_, i) => {
+      const t = i / (count - 1);
+      const at = x0 + t * (x1 - x0);
+      return [at, baselineAt(at) + d.y * size + tilt * (t - 0.5) + bow * 4 * t * (1 - t)];
+    });
+    const paint = run.kind === 'mark' ? { color: INK_MARK, kind: 'mark' } : run.red ? { color: INK_RED } : {};
+    sink.push({ width, points: densify(points, 0.5), ...paint });
   }
 
   return { breakLines, placeLine, indent, missing, approx, xhPt };
@@ -688,18 +879,41 @@ function layoutText(text, table, options = {}) {
   // Eingerückte Zeilen sind kürzer, damit rechts nichts über den Rand läuft.
   const lines = t.breakLines(text, (i) => maxWidth - t.indent(i, maxWidth));
 
-  // Zeilen auf Seiten setzen.
+  // Zeilen auf Seiten setzen. Die freie Zeile um eine Überschrift (gap) fällt oben auf
+  // einer Seite weg; Einzug und Zufall gehen weiter nach der Nummer der Zeile (i).
   const linesPerPage = Math.max(1, Math.floor((bottom - top) / lineH));
   const pages = [];
+  let slot = 0;
   lines.forEach((line, i) => {
-    const pageIndex = Math.floor(i / linesPerPage);
+    if (line.gap && slot % linesPerPage === 0) return;
+    const pageIndex = Math.floor(slot / linesPerPage);
     if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [], blanks: [] };
-    const baseline = top + ((i % linesPerPage) + 1) * lineH;
+    const baseline = top + ((slot % linesPerPage) + 1) * lineH;
     t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, pages[pageIndex].blanks, i);
+    slot++;
   });
   if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [], blanks: [] });
 
   return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage };
+}
+
+/**
+ * Wie layoutText umbrechen, ohne zu zeichnen: je Zeile der Text, wie er gesetzt wird, und die
+ * Breite (Punkte). Ein Trennstrich, den der Umbruch dazusetzt, steht als „‐“ (U+2010), eine
+ * Lücke als ihr Zeichen. Für Tests und zum Nachsehen.
+ * @returns {{text: string, width: number}[]}
+ */
+function breakText(text, table, options = {}) {
+  const o = { ...DEFAULTS, ...options };
+  const format = o.format ?? FORMATS.a4;
+  const t = typesetter(table, o);
+  const maxWidth = format.width - (format.margins.left + format.margins.right) * MM;
+  const glyphText = (g) => (g.parts ? g.parts.map((p) => glyphText(p.g)).join('') : g.spacer ? ' ' : g.blank ?? (g.added ? '\u2010' : g.variant.char));
+  const width = (glyphs) => glyphs.reduce((sum, g, i) => sum + g.width + (i ? glyphs[i - 1].gap : 0), 0);
+  return t.breakLines(text, (i) => maxWidth - t.indent(i, maxWidth)).map((line) => ({
+    text: line.map((w) => w.glyphs.map(glyphText).join('')).join(' '),
+    width: line.reduce((sum, w) => sum + w.space + width(w.glyphs), 0),
+  }));
 }
 
 const median = (values) => {
@@ -754,7 +968,9 @@ function boxGeometry(box, rules, xhPt, ratio) {
  * @returns {{strokes: Array, missing: string[], overflow: boolean, xHeightMm: number, lines: number}}
  */
 function layoutBox(text, table, box, options = {}) {
-  const o = { ...DEFAULTS, ...options };
+  // In ein Feld gehört keine Überschrift (wie worksheet.js placeAnswers): „# “ bleibt Text, und
+  // die Schrift bleibt so groß, wie das Feld sie erlaubt
+  const o = { ...DEFAULTS, ...options, headings: false };
   const ratio = Math.max(2.2, o.lineSpacingMm / o.xHeightMm);
   const rules = usableRules(box);
 
@@ -792,11 +1008,11 @@ function layoutBox(text, table, box, options = {}) {
 
 /**
  * Zeichen des Texts, die die Handschrift nicht hat (wie layoutText sie in missing meldet), ohne
- * zu setzen: schnell genug für jede Taste.
+ * zu setzen: schnell genug für jede Taste. o.headings: false für Felder (wie layoutBox).
  */
-function missingChars(text, table) {
+function missingChars(text, table, o) {
   const out = new Set();
-  for (const u of new Set(formulaText(cleanText(text)).split(/\s+/).flatMap(units))) {
+  for (const u of new Set(formulaText(markupPlain(cleanText(text), o).replaceAll(SHY, '')).split(/\s+/).flatMap(units))) {
     const p = plan(u, table);
     if (p.missing) out.add(p.missing);
     else for (const c of p.chars) if (!resolve(c, table)) out.add(c);
@@ -829,4 +1045,4 @@ function fillTable(table, fallback, chars) {
   return { table: out, filled };
 }
 
-export { FORMATS, DEFAULTS, ASCENT, DESCENT, cleanText, layoutText, layoutBox, missingChars, fillTable };
+export { FORMATS, DEFAULTS, ASCENT, DESCENT, INK_RED, INK_MARK, cleanText, layoutText, layoutBox, breakText, missingChars, fillTable };

@@ -37,7 +37,7 @@ test('Geerbte Namen wie „constructor“ gelten nicht als Format, Papier oder F
 
 test('Zahlen aus Link oder Speicher werden auf die Bereiche der Regler geklemmt', () => {
   const s = cleanSettings({ size: 100000, lines: -5, letters: 9, words: 0, natural: 3, pen: 50, seed: 2.6 });
-  assert.deepEqual(s, { size: 6, lines: 6, letters: 0.6, words: 0.4, natural: 1, pen: 0.9, seed: 3 });
+  assert.deepEqual(s, { size: 6, lines: 5, letters: 0.6, words: 0.4, natural: 1, pen: 0.9, seed: 3 }); // 5 mm: kleinste Stufe auf Karo
 });
 
 test('Striche mit riesigen Koordinaten oder zu vielen Punkten werden verworfen bzw. gekürzt', () => {
@@ -90,12 +90,16 @@ test('Text-Link: „+“ bleibt „+“, wenn Leerzeichen als %20 kodiert sind',
 });
 
 test('Kopierter Text: zerlegte Umlaute, geschützte Leerzeichen, Zeilentrenner, unsichtbare Zeichen', async () => {
-  assert.equal(cleanText('Grüße aus Köln Zeile​ zwei﻿­'), 'Grüße aus Köln\nZeile zwei');
+  assert.equal(cleanText('Grüße aus Köln Zeile​ zwei﻿­'), 'Grüße aus Köln\nZeile zwei\u00ad', 'der weiche Trennstrich bleibt (R40)');
   const table = await ownTable();
   const pasted = layoutText('Grüße aus Köln zwei​', table, {});
   const typed = layoutText('Grüße aus Köln\nzwei', table, {});
   assert.deepEqual(pasted.missing, []);
   assert.deepEqual(pasted.pages, typed.pages);
+  // Ein weicher Trennstrich, der nicht gebraucht wird, zeichnet nichts und fehlt nicht
+  const shy = layoutText('Grü\u00adße aus Köln\nzwei\u00ad', table, {});
+  assert.deepEqual(shy.missing, []);
+  assert.deepEqual(shy.pages, typed.pages);
 });
 
 test('Akzente ohne eigenes Kästchen werden gemeldet statt still weggelassen', async () => {

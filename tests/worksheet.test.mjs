@@ -62,7 +62,8 @@ test('Liniert breit und schmal: fester Linienabstand, Schrift sitzt auf den Lini
   assert.deepEqual(RULINGS, { lined: 8.7, narrow: 6.35 });
   assert.equal(lineSpacing({ ...DEFAULT_SETTINGS, paper: 'narrow' }), 6.35);
   assert.equal(lineSpacing({ ...DEFAULT_SETTINGS, paper: 'lined' }), 8.7);
-  assert.equal(lineSpacing({ ...DEFAULT_SETTINGS, paper: 'grid', lines: 11 }), 11, 'kariert und leer: eigener Abstand');
+  assert.equal(lineSpacing({ ...DEFAULT_SETTINGS, paper: 'blank', lines: 11 }), 11, 'leer: eigener Abstand');
+  assert.equal(lineSpacing({ ...DEFAULT_SETTINGS, paper: 'grid', lines: 11 }), 10, 'kariert: eingerastet auf 5, 10 oder 15 mm');
   for (const paper of ['lined', 'narrow']) {
     const settings = { ...DEFAULT_SETTINGS, paper };
     const layout = layoutText('eins\nzwei\ndrei', OWN, layoutOptions(settings, null));

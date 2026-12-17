@@ -9,6 +9,7 @@ import { FIRST_PASS } from '../src/charset.js';
 import { readTextLink, textLink } from '../src/textlink.js';
 import { makeHandwriting } from '../agent/make.mjs';
 import { fileBase } from '../src/compose.js';
+import { escapeMarkup, markupPlain } from '../src/markup.js';
 
 const CHAT = [
   '## Zusammenfassung',
@@ -27,17 +28,17 @@ const CHAT = [
   '> Merke: `ATP` ist die Währung der Zelle.',
 ].join('\n');
 
-test('Chat-Text: Überschriften, fett, kursiv, Listen, Links, Zitat und Trennlinie', () => {
+test('Chat-Text: Überschriften bleiben, fett, kursiv, Listen, Links, Zitat und Trennlinie fallen weg', () => {
   const r = stripMarkdown(CHAT);
   assert.equal(r.changed, true);
   assert.equal(r.text, [
-    'Zusammenfassung',
+    '## Zusammenfassung',
     '',
     'Photosynthese ist der Prozess, bei dem Pflanzen:',
     '– Licht in Energie umwandeln',
     '– CO2 aufnehmen',
     '',
-    'Schritte',
+    '### Schritte',
     '1. Lichtreaktion: in den Thylakoiden',
     '   – braucht Licht',
     '2. Calvin-Zyklus',
@@ -45,18 +46,20 @@ test('Chat-Text: Überschriften, fett, kursiv, Listen, Links, Zitat und Trennlin
     'Merke: ATP ist die Währung der Zelle.',
   ].join('\n'));
   assert.equal(stripMarkdown(r.text).changed, false, 'zweimal aufräumen ändert nichts mehr');
+  // Auf Arbeitsblättern ohne Überschriften
+  assert.match(stripMarkdown(CHAT, { headings: false }).text, /^Zusammenfassung\n/);
 });
 
 test('Chat-Text: Tabellen, Code, Aufgabenlisten, Aufzählungszeichen aus Word und Emoji', () => {
   assert.equal(plainText('| Begriff | Bedeutung |\n|---|:---:|\n| **ATP** | Energie |\n| a \\| b | c |\n\nDanach'),
     'Begriff – Bedeutung\nATP – Energie\na | b – c\n\nDanach');
-  assert.equal(plainText('```python\nprint("**x**")\n# kein Titel\n```\n\nText'), 'print("**x**")\n# kein Titel\n\nText', 'Code bleibt, wie er ist');
+  assert.equal(plainText('```python\nprint("**x**")\n# kein Titel\n```\n\nText'), 'print("**x**")\n\\# kein Titel\n\nText', 'Code bleibt, wie er ist, auch kein Titel');
   assert.equal(plainText('Mit `a*b*c` und \\*Stern\\*'), 'Mit a*b*c und *Stern*');
   assert.equal(plainText('- [ ] Milch\n- [x] Brot'), '– Milch\n– Brot');
   assert.equal(plainText('• eins\n◦ zwei\n🔹 drei\n▪️ vier'), '– eins\n– zwei\n– drei\n– vier');
-  assert.equal(plainText('Titel\n=====\n\nText<br>neu mit <b>fett</b>'), 'Titel\n\nText\nneu mit fett');
+  assert.equal(plainText('Titel\n=====\n\nText<br>neu mit <b>fett</b>'), '# Titel\n\nText\nneu mit fett');
   assert.equal(plainText('Siehe ![Bild](a.png) und <https://siebwrite.de>.\n\n[1]: https://example.org'), 'Siehe Bild und https://siebwrite.de.\n');
-  assert.equal(plainText('***beides*** und ~~weg~~ und _schräg_'), 'beides und weg und schräg');
+  assert.equal(plainText('***beides*** und ~~gestrichen~~ und _schräg_'), 'beides und ~~gestrichen~~ und schräg');
   assert.equal(plainText('\t- Tab-Einzug\n    * vier Leerzeichen'), '\t– Tab-Einzug\n    – vier Leerzeichen', 'Einzug bleibt');
 });
 
@@ -92,7 +95,8 @@ test('Einzug: Leerzeichen und Tabs am Zeilenanfang rücken den ganzen Absatz ein
   const four = firstX('    Punkt');
   assert.ok(two > none + 1 && four > two + 1, `0/2/4 Leerzeichen: ${none} ${two} ${four}`);
   assert.equal(firstX('\tPunkt'), four, 'ein Tab zählt vier Leerzeichen');
-  // Unterpunkte bleiben eingerückt, auch in der zweiten Zeile eines langen Unterpunkts
+  // Unterpunkte bleiben eingerückt; die zweite Zeile eines langen Unterpunkts hängt unter seinem
+  // Text, nicht unter dem Strich (R30)
   const layout = layoutText(`– oben\n   – ${'unten '.repeat(40)}`, table(), { format: FORMATS.a4, natural: 0 });
   const starts = [];
   for (const st of layout.pages[0].strokes) {
@@ -102,14 +106,14 @@ test('Einzug: Leerzeichen und Tabs am Zeilenanfang rücken den ganzen Absatz ein
     else line.x = Math.min(line.x, x);
   }
   assert.ok(starts.length >= 3, `${starts.length} Zeilen`);
-  assert.ok(starts[1].x > starts[0].x + 3 && Math.abs(starts[2].x - starts[1].x) < 0.5, JSON.stringify(starts.slice(0, 3)));
+  assert.ok(starts[1].x > starts[0].x + 3 && starts[2].x > starts[1].x + 3, JSON.stringify(starts.slice(0, 3)));
   // Ein riesiger Einzug nimmt höchstens 40 % der Zeile
   assert.ok(firstX(`${' '.repeat(500)}x`) < FORMATS.a4.width * 0.6);
 });
 
 test('Text-Link und Agent räumen Markdown genauso auf, Rückweg über raw', async () => {
   const link = readTextLink(`#text=${encodeURIComponent('## Titel\n- **eins**')}`);
-  assert.equal(link.text, 'Titel\n– eins');
+  assert.equal(link.text, '## Titel\n– eins', 'die Überschrift zeichnet Siebwrite');
   assert.equal(link.raw, '## Titel\n- **eins**', 'so stand es im Link');
   assert.equal(readTextLink('#text=Ohne%20Markdown').raw, undefined);
 
@@ -119,7 +123,9 @@ test('Text-Link und Agent räumen Markdown genauso auf, Rückweg über raw', asy
   assert.equal(readTextLink(r.link.slice(r.link.indexOf('#'))).text, plainText(CHAT), 'Link trägt den aufgeräumten Text');
   const kept = await makeHandwriting({ text: '## Titel', hand: 'print', keepMarkdown: true });
   assert.equal(kept.markdownRemoved, false);
-  assert.equal(readTextLink(kept.link.slice(kept.link.indexOf('#'))).text, '## Titel', 'auch die App schreibt es wörtlich');
+  const keptText = readTextLink(kept.link.slice(kept.link.indexOf('#'))).text;
+  assert.equal(keptText, '\\## Titel', 'auch die App schreibt es wörtlich');
+  assert.equal(markupPlain(keptText), '## Titel');
   await assert.rejects(makeHandwriting({ text: '---\n\n```\n```', hand: 'print' }), /empty/);
   assert.equal(textLink({ text: plainText('**fett**') }), 'https://siebwrite.de/app/#text=fett');
 });
@@ -129,16 +135,17 @@ test('Wörtlich gewollt: keep_markdown kommt auch über den Link an', async () =
   const link = textLink({ text, keepMarkdown: true });
   assert.match(link, /&markdown=keep$/);
   const read = readTextLink(link.slice(link.indexOf('#')));
-  assert.equal(read.text, text, 'die App räumt nicht auf');
+  assert.equal(read.text, escapeMarkup(text), 'die App räumt nicht auf');
+  assert.equal(markupPlain(read.text), text, 'und schreibt das # wörtlich');
   assert.equal(read.raw, undefined);
   assert.equal(textLink({ text: 'Ohne Markdown', keepMarkdown: true }), 'https://siebwrite.de/app/#text=Ohne%20Markdown', 'nur wenn nötig');
   // auch von Hand gebaut, auf Deutsch; ein unbekannter Wert wird gemeldet
-  assert.equal(readTextLink('#text=%23%20Titel&markdown=behalten').text, '# Titel');
-  assert.equal(readTextLink('#text=%23%20Titel&markdown=nein').text, 'Titel');
+  assert.equal(readTextLink('#text=%23%20Titel&markdown=behalten').text, '\\# Titel');
+  assert.equal(readTextLink('#text=%23%20Titel&markdown=nein').text, '# Titel');
   assert.deepEqual(readTextLink('#text=%23%20Titel&markdown=vielleicht').invalid, { markdown: 'vielleicht' });
 
   const kept = await makeHandwriting({ text, hand: 'print', keepMarkdown: true });
-  assert.equal(readTextLink(kept.link.slice(kept.link.indexOf('#'))).text, text);
+  assert.equal(readTextLink(kept.link.slice(kept.link.indexOf('#'))).text, escapeMarkup(text));
 });
 
 test('Dateiname aus einer Liste: der Gedankenstrich zählt nicht als Wort, kein doppeltes Leerzeichen', () => {

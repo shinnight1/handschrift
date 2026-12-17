@@ -1009,8 +1009,9 @@ function layoutSheet(pages, fields, table, options = {}, cache = null) {
 function placeAnswers(text, count) {
   // Markdown aus Chatbots fällt weg, bevor nach Nummern gesucht wird (plaintext.js, wie beim
   // Textfeld): sonst wird „**1.**“ nicht erkannt und alles rutscht ein Feld weiter. Lücken
-  // („____“) bleiben, Spiegelstriche werden zu „– “.
-  const clean = plainText(text).trim();
+  // („____“) bleiben, Spiegelstriche werden zu „– “. Überschriften („## Aufgabe 1“) werden zur
+  // Zeile: In ein Feld gehört keine, und „Aufgabe 1“ ist dann eine Nummer.
+  const clean = plainText(text, { headings: false }).trim();
   if (!clean) return { answers: [], unplaced: 0 };
   if (count < 1) return { answers: [], unplaced: 1 };
   if (count === 1) return { answers: [clean], unplaced: 0 };

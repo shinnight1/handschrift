@@ -4,7 +4,7 @@
 // Striche, Kantenglättung) und als Baseline-JPEG speichern, Qualität 80 wie toDataURL(…, 0.8).
 // Huffman- und Quantisierungstabellen aus Anhang K der JPEG-Norm, Farben ohne Unterabtastung.
 
-import { paperLines, PAPER_LINE } from '../src/render.js';
+import { paperLines, drawOrder, PAPER_LINE } from '../src/render.js';
 
 const WIDTH = 360; // wie in der App
 
@@ -44,8 +44,9 @@ function rasterPage(page, { paper = 'blank', ink = [0, 0, 0], layout }, width = 
     }
   }
 
-  // Gesammelte Deckung in einer Farbe auftragen und zurücksetzen.
-  function paint(color, box) {
+  // Gesammelte Deckung in einer Farbe auftragen und zurücksetzen. multiply: wie ein Textmarker
+  // (drawPage: globalCompositeOperation 'multiply'), Dunkles darunter bleibt dunkel.
+  function paint(color, box, multiply = false) {
     const [xa, ya, xb, yb] = box.map((v, n) => Math.max(0, Math.min(n % 2 ? height - 1 : width - 1, Math.floor(v))));
     for (let y = ya; y <= yb; y++) {
       for (let x = xa; x <= xb; x++) {
@@ -53,7 +54,10 @@ function rasterPage(page, { paper = 'blank', ink = [0, 0, 0], layout }, width = 
         const a = cover[i];
         if (!a) continue;
         cover[i] = 0;
-        for (let ch = 0; ch < 3; ch++) rgb[i * 3 + ch] += (color[ch] - rgb[i * 3 + ch]) * a;
+        for (let ch = 0; ch < 3; ch++) {
+          const was = rgb[i * 3 + ch];
+          rgb[i * 3 + ch] += ((multiply ? was * color[ch] : color[ch]) - was) * a;
+        }
       }
     }
   }
@@ -65,7 +69,7 @@ function rasterPage(page, { paper = 'blank', ink = [0, 0, 0], layout }, width = 
     paint(PAPER_LINE, [0, 0, width, height]);
   }
 
-  for (const st of page.strokes) {
+  for (const st of drawOrder(page.strokes)) {
     if (!st.points.length) continue;
     const r = (st.width * k) / 2;
     const pts = st.points.length === 1 ? [st.points[0], [st.points[0][0] + 0.01, st.points[0][1]]] : st.points;
@@ -79,7 +83,7 @@ function rasterPage(page, { paper = 'blank', ink = [0, 0, 0], layout }, width = 
       minX = Math.min(minX, x * k); maxX = Math.max(maxX, x * k);
       minY = Math.min(minY, y * k); maxY = Math.max(maxY, y * k);
     }
-    paint(ink, [minX - r - 2, minY - r - 2, maxX + r + 2, maxY + r + 2]);
+    paint(st.color ?? ink, [minX - r - 2, minY - r - 2, maxX + r + 2, maxY + r + 2], st.kind === 'mark');
   }
   return { width, height, rgb };
 }

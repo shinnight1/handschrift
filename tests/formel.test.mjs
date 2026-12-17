@@ -224,7 +224,7 @@ test('Formeln: lange Hochzahl bricht um, ein sehr langer Bruch steht als (Zähle
   assert.deepEqual(r.missing, []);
   assert.ok(lines(r) >= 3, `${lines(r)} Zeilen`);
   assert.ok(overRight(r, o.format) < 3);
-  const plain = layoutText(`(${'a+'.repeat(100)}b)/2`, table, o);
+  const plain = layoutText(`(${'a + '.repeat(100)}b)/2`, table, o);
   assert.equal(r.pages[0].strokes.length, plain.pages[0].strokes.length, 'dieselben Zeichen wie (a+…+b)/2');
   // Fehlt der Handschrift „/“, wird der Bruch nur kleiner, und nichts fehlt
   const noSlash = new Map(table);

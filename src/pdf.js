@@ -54,12 +54,25 @@ function jpegInfo(bytes) {
   throw new Error('JPEG ohne Bildkopf');
 }
 
+// Grafikzustände für blend(): Multiplizieren wie ein Textmarker (die Papierlinie bleibt unter
+// dem Gelb zu sehen), Normal zurück.
+const BLENDS = { multiply: '/Multiply', normal: '/Normal' };
+
 class PdfPage {
   constructor(width, height) {
     this.width = width;
     this.height = height;
     this.ops = [];
     this.images = new Set(); // Bilder, die die Seite zeichnet (PdfDoc.addImage)
+    this.blends = new Set(); // benutzte Mischmodi (blend)
+  }
+
+  // Mischmodus für alles, was danach gezeichnet wird: 'multiply' oder 'normal'
+  blend(mode) {
+    if (!BLENDS[mode]) throw new Error(`unbekannter Mischmodus ${mode}`);
+    this.blends.add(mode);
+    this.ops.push(`/B${mode} gs`);
+    return this;
   }
 
   y(v) { return this.height - v; }
@@ -191,9 +204,11 @@ class PdfDoc {
       const content = page.ops.join('\n');
       const contentId = add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
       const xobject = xobjects.length ? ` /XObject << ${xobjects.join(' ')} >>` : '';
+      const states = [...page.blends].map((mode) => `/B${mode} << /Type /ExtGState /BM ${BLENDS[mode]} >>`);
+      const gstate = states.length ? ` /ExtGState << ${states.join(' ')} >>` : '';
       pageIds.push(add(
         `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] ` +
-        `/Resources << /Font << /F1 ${fontId} 0 R /F2 ${boldId} 0 R >>${xobject} >> /Contents ${contentId} 0 R >>`,
+        `/Resources << /Font << /F1 ${fontId} 0 R /F2 ${boldId} 0 R >>${xobject}${gstate} >> /Contents ${contentId} 0 R >>`,
       ));
     }
     objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
