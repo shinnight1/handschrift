@@ -19,10 +19,10 @@
 // Vor dem Schreiben prüft die Kopie, ob sie sich seit dem Lesen geändert hat (drive.js wirft
 // dann code 'conflict'). Dann wird neu gelesen und neu zusammengelegt.
 
-import { createProfile, parseProfile } from './profile.js?v=5f5b2b95';
-import { encodeStrokes, decodeStrokes } from './store.js?v=583fcaeb';
-import { tr } from './i18n.js?v=e06db081';
-import { keepFiner } from './handoff.js?v=393ec8e0';
+import { createProfile, parseProfile } from './profile.js?v=88619d25';
+import { encodeStrokes, decodeStrokes } from './store.js?v=b5999f12';
+import { tr } from './i18n.js?v=32ac0f42';
+import { keepFiner } from './handoff.js?v=83ffeafd';
 
 const byNumber = (a, b) => Number(a) - Number(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);

@@ -4,9 +4,9 @@
 // geschrieben. Die Namen kommen je Zeile oder als Tabelle (CSV, auch mit Tab oder „;“ aus einer
 // Tabellenkalkulation). Ohne Browser (tests/serie.test.mjs); die App setzt und speichert damit.
 
-import { layoutText } from './layout.js?v=9fe53698';
+import { layoutText } from './layout.js?v=c666dbac';
 import { escapeMarkup } from './markup.js?v=c9b90ca6';
-import { fileBase } from './compose.js?v=b67dc0fc';
+import { fileBase } from './compose.js?v=42f3375a';
 
 // {Name}, auch {name} und { Name }, und {{Name}} wie in anderen Serienbrief-Werkzeugen (so
 // schreiben ihn Chatbots oft): dort gehören beide Klammern zum Platzhalter

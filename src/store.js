@@ -7,7 +7,7 @@
 // handschrift.hands.v1. Mit dem Präfix handschrift.hand.<id>. liegen auch ihre vorige Handschrift
 // und ihr Sicherungsstand (backup.js); Löschen nimmt alles mit diesem Präfix.
 
-import { createProfile, cleanStrokes, cleanName } from './profile.js?v=5f5b2b95';
+import { createProfile, cleanStrokes, cleanName } from './profile.js?v=88619d25';
 
 const LOCAL_KEY = 'handschrift.profile.v1';
 const HANDS_KEY = 'handschrift.hands.v1'; // {active, mainName, list: [{id, name}]}
