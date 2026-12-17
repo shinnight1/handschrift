@@ -4,7 +4,7 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines } from './worksheet.js?v=811a96c6';
+import { estimateSkew, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=592e6bea';
 import { tr } from './i18n.js?v=0abfe88d';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
@@ -357,6 +357,15 @@ function dropImage(img) {
 // ---------- Felder über der Vorschau ----------
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// Handy: die Eingabe wird beim Tippen zur Leiste über der Tastatur (wie „Setzen“ einspaltig)
+const BAR = matchMedia('(max-width: 699px)');
+
+// Wie sehr sich zwei Rechtecke decken: Schnittfläche durch die kleinere der beiden Flächen
+function overlap(a, b) {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? (w * h) / Math.min(a.w * a.h, b.w * b.h) : 0;
+}
 
 class SheetEditor {
   /**
@@ -366,13 +375,18 @@ class SheetEditor {
    * @param {(kind: 'text'|'shape') => void} o.onChange  Text oder Lage eines Felds geändert
    * @param {(page: number) => void} o.onPage  ein Feld auf einer anderen Seite wurde gewählt
    * @param {(field: object, index: number) => void} o.onRemove  Feld gelöscht (für Rückgängig)
+   * @param {(page: number) => HTMLImageElement|null} [o.image]  Bild einer Seite, sobald geladen:
+   *   Daran sieht die Eingabe, ob unter ihrem Feld etwas gedruckt ist
    */
-  constructor({ layer, list, onChange, onPage, onRemove }) {
+  constructor({ layer, list, onChange, onPage, onRemove, image = () => null }) {
     this.layer = layer;
     this.list = list;
     this.onChange = onChange;
     this.onPage = onPage;
     this.onRemove = onRemove;
+    this.image = image;
+    this.inks = new WeakMap(); // Seite → Graustufen-Kopie ihres Bilds (printedIn)
+    this.barView = null; // sichtbarer Ausschnitt, als die Eingabe zuletzt als Leiste stand
     this.sheet = null;
     this.fields = [];
     this.page = 0;
@@ -382,29 +396,48 @@ class SheetEditor {
     this.items = new Map(); // Id → Eintrag in der Liste
     this.gesture = null;
 
-    // Eingabe direkt am gewählten Feld; bleibt bestehen, damit der Fokus beim Neuzeichnen hält.
+    // Eingabe direkt am gewählten Feld, eine Zeile hoch (R36): Text, Löschen, Fertig nebeneinander.
+    // Sie bleibt bestehen, damit der Fokus beim Neuzeichnen hält. Eine Zeile verdeckt wenig vom
+    // Blatt; längerer Text rollt seitlich, das Feld zeigt ihn ganz. Enter heißt Fertig (Taste auf
+    // dem iPad: „Fertig“), Umschalt+Enter macht eine neue Zeile.
     this.editor = document.createElement('div');
     this.editor.className = 'sedit';
     this.editor.hidden = true;
     this.editorText = document.createElement('textarea');
-    this.editorText.rows = 2;
+    this.editorText.rows = 1;
+    this.editorText.setAttribute('wrap', 'off');
+    this.editorText.setAttribute('enterkeyhint', 'done');
     this.editorText.spellcheck = true;
     this.editorText.addEventListener('input', () => this.setText(this.selected, this.editorText.value, this.editorText));
-    const done = document.createElement('button');
-    done.type = 'button';
-    done.className = 'btn btn-quiet btn-mini sedit-done';
-    done.textContent = tr('Fertig');
-    done.addEventListener('click', () => this.select(null));
+    this.editorText.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); this.select(null); }
+    });
     const del = document.createElement('button');
     del.type = 'button';
-    del.className = 'btn btn-text btn-danger btn-mini';
-    del.textContent = tr('Feld löschen');
+    del.className = 'btn btn-icon btn-text btn-danger sedit-del';
+    del.setAttribute('aria-label', tr('Feld löschen'));
+    del.title = tr('Feld löschen');
+    del.innerHTML = '<svg width="18" height="18" aria-hidden="true"><use href="#i-trash"/></svg>';
     del.addEventListener('click', () => this.remove(this.selected));
-    const bar = document.createElement('div');
-    bar.className = 'sedit-bar';
-    bar.append(del, done);
-    this.editor.append(this.editorText, bar);
+    const done = document.createElement('button');
+    done.type = 'button';
+    done.className = 'btn btn-quiet sedit-done';
+    done.textContent = tr('Fertig');
+    done.addEventListener('click', () => this.select(null));
+    // Mit der Maus bleibt der Fokus in der Eingabe, wenn ein Knopf gedrückt wird
+    for (const b of [del, done]) b.addEventListener('mousedown', (e) => e.preventDefault());
+    this.editor.append(this.editorText, del, done);
     this.layer.append(this.editor);
+
+    // Am Handy wird die Eingabe beim Tippen zur Leiste über der Bildschirmtastatur (is-bar). Die
+    // Tastatur verkleinert dort nur den sichtbaren Ausschnitt (visualViewport): An dessen Unterkante
+    // rückt die Leiste, bei jeder Änderung neu. Verliert die Eingabe den Fokus, wartet der Wechsel
+    // zurück ans Feld kurz: sonst spränge „Fertig“ unter dem Finger weg, bevor der Tipp ankommt.
+    const replace = () => { if (this.sheet && !this.editor.hidden) this.placeEditor(); };
+    this.editorText.addEventListener('focus', replace);
+    this.editorText.addEventListener('blur', () => setTimeout(replace, 250));
+    window.visualViewport?.addEventListener('resize', replace);
+    window.visualViewport?.addEventListener('scroll', replace);
 
     this.band = document.createElement('div');
     this.band.className = 'sbox is-band';
@@ -538,8 +571,41 @@ class SheetEditor {
     requestAnimationFrame(() => {
       if (this.editor.hidden) return;
       this.editorText.focus({ preventScroll: true });
-      this.editor.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      // Als Leiste steht sie schon im Bild, und placeEditor hat das Feld darüber gerückt
+      if (!this.editor.classList.contains('is-bar')) this.editor.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
+  }
+
+  // Leiste über der Tastatur an oder aus. Solange sie steht, tritt die schwebende
+  // Speichern-Leiste zurück (style.css, .sheet-typing): Beide wollen an den unteren Rand.
+  setBar(on) {
+    this.editor.classList.toggle('is-bar', on);
+    document.documentElement.classList.toggle('sheet-typing', on);
+  }
+
+  // Feld zwischen top und bottom (Fensterkoordinaten) ins Bild scrollen, wenn es dort nicht steht
+  reveal(f, top, bottom) {
+    const r = this.boxes.get(f.id)?.getBoundingClientRect();
+    if (!r) return;
+    const room = bottom - top;
+    const want = r.height > room || r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
+    if (Math.abs(want) > 1) window.scrollBy({ top: want, behavior: 'instant' });
+  }
+
+  // Ist im Rechteck (Punkte der Seite) etwas gedruckt? Ohne Bild der Seite (lädt noch): nein.
+  printedIn(box) {
+    const img = this.image(this.page);
+    const page = this.pageSize;
+    if (!img?.naturalWidth || !page) return false;
+    let ink = this.inks.get(page);
+    if (!ink) {
+      const scale = Math.min(1, img.naturalWidth / page.width); // ein Pixel je Punkt reicht
+      const width = Math.max(1, Math.round(page.width * scale));
+      const height = Math.max(1, Math.round(page.height * scale));
+      ink = { gray: grayOf(img, width, height), width, height, scale };
+      this.inks.set(page, ink);
+    }
+    return inkIn(ink, box) >= 12;
   }
 
   // ----- Zeichnen -----
@@ -590,23 +656,49 @@ class SheetEditor {
     this.renderList(order, number);
   }
 
-  // Eingabe unter dem gewählten Feld, oder darüber, wenn unten kein Platz ist.
+  // Eingabe am gewählten Feld (R36): darunter, wenn sie dort ins Blatt passt und nichts Gedrucktes
+  // verdeckt; liegt darunter Text (meist die nächste Aufgabe), steht sie über dem Feld. Am Handy
+  // ist sie beim Tippen eine Leiste über der Bildschirmtastatur.
   placeEditor(number = new Map(orderFields(this.fields).map((f, i) => [f.id, i + 1]))) {
     const f = this.field(this.selected);
-    if (!f || f.page !== this.page) { this.editor.hidden = true; return; }
+    if (!f || f.page !== this.page) { this.editor.hidden = true; this.setBar(false); return; }
     const page = this.pageSize;
     const frameW = this.layer.clientWidth || 1;
     const k = frameW / page.width;
-    const width = Math.min(frameW - 8, Math.max(220, f.w * k));
-    const left = clamp(f.x * k, 4, frameW - width - 4);
-    const below = (f.y + f.h) * k + 8;
-    const frameH = this.layer.clientHeight || 1;
     this.editor.hidden = false;
-    this.editor.style.width = `${width}px`;
-    this.editor.style.left = `${left}px`;
-    const h = this.editor.offsetHeight || 96;
-    const top = below + h <= frameH - 4 ? below : Math.max(4, f.y * k - h - 8);
-    this.editor.style.top = `${top}px`;
+    const bar = BAR.matches && document.activeElement === this.editorText;
+    const was = this.editor.classList.contains('is-bar') ? this.barView : null;
+    this.setBar(bar);
+    if (bar) {
+      const vv = window.visualViewport;
+      const view = vv ? { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height } : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+      this.barView = view;
+      const h = this.editor.offsetHeight || 52;
+      const top = view.top + view.height - h - 8;
+      Object.assign(this.editor.style, { left: `${view.left + 8}px`, width: `${view.width - 16}px`, top: `${top}px` });
+      // Das Feld ins Bild holen, wenn die Leiste erscheint und wenn die Tastatur aufgeht (der
+      // Ausschnitt wird niedriger). Rollt man selbst weiter, bleibt es dabei. Oben steht die
+      // klebende Kopfleiste der App (.top): Das Feld kommt darunter.
+      if (!was || view.height < was.height - 1) {
+        const head = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0;
+        this.reveal(f, Math.max(view.top, head) + 8, top - 8);
+      }
+    } else {
+      const frameH = this.layer.clientHeight || 1;
+      const width = Math.min(frameW - 8, Math.max(280, f.w * k));
+      const left = clamp(f.x * k, 4, frameW - width - 4);
+      this.editor.style.width = `${width}px`;
+      this.editor.style.left = `${left}px`;
+      const h = this.editor.offsetHeight || 52;
+      // 10 px Abstand: Die Griffe an den Ecken des Felds bleiben frei
+      const below = (f.y + f.h) * k + 10;
+      const above = f.y * k - h - 10;
+      const fitsBelow = below + h <= frameH - 4;
+      const fitsAbove = above >= 4;
+      const printed = fitsBelow && fitsAbove && this.printedIn({ x: left / k, y: below / k, w: width / k, h: h / k });
+      const top = fitsBelow && !printed ? below : fitsAbove ? above : Math.max(4, Math.min(below, frameH - h - 4));
+      this.editor.style.top = `${top}px`;
+    }
     this.editorText.placeholder = tr('Text für Feld {n}', { n: number.get(f.id) });
     this.editorText.setAttribute('aria-label', tr('Text für Feld {n}', { n: number.get(f.id) }));
     // Beim Wechsel zu einem anderen Feld dessen Text zeigen, auch wenn die Eingabe den Fokus
@@ -672,6 +764,9 @@ class SheetEditor {
     };
     layer.addEventListener('touchstart', stylus, { passive: false });
     layer.addEventListener('touchmove', stylus, { passive: false });
+    // Nach einem Fingertipp schickt der Browser noch ein mousedown hinterher. Das nähme der
+    // Eingabe den Fokus, den ihr der Tipp gerade gegeben hat (neues Feld): hier nicht.
+    layer.addEventListener('mousedown', (e) => { if (!e.target.closest('.sedit')) e.preventDefault(); });
 
     layer.addEventListener('pointerdown', (e) => {
       if (!this.sheet || (e.pointerType === 'mouse' && e.button !== 0) || this.gesture) return;
@@ -779,11 +874,17 @@ class SheetEditor {
     return { x: ax, y: ay, w: clamp(Math.max(x0, x1), 0, page.width) - ax, h: clamp(Math.max(y0, y1), 0, page.height) - ay };
   }
 
-  // Tipp aufs Blatt: ist ein Feld gewählt, nur abwählen; sonst ein Feld an dieser Stelle,
-  // eingepasst in Linie, Lücke oder Tabellenzelle (fieldAt).
+  // Tipp aufs Blatt außerhalb der Felder: Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
+  // entsteht dort sofort ein neues Feld, auch wenn gerade eines gewählt ist (R36: vorher wählte
+  // der erste Tipp nur ab). Gibt es für diese Stelle schon ein Feld (Tipp knapp unter seine letzte
+  // Linie), wird es gewählt statt verdoppelt. Ein Tipp neben jede Linie wählt ab; ist nichts
+  // gewählt, legt er ein Feld für eine Zeile an.
   tap(x, y) {
-    if (this.selected) { this.select(null); return; }
-    this.add(fieldAt(this.pageSize, x, y));
+    const box = fieldAt(this.pageSize, x, y);
+    if (!box.snapped && this.selected) { this.select(null); return; }
+    const twin = this.fields.find((f) => f.page === this.page && overlap(f, box) > 0.5);
+    if (twin) { this.select(twin.id, { focus: true }); return; }
+    this.add(box);
   }
 }
 

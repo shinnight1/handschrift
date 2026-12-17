@@ -380,6 +380,25 @@ function findLines(gray, width, height, scale, { photo = false } = {}) {
   return light.rules.length > found.rules.length ? light : found;
 }
 
+/**
+ * Wie viel in einem Rechteck der Seite gedruckt ist: die Zahl dunkler Pixel (Grau unter 150).
+ * Die Eingabe eines Felds stellt sich damit über das Feld, wenn sie darunter Text verdecken würde.
+ * @param {{gray: Uint8Array, width: number, height: number, scale: number}} ink  Graustufen der
+ *   Seite, scale Pixel je Punkt
+ * @param {{x: number, y: number, w: number, h: number}} box  in Punkten
+ */
+function inkIn(ink, box) {
+  const x0 = Math.max(0, Math.floor(box.x * ink.scale));
+  const y0 = Math.max(0, Math.floor(box.y * ink.scale));
+  const x1 = Math.min(ink.width, Math.ceil((box.x + box.w) * ink.scale));
+  const y1 = Math.min(ink.height, Math.ceil((box.y + box.h) * ink.scale));
+  let n = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0, i = y * ink.width + x0; x < x1; x++, i++) if (ink.gray[i] < 150) n++;
+  }
+  return n;
+}
+
 // Lesereihenfolge: Seite, dann von oben nach unten; was etwa auf einer Höhe liegt, von links.
 // Nach der Oberkante, nicht der Mitte: Stehen nebeneinander Felder mit verschieden vielen Linien,
 // käme sonst das kürzere rechte vor das linke.
@@ -477,4 +496,4 @@ function splitAnswers(text, count) {
   return parts.slice(0, count);
 }
 
-export { estimateSkew, detectLines, findLines, rulesInBox, cellAt, fieldAt, orderFields, fieldSeed, layoutSheet, splitAnswers };
+export { estimateSkew, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, splitAnswers };

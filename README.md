@@ -48,10 +48,18 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
 - **Tippen** auf eine Antwortlinie, eine Lücke (`______`) oder in eine Tabellenzelle legt ein Feld an,
   das passt: bei Linien alle gleich langen, leeren Linien im gleichen Abstand darunter und darüber
   (mehrzeilige Antwort) samt Platz zum Schreiben darüber; bei einer Lücke nur die Lücke; in einer
-  Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile.
+  Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile. Das geht auch,
+  während ein anderes Feld gewählt ist: Ein Tipp je Feld reicht. Gibt es für die Stelle schon ein Feld
+  (Tipp knapp unter seine Linie), wird es gewählt statt verdoppelt; ein Tipp neben jede Linie wählt ab.
 - **Aufziehen** mit Maus oder Stift (Apple Pencil zeichnet, der Finger scrollt weiter). Felder lassen
-  sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder „Feld löschen“).
-- **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Handschrift setzt sich auf
+  sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder der Papierkorb).
+- **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Eingabe am Feld ist eine
+  Zeile hoch (Text, Papierkorb, „Fertig“; Enter heißt Fertig). Sie steht unter dem Feld, wenn dort
+  leeres Papier ist, sonst darüber: Die nächste Frage und ihre Linien bleiben zu sehen und
+  antippbar. Ob unter ihr etwas gedruckt ist, zählt `inkIn()` (`src/worksheet.js`) im Bild der
+  Seite. Am Handy wird sie beim Tippen zur Leiste über der Bildschirmtastatur (`visualViewport`),
+  das Feld rückt darüber ins Bild, die Speichern-Leiste tritt so lange zurück.
+  Die Handschrift setzt sich auf
   die erkannten Linien im Feld; ohne Linien steht sie in niedrigen Feldern mittig, in großen oben.
   Passt der Text nicht, wird die Schrift bis 1,5 mm x-Höhe kleiner, danach wird das Feld rot.
   „Größe“ ist dabei die größte Schrift.
@@ -221,7 +229,9 @@ ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
 beide Arten zu löschen, „Zuletzt gesichert“ und die Erinnerung ans Sichern samt dauerhaftem
 Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem
-im Test erzeugten PDF mit Feld per Tipp, Handschrift und
+im Test erzeugten PDF mit Feld per Tipp (ein Tipp je Feld, auch wenn eines gewählt ist, kein
+doppeltes Feld, Eingabe eine Zeile über oder unter dem Feld, am Handy als Leiste über der
+Tastatur), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst

@@ -5,7 +5,7 @@
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, reloadApp, settle, stroke, textOf } from './harness.mjs';
+import { openSite, openApp, reloadApp, settle, stroke, textOf, fakeViewport } from './harness.mjs';
 import { PdfDoc, MM } from '../../src/pdf.js';
 
 const site = await openSite();
@@ -20,21 +20,6 @@ const boxes = (page, selectors) => page.evaluate((sels) => Object.fromEntries(se
   const r = el.getBoundingClientRect();
   return [s, { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }];
 })), selectors);
-
-// Bildschirmtastatur nachbilden: Safari verkleinert nur window.visualViewport. Chromium hat
-// keine Bildschirmtastatur; die Attrappe ersetzt das Objekt, bevor app.js es liest.
-async function fakeViewport(context) {
-  await context.addInitScript(() => {
-    const vv = new EventTarget();
-    Object.assign(vv, { offsetTop: 0, offsetLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: innerHeight });
-    window.visualViewport = vv;
-    window.__keyboard = (height, offsetTop = 0) => {
-      vv.height = height ?? innerHeight;
-      vv.offsetTop = offsetTop;
-      vv.dispatchEvent(new Event('resize'));
-    };
-  });
-}
 
 for (const [device, viewport] of [['ipad', { width: 820, height: 1180 }], ['ipad', { width: 834, height: 1194 }]]) {
   for (const [lang, path] of [['de', TEXT], ['en', TEXT_EN]]) {
@@ -618,6 +603,8 @@ for (const [viewport, keyboard] of [[{ width: 1180, height: 820 }, 400], [{ widt
     const widths = [];
     const check = async (when) => {
       await settle(page);
+      // Die Eingabe steigt beim Erscheinen 8 px auf (rise): erst danach messen
+      await page.waitForFunction(() => document.querySelector('.sedit').getAnimations().every((a) => a.playState !== 'running'));
       const r = await boxes(page, ['#page-frame', '#sheet-layer .sbox.is-selected', '.sedit', '.sedit-done']);
       const [frame, field, editor, done] = Object.values(r);
       widths.push(frame.width);
@@ -625,7 +612,7 @@ for (const [viewport, keyboard] of [[{ width: 1180, height: 820 }, 400], [{ widt
       assert.ok(done.right <= frame.right + 0.5, `${when}: „Fertig“ ganz zu sehen`);
       assert.ok(editor.bottom <= field.top + 0.5 || editor.top >= field.bottom - 0.5, `${when}: Eingabe deckt ihr Feld nicht`);
       const gap = Math.min(Math.abs(editor.top - field.bottom), Math.abs(field.top - editor.bottom));
-      assert.ok(gap <= 10, `${when}: Eingabe direkt am Feld (${gap} px)`);
+      assert.ok(gap <= 12, `${when}: Eingabe direkt am Feld (${gap} px)`); // 10 px Abstand für die Griffe
       assert.ok(Math.abs(editor.left - Math.min(field.left, frame.right - 4 - editor.width)) < 2, `${when}: Eingabe beginnt bei ihrem Feld`);
     };
     await check('ohne Tastatur');

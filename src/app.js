@@ -14,8 +14,8 @@ import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=f50d0418';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 import { fingerprint, changes, contains } from './sync.js?v=47476625';
 import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=5e4294cb';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=811a96c6';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=484f0fa3';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=592e6bea';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=ead42c6f';
 import { createCloud } from './cloud.js?v=e130e301';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
 import { lang, tr } from './i18n.js?v=0abfe88d';
@@ -1516,6 +1516,7 @@ const editor = new SheetEditor({
   },
   onPage: (page) => { sheetPage = page; renderSheet(); },
   onRemove: (field, index) => toast(tr('Feld gelöscht'), { label: tr('Rückgängig'), run: () => editor.restore(field, index) }),
+  image: (page) => sheetImages[page] ?? null,
 });
 // Wer gleich nach dem Verschieben die Seite schließt oder die App wechselt,
 // soll das Feld nicht verlieren: den wartenden Speicherauftrag sofort ausführen.

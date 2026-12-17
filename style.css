@@ -701,7 +701,9 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .page-frame {
   background: #fff; border-radius: 3px; overflow: hidden; max-width: 100%;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 2px 3px rgba(0, 0, 0, 0.4), -34px 48px 70px -30px rgba(0, 0, 0, 0.95);
-  animation: page-in .4s var(--ease) both;
+  /* backwards: Nach dem Einblenden bleibt kein transform stehen, sonst hinge die Eingabe als
+     Leiste (position: fixed) am Blatt statt am Fenster */
+  animation: page-in .4s var(--ease) backwards;
 }
 /* Das einzige Einblenden der App: das Blatt beim Öffnen von „Setzen“ */
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
@@ -777,8 +779,10 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 /* Vorschau mit Arbeitsblatt: die Felder liegen als Ebene über dem Canvas */
 .page-frame { position: relative; }
 .page-frame.is-drop { box-shadow: 0 0 0 2px var(--moon); }
+/* Ohne eigene Ebenenfolge (kein z-index): Sonst bliebe die Eingabe als Leiste am Handy unter
+   der schwebenden Speichern-Leiste. Über dem Canvas liegt sie auch so. */
 .sheet-layer {
-  position: absolute; inset: 0; z-index: 1; cursor: crosshair;
+  position: absolute; inset: 0; cursor: crosshair;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .sbox {
@@ -807,17 +811,25 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .sbox-ne { right: -14px; top: -14px; cursor: nesw-resize; }
 .sbox-sw { left: -14px; bottom: -14px; cursor: nesw-resize; }
 .sbox-se { right: -14px; bottom: -14px; cursor: nwse-resize; }
-/* Eingabe direkt am gewählten Feld: dunkles Rauchglas über dem Papier (Glasfläche wie die Exportleiste) */
+/* Eingabe direkt am gewählten Feld: dunkles Rauchglas über dem Papier (Glasfläche wie die
+   Exportleiste). Eine Zeile hoch (R36): Text, Löschen und Fertig nebeneinander, 52 px statt
+   früher gut 120 px. Längerer Text rollt in der Zeile, das Feld auf dem Blatt zeigt ihn ganz. */
 .sedit {
-  position: absolute; z-index: 3; display: grid; gap: 6px; padding: 8px; border-radius: var(--r-md); cursor: auto;
+  position: absolute; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-md); cursor: auto;
   background: rgba(20, 21, 26, 0.94);
   -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--glass-rim), -10px 18px 40px -12px rgba(0, 0, 0, 0.85);
   user-select: text; -webkit-user-select: text; animation: rise .35s var(--ease);
 }
-.sedit textarea { min-height: 58px; max-height: 160px; padding: 10px 12px; border-radius: 12px; font-size: 16px; resize: none; field-sizing: content; }
-.sedit-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.sedit .btn-mini { margin: 0; }
+.sedit textarea {
+  flex: 1 1 auto; min-width: 0; height: 44px; min-height: 44px; max-height: 44px; margin-right: 2px; padding: 11px 12px; border-radius: 10px;
+  font-size: 16px; line-height: 22px; resize: none; field-sizing: fixed; white-space: pre; overflow: hidden;
+}
+.sedit .btn { flex: none; }
+/* Handy beim Tippen: Leiste über der Bildschirmtastatur, Lage setzt sheet.js aus dem sichtbaren
+   Ausschnitt (visualViewport). Kein Einblenden, sie folgt der Tastatur. */
+.sedit.is-bar { position: fixed; z-index: 21; animation: none; }
+.sheet-typing .export { visibility: hidden; }
 /* Noch kein Blatt: eine gestrichelte Ablage statt Papier */
 .page-frame:has(> .sheet-drop:not([hidden])) { background: transparent; box-shadow: none; overflow: visible; }
 .sheet-drop {

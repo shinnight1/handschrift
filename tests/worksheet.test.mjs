@@ -15,7 +15,7 @@ import { ProtoWriter } from '../src/goodnotes/proto.js';
 import { DEFAULT_SETTINGS, pickSettings, cleanSettings, lineSpacing, layoutOptions } from '../src/compose.js';
 import { loadFonts, presetProfile, presetById } from '../src/presets.js';
 import {
-  estimateSkew, detectLines, rulesInBox, cellAt, fieldAt, orderFields, layoutSheet, splitAnswers,
+  estimateSkew, detectLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers,
 } from '../src/worksheet.js';
 import { encodeJpeg } from '../agent/thumbnail.mjs';
 
@@ -193,6 +193,21 @@ test('Arbeitsblatt: Tipp auf Linie, Lücke oder Zelle ergibt das passende Feld',
   const free = tap(100, 300);
   assert.equal(free.snapped, false);
   near(free.h, 10, 0.01, 'freies Feld');
+});
+
+test('Arbeitsblatt: gedruckter Text im Rechteck wird gezählt, leerer Platz nicht', () => {
+  const { gray, W, H, scale } = worksheetRaster();
+  const ink = { gray, width: W, height: H, scale };
+  const box = (x, y, w, h) => ({ x: x * MM, y: y * MM, w: w * MM, h: h * MM });
+  assert.ok(inkIn(ink, box(20, 55, 170, 6)) > 200, 'Textzeile bei 60 mm');
+  assert.equal(inkIn(ink, box(20, 82, 170, 6)), 0, 'zwischen den Antwortlinien ist nichts');
+  assert.equal(inkIn(ink, box(20, 220, 170, 40)), 0, 'unten ist die Seite leer');
+  assert.equal(inkIn(ink, box(-10, -10, 5, 5)), 0, 'außerhalb der Seite');
+  // Graustufen in kleinerer Auflösung: gleiche Rechtecke in Punkten
+  const half = { width: Math.floor(W / 2), height: Math.floor(H / 2), scale: scale / 2 };
+  half.gray = new Uint8Array(half.width * half.height);
+  for (let y = 0; y < half.height; y++) for (let x = 0; x < half.width; x++) half.gray[y * half.width + x] = gray[2 * y * W + 2 * x];
+  assert.ok(inkIn(half, box(20, 55, 170, 6)) > 50, 'Textzeile auch halb so fein');
 });
 
 // ---------- Arbeitsblatt: Text in Felder setzen ----------

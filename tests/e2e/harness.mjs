@@ -254,6 +254,30 @@ export async function textOf(page, selector, expected) {
   return page.textContent(selector);
 }
 
+// Bildschirmtastatur nachbilden: Safari verkleinert nur window.visualViewport. Chromium hat
+// keine Bildschirmtastatur; die Attrappe ersetzt das Objekt, bevor app.js es liest.
+export async function fakeViewport(context) {
+  // Breite und Höhe ohne Tastatur erst beim Lesen: Beim Start des Skripts kennt das Handy seine
+  // Breite noch nicht (innerWidth ist dann 980)
+  await context.addInitScript(() => {
+    const vv = new EventTarget();
+    let height = null;
+    let offsetTop = 0;
+    Object.defineProperties(vv, {
+      offsetLeft: { value: 0 }, pageTop: { value: 0 }, scale: { value: 1 },
+      offsetTop: { get: () => offsetTop },
+      width: { get: () => innerWidth },
+      height: { get: () => height ?? innerHeight },
+    });
+    window.visualViewport = vv;
+    window.__keyboard = (h, top = 0) => {
+      height = h;
+      offsetTop = top;
+      vv.dispatchEvent(new Event('resize'));
+    };
+  });
+}
+
 /** Zwei Bilder abwarten: Eingaben davor sind verarbeitet. */
 export const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
