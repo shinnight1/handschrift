@@ -17,7 +17,7 @@ import { join, resolve, extname } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { makeHandwriting, UsageError, HANDS, CHOICES } from './make.mjs';
-import { textLink } from '../src/textlink.js';
+import { textLink, readSeed } from '../src/textlink.js';
 import { pickSettings } from '../src/compose.js';
 import { plainText } from '../src/plaintext.js';
 
@@ -188,7 +188,7 @@ async function cli(argv) {
   if (v.link) {
     const { invalid } = pickSettings(v);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${v[k]}". Use ${CHOICES[k]}.`).join(' '));
-    if (v.seed !== undefined && !Number.isFinite(Number(v.seed))) throw new UsageError('seed must be a number.');
+    if (v.seed !== undefined && v.seed !== '' && readSeed(v.seed) === null) throw new UsageError('seed must be a number like 42.');
     const keepMarkdown = Boolean(v['keep-markdown']);
     const link = textLink({ text: keepMarkdown ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, seed: v.seed, lang: v.lang, keepMarkdown });
     console.log(v.json ? JSON.stringify({ ok: true, link }) : link);
@@ -282,7 +282,7 @@ async function callTool(name, args = {}) {
     if (typeof args.text !== 'string' || !args.text.trim()) throw new UsageError('The text is empty.');
     const { invalid } = pickSettings(args);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${args[k]}". Use ${CHOICES[k]}.`).join(' '));
-    if (args.seed !== undefined && args.seed !== null && !Number.isFinite(Number(args.seed))) throw new UsageError('seed must be a number.');
+    if (args.seed !== undefined && args.seed !== null && args.seed !== '' && readSeed(args.seed) === null) throw new UsageError('seed must be a number like 42.');
     const keepMarkdown = args.keep_markdown === true;
     return textLink({ ...args, text: keepMarkdown ? args.text : plainText(args.text), keepMarkdown });
   }

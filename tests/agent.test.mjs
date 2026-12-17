@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readTextLink, textLink } from '../src/textlink.js';
+import { readTextLink, textLink, readSeed } from '../src/textlink.js';
 import { pickSettings, cleanSettings, DEFAULT_SETTINGS } from '../src/compose.js';
 import { FIRST_PASS } from '../src/charset.js';
 import { readStoredZip } from '../src/goodnotes/zip.js';
@@ -85,6 +85,15 @@ test('Text-Link trägt die Mischung (seed); ohne seed oder mit Unsinn darin geht
   const r = await makeHandwriting({ text: 'Hallo', hand: 'print', seed: 5, output: 'pdf' });
   assert.equal(readTextLink(r.link.slice(r.link.indexOf('#'))).settings.seed, 5);
   assert.match((await makeHandwriting({ text: 'Hallo', hand: 'print', output: 'pdf' })).link, /&seed=1$/);
+  // Was der Link nicht als Mischung liest, nimmt auch die Datei nicht: sonst zeigten Datei und
+  // Link verschiedene Varianten (Number() verstünde „1e3“ als 1000 und „0x10“ als 16)
+  for (const seed of ['1e3', '0x10', 'Infinity', ' ', 'viel']) {
+    assert.equal(readSeed(seed), null, seed);
+    if (seed.trim()) await assert.rejects(makeHandwriting({ text: 'Hallo', hand: 'print', seed, output: 'pdf' }), /seed must be a number/, seed);
+  }
+  assert.equal(readSeed(' 12 '), 12);
+  assert.equal(readSeed(-3), -3);
+  assert.match((await makeHandwriting({ text: 'Hallo', hand: 'print', seed: '12', output: 'pdf' })).link, /&seed=12$/);
 });
 
 test('Einstellungen: pickSettings meldet Unbrauchbares, cleanSettings wie bisher', () => {
@@ -221,6 +230,13 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
     assert.equal(execFileSync(process.execPath, [CLI, '--link', '-t', 'Hallo', '--seed', '9'], { encoding: 'utf8' }).trim(),
       'https://siebwrite.de/app/#text=Hallo&seed=9');
     assert.match(execFileSync(process.execPath, [CLI, '--text-file', '-', '--link'], { encoding: 'utf8', input: 'Von stdin' }), /#text=Von%20stdin/);
+    for (const args of [['--link', '-t', 'Hallo'], ['-t', 'Hallo', '--hand', 'print', '--pdf', '-o', dir]]) {
+      assert.throws(() => execFileSync(process.execPath, [CLI, ...args, '--seed', '1e3', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
+        assert.equal(e.status, 1, args.join(' '));
+        assert.match(JSON.parse(e.stdout).error, /seed must be a number/);
+        return true;
+      });
+    }
     writeFileSync(join(dir, 'p.json'), PROFILE);
     const own = JSON.parse(execFileSync(process.execPath, [CLI, '-t', 'Hallo', '-p', join(dir, 'p.json'), '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
     assert.equal(own.settings.hand, 'own');
@@ -262,10 +278,12 @@ test('MCP-Server: Handshake, Werkzeuge, Aufrufe und Fehler nach Protokoll', asyn
       { jsonrpc: '2.0', id: 7, method: 'ping' },
       { jsonrpc: '2.0', id: 8, method: 'resources/list' },
       call(9, 'gibtsnicht', {}),
+      call(11, 'handwriting_link', { text: 'Hi', seed: '0x10' }),
+      call(12, 'create_handwriting', { text: 'Hi', hand: 'print', seed: '1e3', out_dir: dir }),
       { jsonrpc: '2.0', id: 10, method: 'initialize', params: { protocolVersion: '1999-01-01' } },
     ], { SIEBWRITE_PROFILE: join(dir, 'p.json') });
     const r = Object.fromEntries(replies.map((m) => [m.id, m]));
-    assert.equal(replies.length, 10, 'auf Benachrichtigungen keine Antwort');
+    assert.equal(replies.length, 12, 'auf Benachrichtigungen keine Antwort');
     assert.equal(r[1].result.protocolVersion, '2025-06-18');
     assert.equal(r[1].result.serverInfo.name, 'siebwrite');
     assert.ok(r[1].result.capabilities.tools);
@@ -281,6 +299,10 @@ test('MCP-Server: Handshake, Werkzeuge, Aufrufe und Fehler nach Protokoll', asyn
     assert.equal(r[8].error.code, -32601);
     assert.equal(r[9].error.code, -32602);
     assert.equal(r[10].result.protocolVersion, '2025-11-25', 'unbekannte Version: unsere neueste');
+    for (const id of [11, 12]) {
+      assert.equal(r[id].result.isError, true, `Mischung „0x10“ bzw. „1e3“ wird gemeldet (${id})`);
+      assert.match(r[id].result.content[0].text, /seed must be a number/);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -42,6 +42,9 @@ const KEY_ALIASES = {
 };
 
 // Mischung als ganze Zahl wie in compose.js (cleanSettings rundet), sonst null
+// Mischung (seed): eine Zahl in Ziffern, wie Menschen sie schreiben („42“, „-3“, „1.5“ wird 2).
+// Number() verstünde auch „1e3“ oder „0x10“; die gelten hier nicht, auch nicht im Agenten-Paket
+// (agent/), damit Datei und Link nie verschiedene Mischungen zeigen.
 const readSeed = (v) => {
   const t = String(v ?? '').trim();
   return /^[+-]?\d+(?:\.\d+)?$/.test(t) && Number.isFinite(Number(t)) ? Math.round(Number(t)) : null;
@@ -134,4 +137,4 @@ function textLink({ text, lang = 'de', keepMarkdown = false, seed, ...choices },
   return `${site}${lang === 'en' ? 'en/app/' : 'app/'}#${keepEnd(params.toString().replace(/\+/g, '%20'))}`;
 }
 
-export { readTextLink, textLink, capText, MAX_LINK_TEXT };
+export { readTextLink, textLink, readSeed, capText, MAX_LINK_TEXT };

@@ -8,7 +8,7 @@ import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
 import { pagesToGoodNotes, pagesToPdf, inkRgb } from '../src/render.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
 import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
-import { textLink } from '../src/textlink.js';
+import { textLink, readSeed } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
 
 const MAX_TEXT = 200000;
@@ -70,8 +70,10 @@ async function makeHandwriting(o) {
   if (hand === 'own' && !profile) {
     throw new UsageError(`hand "own" needs the user's handwriting file (Handschrift-Profil.json, or Handwriting-Profile.json from the English app, saved with "Sichern"/"Save" in the Siebwrite app). Without it use a ready-made one: ${PRESETS.map((p) => p.id).join(', ')}.`);
   }
-  const seed = o.seed === undefined || o.seed === null || o.seed === '' ? DEFAULT_SETTINGS.seed : Math.round(Number(o.seed));
-  if (!Number.isFinite(seed)) throw new UsageError('seed must be a number.');
+  // Dieselbe Regel wie im Text-Link (readSeed): „1e3“ oder „0x10“ gelten nicht, sonst zeigten
+  // Datei und Link verschiedene Mischungen.
+  const seed = o.seed === undefined || o.seed === null || o.seed === '' ? DEFAULT_SETTINGS.seed : readSeed(o.seed);
+  if (seed === null) throw new UsageError('seed must be a number like 42.');
   const settings = { ...DEFAULT_SETTINGS, ...picked, hand, seed };
   // Wie in der App: auf schmal liniertem Papier schreibt man kleiner, sonst überlappen die Zeilen
   settings.size = sizeForSpacing(DEFAULT_SETTINGS.size, lineSpacing(DEFAULT_SETTINGS), lineSpacing(settings));

@@ -9,8 +9,8 @@ import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, 
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=8ce99c65';
-import { handoffLink, readHandoff } from './handoff.js?v=53c925c3';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=1e27d647';
+import { handoffLink, readHandoff } from './handoff.js?v=dc22096a';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=630bf874';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 import { fingerprint, changes, contains } from './sync.js?v=41249128';
 import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=59a6837f';
