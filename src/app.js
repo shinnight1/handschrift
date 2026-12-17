@@ -205,7 +205,7 @@ const cloud = createCloud({
           : tr('Neuer Stand von einem anderen Gerät'));
   },
   toast,
-  onChange: () => { updateProgress(); updateBackup(); },
+  onChange: () => { updateProgress(); updatePageInfo(); updateBackup(); },
   onSynced: () => updateBackup(),
   choose: chooseProfile,
   keep: (theirs, next) => {
@@ -397,8 +397,9 @@ function updatePageInfo() {
   $('next').disabled = grid.page >= grid.pageCount - 1;
   // Seite voll: der Pfeil nach rechts wird zur Hauptaktion. Nicht bei einem Zeichen groß, dort
   // kommt das nächste nach der Pause von selbst, und nicht auf der letzten Seite der Basis: Danach
-  // kommen nur freiwillige Varianten, die Hauptaktion ist dann „Fertig, jetzt Text setzen“.
-  $('next').classList.toggle('nudge', !big && !$('next').disabled && grid.pageDone && !(basis && part.last));
+  // kommen nur freiwillige Varianten. Ist die Basis fertig, ist „Fertig, jetzt Text setzen“ die
+  // Hauptaktion (Gold), auf jeder Seite; ein zweiter goldener Knopf daneben wäre einer zu viel (G31).
+  $('next').classList.toggle('nudge', !big && !$('next').disabled && grid.pageDone && !basisReady && !(basis && part.last));
 }
 
 // „Ein Zeichen groß“ (draw.js): ein Kästchen über die ganze Breite, nach einer Pause das nächste,

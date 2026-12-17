@@ -179,6 +179,12 @@ test('Fortschritt: Die Seiten zählen erst nur die Basis, die Varianten für sic
   assert.ok(Math.abs(fill - 100 / variants) < 0.01, `Balken ${fill} %`);
   assert.equal(await page.textContent('#to-compose'), 'Fertig, jetzt Text setzen');
   assert.ok(await page.locator('#to-compose').evaluate((el) => el.classList.contains('btn-primary')));
+  // Eine Hauptaktion je Ansicht (G31): Auch auf einer vollen Seite der Basis stupst der Pfeil
+  // nicht golden weiter, wenn „Fertig, jetzt Text setzen“ schon gold ist
+  while (!(await page.isDisabled('#prev'))) await page.click('#prev');
+  assert.equal(await page.textContent('#page-info'), `Seite 1 von ${basisPages}. Danach ist alles freiwillig.`);
+  await page.waitForFunction(() => !document.querySelector('#grid .cell:not(.filled)')); // die Seite ist voll
+  assert.equal(await page.locator('#next.nudge').count(), 0, 'kein zweites Gold');
   await page.click('#to-compose');
   await page.waitForSelector('#view-setzen:not([hidden])');
   assert.deepEqual(errors, []);
