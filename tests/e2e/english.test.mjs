@@ -44,6 +44,9 @@ test('Englisch: Schreiben ohne Pflicht-Umlaute, Setzen, Meldungen und Dateinamen
   assert.equal(await page.textContent('label:has(input[name="hand"][value="own"]) .hand-name'), 'Mine');
   const pdf = await download(page, '#save-pdf');
   assert.equal(pdf.name, 'Handwriting - Dear Grandma.pdf');
+  // Titel im PDF (R41), als UTF-16BE
+  const title = [...'Handwriting - Dear Grandma'].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase()).join('');
+  assert.ok(new TextDecoder('latin1').decode(pdf.bytes).includes(`/Title <FEFF${title}>`), 'Titel');
   await page.waitForSelector('#toast:has-text("PDF saved")');
 
   // Eigene Handschrift mit drei Zeichen: was fehlt, steht auf Englisch da

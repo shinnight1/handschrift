@@ -848,6 +848,18 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   .export .btn-primary { flex: 2.2 1 0; }
 }
 .hint { font-size: var(--fs-xs); color: var(--muted); margin: 0; }
+/* Mehr Formate (R39): ein leiser Knopf unter dem Hinweis, das Fenster nennt je Format, wofür es ist.
+   Der Text steht bündig mit dem Hinweis; mit nur 6 px Innenabstand bleibt der Fokusring am Handy
+   (Rand 16 px) ganz im Bild. */
+.more-formats { justify-self: start; min-height: 44px; margin: -10px 0 0 -6px; padding-inline: 6px; font-size: var(--fs-sm); }
+.format-list { display: grid; gap: 16px; }
+.format-row { display: grid; grid-template-columns: 9.5rem 1fr; gap: 6px 14px; align-items: center; }
+.format-row[hidden] { display: none; }
+.format-row .btn { min-height: 44px; padding-inline: 14px; }
+.dialog .format-row .hint { margin: 0; font-size: var(--fs-sm); }
+.format-book { margin-top: 20px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.dialog .format-book .hint { margin: 2px 0 0 32px; font-size: var(--fs-sm); }
+@media (max-width: 480px) { .format-row { grid-template-columns: 1fr; } }
 .nobr { white-space: nowrap; } /* Schreibweisen wie ->Titel<- und --- nicht am Strich umbrechen */
 .hint-warn { color: #ff9b9e; }
 

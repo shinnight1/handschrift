@@ -65,8 +65,9 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    Farbe und lässt unter jeder Zeile mit Text eine leere zum Üben; beide stehen auf derselben Seite.
    Passt nur eine Zeile auf die Seite (etwa die Postkarte ab etwa 9 mm, A7 quer ab gut 6 mm), steht die
    Übungszeile mit ihrer Lineatur allein auf der nächsten Seite.
-   Vorschau und PDF zeigen das; „Als GoodNotes importieren“ ist dann aus, darunter steht, dass es
-   das vorerst nur als PDF gibt. Gliederung und Farbe (R30, `src/markup.js`), so wie
+   Vorschau, PDF und „Mehr Formate“ (SVG, PNG) zeigen das; „Als GoodNotes importieren“ ist dann aus,
+   darunter steht, dass es dafür vorerst keine GoodNotes-Datei gibt und das PDF sich in GoodNotes
+   importieren lässt. Gliederung und Farbe (R30, `src/markup.js`), so wie
    Chatbots Markdown schreiben: Eine Zeile mit `# ` am Anfang wird eine Überschrift (`#` 1,4-fach,
    `##` 1,2-fach, ab `###` in Textgröße, immer von Hand unterstrichen; passt sie so nicht in eine
    Zeile, wird sie kleiner, bis sie passt, oder bricht in Textgröße um; unter einer Überschrift
@@ -427,7 +428,7 @@ node --test
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
 (Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
-das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Karteikarten aus „vorn = hinten“, Anki und Quizlet, mittig gesetzt, und der Druckbogen (`tests/karteikarten.test.mjs`), Schullineatur, Größe bis 15 mm, Übungszeilen und das PDF zum Nachspuren (`tests/nachspuren.test.mjs`), Arbeitsblätter
+das PDF (durchsuchbar, mit Titel: `tests/pdftext.test.mjs` liest es mit PDF.js aus `vendor/`), SVG in Millimetern und PNG mit 300 dpi (`tests/bildformate.test.mjs`), den Aufbau eines GoodNotes-Hefts mit mehreren Seiten gegen die Vorlage (`tests/heft.test.mjs`), die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Karteikarten aus „vorn = hinten“, Anki und Quizlet, mittig gesetzt, und der Druckbogen (`tests/karteikarten.test.mjs`), Schullineatur, Größe bis 15 mm, Übungszeilen und das PDF zum Nachspuren (`tests/nachspuren.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
 `tests/sheetlist.test.mjs`), die englische Fassung und
@@ -444,7 +445,7 @@ Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und Go
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern, die Hilfe dazu bricht nicht mitten in `->Titel<-` oder `---` um (`karten.test.mjs`), Karteikarten als dritte Wahl, je Karte vorn und hinten, PDF als Kartenpaare oder Druckbogen, Anki-Export unverändert eingefügt, gespeichert bis „Alle Daten löschen“ (`karteikarten.test.mjs`), Schullineatur und Nachspuren in Vorschau und PDF, GoodNotes dabei aus (`nachspuren.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
-ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage (mit allen
+ohne Meldung, bei anderen Fehlern Download; mehrere Seiten heißen „(Seite 01 von 12)“, am Rechner kommen sie als ein ZIP, Android ohne Teilen-Menü für `.goodnotes` bekommt den passenden Hinweis und ebenfalls das ZIP), „Mehr Formate“: SVG mit zwei Gruppen, PNG mit 300 dpi, mehrere Seiten als ZIP, „Als Bild teilen“ nur, wo der Browser Bilder teilen kann, ein zweiter Tipp nach `NotAllowedError`, Meldungen als Zeile im Fenster (sichtbar, nicht verdeckt, für Screenreader nicht inert; Rechner, iPad, Handy), der Beta-Schalter fürs GoodNotes-Heft (`formate.test.mjs`), Mitnehmen-Link hin und zurück samt Rückfrage (mit allen
 Kästchen statt Link die Datei, am Handy übers Teilen-Menü, danach „Geteilt“; ein langer Text allein
 macht den Link nicht zu lang, liegt es am Text, sagt das Fenster es; auf dem Handy quer beginnt das
 hohe Fenster oben), Sichern
@@ -598,8 +599,8 @@ eigenen Server:
   der Link einen Text und räumt Markdown auf, bietet die Meldung zwei Wege zurück: „Rückgängig“
   (Text von vorher) und „Mit Markdown“ (Text, wie er im Link stand).
   Die Startseite leitet `#text=` an die App weiter.
-- **Skill / Kommandozeile:** `agent/siebwrite.mjs` macht ohne Browser dieselben `.goodnotes`-Dateien
-  und PDFs wie die App (gemeinsame Einstellungen in `src/compose.js`; das Vorschaubild, das in der App
+- **Skill / Kommandozeile:** `agent/siebwrite.mjs` macht ohne Browser dieselben `.goodnotes`-Dateien,
+  PDFs und SVGs (`--svg`, MCP: `output: "svg"`, eine Datei je Seite) wie die App (gemeinsame Einstellungen in `src/compose.js`; das Vorschaubild, das in der App
   ein Canvas malt, rastert `agent/thumbnail.mjs` selbst und speichert es als JPEG). Nur Node.js ab 18,
   keine Pakete: `node agent/siebwrite.mjs --help`. Anleitung für Agenten: `agent/SKILL.md`. Markdown
   räumt es auf wie die App, Überschriften, Listen, `==`, `~~` und `!!` zeichnet es wie die App;
@@ -665,7 +666,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`); beim Blättern nehmen die Kästchen die Leinwände der vorigen Seite, übrige werden 0 × 0 (R38: zehnmal Blättern machte 176 neue Canvas, jetzt keine) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung zwischen Buchstaben, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Überschriften, Listen mit hängendem Einzug, Unterstreichen, Durchstreichen, Textmarker und Rot von Hand gezogen, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Ausrichtung je Absatz und Seitenumbruch (R45), Formate A3/A4/A5/Letter/GoodNotes, A6, Karten quer, Umschläge DL und C6 |
-| `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`; Rot und Textmarker je Strich, der Textmarker multipliziert) |
+| `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund; durchsuchbar über eine unsichtbare Textebene je Zeile in Textmodus 3, per `Tz` auf die Breite der Handschrift gestaucht, Klartext aus `placeLine` in `src/layout.js`; `/Info` mit Titel in UTF-16BE, `/Producer` und `/CreationDate`, R41), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`; Rot und Textmarker je Strich, der Textmarker multipliziert); „Mehr Formate“ (R39): `pagesToSvg` in Millimetern, ein `<path>` je Strich, Papier und Schrift als zwei Gruppen (`paper`, `handwriting`, je mit `<title>` in der Sprache der Seite), ohne weißen Hintergrund, den ein Plotter mitzeichnen würde; `pngWithDpi` schreibt 300 dpi als `pHYs` ins PNG aus `drawPage`, `pngSize` hält eine Seite unter 16 Millionen Pixeln (Safari auf iPad und iPhone malt keine größere Leinwand; A3 bekommt 287 dpi) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB (je Blatt, Umzug vom einen Blatt von früher), Felder über der Vorschau |
 | `src/sheetlist.js` | Liste der gespeicherten Blätter und Felder je Blatt im localStorage (ohne Browser getestet) |
@@ -685,8 +686,8 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/drive.js` | Google-Anmeldung (Token) und die Datei im App-Ordner von Google Drive, Versionsprüfung vor dem Schreiben |
 | `src/cloud.js` | Konto oben rechts (ruhiger Knopf „Geräte verbinden“ oder Profilbild mit Punkt für den Abgleich), Fenster zum An- und Abmelden mit dem Google-Knopf (Google lädt erst nach dem Tipp darauf), Abgleich nach Änderungen, Basis des letzten Abgleichs, ehrlicher Stand ohne Token |
 | `tests/fake-google.mjs` | Attrappe von Google für Node- und Browser-Tests: Drive-API mit Versionen, Anmeldeskript, mehrere Konten |
-| `src/save.js` | Teilen-Menü oder Download |
-| `src/goodnotes/*` | `.goodnotes`-Writer |
+| `src/save.js` | Teilen-Menü oder Download; mehrere Dateien zum Herunterladen als ein ZIP (`src/goodnotes/zip.js`), damit der Browser nicht ab der zweiten nachfragt; `canShareFiles()` fragt vorab, ob das Teilen-Menü die Dateiart nimmt (Android nimmt keine `.goodnotes`), der Hinweis unter dem Knopf richtet sich danach (R10) |
+| `src/goodnotes/*` | `.goodnotes`-Writer; `writeGoodNotesBook` legt mehrere Seiten in ein Heft (Beta-Schalter unter „Mehr Formate“, R34, siehe „Das .goodnotes-Format“) |
 | `tests/*.test.mjs` | Tests ohne Browser (`node --test`) |
 | `.github/workflows/test.yml` | Prüfung bei jedem Push und Pull Request (Versionen, Gestaltungsregeln, Tests, Browser-Tests, Agenten-Paket unter Node 18) |
 | `tools/version.mjs` | Cache-Versionen: Inhalts-Hash an jedem Modul und Stylesheet, auch in den Importen |
@@ -765,6 +766,17 @@ Nicht dokumentiert; der Aufbau folgt InkLift (siehe `THIRD_PARTY_NOTICES.md`).
   Vorlage stammt aus einem Heft auf Goodnotes' eingebautem Punktpapier; mit dessen Namen an der Seite
   zeigt Goodnotes sein Punktraster statt unseres PDFs. Deshalb fällt der Vorlagenname weg, der Anhang
   bekommt pro Datei eine eigene UUID und seine echte Größe im Ereignisprotokoll.
+- **Ein Heft mit mehreren Seiten (R34, Beta, aus bis man es einschaltet):** Seite 1 ist genau die
+  Ein-Seiten-Datei. Jede weitere Seite wiederholt die acht Ereignisse der Vorlage, die eine Seite
+  anlegen (Anhang, Papier, Seite, Ebene, Striche der Ebene, Suchindex von Anhang und Ebene), mit
+  neuen UUIDs: Seite und Ebene wie in der Vorlage gleich bis aufs letzte Zeichen (`…0` und `…1`),
+  dazu eigenes Papier, eigener Anhang und neue Ereignis-IDs. Sie hängen hinter dem letzten Ereignis
+  der Vorlage, mit Zeit und Uhr (das steigende Feld 14, 15, 16 oder 18 je Art) danach. Die Reihenfolge
+  der Seiten zählt die letzten beiden Zeichen von „4ES6R“ in Base62 hoch (`orderKey`). Indizes,
+  Strich-Stream und Hintergrund-PDF gibt es je Seite; die Zähler der Striche bekommt jede Seite in
+  einem eigenen Bereich. Den Aufbau prüft `tests/heft.test.mjs` gegen die Vorlage; ob GoodNotes das
+  Heft öffnet, ist nicht geprüft (unten, Schritt 6). Der Schalter liegt nur im Browser
+  (`handschrift.goodnotesBook.v1`), nicht in „Sichern“: Ob das Heft geht, hängt vom Gerät ab.
 
 ### Am echten iPad prüfen (offen)
 
@@ -796,6 +808,13 @@ iPad zur Verfügung. Ablauf für die Prüfung:
    Konfliktmeldung. Auf dem zweiten Gerät etwas radieren und prüfen, dass es auf dem iPad ankommt.
 5. **Arbeitsblatt (auch Beta):** ein A4-PDF mit zwei ausgefüllten Feldern importieren und Schritt 2
    und 4 dafür wiederholen.
+6. **Ein Heft mit mehreren Seiten (R34):** unter „Mehr Formate“ „Alle Seiten in einem
+   GoodNotes-Heft (Beta)“ einschalten, einen Text mit drei Seiten (zweimal `---`) als GoodNotes
+   importieren. Prüfen: GoodNotes öffnet ein Notizbuch mit drei Seiten in der richtigen Reihenfolge,
+   jede mit ihren Linien und ihrer Schrift, alle radierbar. Eine Seite in GoodNotes dazulegen,
+   eine löschen, eine verschieben; schließen und wieder öffnen; Abgleich wie in Schritt 4. Dasselbe
+   mit einem Arbeitsblatt aus zwei Seiten. Scheitert es, sagt die Fehlermeldung oder das Verhalten,
+   wo der Aufbau abweicht (Reihenfolge: `orderKey`; fehlende Seiten: Ereignisse oder Indizes).
 
 Ergebnis hier eintragen (Datum, GoodNotes- und iPadOS-Version, je Format bestanden oder Fehler).
 Erst danach bei bestandenen Formaten `tested: true` setzen; dann verschwindet „Beta“ in der App.

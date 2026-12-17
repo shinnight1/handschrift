@@ -7,8 +7,8 @@
 // Linien, detectLines)}.
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
-import { MM } from './pdf.js?v=3a744a00';
-import { layoutBox } from './layout.js?v=eb7cd0bb';
+import { MM } from './pdf.js?v=aac2d992';
+import { layoutBox } from './layout.js?v=88db8e59';
 import { plainText } from './plaintext.js?v=57245301';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -941,7 +941,7 @@ function crossStrokes(f, options = {}) {
 
 // Eine Seite des Blatts setzen: die Felder, die auf ihr liegen.
 function layoutPage(page, fields, table, options) {
-  const out = { width: page.width, height: page.height, strokes: [], blanks: [], image: page.jpeg ? { jpeg: page.jpeg } : null };
+  const out = { width: page.width, height: page.height, strokes: [], blanks: [], texts: [], image: page.jpeg ? { jpeg: page.jpeg } : null };
   const missing = new Set();
   const approx = new Set();
   const results = new Map();
@@ -952,6 +952,7 @@ function layoutPage(page, fields, table, options) {
     const res = layoutBox(f.text, table, box, { ...options, seed: (options.seed ?? 1) * 7919 + fieldSeed(f.id) });
     out.strokes.push(...res.strokes);
     out.blanks.push(...res.blanks);
+    out.texts.push(...res.texts);
     for (const c of res.missing) missing.add(c);
     for (const c of res.approx ?? []) approx.add(c);
     results.set(f.id, { overflow: res.overflow, xHeightMm: res.xHeightMm });

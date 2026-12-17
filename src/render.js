@@ -2,8 +2,10 @@
 // Eine Seite ist {width, height, strokes}; Seiten eines Arbeitsblatts tragen dazu image:
 // {jpeg} (das Blatt als Bild, worksheet.js), das unter der Handschrift liegt.
 
-import { PdfDoc, MM } from './pdf.js?v=3a744a00';
-import { writeGoodNotes } from './goodnotes/writer.js?v=f16fc91f';
+import { PdfDoc, MM } from './pdf.js?v=aac2d992';
+import { writeGoodNotes, writeGoodNotesBook, goodNotesBookPage } from './goodnotes/writer.js?v=4106fa73';
+import { crc32 } from './goodnotes/zip.js?v=16c5f55f';
+import { toBase64 } from './goodnotes/bytes.js?v=62e2da98';
 import { simplify } from './geometry.js?v=fb287a83';
 
 // Der Satz verdichtet Striche auf 0,5-pt-Schritte (für GoodNotes' Glättung). Im PDF liegen die
@@ -183,15 +185,18 @@ function drawPdfPage(doc, p, page, { paper = 'blank', ink = INKS.schwarz.rgb, la
     if (want !== dash) { p.dash(...(dashed ? [look.on, look.gap + st.width] : [0])); dash = want; }
     p.polyline(simplify(st.points, PDF_TOLERANCE));
   }
-  if (!look) return;
-  if (dash) p.dash(0);
-  if (mark) p.blend('normal');
-  let fill = null;
-  for (const st of page.strokes.filter(traced)) {
-    const c = st.color ?? ink;
-    if (!same(c, fill)) { p.fillColor(...c); fill = c; }
-    p.circle(st.points[0][0], st.points[0][1], look.dot);
+  if (look) {
+    if (dash) p.dash(0);
+    if (mark) p.blend('normal');
+    let fill = null;
+    for (const st of page.strokes.filter(traced)) {
+      const c = st.color ?? ink;
+      if (!same(c, fill)) { p.fillColor(...c); fill = c; }
+      p.circle(st.points[0][0], st.points[0][1], look.dot);
+    }
   }
+  // Der Text jeder Zeile unsichtbar über der Schrift (R41): Suche, Kopieren und Vorlesen
+  for (const t of page.texts ?? []) p.hiddenText(t.x, t.y, t.xHeight, t.text, t.width);
 }
 
 // Eine Seite an das PDF `doc` hängen. Einzeln, damit agent/ zwischen den Seiten anderes
@@ -200,27 +205,144 @@ function addPdfPage(doc, page, options = {}) {
   drawPdfPage(doc, doc.addPage(page.width, page.height), page, options);
 }
 
+// options.title: Titel des Dokuments (R41), den PDF-Programme in Listen und im Fenster zeigen.
 function pagesToPdf(pages, options = {}) {
   const doc = new PdfDoc();
   for (const page of pages) addPdfPage(doc, page, options);
-  return doc.toBytes();
+  return doc.toBytes({ title: options.title, date: options.date });
+}
+
+// ---------- SVG und PNG (R39) ----------
+
+const PT_MM = 25.4 / 72;
+// Punkte in Millimeter, auf 0,01 mm (10 µm, weit unter jeder Strichbreite)
+const mm = (v) => {
+  const r = Math.round(v * PT_MM * 100) / 100;
+  return Object.is(r, -0) ? '0' : String(r);
+};
+const hex = (rgb) => `#${rgb.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('')}`;
+const xml = (str) => String(str).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// Ein Strich als Pfad: wie im PDF vereinfacht, ein einzelner Punkt als winziger Strich
+function svgPath(points) {
+  const pts = simplify(points, PDF_TOLERANCE);
+  if (pts.length === 1) pts.push([pts[0][0] + 0.01, pts[0][1]]);
+  return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${mm(x)} ${mm(y)}`).join('');
+}
+
+// Eine Seite als SVG in Millimetern, für Stiftplotter, Schneideplotter mit Stift und Canva. Das
+// Papier (Linien oder das Arbeitsblatt) ist eine eigene Gruppe (id "paper"), die man in Inkscape,
+// Illustrator oder dem Programm des Plotters ausblendet; die Schrift ist eine zweite Gruppe
+// ("handwriting") mit einem <path> je Strich, in der Reihenfolge des PDFs (Textmarker zuerst).
+// labels: ein <title> je Gruppe in der Sprache der Seite. Ohne Hintergrund: Ein weißes Rechteck
+// würde der Plotter mitzeichnen. Keine Ebenen von Inkscape: Deren Namensraum ist eine fremde
+// Adresse, die die Prüfung (Q04) nicht zulässt; eine Gruppe blendet man überall ebenso aus.
+function pageToSvg(page, { paper = 'blank', ink = INKS.schwarz.rgb, layout, trace = false, title = '', labels = { paper: 'Papier', ink: 'Schrift' } } = {}) {
+  const w = mm(page.width);
+  const h = mm(page.height);
+  const out = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">`,
+  ];
+  if (title) out.push(`<title>${xml(title)}</title>`);
+  const lines = page.image ? [] : paperLines(page, paper, layout);
+  if (page.image || lines.length) {
+    out.push(`<g id="paper" fill="none" stroke="${hex(PAPER_LINE)}" stroke-width="${mm(0.5)}">`, `<title>${xml(labels.paper)}</title>`);
+    if (page.image) out.push(`<image width="${w}" height="${h}" preserveAspectRatio="none" href="data:image/jpeg;base64,${toBase64(page.image.jpeg)}"/>`);
+    for (const [x1, y1, x2, y2] of lines) out.push(`<path d="M${mm(x1)} ${mm(y1)}L${mm(x2)} ${mm(y2)}"/>`);
+    out.push('</g>');
+  }
+  const look = trace ? traceLook(layout) : null;
+  const strokes = drawOrder(page.strokes);
+  const pen = strokes.find((st) => st.kind !== 'mark')?.width ?? strokes[0]?.width ?? 1;
+  out.push(`<g id="handwriting" fill="none" stroke="${hex(look ? lighter(ink) : ink)}" stroke-width="${mm(pen)}" stroke-linecap="round" stroke-linejoin="round">`, `<title>${xml(labels.ink)}</title>`);
+  for (const st of strokes) {
+    const dashed = look && traced(st);
+    const attrs = [`d="${svgPath(st.points)}"`];
+    if (st.color) attrs.push(`stroke="${hex(dashed ? lighter(st.color) : st.color)}"`);
+    if (st.width !== pen) attrs.push(`stroke-width="${mm(st.width)}"`);
+    if (dashed) attrs.push(`stroke-dasharray="${mm(look.on)} ${mm(look.gap + st.width)}"`);
+    if (st.kind === 'mark') attrs.push('style="mix-blend-mode:multiply"');
+    out.push(`<path ${attrs.join(' ')}/>`);
+  }
+  if (look) {
+    for (const st of page.strokes.filter(traced)) {
+      out.push(`<circle cx="${mm(st.points[0][0])}" cy="${mm(st.points[0][1])}" r="${mm(look.dot)}" fill="${hex(st.color ?? ink)}" stroke="none"/>`);
+    }
+  }
+  out.push('</g>', '</svg>', '');
+  return out.join('\n');
+}
+
+// Je Seite ein SVG (Text).
+function pagesToSvg(pages, options = {}) {
+  return pages.map((page) => pageToSvg(page, options));
+}
+
+// Auflösung ins PNG schreiben (pHYs, Pixel je Meter), damit Druck- und Grafikprogramme die Seite
+// in ihrer echten Größe öffnen: Canvas schreibt keine. Ein vorhandenes pHYs wird ersetzt.
+function pngWithDpi(png, dpi) {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (!sig.every((b, i) => png[i] === b)) throw new Error('kein PNG');
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const chunks = [];
+  for (let at = 8; at + 12 <= png.length;) {
+    const len = view.getUint32(at);
+    const type = String.fromCharCode(...png.subarray(at + 4, at + 8));
+    chunks.push({ type, bytes: png.subarray(at, at + 12 + len) });
+    at += 12 + len;
+  }
+  const ppm = Math.round(dpi / 0.0254);
+  const phys = new Uint8Array(21);
+  const pv = new DataView(phys.buffer);
+  pv.setUint32(0, 9);
+  phys.set([0x70, 0x48, 0x59, 0x73], 4); // "pHYs"
+  pv.setUint32(8, ppm);
+  pv.setUint32(12, ppm);
+  phys[16] = 1; // Einheit: Meter
+  pv.setUint32(17, crc32(phys.subarray(4, 17)));
+  const parts = [png.subarray(0, 8)];
+  for (const c of chunks) {
+    if (c.type === 'pHYs') continue;
+    parts.push(c.bytes);
+    if (c.type === 'IHDR') parts.push(phys);
+  }
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+// Pixel je Punkt für ein PNG mit dpi Punkten je Zoll, höchstens maxPixels groß: Safari auf iPad und
+// iPhone malt keine Leinwand über 16,7 Millionen Pixel (4096 × 4096). A4 hat bei 300 dpi 8,7
+// Millionen, A3 bekommt 287 dpi, auf jedem Gerät, damit die Datei nicht vom Gerät abhängt.
+// Liefert {pxPerPt, dpi, width, height}.
+function pngSize(page, dpi = 300, maxPixels = 16000000) {
+  const area = (page.width / 72) * (page.height / 72); // Quadratzoll
+  const fit = Math.min(dpi, Math.floor(Math.sqrt(maxPixels / area)));
+  const pxPerPt = fit / 72;
+  return { pxPerPt, dpi: fit, width: Math.round(page.width * pxPerPt), height: Math.round(page.height * pxPerPt) };
 }
 
 // Ein .goodnotes-Dokument für eine Seite, in der Größe der Seite (A3, A4, A5, GoodNotes-Standard
 // oder die des Arbeitsblatts). thumbnail(page) darf ein JPEG liefern. Einzeln, damit die App lange
 // Blätter Seite für Seite in eigenen Aufgaben bauen und fertige Seiten behalten kann (R38).
 function pageToGoodNotes(page, { paper = 'blank', ink = INKS.schwarz.rgb, layout, thumbnail }) {
+  return writeGoodNotes({ ...goodNotesInput(page, { paper, ink, layout }), thumbnail: thumbnail?.(page) });
+}
+
+// Striche, Größe, Hintergrund und Farbe einer Seite, wie der GoodNotes-Writer sie nimmt. Je Strich
+// die eigene Farbe (rot, Textmarker) über das Farbfeld, das jeder Strich ohnehin trägt; der
+// Textmarker ist ein breiter Kugelschreiber-Strich unter der Schrift.
+function goodNotesInput(page, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
   const bg = new PdfDoc();
   addPaper(bg, bg.addPage(page.width, page.height), page, paper, layout);
-  // Je Strich die eigene Farbe (rot, Textmarker) über das Farbfeld, das jeder Strich ohnehin
-  // trägt; der Textmarker ist ein breiter Kugelschreiber-Strich unter der Schrift.
-  return writeGoodNotes({
+  return {
     strokes: drawOrder(page.strokes).map((st) => (st.color ? { ...st, color: [...st.color, 1] } : st)),
     format: { width: page.width, height: page.height },
     background: bg.toBytes(),
-    thumbnail: thumbnail?.(page),
     color: [...ink, 1],
-  });
+  };
 }
 
 // Ein .goodnotes-Dokument pro Seite.
@@ -228,4 +350,13 @@ function pagesToGoodNotes(pages, options = {}) {
   return pages.map((page) => pageToGoodNotes(page, options));
 }
 
-export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, drawPdfPage, addPdfPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };
+// Ein Heft mit allen Seiten (Beta, R34): Seite i vorbereiten, dann alle zusammensetzen. Getrennt,
+// damit die App lange Texte Seite für Seite in eigenen Aufgaben baut.
+function pageToGoodNotesBook(page, index, options = {}) {
+  return goodNotesBookPage(goodNotesInput(page, options), index);
+}
+function pagesToGoodNotesBook(pages, options = {}) {
+  return writeGoodNotesBook(pages.map((page, i) => pageToGoodNotesBook(page, i, options)), { thumbnail: options.thumbnail?.(pages[0]) });
+}
+
+export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, drawPdfPage, addPdfPage, pagesToPdf, pageToSvg, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pagesToGoodNotes, pageToGoodNotesBook, pagesToGoodNotesBook, writeGoodNotesBook };

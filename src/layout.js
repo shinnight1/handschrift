@@ -5,8 +5,8 @@
 // layoutText() füllt ganze Seiten, layoutBox() ein Feld auf einem Arbeitsblatt
 // (worksheet.js); beide nutzen denselben Setzer.
 
-import { MM } from './pdf.js?v=3a744a00';
-import { measureXHeight } from './profile.js?v=95ded9dd';
+import { MM } from './pdf.js?v=aac2d992';
+import { measureXHeight } from './profile.js?v=0d694199';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
@@ -441,9 +441,12 @@ function typesetter(table, o) {
       }
       if (sign) u = sign.char;
       const p = plan(u, table);
-      if (p.missing) return blank(p.missing).map(paint);
+      // Das Zeichen, wie es im Text stand, an der ersten seiner Glyphen (für die Textebene im
+      // PDF, R41): „é“ ohne eigenes Kästchen ist dann „é“ und nicht „e“, „½“ nicht „1/2“.
+      const tagged = (gs) => { gs.forEach((g, k) => { g.source = k ? '' : u; }); return gs; };
+      if (p.missing) return tagged(blank(p.missing).map(paint));
       if (p.approx) approx.add(u);
-      return p.chars.flatMap((c) => instance(c, r, lastVariant)).map(paint);
+      return tagged(p.chars.flatMap((c) => instance(c, r, lastVariant)).map(paint));
     };
     // Trennstellen merkt sich die Glyphe davor: hard (nach - – /), soft (weicher Trennstrich, der
     // selbst nichts zeichnet). breakLines() teilt dort, wenn das Wort nicht mehr in die Zeile passt.
@@ -509,6 +512,7 @@ function typesetter(table, o) {
       ...b.parts.map((p) => centred(p, b.width, down)),
     ], width, letterGap(r), up + a.top, b.bottom - down);
     g.inline = () => inlineFraction(above, below, num, den);
+    g.source = `${above.map(plainOf).join('')}/${below.map(plainOf).join('')}`;
     return g;
   }
 
@@ -621,6 +625,11 @@ function typesetter(table, o) {
   }
 
   const wordWidth = (glyphs) => glyphs.reduce((sum, g, i) => sum + g.width + (i ? glyphs[i - 1].gap : 0), 0);
+
+  // Was eine Glyphe als Text bedeutet (R41): das Zeichen aus dem Text, bei Formeln ihr Inhalt
+  // (x², H₂O als „x2“, „H2O“, Brüche als „1/2“), ein Trennstrich als „-“.
+  const plainOf = (g) => g.source ?? (g.parts ? g.parts.map((p) => plainOf(p.g)).join('')
+    : g.spacer ? ' ' : g.added ? '-' : g.blank ?? g.variant?.char ?? '');
 
   // Trennstrich am Ende einer geteilten Zeile (R40): der eigene Bindestrich, mit eigenem Zufall
   // aus Wort und Stelle, damit die Zeichen davor bleiben, wie sie sind. Leer, wenn er fehlt.
@@ -788,7 +797,9 @@ function typesetter(table, o) {
   // Zeile index ab left auf die Grundlinie; Striche landen in sink, Lücken für fehlende Zeichen
   // in blanks ({x, y, w, h, char}, Punkte). Jede Zeile schwingt ein wenig (Welle, leichte
   // Schräge), mit dem Zufall ihrer Nummer. Den Einzug (indent) rechnet der Aufrufer in left ein.
-  function placeLine(sink, line, left, baseline, blanks, index) {
+  // texts bekommt die Zeile als Klartext ({text, x, y, width, xHeight}: Anfang, Grundlinie,
+  // Breite und x-Höhe in Punkten), für die unsichtbare Textebene im PDF (R41).
+  function placeLine(sink, line, left, baseline, blanks, index, texts = null) {
     const r = lineRng(o.seed, index, '\n');
     const phase = r.range(0, Math.PI * 2);
     const wavelength = r.range(70, 150) * MM;
@@ -846,6 +857,12 @@ function typesetter(table, o) {
       });
     }
     runs.forEach((run, i) => decorate(sink, run, (at) => baseline + wander(at - left), lineRng(o.seed, index, `${run.kind}${i}`)));
+    const text = texts ? line.map((word) => word.glyphs.map(plainOf).join('')).join(' ') : '';
+    if (text.trim()) {
+      const sizes = line.flatMap((word) => word.glyphs.map((g) => g.f));
+      const start = left + (line[0]?.space ?? 0);
+      texts.push({ text, x: start, y: baseline, width: x - start, xHeight: (xhPt * sizes.reduce((a, b) => a + b, 0)) / sizes.length });
+    }
   }
 
   // Unterstreichen, Durchstreichen, Markieren: ein gezogener Strich mit der Welle der Zeile, von
@@ -892,7 +909,8 @@ function typesetter(table, o) {
  * @param {Map} table  aus glyphTable()
  * @param {object} options  DEFAULTS plus `format` (Objekt aus FORMATS)
  * @returns {{pages: Array, missing: string[], lineHeight: number, top: number}}  eine Seite ist
- *   {width, height, strokes, blanks}; blanks: Lücken für fehlende Zeichen (nur für die Vorschau)
+ *   {width, height, strokes, blanks, texts}; blanks: Lücken für fehlende Zeichen (nur für die
+ *   Vorschau); texts: die Zeilen als Klartext für die Textebene im PDF (placeLine)
  */
 function layoutText(text, table, options = {}) {
   const o = { ...DEFAULTS, ...options };
@@ -913,7 +931,7 @@ function layoutText(text, table, options = {}) {
   // einer Seite weg; Einzug und Zufall gehen weiter nach der Nummer der Zeile (i).
   const linesPerPage = Math.max(1, Math.floor((bottom - top) / lineH));
   const pages = [];
-  const page = (index) => (pages[index] ??= { width: format.width, height: format.height, strokes: [], blanks: [] });
+  const page = (index) => (pages[index] ??= { width: format.width, height: format.height, strokes: [], blanks: [], texts: [] });
   let slot = 0;
   lines.forEach((line, i) => {
     // „---“ (R45): weiter oben auf der nächsten Seite. Steht man dort schon, weil die Seite davor
@@ -935,7 +953,7 @@ function layoutText(text, table, options = {}) {
     if (practice && slot % linesPerPage === linesPerPage - 1 && linesPerPage > 1) slot++;
     const pageIndex = Math.floor(slot / linesPerPage);
     const baseline = top + ((slot % linesPerPage) + 1) * lineH;
-    t.placeLine(page(pageIndex).strokes, line, t.lineStart(line, i, left, maxWidth), baseline, pages[pageIndex].blanks, i);
+    t.placeLine(page(pageIndex).strokes, line, t.lineStart(line, i, left, maxWidth), baseline, pages[pageIndex].blanks, i, pages[pageIndex].texts);
     if (practice) page(Math.floor((slot + 1) / linesPerPage));
     slot += practice ? 2 : 1;
   });
@@ -1016,7 +1034,7 @@ function boxGeometry(box, rules, xhPt, ratio) {
  *   in Punkten; rules: gedruckte Linien im Feld (y = Oberkante der Linie)
  * @param {object} options  wie layoutText, xHeightMm ist die größte Schrift; align: Ausrichtung der
  *   Zeilen (left, center, right); middle: senkrecht in die Mitte statt oben
- * @returns {{strokes: Array, missing: string[], overflow: boolean, xHeightMm: number, lines: number}}
+ * @returns {{strokes: Array, blanks: Array, texts: Array, missing: string[], overflow: boolean, xHeightMm: number, lines: number}}
  */
 function layoutBox(text, table, box, options = {}) {
   // In ein Feld gehört keine Überschrift (wie worksheet.js placeAnswers): „# “ bleibt Text, und
@@ -1045,6 +1063,7 @@ function layoutBox(text, table, box, options = {}) {
     if (fits || xh <= minXh + 1e-9) {
       const strokes = [];
       const blanks = [];
+      const texts = [];
       // Niedriges Feld ohne Linien, eine Zeile: mittig hinein (Ober- bis Unterlänge), wie man in
       // eine Tabellenzelle schreibt. In großen Feldern beginnt der Text oben, außer mit o.middle
       // (Karteikarten, R31): dann steht er senkrecht in der Mitte, mit Linien auf den mittleren.
@@ -1053,8 +1072,8 @@ function layoutBox(text, table, box, options = {}) {
       const middle = box.y + (box.h - block) / 2 + ASCENT * xh * MM;
       const skip = o.middle && rules.length ? Math.max(0, Math.floor((geo.capacity - used) / 2)) : 0;
       const baseline = (i) => (single || (o.middle && !rules.length) ? Math.max(geo.first, middle) + i * (geo.step ?? 0) : geo.baseline(i + skip));
-      lines.forEach((line, i) => t.placeLine(strokes, line, t.lineStart(line, i, geo.extent(i + skip)[0], room(i + skip)), baseline(i), blanks, i));
-      return { strokes, blanks, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
+      lines.forEach((line, i) => t.placeLine(strokes, line, t.lineStart(line, i, geo.extent(i + skip)[0], room(i + skip)), baseline(i), blanks, i, texts));
+      return { strokes, blanks, texts, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
     }
     xh = Math.max(minXh, xh * 0.9);
   }

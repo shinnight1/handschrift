@@ -1158,7 +1158,7 @@ test('Langes Blatt (ipad): GoodNotes je Seite vorbereitet, unveränderte Seiten 
   // Nach der Pause vorbereitet: Der Tipp nimmt die fertigen Dateien
   await page.waitForTimeout(2500);
   const before = await share();
-  assert.deepEqual(before.map((f) => f.name), ['Handschrift - Zwei (Seite 1).goodnotes', 'Handschrift - Zwei (Seite 2).goodnotes']);
+  assert.deepEqual(before.map((f) => f.name), ['Handschrift - Zwei (Seite 1 von 2).goodnotes', 'Handschrift - Zwei (Seite 2 von 2).goodnotes']);
   assert.ok(ink(before[0]) > 0 && ink(before[1]) > 0, 'beide Seiten haben Striche');
 
   // Seite 1 ändern und sofort speichern (die Vorbereitung ist noch nicht dran)

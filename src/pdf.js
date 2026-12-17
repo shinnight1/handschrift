@@ -2,7 +2,7 @@
 // Reicht für Vorlage, Ausgabe-PDF und den Seitenhintergrund der GoodNotes-Datei (Papierlinien
 // oder ein Arbeitsblatt als Bild).
 
-import { ByteWriter } from './goodnotes/bytes.js?v=1d82511c';
+import { ByteWriter } from './goodnotes/bytes.js?v=62e2da98';
 
 const MM = 72 / 25.4;
 const A4 = { width: 595.28, height: 841.89 };
@@ -12,9 +12,13 @@ const WIN_ANSI_EXTRA = {
   '•': 0x95, '–': 0x96, '—': 0x97,
 };
 
+// Zeichen, die WinAnsi nicht hat, aber fast gleich: Trennstrich, Minus, festes Leerzeichen.
+const NEAR = { '\u2010': '-', '\u2011': '-', '\u2212': '-', '\u00a0': ' ', '\u202f': ' ' };
+
 function encodeText(str) {
   let out = '';
-  for (const ch of str) {
+  for (const c of str) {
+    const ch = NEAR[c] ?? c;
     let code = WIN_ANSI_EXTRA[ch] ?? ch.codePointAt(0);
     if (code > 0xff) code = 0x3f; // "?"
     if (code === 0x28 || code === 0x29 || code === 0x5c) out += '\\' + String.fromCharCode(code);
@@ -31,6 +35,47 @@ const num = (v) => {
 
 // Ungefähre Breite für zentrierten Text (Helvetica, Mittelwert pro Zeichen).
 const textWidth = (str, size) => [...str].length * size * 0.52;
+
+// Breiten der Helvetica (Tausendstel der Schriftgröße, aus Adobes AFM) für die Zeichen 32 bis 126.
+// Andere Buchstaben nehmen die Breite ihres Grundbuchstabens (ä wie a), der Rest 556.
+const HELVETICA = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+const HELVETICA_EXTRA = { 'ß': 611, '€': 556, '„': 333, '“': 333, '”': 333, '‚': 222, '‘': 222, '’': 222, '…': 1000, '•': 350, '–': 556, '—': 1000 };
+// x-Höhe der Helvetica: Eine Zeile Handschrift mit x-Höhe h bekommt die Schriftgröße h / 0,523.
+const HELVETICA_X = 0.523;
+
+function helveticaWidth(str) {
+  let sum = 0;
+  for (const c of str) {
+    const ch = NEAR[c] ?? c;
+    const base = ch.normalize('NFD')[0];
+    const code = base.charCodeAt(0);
+    sum += HELVETICA_EXTRA[ch] ?? (code >= 32 && code <= 126 ? HELVETICA[code - 32] : 556);
+  }
+  return sum / 1000;
+}
+
+// Text für /Info (R41): UTF-16BE mit Byte-Order-Mark als Hex-String, so bleiben Umlaute und
+// alles andere erhalten.
+function pdfTextString(str) {
+  let hex = 'FEFF';
+  for (let i = 0; i < str.length; i++) hex += str.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase();
+  return `<${hex}>`;
+}
+
+// Datum im PDF-Format, Ortszeit mit Abstand zu UTC: D:20261217143000+01'00'
+function pdfDate(date) {
+  const two = (v) => String(v).padStart(2, '0');
+  const off = -date.getTimezoneOffset();
+  const zone = off === 0 ? 'Z' : `${off > 0 ? '+' : '-'}${two(Math.floor(Math.abs(off) / 60))}'${two(Math.abs(off) % 60)}'`;
+  return `D:${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}${two(date.getHours())}${two(date.getMinutes())}${two(date.getSeconds())}${zone}`;
+}
 
 // Breite, Höhe und Farbkanäle eines JPEGs aus dem Bildkopf (SOF). PDF bettet das JPEG
 // unverändert ein (DCTDecode), braucht dafür aber diese Angaben.
@@ -166,6 +211,17 @@ class PdfPage {
   textCentered(cx, y, size, str, bold = false) {
     return this.text(cx - textWidth(str, size) / 2, y, size, str, bold);
   }
+
+  // Unsichtbarer Text (Textmodus 3) über der Handschrift, damit Suche, Kopieren und Screenreader
+  // etwas finden (R41): ab x auf der Grundlinie y, mit x-Höhe xHeight, per Tz auf die Breite
+  // width gestaucht oder gedehnt. q … Q, damit Modus und Breite nicht an späterem Text hängen.
+  hiddenText(x, y, xHeight, str, width) {
+    const size = xHeight / HELVETICA_X;
+    const natural = helveticaWidth(str) * size;
+    const scale = natural > 0 && width > 0 ? Math.min(1000, Math.max(1, (100 * width) / natural)) : 100;
+    this.ops.push(`q BT 3 Tr /F1 ${num(size)} Tf ${num(scale)} Tz ${num(x)} ${num(this.y(y))} Td (${encodeText(str)}) Tj ET Q`);
+    return this;
+  }
 }
 
 const COLOR_SPACES = { 1: '/DeviceGray', 3: '/DeviceRGB', 4: '/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]' };
@@ -189,7 +245,10 @@ class PdfDoc {
     return this.images.get(jpeg);
   }
 
-  toBytes() {
+  // info: {title, date} schreibt /Info mit Titel, Programm (Siebwrite) und Datum, für das PDF zum
+  // Herunterladen (R41); ohne bleibt die Datei für dieselben Seiten Byte für Byte gleich
+  // (Hintergrund der GoodNotes-Datei).
+  toBytes(info = null) {
     const objects = []; // Index = Objektnummer - 1; Text oder {head, data} für Binärdaten
     const add = (body) => { objects.push(body); return objects.length; };
     const catalogId = add(null);
@@ -222,6 +281,8 @@ class PdfDoc {
     }
     objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
     objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+    const title = info?.title ? `/Title ${pdfTextString(info.title)} ` : '';
+    const infoId = info ? add(`<< ${title}/Producer (Siebwrite) /CreationDate (${pdfDate(info.date ?? new Date())}) >>`) : null;
 
     const w = new ByteWriter(1 << 16);
     w.ascii('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
@@ -239,9 +300,10 @@ class PdfDoc {
     const xref = w.length;
     w.ascii(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
     for (const off of offsets) w.ascii(`${String(off).padStart(10, '0')} 00000 n \n`);
-    w.ascii(`trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    const infoRef = infoId ? ` /Info ${infoId} 0 R` : '';
+    w.ascii(`trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R${infoRef} >>\nstartxref\n${xref}\n%%EOF\n`);
     return w.result();
   }
 }
 
-export { MM, A4, textWidth, jpegInfo, PdfPage, PdfDoc };
+export { MM, A4, textWidth, helveticaWidth, pdfTextString, pdfDate, jpegInfo, PdfPage, PdfDoc };

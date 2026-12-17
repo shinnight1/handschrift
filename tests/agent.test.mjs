@@ -194,6 +194,23 @@ test('Agent: .goodnotes wie aus der App, mit Vorschaubild, eine Datei pro Seite'
   assert.equal(new TextDecoder().decode(pdf.files[0].bytes.subarray(0, 5)), '%PDF-');
 });
 
+test('Agent: SVG für Stiftplotter (R39), je Seite eine Datei, Gruppen in der Sprache, Grenze der Seitenzahl', async () => {
+  const one = await makeHandwriting({ text: 'Grüße aus Köln', hand: 'print', output: 'svg' });
+  assert.deepEqual(one.files.map((f) => f.name), ['Handschrift - Gruesse aus Koeln.svg']);
+  const svg = new TextDecoder().decode(one.files[0].bytes);
+  assert.match(svg, /width="210mm" height="297mm"/);
+  assert.match(svg, /<title>Handschrift - Grüße aus Köln<\/title>/);
+  assert.match(svg, /<g id="paper" [^>]*>\n<title>Papier<\/title>/);
+  assert.match(svg, /<g id="handwriting" [^>]*>\n<title>Handschrift<\/title>/);
+  const two = await makeHandwriting({ text: 'Wort '.repeat(400), hand: 'print', output: 'svg', lang: 'en', paper: 'blank', format: 'standard' });
+  assert.ok(two.pages > 1);
+  assert.deepEqual(two.files.map((f) => f.name), Array.from({ length: two.pages }, (_, i) => `Handwriting - Wort Wort Wort (Page ${i + 1}).svg`));
+  const en = new TextDecoder().decode(two.files[1].bytes);
+  assert.doesNotMatch(en, /id="paper"/, 'leeres Papier: keine Linien');
+  assert.match(en, /<title>Handwriting<\/title>/);
+  await assert.rejects(makeHandwriting({ text: 'Wort '.repeat(400), hand: 'print', output: 'svg', maxPages: 1 }), /that is \d+ \.svg files \(more than 1\)/);
+});
+
 test('Agent: eigene Handschrift aus der Profildatei, fehlende Zeichen werden gemeldet, Fehler verständlich', async () => {
   const r = await makeHandwriting({ text: 'Hallo ✓ Welt', profile: PROFILE });
   assert.equal(r.settings.hand, 'own');
@@ -204,7 +221,7 @@ test('Agent: eigene Handschrift aus der Profildatei, fehlende Zeichen werden gem
   await assert.rejects(makeHandwriting({ text: 'x', profile: { app: 'handschrift', version: 1, cells: {} } }), /empty/);
   await assert.rejects(makeHandwriting({ text: '  \n' }), /empty/);
   await assert.rejects(makeHandwriting({ text: 'x', ink: 'glitzer', format: 'legal' }), /Unknown ink "glitzer".*Unknown format "legal"/);
-  await assert.rejects(makeHandwriting({ text: 'x', output: 'docx' }), /goodnotes or pdf/);
+  await assert.rejects(makeHandwriting({ text: 'x', output: 'docx' }), /goodnotes, pdf or svg/);
 });
 
 test('Agent: Einstellungen aus der Profildatei sind die Grundlage, Größe, Stift und Abstand lassen sich setzen', async () => {
@@ -316,6 +333,16 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
     const own = JSON.parse(execFileSync(process.execPath, [CLI, '-t', 'Hallo', '-p', join(dir, 'p.json'), '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
     assert.equal(own.settings.hand, 'own');
     assert.match(own.files[0], /\.pdf$/);
+    // --svg (R39): Dateien je Seite, die Zusammenfassung nennt die Gruppe des Papiers
+    const plot = execFileSync(process.execPath, [CLI, '-t', 'Hallo', '--hand', 'print', '--svg', '-o', dir], { encoding: 'utf8' });
+    assert.match(plot, /^Saved 1 SVG file \(1 page\)/);
+    assert.match(plot, /Handschrift - Hallo\.svg\n/);
+    assert.match(plot, /Hide or delete the group "paper"/);
+    assert.doesNotMatch(plot, /Into GoodNotes/);
+    assert.throws(() => execFileSync(process.execPath, [CLI, '-t', 'x', '--pdf', '--svg', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
+      assert.match(JSON.parse(e.stdout).error, /either --pdf or --svg/);
+      return true;
+    });
     assert.throws(() => execFileSync(process.execPath, [CLI, '-t', 'x', '--ink', 'glitzer', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
       assert.equal(e.status, 1);
       assert.match(JSON.parse(e.stdout).error, /Unknown ink "glitzer"/);
