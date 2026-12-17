@@ -554,7 +554,11 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
   position: relative; display: flex; width: fit-content; max-width: 100%; padding: 3px; gap: 2px; border-radius: var(--r-pill);
   background: rgba(0, 0, 0, 0.45); box-shadow: var(--well);
 }
-.seg label { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); cursor: pointer; color: var(--text); font-weight: 500; font-size: var(--fs-sm); transition: color .1s linear .12s; }
+.seg label { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); cursor: pointer; color: var(--text); font-weight: 500; font-size: var(--fs-sm); transition: color .1s linear .12s; }
+/* Schmale Spalte (Handy unter 360 px, „Setzen“ zweispaltig bis 759 px): „A3 A4 A5 GoodNotes“
+   passt nur mit weniger Innenabstand ins Feld, sonst ragte es über den Rand des Bedienfelds.
+   Jede Wahl bleibt mindestens 44 px breit. */
+@media (max-width: 359px), (min-width: 700px) and (max-width: 759px) { .seg label { padding-inline: 11px; } }
 .seg label:hover { color: var(--bright); transition-delay: 0s; }
 .seg input, .swatches input { position: absolute; opacity: 0; pointer-events: none; }
 .seg label:has(input:checked) { color: var(--on-moon); transition-delay: .12s; }
@@ -687,6 +691,10 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
    Ausschnitts (--kb-top, app.js), sonst stünde sie dahinter. */
 @media (min-width: 700px) { .sheet { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 90px + var(--kb-top, 0px)); } }
 .sheet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Blatt und Speichern-Leiste. Am Handy klebt die Leiste unten, aber nur innerhalb dieses Teils:
+   So steigt sie nie über die Knöpfe über dem Blatt (Neu mischen, Seiten), auch nicht im ersten
+   Bildschirm, wenn das Blatt erst am unteren Rand beginnt. */
+.sheet-page { display: grid; gap: 16px; min-width: 0; }
 .page-frame {
   background: #fff; border-radius: 3px; overflow: hidden; max-width: 100%;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 2px 3px rgba(0, 0, 0, 0.4), -34px 48px 70px -30px rgba(0, 0, 0, 0.95);
@@ -706,7 +714,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .export .btn { flex: 1 1 160px; min-height: 54px; font-size: 15.5px; }
 .export .btn-primary { flex-grow: 2; }
-/* Handy: die Knöpfe schweben als Glasleiste am unteren Rand, solange die Vorschau zu sehen ist */
+/* Handy: die Knöpfe schweben als Glasleiste am unteren Rand, solange das Blatt zu sehen ist */
 @media (max-width: 699px) {
   .export {
     position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4;

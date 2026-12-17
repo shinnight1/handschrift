@@ -109,6 +109,48 @@ for (const [lang, path] of [['de', TEXT], ['en', TEXT_EN]]) {
   });
 }
 
+test('Handy: Die schwebende Speichern-Leiste liegt nie auf den Knöpfen über der Vorschau', { skip: site.skip }, async () => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 393, height: 852 }, { width: 412, height: 780 }, { width: 390, height: 664 }]) {
+    const { page, errors, context } = await site.newPage('phone', { viewport });
+    await openApp(page, `${site.url}${TEXT}`);
+    await page.waitForFunction(() => !document.getElementById('save-pdf').disabled);
+    // Im ersten Bildschirm: Ein Tipp auf den unteren Rand von „Neu mischen“ trifft den Knopf
+    const r = (await boxes(page, ['#reshuffle']))['#reshuffle'];
+    if (r.bottom <= viewport.height) {
+      const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.id, [r.left + r.width / 2, r.bottom - 4]);
+      assert.equal(hit, 'reshuffle', `${viewport.width} × ${viewport.height}`);
+    }
+    // Beim Scrollen bleibt die Leiste unter der Zeile über dem Blatt
+    for (let y = 0; y <= 1400; y += 100) {
+      await page.evaluate((top) => scrollTo(0, top), y);
+      await settle(page);
+      const b = await boxes(page, ['.sheet-bar', '.export']);
+      assert.ok(b['.export'].top >= b['.sheet-bar'].bottom - 0.5, `${viewport.width} × ${viewport.height}, scrollY ${y}: Leiste ab ${b['.export'].top}, Knöpfe bis ${b['.sheet-bar'].bottom}`);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test('Schmale Spalten (320, 700, 720, 744 px): Segmentschalter bleiben in ihrem Feld, jede Wahl 44 px', { skip: site.skip }, async () => {
+  for (const width of [320, 700, 720, 744]) for (const path of [TEXT, TEXT_EN]) {
+    const { page, errors, context } = await site.newPage('phone', { viewport: { width, height: 1000 } });
+    await openApp(page, `${site.url}${path}`);
+    const segs = await page.$$eval('#compose .seg', (els) => els.map((seg) => {
+      const s = seg.getBoundingClientRect();
+      const f = seg.closest('.field').getBoundingClientRect();
+      return { id: seg.getAttribute('aria-labelledby'), over: s.right - f.right, labels: [...seg.querySelectorAll('label')].map((el) => el.getBoundingClientRect()).map((b) => Math.min(b.width, b.height)) };
+    }));
+    assert.equal(segs.length, 2);
+    for (const seg of segs) {
+      assert.ok(seg.over <= 0.5, `${width} px, ${seg.id}: ragt ${seg.over} px über das Feld`);
+      assert.ok(seg.labels.every((v) => v >= 44), `${width} px, ${seg.id}: ${seg.labels}`);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 // ---------- R26: Tippziele und Kopf ----------
 
 for (const device of ['phone', 'ipad']) test(`${device}: Das × eines Kästchens trifft man erst nach einer Pause, mit 44 px Fläche über der Schreibfläche`, { skip: site.skip }, async () => {
