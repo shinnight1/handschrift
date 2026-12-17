@@ -631,6 +631,10 @@ textarea::placeholder { color: var(--muted); }
 /* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
 @media (max-width: 699px) { #text, #cards-text { min-height: 150px; } }
 #cards-text { tab-size: 4; } /* Export aus Anki oder Quizlet: Tab zwischen den Seiten */
+/* Serienbrief (R53): die Namensliste unter dem Häkchen, niedriger als der Text; Tabellen mit Tab */
+.series-body { display: grid; gap: 8px; }
+.series-body[hidden] { display: none; }
+#series-names { min-height: 132px; tab-size: 4; }
 textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* 232 px: fünf Farbfelder mit 48 px Fläche passen in eine Zeile. Ist die Spalte schmaler (iPad
    quer), stehen Farbe und Größe untereinander, statt dass das Plus allein umbricht. */

@@ -326,6 +326,15 @@
               </span>
               <p class="hint" id="layout-help">Im Text steht <span class="nobr">-&gt;Titel&lt;-</span> mittig und <span class="nobr">-&gt;Datum-&gt;</span> rechts. Eine Zeile nur mit <span class="nobr">---</span> beginnt eine neue Seite.</p>
             </div>
+            <div class="field span-2" id="series-field">
+              <label class="check" id="series-row"><input type="checkbox" id="series" aria-controls="series-body">Serienbrief mit Namensliste</label>
+              <div class="series-body" id="series-body" hidden>
+                <label class="label" for="series-names">Namen</label>
+                <textarea id="series-names" spellcheck="false" autocomplete="off" autocapitalize="words" aria-describedby="series-help series-note"></textarea>
+                <p class="hint" id="series-help">Schreib {Name} in den Text, wo der Name stehen soll. Hier steht je Zeile ein Name, oder du fügst eine Tabelle (CSV) mit einer Spalte „Name“ ein. Jeder Name beginnt auf einer neuen Seite, und die Schrift fällt jedes Mal etwas anders aus.</p>
+                <p class="hint" id="series-note" role="status"></p>
+              </div>
+            </div>
             <div class="field span-2" id="card-field" hidden>
               <span class="label" id="card-label">Kartengröße</span>
               <div class="seg" role="radiogroup" aria-labelledby="card-label">
