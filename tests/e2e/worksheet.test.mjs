@@ -327,7 +327,8 @@ for (const device of ['desktop', 'ipad', 'phone']) {
   });
 }
 
-// Tipp auf eine Stelle des Blatts (mm); vorher so rollen, dass sie mitten im Fenster steht
+// Tipp auf eine Stelle des Blatts (mm); vorher so rollen, dass sie mitten im Fenster steht, wenn
+// sie nah am Rand liegt oder etwas darüber liegt (Meldung, Speichern-Leiste am Handy)
 async function tapSheet(page, xmm, ymm, touch) {
   const where = async () => {
     const box = await page.locator('#sheet-layer').boundingBox();
@@ -336,7 +337,8 @@ async function tapSheet(page, xmm, ymm, touch) {
   };
   let p = await where();
   const vh = page.viewportSize().height;
-  if (p.y < 150 || p.y > vh - 150) {
+  const covered = await page.evaluate(([x, y]) => !document.elementFromPoint(x, y)?.closest('#sheet-layer'), [p.x, p.y]);
+  if (covered || p.y < 150 || p.y > vh - 150) {
     await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'instant' }), p.y - vh / 2);
     await settle(page);
     p = await where();
@@ -1242,3 +1244,119 @@ for (const device of ['desktop', 'ipad']) {
     await context.close();
   });
 }
+
+// Felder mit der Tastatur (R52): „Feld hinzufügen“ legt ein Feld an der nächsten freien Linie an,
+// Esc bringt den Fokus ans Feld. Dort verschieben die Pfeiltasten (an einer Linie springt es zur
+// nächsten freien), Umschalt+Pfeil ändert die Größe, Enter schreibt, Entf löscht.
+test('Arbeitsblatt mit der Tastatur: Feld hinzufügen, verschieben, Größe, schreiben, löschen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  assert.equal(await page.isVisible('#sheet-add'), true);
+  const fields = () => storedFields(page).then((list) => list.map((f) => ({ ...f, x: f.x / MM, y: f.y / MM, w: f.w / MM, h: f.h / MM })));
+  const stored = (n) => page.waitForFunction((k) => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').length === k, n);
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return { cls: el?.className, role: el?.getAttribute('role'), label: el?.getAttribute('aria-label'), tab: el?.tabIndex };
+  });
+
+  // Erstes Feld: über die drei Linien von Aufgabe 1, die Eingabe hat den Fokus
+  await page.focus('#sheet-add');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.keyboard.type('Erste');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await focused(), { cls: 'sbox', role: 'button', label: 'Feld 1', tab: 0 });
+  await stored(1);
+  let [one] = await fields();
+  assert.ok(Math.abs(one.y + one.h - TASKS.lines[0][2]) < 2, `Feld 1 reicht bis Linie 3: ${JSON.stringify(one)}`);
+  assert.match(await page.$eval('#sbox-keys', (el) => el.textContent), /^Mit Enter schreibst du in das Feld\./);
+  assert.equal(await page.getAttribute('#sheet-layer .sbox:not(.is-band)', 'aria-describedby'), 'sbox-keys');
+
+  // Zweites: die nächste freie Linie (Aufgabe 2)
+  await page.focus('#sheet-add');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.keyboard.type('Zweite');
+  await page.keyboard.press('Enter');
+  assert.equal((await focused()).label, 'Feld 2');
+  await stored(2);
+  let two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.y + two.h - TASKS.lines[1][0]) < 2, `Feld 2 an Linie 100: ${JSON.stringify(two)}`);
+
+  // Pfeil runter: springt zur nächsten freien Linie (Aufgabe 3), hoch wieder zurück
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Feld 2');
+  await page.waitForTimeout(500);
+  two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.y + two.h - TASKS.lines[2][0]) < 2, `Feld 2 an Linie 128: ${JSON.stringify(two)}`);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(500);
+  two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.y + two.h - TASKS.lines[1][0]) < 2, `wieder an Linie 100: ${JSON.stringify(two)}`);
+  const at = two;
+
+  // Pfeil rechts: 1 mm; danach liegt es nicht mehr genau an der Linie, Pfeil runter auch 1 mm
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(500);
+  two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.x - at.x - 1) < 0.05 && Math.abs(two.y - at.y - 1) < 0.05, `1 mm nach rechts und unten: ${JSON.stringify(two)}`);
+  // Umschalt+Pfeil: Größe
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.waitForTimeout(500);
+  const sized = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(sized.w - (two.w - 2)) < 0.05 && Math.abs(sized.h - (two.h + 1)) < 0.05 && Math.abs(sized.x - two.x) < 0.05, `Größe: ${JSON.stringify(sized)}`);
+  assert.equal((await focused()).label, 'Feld 2', 'der Fokus bleibt am Feld');
+
+  // Enter: schreiben; Tab-Reihenfolge folgt dem Blatt
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  assert.equal(await page.inputValue('.sedit textarea'), 'Zweite');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal((await focused()).label, 'Feld 1');
+  await page.keyboard.press('Tab');
+  assert.equal((await focused()).label, 'Feld 2');
+
+  // Entf: löscht, mit Rückgängig; der Fokus geht zum Feld davor
+  await page.keyboard.press('Delete');
+  await page.waitForSelector('#toast:not([hidden]):has-text("Feld gelöscht")');
+  await stored(1);
+  assert.equal((await focused()).label, 'Feld 1');
+  // „Fertig“ mit der Maus: kein Fokusring am Feld
+  await page.click('#sheet-layer .sbox:not(.is-band)');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.click('.sedit-done');
+  assert.notEqual((await focused()).cls, 'sbox');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Ohne freie Linie legt „Feld hinzufügen“ ein Feld für eine Zeile an einer freien Stelle an.
+test('Feld hinzufügen: ohne freie Linie eine freie Stelle', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  for (let i = 0; i < 4; i++) {
+    await page.click('#sheet-add');
+    await page.waitForFunction((n) => document.querySelectorAll('#sheet-layer .sbox:not(.is-band)').length === n, i + 1);
+    await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+    await page.keyboard.press('Escape');
+  }
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').length === 4);
+  const list = (await storedFields(page)).sort((a, b) => a.y - b.y);
+  assert.equal(list.length, 4);
+  const last = list[3];
+  assert.ok(last.y > TASKS.lines[2][0] * MM, `das vierte liegt unter den Linien: ${last.y / MM}`);
+  assert.ok(Math.abs(last.w - 40 * MM) < 1, `${last.w / MM} mm breit`);
+  for (const a of list) for (const b of list) if (a !== b) assert.ok(a.y + a.h <= b.y + 0.01 || b.y + b.h <= a.y + 0.01 || a.x + a.w <= b.x || b.x + b.w <= a.x, 'keine Felder übereinander');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

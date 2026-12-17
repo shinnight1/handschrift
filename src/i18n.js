@@ -188,6 +188,8 @@ const EN = {
   'Feld {n} löschen': 'Delete field {n}',
   'Feld gelöscht': 'Field deleted',
   'Ankreuzkästchen {n}': 'Checkbox {n}',
+  'Auf dieser Seite ist kein Platz mehr für ein Feld.': "There's no room left on this page for a field.",
+  'Mit Enter schreibst du in das Feld. Die Pfeiltasten verschieben es, auf Linien springt es zur nächsten Linie. Mit Umschalt und Pfeiltaste änderst du die Größe, mit Entf löschst du es.': 'Press Enter to write in the field. The arrow keys move it, and on lines it jumps to the next line. Shift plus an arrow key changes its size, and Delete removes it.',
   'Anderes Blatt öffnen?': 'Open another worksheet?',
   '„{name}“ ist nicht gespeichert und bleibt nur bis zum Neuladen. Öffnest du ein anderes Blatt, sind die Antworten darin weg.': "“{name}” isn't saved and only stays until you reload. If you open another worksheet, its answers are gone.",
   'Anderes Blatt öffnen': 'Open another worksheet',

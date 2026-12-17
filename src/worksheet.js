@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=7f12e228';
+import { layoutBox } from './layout.js?v=17840e02';
 import { plainText } from './plaintext.js?v=57467da8';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -1031,4 +1031,4 @@ function fillPlan(answers, texts, { onlyEmpty = false } = {}) {
   return { texts: out, filled, kept, replaced };
 }
 
-export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findBoxes, findLines, rulesInBox, cellAt, boxAt, fieldAt, inkIn, orderFields, fieldSeed, crossStrokes, layoutSheet, placeAnswers, splitAnswers, fillPlan };
+export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findBoxes, findLines, rulesInBox, cellAt, boxAt, fieldAt, freeField, inkIn, orderFields, fieldSeed, crossStrokes, layoutSheet, placeAnswers, splitAnswers, fillPlan };

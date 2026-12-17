@@ -25,25 +25,25 @@
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/ibm-plex-sans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=e6b6aef3">
+  <link rel="stylesheet" href="../style.css?v=e833ba3f">
   <script type="importmap">{
     "imports": {
-      "../landing/eraser.js": "../landing/eraser.js?v=f2c7a7c1",
-      "../landing/film.js": "../landing/film.js?v=5ddcc174",
+      "../landing/eraser.js": "../landing/eraser.js?v=1b52a560",
+      "../landing/film.js": "../landing/film.js?v=e6952cee",
       "../landing/glass.js": "../landing/glass.js?v=6a86db69",
       "../landing/hand-font.js": "../landing/hand-font.js?v=1629fd0b",
       "../landing/motion.js": "../landing/motion.js?v=ea34e087",
-      "../landing/note.js": "../landing/note.js?v=64e1678b",
-      "../landing/scribble.js": "../landing/scribble.js?v=a8f5287a",
-      "../landing/sheet.js": "../landing/sheet.js?v=ea9fb117",
+      "../landing/note.js": "../landing/note.js?v=b7b219f4",
+      "../landing/scribble.js": "../landing/scribble.js?v=7a906883",
+      "../landing/sheet.js": "../landing/sheet.js?v=04e05ac1",
       "../landing/sky.js": "../landing/sky.js?v=7682813a",
-      "../src/app.js": "../src/app.js?v=1fe3babb",
-      "../src/backup.js": "../src/backup.js?v=ea0071ed",
+      "../src/app.js": "../src/app.js?v=373dc1ce",
+      "../src/backup.js": "../src/backup.js?v=ab8d6ede",
       "../src/charset.js": "../src/charset.js?v=8188ef8f",
-      "../src/cloud.js": "../src/cloud.js?v=f96fb0b8",
-      "../src/compose.js": "../src/compose.js?v=b625d80d",
-      "../src/draw.js": "../src/draw.js?v=f4963e8a",
-      "../src/drive.js": "../src/drive.js?v=c77c74a9",
+      "../src/cloud.js": "../src/cloud.js?v=0138dd02",
+      "../src/compose.js": "../src/compose.js?v=2d97e78c",
+      "../src/draw.js": "../src/draw.js?v=747f18f7",
+      "../src/drive.js": "../src/drive.js?v=2d087482",
       "../src/geometry.js": "../src/geometry.js?v=fb287a83",
       "../src/goodnotes/bytes.js": "../src/goodnotes/bytes.js?v=1d82511c",
       "../src/goodnotes/lz4.js": "../src/goodnotes/lz4.js?v=6c53a224",
@@ -52,27 +52,27 @@
       "../src/goodnotes/tpl.js": "../src/goodnotes/tpl.js?v=f179c92c",
       "../src/goodnotes/writer.js": "../src/goodnotes/writer.js?v=fcb09758",
       "../src/goodnotes/zip.js": "../src/goodnotes/zip.js?v=feb564bd",
-      "../src/handoff.js": "../src/handoff.js?v=bca0128d",
-      "../src/i18n.js": "../src/i18n.js?v=474f1017",
+      "../src/handoff.js": "../src/handoff.js?v=0d87100d",
+      "../src/i18n.js": "../src/i18n.js?v=eef85a30",
       "../src/inflate.js": "../src/inflate.js?v=4b96f3e0",
-      "../src/layout.js": "../src/layout.js?v=7f12e228",
+      "../src/layout.js": "../src/layout.js?v=17840e02",
       "../src/pdf.js": "../src/pdf.js?v=2fd5bb24",
       "../src/plaintext.js": "../src/plaintext.js?v=57467da8",
       "../src/presets-data.js": "../src/presets-data.js?v=169035bf",
       "../src/presets.js": "../src/presets.js?v=fdf8d88c",
-      "../src/profile.js": "../src/profile.js?v=c3505201",
+      "../src/profile.js": "../src/profile.js?v=bf6f166e",
       "../src/random.js": "../src/random.js?v=100ea841",
       "../src/render.js": "../src/render.js?v=5d67003c",
-      "../src/save.js": "../src/save.js?v=f6ba856b",
-      "../src/sheet.js": "../src/sheet.js?v=ac1b91e0",
+      "../src/save.js": "../src/save.js?v=fbebd1b8",
+      "../src/sheet.js": "../src/sheet.js?v=098e8fdd",
       "../src/sheetlist.js": "../src/sheetlist.js?v=05edd9d8",
-      "../src/store.js": "../src/store.js?v=f775c6dd",
-      "../src/sync.js": "../src/sync.js?v=ba9614bd",
-      "../src/textlink.js": "../src/textlink.js?v=2f2070fb",
-      "../src/worksheet.js": "../src/worksheet.js?v=f9a0e79a"
+      "../src/store.js": "../src/store.js?v=c960033d",
+      "../src/sync.js": "../src/sync.js?v=443bba72",
+      "../src/textlink.js": "../src/textlink.js?v=c0470a08",
+      "../src/worksheet.js": "../src/worksheet.js?v=07cff0cb"
     }
   }</script>
-  <script type="module" src="../src/app.js?v=1fe3babb"></script>
+  <script type="module" src="../src/app.js?v=373dc1ce"></script>
   <script type="module">
     import { sky } from '../landing/sky.js?v=7682813a';
     import { glass } from '../landing/glass.js?v=6a86db69';
@@ -210,10 +210,11 @@
               </span>
             </div>
             <input class="sr-only" type="file" id="sheet-file" accept="application/pdf,.pdf,image/*">
-            <p class="hint" id="sheet-help">Tippe im Blatt auf eine Antwortlinie, eine Lücke oder eine Tabellenzelle: Dort entsteht ein Feld, das auf die Linien passt. Mit Maus oder Stift lassen sich Felder auch aufziehen. Ein Tipp in ein Ankreuzkästchen setzt ein Kreuz, ein zweiter nimmt es wieder weg.</p>
+            <p class="hint" id="sheet-help">Tippe im Blatt auf eine Antwortlinie, eine Lücke oder eine Tabellenzelle: Dort entsteht ein Feld, das auf die Linien passt. Mit Maus oder Stift lassen sich Felder auch aufziehen. Ein Tipp in ein Ankreuzkästchen setzt ein Kreuz, ein zweiter nimmt es wieder weg. „Feld hinzufügen“ legt ein Feld an der nächsten freien Linie an.</p>
             <ol class="sfields" id="sheet-fields"></ol>
             <p class="hint hint-warn" id="sheet-over" role="status" hidden></p>
             <div class="sheet-actions">
+              <button class="btn" id="sheet-add" type="button" hidden>Feld hinzufügen</button>
               <button class="btn" id="sheet-paste" type="button" hidden>Antworten einfügen</button>
             </div>
             <div class="ssheets" id="sheet-saved" hidden>

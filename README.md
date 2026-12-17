@@ -79,6 +79,16 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   geöffnet wurden, haben keine erkannten Kästchen; einmal neu öffnen hilft.
 - **Aufziehen** mit Maus oder Stift (Apple Pencil zeichnet, der Finger scrollt weiter). Felder lassen
   sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder der Papierkorb).
+- **Mit der Tastatur** (R52): „Feld hinzufügen“ im Bedienfeld legt ein Feld an der nächsten freien
+  erkannten Linie an (nach dem gewählten oder zuletzt fokussierten Feld, dann auf den nächsten
+  Seiten); ohne freie Linie ein Feld für eine Zeile unter dem letzten, wo nichts gedruckt ist. Der
+  Knopf hilft auch am Touch-Gerät. Jedes Feld ist ein Knopf (`tabindex=0`, `role=button`, „Feld n“),
+  Tab geht in Lesereihenfolge durchs Blatt. Am Feld: Enter schreibt, Esc und „Fertig“ bringen den
+  Fokus zurück ans Feld, Pfeiltasten verschieben um 1 mm (steht es genau an einer Linie, springen
+  hoch und runter zur vorigen oder nächsten freien Linie), Umschalt+Pfeil ändert die Größe, Entf
+  löscht. Ein Hinweis für Screenreader (`aria-describedby`) nennt die Tasten. Weil Felder jetzt
+  fokussierbar sind, lenkt Chrome einen Fingertipp gern auf ein Feld in der Nähe um; die App nimmt
+  deshalb beim Finger, was wirklich unter ihm liegt (`elementFromPoint`).
 - **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Eingabe am Feld ist eine
   Zeile hoch (Text, Papierkorb, „Fertig“; Enter heißt Fertig) und wächst mit Umschalt+Enter bis
   vier Zeilen, darüber rollt sie; langer Text hat rechts Luft. Sie steht unter dem Feld, wenn dort
@@ -314,7 +324,9 @@ Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px 
 „Speichern“ steht mit „Seite einpassen“ im Fenster; ein Handyfoto mit Tisch wird aufs Blatt
 zugeschnitten und gerade gedreht, alle Linien sind gefunden; Word-Datei, RTF und HEIC-Foto bekommen
 einen Hinweis, ein PDF mit Passwort aus `tests/locked-pdf.mjs` fragt danach, auch noch einmal nach
-einem falschen, ein langer Dateiname bleibt im Fenster; „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
+einem falschen, ein langer Dateiname bleibt im Fenster; Felder mit der Tastatur („Feld hinzufügen“
+an der nächsten freien Linie, ohne Linie an einer freien Stelle, Pfeiltasten, Umschalt+Pfeil, Enter,
+Esc, Tab-Reihenfolge, Entf); „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
 Rückgängig; mehrere Blätter: zweites Blatt ohne Verlust, Liste, Wechseln, Löschen mit Rückgängig,
 ein Doppelklick oder Doppeltipp auf × löscht nur ein Blatt, „Rückgängig“ holt alles kurz
 nacheinander Gelöschte samt Antworten, der Fokus bleibt nach Öffnen und Löschen in der Liste, die

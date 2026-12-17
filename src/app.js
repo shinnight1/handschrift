@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=f4963e8a';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=f775c6dd';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=c3505201';
-import { layoutText, missingChars, fillTable } from './layout.js?v=7f12e228';
+import { DrawingGrid } from './draw.js?v=747f18f7';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=c960033d';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=bf6f166e';
+import { layoutText, missingChars, fillTable } from './layout.js?v=17840e02';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=5d67003c';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=f6ba856b';
-import { handoffLink, readHandoff } from './handoff.js?v=bca0128d';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2f2070fb';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=fbebd1b8';
+import { handoffLink, readHandoff } from './handoff.js?v=0d87100d';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c0470a08';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=ba9614bd';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=b625d80d';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=f9a0e79a';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=ac1b91e0';
+import { fingerprint, changes, contains } from './sync.js?v=443bba72';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=2d97e78c';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=07cff0cb';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=098e8fdd';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=f96fb0b8';
+import { createCloud } from './cloud.js?v=0138dd02';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=fdf8d88c';
-import { lang, tr } from './i18n.js?v=474f1017';
+import { lang, tr } from './i18n.js?v=eef85a30';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=ea0071ed';
+} from './backup.js?v=ab8d6ede';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1702,6 +1702,7 @@ function updateSheetPanel() {
   $('sheet-name').textContent = sheet?.name ?? '';
   $('sheet-pick').textContent = sheet ? tr('Anderes') : tr('Öffnen');
   $('sheet-remove').hidden = !sheet;
+  $('sheet-add').hidden = !sheet;
   $('sheet-help').hidden = Boolean(sheet && count);
   $('sheet-paste').hidden = !count;
 }
@@ -2008,6 +2009,11 @@ function updatePasteNote() {
   const { answers, unplaced } = placeAnswers($('paste-text').value, editor.textFields.length);
   $('paste-note').textContent = pasteNotes({ unplaced, ...fillPlan(answers, editor.orderedTexts(), { onlyEmpty: onlyEmpty() }) });
 }
+
+// „Feld hinzufügen“ (R52): ohne Maus und Finger, auch für Screenreader
+$('sheet-add').addEventListener('click', () => {
+  if (!editor.addNext()) toast(tr('Auf dieser Seite ist kein Platz mehr für ein Feld.'));
+});
 
 $('sheet-paste').addEventListener('click', () => {
   $('paste-text').value = '';

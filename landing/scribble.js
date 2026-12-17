@@ -2,7 +2,7 @@
 // (card). Beides steht sofort fertig da, ohne Schreib-Animation (M04): Bewegung hat auf der
 // Seite nur das Blatt im Hero, das auf Eingaben antwortet.
 
-import { Hand, measure } from './film.js?v=5ddcc174';
+import { Hand, measure } from './film.js?v=e6952cee';
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#1e3a9b';
