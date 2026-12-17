@@ -703,6 +703,16 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 /* „Breite / Seite einpassen“ ragt mit seiner Rinne 3 px über und unter die Zeile: Die Leiste bleibt
    44 px hoch, ob der Schalter steht oder nicht, und das Blatt springt nicht */
 .sheet-bar .seg { margin-block: -3px; }
+/* Passt die Leiste nicht in eine Zeile (Deutsch mit „Breite einpassen“ in schmalen Spalten), rückt
+   sie in Stufen zusammen (app.js, squeezeBar): 1 „Neu mischen“ nur als Zeichen (der Name bleibt für
+   Screenreader und im Tooltip), 2 engere Segmente, 3 bei nur einer Seite ohne die Pfeile, 4 „Breite“
+   und „Seite“ ohne „einpassen“ (bleibt für Screenreader; nur die deutsche Seite hat .fit-more, in
+   einem eigenen span, sonst schluckt das Segment als Flex-Box das Leerzeichen davor) */
+.sheet-bar[data-squeeze] #reshuffle { width: 44px; padding: 0; justify-content: center; }
+.sheet-bar[data-squeeze] #reshuffle .btn-label,
+.sheet-bar[data-squeeze="4"] .fit-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sheet-bar[data-squeeze]:not([data-squeeze="1"]) .seg label { padding-inline: 11px; }
+.sheet-bar:is([data-squeeze="3"], [data-squeeze="4"]).is-single .pager .btn { display: none; }
 /* Blatt und Speichern-Leiste. Am Handy klebt die Leiste unten, aber nur innerhalb dieses Teils:
    So steigt sie nie über die Knöpfe über dem Blatt (Neu mischen, Seiten), auch nicht im ersten
    Bildschirm, wenn das Blatt erst am unteren Rand beginnt. */
@@ -720,7 +730,8 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 /* Am Desktop passt die ganze Seite samt Knöpfen ins Fenster (--aspect: Höhe durch Breite der
    Seite, setzt app.js; A4, A3 und A5 sind 1,414-mal so hoch wie breit) */
 @media (min-width: 700px) {
-  .page-frame { width: min(100%, calc((100svh - 300px) / var(--aspect, 1.414))); margin-inline: auto; }
+  /* --bar-extra: so viel höher als 44 px ist die Leiste über dem Blatt, wenn sie doch umbricht (app.js) */
+  .page-frame { width: min(100%, calc((100svh - 300px - var(--bar-extra, 0px)) / var(--aspect, 1.414))); margin-inline: auto; }
   /* Mit Tastatur: Der Anfang der Seite bleibt über ihr sichtbar, die Knöpfe dürfen darunter
      verschwinden. Nicht schmaler als 300 px, sonst wäre die Schrift nicht mehr zu lesen. */
   .has-keyboard .page-frame { width: min(100%, max(300px, calc((var(--kb-h, 100svh) - 170px) / var(--aspect, 1.414)))); }

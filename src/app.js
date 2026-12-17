@@ -1182,12 +1182,33 @@ const backgroundOf = (page) => (page?.image ? sheetImages[currentLayout.pages.in
 // Wahl steht nur da, wo beides verschieden ist; die Entscheidung bleibt gespeichert.
 function applyFit(page) {
   const wide = mode === 'sheet' && !guest && Boolean(sheet && page) && matchMedia('(min-width: 700px)').matches;
-  // So breit wäre die ganze Seite im Fenster (style.css, .page-frame: 100svh - 300px durch das Seitenverhältnis)
+  // So breit wäre die ganze Seite im Fenster (style.css, .page-frame: 100svh - 300px durch das
+  // Seitenverhältnis), mit einer Leiste über dem Blatt in einer Zeile
   const whole = wide ? ((document.documentElement.clientHeight - 300) * page.width) / page.height : 0;
   const choice = wide && $('page-frame').parentElement.clientWidth > whole + 24;
   $('fit').hidden = !choice;
   $('compose').classList.toggle('is-fit-width', choice && fit === 'width');
 }
+// Die Leiste über dem Blatt (Seiten, Einpassen, Fehlt, Neu mischen) bleibt eine Zeile, 44 px: Auf
+// Deutsch ist „Breite einpassen“ / „Seite einpassen“ breit, und in Spalten unter 590 px brach
+// „Neu mischen“ in eine zweite Zeile, das Blatt rückte nach unten. Gemessen statt nach Breiten
+// geraten (Schrift und Sprache): Stufe für Stufe enger (style.css, data-squeeze), bis sie in eine
+// Zeile passt. Bricht sie trotzdem um (mehrere Seiten und „Fehlt“ in sehr schmaler Spalte), sagt --bar-extra
+// der Seite, wie viel Platz fehlt: „Seite einpassen“ zeigt dann trotzdem die ganze Seite samt
+// Speichern im Fenster.
+function squeezeBar() {
+  const bar = document.querySelector('.sheet-bar');
+  const pages = currentLayout?.pages.length ?? 0;
+  bar.classList.toggle('is-single', pages <= 1);
+  const tall = () => bar.getBoundingClientRect().height > 50;
+  let level = 0;
+  bar.removeAttribute('data-squeeze');
+  while (level < 4 && bar.offsetParent && tall()) bar.dataset.squeeze = ++level;
+  const extra = bar.offsetParent ? Math.max(0, Math.round(bar.getBoundingClientRect().height) - 44) : 0;
+  $('compose').style.setProperty('--bar-extra', `${extra}px`);
+}
+document.fonts?.ready.then(() => squeezeBar());
+
 for (const input of document.querySelectorAll('input[name="fit"]')) {
   input.checked = input.value === fit;
   input.addEventListener('change', () => {
@@ -1215,6 +1236,7 @@ function renderSheet() {
     $('page-prev').disabled = true;
     $('page-next').disabled = true;
     $('page-frame').style.removeProperty('--aspect');
+    squeezeBar();
     return;
   }
   const pages = currentLayout.pages;
@@ -1236,6 +1258,7 @@ function renderSheet() {
   $('sheet-info').textContent = `${sheetPage + 1}/${pages.length}`;
   $('page-prev').disabled = sheetPage === 0;
   $('page-next').disabled = sheetPage >= pages.length - 1;
+  squeezeBar();
 }
 
 // Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt.

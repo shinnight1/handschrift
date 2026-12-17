@@ -68,6 +68,10 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   lesen und genau antippen lässt (Laptop 1366 × 768: 661 statt 331 px), und rollt mit der Seite.
   „Seite einpassen“ zeigt die ganze Seite samt Speichern im Fenster. Die Wahl liegt unter
   `handschrift.fit.v1`; auf dem iPad hochkant und am Handy ist das Blatt ohnehin so breit wie die Spalte.
+  Die Leiste über dem Blatt bleibt eine Zeile: Wird sie zu breit (Deutsch im iPad quer), rückt sie
+  in Stufen zusammen (`squeezeBar()`, `data-squeeze`): „Neu mischen“ nur als Zeichen, engere
+  Segmente, bei einer Seite ohne Pfeile, „Breite“ und „Seite“ ohne „einpassen“. Die Namen bleiben
+  für Screenreader. Bricht sie trotzdem um, rechnet „Seite einpassen“ die zweite Zeile ab.
   Die Handschrift setzt sich auf
   die erkannten Linien im Feld; ohne Linien steht sie in niedrigen Feldern mittig, in großen oben.
   Passt der Text nicht, wird die Schrift bis 1,5 mm x-Höhe kleiner, danach wird das Feld rot.
@@ -243,7 +247,8 @@ im Test erzeugten PDF mit Feld per Tipp (ein Tipp je Feld, auch wenn eines gewä
 doppeltes Feld, nach dem Verkleinern auf eine Linie je Linie ein Feld, Eingabe eine Zeile über oder
 unter dem Feld, am Handy als Leiste über der Tastatur, die Speichern-Leiste kommt nach dem Entfernen
 des Blatts wieder, mehrzeiliger Text bleibt ganz zu sehen; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
-Neuladen), Handschrift und
+Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px eine Zeile, und
+„Speichern“ steht mit „Seite einpassen“ im Fenster), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst

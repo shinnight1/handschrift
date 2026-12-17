@@ -110,12 +110,70 @@ function tightPdf() {
   return Buffer.from(doc.toBytes());
 }
 
+// Zwei Seiten: Dann stehen über dem Blatt auch die Pfeile zum Blättern
+function twoPagePdf() {
+  const doc = new PdfDoc();
+  for (let p = 0; p < 2; p++) {
+    const page = doc.addPage();
+    page.fillColor(0, 0, 0);
+    page.text(25 * MM, 25 * MM, 16, `Seite ${p + 1}`, true);
+    page.text(25 * MM, 45 * MM, 11, '1. Wie heißt das grüne Blattpigment?');
+    page.strokeColor(0, 0, 0).lineWidth(0.8);
+    for (const y of [60, 69, 78, 100]) page.line(25 * MM, y * MM, 185 * MM, y * MM);
+  }
+  return Buffer.from(doc.toBytes());
+}
+
 const rect = (page, selector) => page.evaluate((sel) => {
   const el = document.querySelector(sel);
   if (!el || el.hidden || !el.getClientRects().length) return null;
   const r = el.getBoundingClientRect();
   return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height, fixed: getComputedStyle(el).position === 'fixed' };
 }, selector);
+
+// Die Leiste über dem Blatt bleibt eine Zeile (44 px), auch auf Deutsch mit „Breite einpassen“ im
+// iPad quer (1024 × 768) und in schmalen Spalten: Sonst rückt das Blatt nach unten, sobald die Wahl
+// erscheint, und mit „Seite einpassen“ stand „Speichern“ unter dem Fensterrand. Passt sie selbst
+// eng nicht (Englisch, 700 px, zwei Seiten), zieht „Seite einpassen“ die zweite Zeile ab.
+for (const [lang, path, shuffle, labels] of [
+  ['de', 'app/', 'Neu mischen', ['Breite einpassen', 'Seite einpassen']],
+  ['en', 'en/app/', 'Shuffle', ['Fit width', 'Fit page']],
+]) {
+  test(`Arbeitsblatt mit zwei Seiten (${lang}): Leiste über dem Blatt in einer Zeile, Speichern im Fenster`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage('desktop', { viewport: { width: 1133, height: 744 } });
+    await openApp(page, `${site.url}${path}?hand=print`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: twoPagePdf() });
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    for (const [width, height] of [[1133, 744], [1024, 768], [900, 700], [820, 700], [760, 600], [700, 600]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400); // app.js rendert 120 ms nach dem letzten resize neu
+      const at = `${width} × ${height}`;
+      assert.equal(await page.isVisible('#fit'), true, `${at}: Wahl zu sehen`);
+      await page.click('label:has(#fit-width)');
+      await page.evaluate(() => scrollTo(0, 0));
+      const bar = await rect(page, '.sheet-bar');
+      if (lang === 'de' || width > 700) assert.ok(bar.height <= 50, `${at}: Leiste ${bar.height} px hoch`);
+      // Namen bleiben ganz, auch wenn nur das Zeichen oder „Breite“ zu sehen ist
+      assert.equal(await page.getByRole('button', { name: shuffle, exact: true }).count(), 1, `${at}: ${shuffle}`);
+      assert.deepEqual((await page.locator('#fit label').allTextContents()).map((t) => t.trim()), labels);
+      for (const sel of ['#page-prev', '#page-next', '#reshuffle', '#fit label']) {
+        for (const box of await page.locator(sel).evaluateAll((els) => els.map((el) => el.getBoundingClientRect())))
+          assert.ok(box.height >= 44 && box.width >= 44, `${at}: ${sel} ${box.width} × ${box.height}`);
+      }
+      const top = (await rect(page, '#page-frame')).top;
+      await page.click('label:has(#fit-page)');
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(100);
+      assert.equal((await rect(page, '.sheet-bar')).height, bar.height, `${at}: Leiste bleibt gleich hoch`);
+      assert.ok(Math.abs((await rect(page, '#page-frame')).top - top) < 1, `${at}: Blatt springt nicht`);
+      const save = await rect(page, '.export');
+      assert.ok(save.bottom <= height, `${at}: Speichern im Fenster (${save.bottom})`);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
 
 // R36: Ein Tipp auf eine Linie legt sofort ein Feld an, auch wenn gerade eines gewählt ist. Die
 // Eingabe ist eine Zeile hoch und steht über dem Feld, wenn darunter schon die nächste Frage
