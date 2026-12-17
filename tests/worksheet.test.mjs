@@ -178,8 +178,17 @@ test('Arbeitsblatt: Tipp auf Linie, Lücke oder Zelle ergibt das passende Feld',
     near(f.x, 20, 0.6, 'links bündig mit den Linien');
     near(f.w, 170, 1.2, 'so breit wie die Linien');
   }
+  // Dazu je Linie ein Feld nur für sie (wenn ein Teil des Blocks schon ein Feld hat): Die Felder
+  // stoßen aneinander, jedes enthält genau seine Linie, das oberste beginnt wie der Block
+  const rows = [77, 87, 95].map((y) => fieldAt(page, 60 * MM, y * MM));
+  assert.deepEqual(rows.map((f) => rulesInBox(page.rules, f.row).map((r) => Math.round(r.y / MM))), [[80], [89], [98]], 'eine Linie je Feld');
+  near(rows[0].row.y, rows[0].y, 0.001, 'erste Linie mit dem Platz darüber');
+  near(rows[1].row.y, rows[0].row.y + rows[0].row.h, 0.001, 'Linie 2 schließt an Linie 1 an');
+  near(rows[2].row.y + rows[2].row.h, rows[2].y + rows[2].h, 0.001, 'letzte Linie endet wie der Block');
+  for (const f of rows) assert.ok(f.row.x === f.x && f.row.w === f.w, 'so breit wie der Block');
   // Lücke im Text: nur die Lücke, mit Platz darüber
   const gap = tap(85, 137);
+  assert.equal(fieldAt(page, 85 * MM, 137 * MM).row, undefined, 'eine Linie: kein eigenes Feld je Linie');
   assert.deepEqual(gap.rules, [140]);
   near(gap.x, 72, 0.8, 'Lücke');
   assert.ok(gap.w < 37 && gap.h >= 5, 'schmal wie die Lücke, Platz zum Schreiben');

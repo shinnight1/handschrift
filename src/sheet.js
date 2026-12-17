@@ -4,7 +4,7 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=592e6bea';
+import { estimateSkew, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=bd94cdb6';
 import { tr } from './i18n.js?v=0abfe88d';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
@@ -361,11 +361,14 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const BAR = matchMedia('(max-width: 699px)');
 
 // Wie sehr sich zwei Rechtecke decken: Schnittfläche durch die kleinere der beiden Flächen
-function overlap(a, b) {
+// (overlap: liegt eins fast ganz im anderen?) oder durch die größere (cover: sind beide fast gleich?)
+function shared(a, b, pick) {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  return w > 0 && h > 0 ? (w * h) / Math.min(a.w * a.h, b.w * b.h) : 0;
+  return w > 0 && h > 0 ? (w * h) / pick(a.w * a.h, b.w * b.h) : 0;
 }
+const overlap = (a, b) => shared(a, b, Math.min);
+const cover = (a, b) => shared(a, b, Math.max);
 
 class SheetEditor {
   /**
@@ -433,7 +436,9 @@ class SheetEditor {
     // Tastatur verkleinert dort nur den sichtbaren Ausschnitt (visualViewport): An dessen Unterkante
     // rückt die Leiste, bei jeder Änderung neu. Verliert die Eingabe den Fokus, wartet der Wechsel
     // zurück ans Feld kurz: sonst spränge „Fertig“ unter dem Finger weg, bevor der Tipp ankommt.
-    const replace = () => { if (this.sheet && !this.editor.hidden) this.placeEditor(); };
+    // Ist die Eingabe inzwischen weg (Blatt entfernt, Feld gelöscht), muss die Leiste trotzdem
+    // gehen: Sonst bliebe die Speichern-Leiste versteckt (sheet-typing), bis man neu lädt.
+    const replace = () => { if (this.sheet && !this.editor.hidden) this.placeEditor(); else this.setBar(false); };
     this.editorText.addEventListener('focus', replace);
     this.editorText.addEventListener('blur', () => setTimeout(replace, 250));
     window.visualViewport?.addEventListener('resize', replace);
@@ -615,6 +620,7 @@ class SheetEditor {
       for (const el of this.boxes.values()) el.remove();
       this.boxes.clear();
       this.editor.hidden = true;
+      this.setBar(false);
       this.renderList();
       return;
     }
@@ -877,14 +883,19 @@ class SheetEditor {
   // Tipp aufs Blatt außerhalb der Felder: Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
   // entsteht dort sofort ein neues Feld, auch wenn gerade eines gewählt ist (R36: vorher wählte
   // der erste Tipp nur ab). Gibt es für diese Stelle schon ein Feld (Tipp knapp unter seine letzte
-  // Linie), wird es gewählt statt verdoppelt. Ein Tipp neben jede Linie wählt ab; ist nichts
+  // Linie), wird es gewählt statt verdoppelt. Hat nur ein Teil eines Blocks mit mehreren Linien
+  // ein Feld (das erste Feld auf Linie 1 verkleinert, weil jede Linie eine eigene Antwort bekommt),
+  // bekommt das neue Feld nur die angetippte Linie. Ein Tipp neben jede Linie wählt ab; ist nichts
   // gewählt, legt er ein Feld für eine Zeile an.
   tap(x, y) {
     const box = fieldAt(this.pageSize, x, y);
     if (!box.snapped && this.selected) { this.select(null); return; }
-    const twin = this.fields.find((f) => f.page === this.page && overlap(f, box) > 0.5);
+    const mine = this.fields.filter((f) => f.page === this.page);
+    const same = mine.some((f) => cover(f, box) > 0.5);
+    const want = box.row && !same && mine.some((f) => overlap(f, box) > 0) ? box.row : box;
+    const twin = mine.find((f) => overlap(f, want) > 0.5);
     if (twin) { this.select(twin.id, { focus: true }); return; }
-    this.add(box);
+    this.add(want);
   }
 }
 

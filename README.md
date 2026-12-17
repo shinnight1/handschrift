@@ -51,6 +51,8 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile. Das geht auch,
   während ein anderes Feld gewählt ist: Ein Tipp je Feld reicht. Gibt es für die Stelle schon ein Feld
   (Tipp knapp unter seine Linie), wird es gewählt statt verdoppelt; ein Tipp neben jede Linie wählt ab.
+  Hat nur ein Teil eines Blocks schon ein Feld (etwa das erste, auf Linie 1 verkleinert, weil jede
+  Linie eine eigene Antwort bekommt), legt ein Tipp auf eine andere Linie ein Feld nur für sie an.
 - **Aufziehen** mit Maus oder Stift (Apple Pencil zeichnet, der Finger scrollt weiter). Felder lassen
   sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder der Papierkorb).
 - **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Eingabe am Feld ist eine
@@ -58,7 +60,8 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   leeres Papier ist, sonst darüber: Die nächste Frage und ihre Linien bleiben zu sehen und
   antippbar. Ob unter ihr etwas gedruckt ist, zählt `inkIn()` (`src/worksheet.js`) im Bild der
   Seite. Am Handy wird sie beim Tippen zur Leiste über der Bildschirmtastatur (`visualViewport`),
-  das Feld rückt darüber ins Bild, die Speichern-Leiste tritt so lange zurück.
+  das Feld rückt darüber ins Bild, die Speichern-Leiste tritt so lange zurück (auch wenn das Blatt
+  dabei entfernt wird, kommt sie wieder).
 - **Breite einpassen / Seite einpassen** über dem Blatt (ab 700 px, wenn die Spalte breiter ist als
   die ganze Seite im Fenster): Zuerst füllt das Blatt die Spalte, damit sich die gedruckte Schrift
   lesen und genau antippen lässt (Laptop 1366 × 768: 661 statt 331 px), und rollt mit der Seite.
@@ -235,8 +238,9 @@ und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Lade
 beide Arten zu löschen, „Zuletzt gesichert“ und die Erinnerung ans Sichern samt dauerhaftem
 Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem
 im Test erzeugten PDF mit Feld per Tipp (ein Tipp je Feld, auch wenn eines gewählt ist, kein
-doppeltes Feld, Eingabe eine Zeile über oder unter dem Feld, am Handy als Leiste über der
-Tastatur; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
+doppeltes Feld, nach dem Verkleinern auf eine Linie je Linie ein Feld, Eingabe eine Zeile über oder
+unter dem Feld, am Handy als Leiste über der Tastatur, die Speichern-Leiste kommt nach dem Entfernen
+des Blatts wieder; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
 Neuladen), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive

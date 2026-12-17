@@ -332,7 +332,10 @@ function cellAt(page, x, y) {
  * Linie samt gleich langen, leeren Linien im gleichen Abstand darunter und darüber
  * (mehrzeilige Antwort) und Platz zum Schreiben darüber; sonst ein Feld für eine Zeile.
  * @param {{width: number, height: number, rules?: Array, columns?: Array}} page  aus detectLines
- * @returns {{x: number, y: number, w: number, h: number, snapped: boolean}}
+ * Bei mehreren Linien steht in row zusätzlich das Feld nur für die angetippte Linie: vom Rand der
+ * Linie darüber (oder dem Platz über der ersten) bis knapp unter sie. Die Felder der Linien eines
+ * Blocks stoßen so genau aneinander.
+ * @returns {{x: number, y: number, w: number, h: number, snapped: boolean, row?: {x: number, y: number, w: number, h: number}}}
  */
 function fieldAt(page, x, y) {
   const cell = cellAt(page, x, y);
@@ -366,7 +369,13 @@ function fieldAt(page, x, y) {
   const x0 = Math.min(...block.map((r) => r.x0));
   const x1 = Math.max(...block.map((r) => r.x1));
   const y0 = Math.max(0, top.y - head);
-  return { x: x0, y: y0, w: x1 - x0, h: block[block.length - 1].y + 1.2 * MM - y0, snapped: true };
+  const box = { x: x0, y: y0, w: x1 - x0, h: block[block.length - 1].y + 1.2 * MM - y0, snapped: true };
+  if (block.length > 1) {
+    const i = block.indexOf(first);
+    const from = i > 0 ? block[i - 1].y + 1.2 * MM : y0;
+    box.row = { x: x0, y: from, w: x1 - x0, h: first.y + 1.2 * MM - from };
+  }
+  return box;
 }
 
 // Linien einer Seite, wie die App sie sucht. Fotos vertragen nach dem Ausgleich eine höhere Schwelle.

@@ -250,6 +250,134 @@ for (const device of ['desktop', 'ipad', 'phone']) {
   });
 }
 
+// Tipp auf eine Stelle des Blatts (mm); vorher so rollen, dass sie mitten im Fenster steht
+async function tapSheet(page, xmm, ymm, touch) {
+  const where = async () => {
+    const box = await page.locator('#sheet-layer').boundingBox();
+    const k = box.width / 595.28;
+    return { x: box.x + xmm * MM * k, y: box.y + ymm * MM * k };
+  };
+  let p = await where();
+  const vh = page.viewportSize().height;
+  if (p.y < 150 || p.y > vh - 150) {
+    await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'instant' }), p.y - vh / 2);
+    await settle(page);
+    p = await where();
+  }
+  if (touch) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
+  await settle(page);
+}
+
+// Jede Linie eine eigene Antwort: Wer das Feld über drei Linien auf die erste verkleinert, bekommt
+// mit einem Tipp auf Linie 3 und Linie 2 je ein Feld nur für diese Linie (vorher wurde das
+// kleine Feld gewählt, weil es ganz im Block liegt). Ein zweiter Tipp wählt das vorhandene.
+for (const device of ['desktop', 'ipad']) {
+  const touch = device !== 'desktop';
+  test(`Arbeitsblatt (${device}): Feld auf eine Linie verkleinert, die anderen Linien bekommen je ein Feld`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    const [l1, l2, l3] = TASKS.lines[0];
+    const fieldsMm = async () => (await storedFields(page)).map((f) => [f.y / MM, (f.y + f.h) / MM]).sort((a, b) => a[0] - b[0]);
+    const settled = (n) => page.waitForFunction((count) => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === count, n);
+
+    await tapSheet(page, 100, l1 - 2, touch);
+    await settled(1);
+    await page.keyboard.press('Escape');
+    // Feld wählen und am Griff unten rechts auf Linie 1 verkleinern (Griffe gehen mit Maus und Stift)
+    await tapSheet(page, 100, l2 - 3, false);
+    await page.waitForSelector('#sheet-layer .sbox.is-selected');
+    const handle = await page.locator('#sheet-layer .sbox.is-selected .sbox-se').boundingBox();
+    const layer = await page.locator('#sheet-layer').boundingBox();
+    const k = layer.width / 595.28;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2, layer.y + (l1 + 1) * MM * k, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((bottom) => {
+      const [f] = JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields ?? [];
+      return f && Math.abs(f.y + f.h - bottom) < 1.5 * 2.8346;
+    }, (l1 + 1) * MM);
+
+    // Tipp auf Linie 3: neues Feld nur für Linie 3, nicht das kleine Feld gewählt
+    await tapSheet(page, 100, l3 - 2, touch);
+    await settled(2);
+    let f = await fieldsMm();
+    // Gefundene Linien liegen auf ein paar Zehntel genau; jedes Feld reicht bis knapp unter seine Linie
+    const only = ([top, bottom], line, before) => top > before && top < line - 5 && bottom > line && bottom < line + 2;
+    assert.ok(only(f[1], l3, l2), `Feld für Linie 3: ${JSON.stringify(f)}`);
+    assert.equal(await page.inputValue('.sedit textarea'), '', 'Eingabe gehört zum neuen Feld');
+    await page.keyboard.type('Zellwand');
+    await page.keyboard.press('Enter');
+    // Tipp auf Linie 2: noch ein Feld, genau zwischen den beiden
+    await tapSheet(page, 100, l2 - 2, touch);
+    await settled(3);
+    f = await fieldsMm();
+    assert.ok(only(f[1], l2, l1) && only(f[2], l3, l2), `Feld für Linie 2: ${JSON.stringify(f)}`);
+    assert.ok(Math.abs(f[1][1] - f[2][0]) < 0.01, `die Felder der Linien 2 und 3 stoßen aneinander: ${JSON.stringify(f)}`);
+    await page.keyboard.press('Escape');
+    // Noch einmal auf Linie 3, knapp unter die Linie: das Feld gibt es, es wird gewählt
+    await tapSheet(page, 100, l3 + 1.5, touch);
+    assert.equal(await page.locator('#sheet-layer .sbox:not(.is-band)').count(), 3, 'kein doppeltes Feld');
+    assert.equal(await page.inputValue('.sedit textarea'), 'Zellwand', 'das Feld für Linie 3 ist gewählt');
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Am Handy steht die Eingabe beim Tippen als Leiste über der Tastatur, die Speichern-Leiste tritt
+// so lange zurück. Wird das Blatt dabei entfernt, muss sie wiederkommen: auch mit „Leeres Blatt“
+// und wenn die Eingabe den Fokus nicht von selbst verliert (Safari).
+test('Arbeitsblatt (phone): Blatt beim Tippen entfernt, Speichern-Leiste kommt wieder', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await fakeViewport(context);
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+  const state = () => page.evaluate(() => ({
+    typing: document.documentElement.classList.contains('sheet-typing'),
+    visibility: getComputedStyle(document.querySelector('.export')).visibility,
+  }));
+  // Erreicht ein Tipp mitten auf „Als PDF“ den Knopf?
+  const reachable = async () => {
+    await page.locator('#save-pdf').scrollIntoViewIfNeeded();
+    await settle(page);
+    return page.evaluate(() => {
+      const b = document.getElementById('save-pdf').getBoundingClientRect();
+      return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('#save-pdf') != null;
+    });
+  };
+  for (const how of ['Fokus geht', 'Fokus bleibt']) {
+    if (how === 'Fokus bleibt') {
+      await page.locator('#sheet-file').setInputFiles({ name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+      await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    }
+    await tapSheet(page, 100, TASKS.lines[0][0] - 2, true);
+    await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+    await page.keyboard.type('x');
+    assert.deepEqual(await state(), { typing: true, visibility: 'hidden' }, `${how}: Leiste steht`);
+    // Wie auf dem iPhone: Der Tipp auf „Entfernen“ nimmt der Eingabe den Fokus nicht immer
+    if (how === 'Fokus bleibt') await page.evaluate(() => document.getElementById('sheet-remove').click());
+    else await page.locator('#sheet-remove').tap();
+    await page.waitForSelector('#sheet-layer', { state: 'hidden' });
+    await settle(page);
+    assert.deepEqual(await state(), { typing: false, visibility: 'visible' }, `${how}: nach dem Entfernen`);
+    await page.locator('label:has(#mode-text)').tap();
+    await settle(page);
+    assert.deepEqual(await state(), { typing: false, visibility: 'visible' }, `${how}: Leeres Blatt`);
+    assert.ok(await reachable(), `${how}: „Als PDF“ lässt sich antippen`);
+    await page.locator('label:has(#mode-sheet)').tap();
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 // R36: Am Laptop war das Blatt im Arbeitsblatt-Modus 331 px breit, die Schrift darauf kaum zu
 // lesen. Jetzt füllt es zuerst die Spalte („Breite einpassen“), „Seite einpassen“ zeigt die ganze
 // Seite im Fenster. Die Wahl bleibt gespeichert und steht nur da, wo beides verschieden ist.

@@ -14,8 +14,8 @@ import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=f50d0418';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 import { fingerprint, changes, contains } from './sync.js?v=47476625';
 import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=5e4294cb';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=592e6bea';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=ead42c6f';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=bd94cdb6';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=eb84bceb';
 import { createCloud } from './cloud.js?v=e130e301';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
 import { lang, tr } from './i18n.js?v=0abfe88d';
@@ -1200,6 +1200,8 @@ for (const input of document.querySelectorAll('input[name="fit"]')) {
 function renderSheet() {
   const isSheet = mode === 'sheet' && !guest;
   const waiting = isSheet && !sheet; // Arbeitsblatt-Modus, aber noch kein Blatt
+  // Ohne Blatt keine Leiste über der Tastatur, sonst bliebe die Speichern-Leiste versteckt
+  if (!isSheet || !sheet) editor.setBar(false);
   applyFit(currentLayout?.pages[sheetPage]);
   $('sheet-drop').hidden = !waiting;
   $('preview').hidden = waiting;
