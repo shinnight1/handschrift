@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=66aede22';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=4799ccdc';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=18aea229';
-import { layoutText, missingChars, fillTable } from './layout.js?v=c95b1978';
+import { DrawingGrid } from './draw.js?v=7ee18943';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=f718b3a4';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ef27cbec';
+import { layoutText, missingChars, fillTable } from './layout.js?v=e9eaf1ab';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=e9f11500';
-import { handoffLink, readHandoff } from './handoff.js?v=1f7a4b8b';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=5189b4a3';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=d5e63739';
+import { handoffLink, readHandoff } from './handoff.js?v=9946fdd6';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=da2c6dc8';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=f0ea6eba';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=1d0445f7';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=2d7fd4d0';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0c72cce4';
-import { createCloud } from './cloud.js?v=acbedfd0';
+import { fingerprint, changes, contains } from './sync.js?v=767607e0';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=5f4470ce';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=47d359ad';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=afd0bab5';
+import { createCloud } from './cloud.js?v=d53cfcc3';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=278bb053';
+import { lang, tr } from './i18n.js?v=9bd9ea91';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=d720505c';
+} from './backup.js?v=8ad053a7';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -32,6 +32,7 @@ const TIPS_KEY = 'handschrift.tips.v1';
 const EXTRA_KEY = 'handschrift.extra.v1';
 const INKS_KEY = 'handschrift.inks.v1';
 const MODE_KEY = 'handschrift.mode.v1';
+const BIG_KEY = 'handschrift.big.v1';
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -345,12 +346,40 @@ function updatePageInfo() {
   const last = Math.min(grid.slots.length, grid.first + grid.perPage) - 1;
   const groups = [...new Set([grid.slots[grid.first]?.group, grid.slots[last]?.group])];
   $('page-group').textContent = groups.map(groupLabel).join(', ');
-  $('page-info').textContent = tr('Seite {a} von {b}', { a: grid.page + 1, b: grid.pageCount });
+  // Ein Zeichen groß: Jede Seite ist ein Kästchen, die Pfeile gehen eins weiter
+  const big = grid.big;
+  const at = { a: grid.page + 1, b: grid.pageCount };
+  $('page-info').textContent = big ? tr('Kästchen {a} von {b}', at) : tr('Seite {a} von {b}', at);
+  const labels = big ? [tr('Voriges Kästchen'), tr('Nächstes Kästchen')] : [tr('Vorherige Seite'), tr('Nächste Seite')];
+  for (const [id, label, key] of [['prev', labels[0], '←'], ['next', labels[1], '→']]) {
+    $(id).setAttribute('aria-label', label);
+    $(id).title = `${label} (${key})`;
+  }
   $('prev').disabled = grid.page === 0;
   $('next').disabled = grid.page >= grid.pageCount - 1;
-  // Seite voll: der Pfeil nach rechts wird zur Hauptaktion.
-  $('next').classList.toggle('nudge', !$('next').disabled && grid.pageDone);
+  // Seite voll: der Pfeil nach rechts wird zur Hauptaktion. Nicht bei einem Zeichen groß, dort
+  // kommt das nächste nach der Pause von selbst.
+  $('next').classList.toggle('nudge', !big && !$('next').disabled && grid.pageDone);
 }
+
+// „Ein Zeichen groß“ (draw.js): ein Kästchen über die ganze Breite, nach einer Pause das nächste,
+// mit dem Finger blättert man durch Wischen. Die Wahl bleibt gespeichert.
+function setBig(on, { announce = false } = {}) {
+  grid.setBig(on);
+  $('big-mode').setAttribute('aria-pressed', String(grid.big));
+  document.documentElement.classList.toggle('is-big', grid.big);
+  if (!$('view-schreiben').hidden) layoutGrid();
+  updatePageInfo();
+  if (announce && grid.big) {
+    toast([tr('Nach einer kurzen Pause kommt das nächste Zeichen.'),
+      isTouch() ? tr('Zum Blättern wischst du mit dem Finger zur Seite.') : tr('Mit den Pfeiltasten blätterst du.')].join(' '));
+  }
+}
+$('big-mode').addEventListener('click', () => {
+  const on = !grid.big;
+  writeJson(BIG_KEY, on);
+  setBig(on, { announce: true });
+});
 
 // Kurze Anleitung, bis sie weggeklickt wird oder die ersten Felder sitzen.
 function updateTips(filled) {
@@ -1900,6 +1929,7 @@ restoreSheet().then((saved) => { if (saved && !sheet) useSheet(saved, restoreFie
 applyGridColors();
 document.fonts.ready.then(applyGridColors); // Vorlagen-Zeichen erst mit geladener Schrift richtig
 resetSlots();
+setBig(readJson(BIG_KEY) === true);
 grid.goToFirstEmpty();
 showView();
 updateProgress();

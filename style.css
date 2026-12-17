@@ -261,6 +261,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bar { position: relative; height: 4px; border-radius: 2px; background: rgba(255, 246, 226, 0.1); overflow: hidden; }
 .bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 2px; background: var(--moon); transition: width 0.5s var(--ease); }
 .bar-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+/* Schmal (Handy): Titel, Hinweis, Fortschritt und Anleitung rücken zusammen, damit die Kästchen
+   im ersten Bildschirm stehen statt bei 552 von 664 px (R20) */
+@media (max-width: 560px) {
+  .app { gap: 14px; }
+  .view { gap: 14px; }
+  .intro { gap: 10px; padding-top: 2px; }
+  #view-schreiben .title { font-size: 22px; }
+  .sub { margin-top: 4px; font-size: var(--fs-body); }
+  .progress { gap: 6px; flex-basis: 100%; }
+  .progress-row { font-size: 16px; }
+}
 
 /* ---------- Erste Hilfe beim Schreiben: eine ruhige Fläche ohne Weichzeichner ---------- */
 .tips {
@@ -271,6 +282,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tips .keys { flex-basis: 100%; order: 3; color: var(--muted); font-size: var(--fs-xs); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* Tastenkürzel nur, wo es eine Tastatur gibt (nicht auf iPad und Handy ohne Tastatur) */
 @media (hover: none) and (pointer: coarse) { .tips .keys { display: none; } }
+/* Handy: Text und „Verstanden“ in einer Reihe */
+@media (max-width: 560px) {
+  .tips { gap: 4px 12px; padding: 6px 6px 6px 16px; }
+  .tips p { flex-basis: 180px; font-size: var(--fs-sm); }
+}
 .sep { width: 1px; height: 12px; background: var(--edge-hi); margin-inline: 6px; }
 kbd {
   display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 7px;
@@ -321,6 +337,9 @@ kbd {
 .btn-text { background: transparent; box-shadow: none; color: var(--muted); padding-inline: 12px; }
 .btn-text:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); color: var(--bright); }
 .btn-quiet { padding: 6px 18px; font-size: var(--fs-sm); }
+/* Schalter (aria-pressed): eingeschaltet wie eine Auswahl, helle Fläche mit Goldrand innen */
+.btn-toggle[aria-pressed="true"] { background-color: var(--glass-hi); box-shadow: var(--glass-rim), var(--selected); }
+.btn-toggle[aria-pressed="true"]:hover:not(:disabled) { box-shadow: var(--glass-rim), var(--selected); }
 .btn-danger { color: var(--danger); }
 .btn-danger.btn-text:hover:not(:disabled) { color: #ffa3a5; background-color: rgba(255, 122, 125, 0.1); }
 .btn-danger:not(.btn-text) { background: rgba(255, 122, 125, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 122, 125, 0.4), -4px 8px 16px -10px rgba(0, 0, 0, 0.9); }
@@ -404,6 +423,10 @@ kbd {
 /* Fokus auf Papier: Tinte statt Gold (Gold hätte dort 1.2:1). Der Kopf schneidet einen äußeren Ring
    ab, deshalb wird der Kreis selbst zur Tintenmarke; dazu bekommt das Kästchen seinen Goldrand. */
 .cell-clear:focus-visible { outline: none; color: #fff; background: var(--paper-ink); box-shadow: inset 0 0 0 2px var(--paper-ink), inset 0 0 0 3.5px var(--paper-lit); }
+/* Ein Zeichen groß (draw.js): ein Kästchen, so breit, wie es bis zum unteren Rand passt (--big-w).
+   Neben der Schreibfläche scrollt der Finger senkrecht selbst, waagerecht blättert er (draw.js). */
+.grid.is-big { grid-template-columns: minmax(0, var(--big-w, 100%)); justify-content: center; }
+.grid.is-big .cell { touch-action: pan-y; }
 .cell-canvas {
   width: 100%; aspect-ratio: 1.15; max-width: 100%; display: block; border-radius: 6px; background: transparent;
   touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;

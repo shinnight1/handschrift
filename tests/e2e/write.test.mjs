@@ -106,7 +106,7 @@ test('Handy: mit dem Finger schreiben und blättern', { skip: site.skip }, async
   const { page, errors, context } = await site.newPage('phone');
   await openApp(page, `${site.url}app/`);
   const perPage = await page.locator('#grid .cell').count();
-  assert.ok(perPage >= 6, `${perPage} Kästchen auf dem Handy`);
+  assert.ok(perPage >= 4, `${perPage} Kästchen auf dem Handy`);
   await stroke(page, page.locator('#grid .cell canvas').first(), { pointer: 'touch' });
   assert.equal(await textOf(page, '#count', '1'), '1');
   await page.tap('#next');

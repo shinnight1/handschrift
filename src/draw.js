@@ -6,12 +6,57 @@
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
 import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
-import { tr } from './i18n.js?v=278bb053';
+import { tr } from './i18n.js?v=9bd9ea91';
 
 const SIMPLIFY_EPS = 0.002;
 // Pause nach dem letzten Strich (ms): Erst dann wandert die Markierung weiter und nimmt das ×
 // des Kästchens wieder Tipps an. Bei i, j, ä oder ! setzt man ab und schreibt weiter.
 const PAUSE = 1200;
+// „Ein Zeichen groß“: so lange nach dem letzten Strich, bis das nächste Zeichen kommt (ms)
+const BIG_PAUSE = 1500;
+// Wischer mit dem Finger statt Strich (swipeOf): Mindestlänge in px und als Anteil der
+// Schreibfläche, mindestens so schnell (px/ms, im Schnitt), so weit über den Rand hinaus (px).
+// Auch langsam zählt ein Wischer, der weit über den Rand hinausgeht (far, auch als Anteil).
+// Waagerecht reicht es, bis nah an den Rand zu kommen (near, Anteil der Breite).
+const SWIPE = { min: 60, share: 0.35, speed: 0.5, out: 8, far: 48, farShare: 0.3, near: 0.15 };
+
+/**
+ * Ist ein Fingerstrich auf einer Schreibfläche ein Wischer? Beim Schreiben bleibt man im Kästchen;
+ * wer scrollen oder blättern will, wischt schnell und gerade darüber hinaus.
+ * @param {number[][]} track  [x, y, Zeit in ms] in Fenster-Pixeln, vom Aufsetzen an
+ * @param {{left: number, top: number, right: number, bottom: number}} box  Schreibfläche beim Aufsetzen
+ * @param {{sides?: boolean}} opts  sides: auch waagerecht (ein Kästchen groß: blättern)
+ * @returns {'scroll'|'next'|'prev'|null}  null: ein Strich
+ */
+function swipeOf(track, box, { sides = false } = {}) {
+  if (track.length < 2) return null;
+  const [x0, y0, t0] = track[0];
+  const [x1, y1, t1] = track[track.length - 1];
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const vertical = Math.abs(dy) >= Math.abs(dx);
+  if (!vertical && !sides) return null;
+  const along = Math.abs(vertical ? dy : dx);
+  const size = vertical ? box.bottom - box.top : box.right - box.left;
+  if (along < Math.max(SWIPE.min, SWIPE.share * size)) return null;
+  if (Math.abs(vertical ? dx : dy) > along / 3) return null;
+  // Gerade: kein Punkt weiter als 12 % der Länge neben der Linie vom Anfang zum Ende
+  const len = Math.hypot(dx, dy);
+  for (const [x, y] of track) {
+    if (Math.abs((x - x0) * dy - (y - y0) * dx) / len > Math.max(10, 0.12 * len)) return null;
+  }
+  const outside = vertical ? Math.max(box.top - y1, y1 - box.bottom)
+    : dx < 0 ? box.left - x1 : x1 - box.right;
+  const fast = along / Math.max(1, t1 - t0) >= SWIPE.speed;
+  const far = outside >= Math.max(SWIPE.far, SWIPE.farShare * size);
+  // Waagerecht reicht schnell bis nah an den Rand: Am Handy ist das Kästchen so breit wie der Schirm
+  const near = !vertical && outside >= -SWIPE.near * size;
+  if (!far && !(fast && (outside >= SWIPE.out || near))) return null;
+  if (vertical) return 'scroll';
+  return dx < 0 ? 'next' : 'prev';
+}
+
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 class DrawingGrid {
   /**
@@ -27,9 +72,12 @@ class DrawingGrid {
     this.focus = null; // Kästchen, zu dem goToKey gesprungen ist: wird als nächstes markiert
     this.cells = new Map(); // Schlüssel → {canvas, ctx, el, char}
     this.penSeen = false;
-    this.active = null; // {pointerId, key, points}
+    this.active = null; // {pointerId, type, key, points, track, box, scroll}
+    this.big = false; // „Ein Zeichen groß“: ein Kästchen je Seite
+    this.flick = null; // Wischer neben der Schreibfläche (ein Kästchen groß)
     this.undoStack = [];
     this.colors = { guide: '#c9d6ee', base: '#9fb2d8', ink: '#1f2a44' };
+    this.bindFlick();
   }
 
   setColors(colors) {
@@ -39,16 +87,30 @@ class DrawingGrid {
 
   // Wie viele Kästchen auf eine Seite passen, aus der verfügbaren Breite.
   // Die Zahlen folgen style.css: 12px Abstand, 8px Innenrand, 1px Rand, 22px Kopf, 6px Lücke.
+  // Schmaler als 500 px reichen zwei Spalten: So wird das Kästchen am Handy fast doppelt so groß.
+  // Ein Zeichen groß: ein Kästchen, so breit wie Platz ist, aber nicht höher als bis zum unteren
+  // Rand (--big-w, style.css).
   layout(width, height) {
-    const cols = Math.max(3, Math.min(8, Math.floor(width / 150)));
-    const cellW = (width - (cols - 1) * 12) / cols;
-    const rowH = (cellW - 18) / BOX_ASPECT + 46 + 12;
-    const rows = Math.max(2, Math.min(5, Math.floor(height / rowH)));
-    const perPage = cols * rows;
+    let cols = Math.max(width < 500 ? 2 : 3, Math.min(8, Math.floor(width / 150)));
+    let perPage;
+    if (this.big) {
+      cols = 1;
+      perPage = 1;
+      const fit = (height - 46 - 12) * BOX_ASPECT + 18;
+      this.root.style.setProperty('--big-w', `${Math.round(Math.max(240, Math.min(width, fit, 720)))}px`);
+    } else {
+      const cellW = (width - (cols - 1) * 12) / cols;
+      const rowH = (cellW - 18) / BOX_ASPECT + 46 + 12;
+      const rows = Math.max(2, Math.min(5, Math.floor(height / rowH)));
+      perPage = cols * rows;
+    }
     if (perPage !== this.perPage || cols !== this.cols) {
+      // Die neue Seite enthält das Kästchen, an dem es weitergeht (sonst das erste der alten):
+      // Beim Drehen oder wenn die Leiste umbricht, springt die Arbeit nicht weg.
+      const next = this.slots.findIndex((s) => s.key === this.nextKey());
       this.cols = cols;
       this.perPage = perPage;
-      this.first = Math.floor(this.first / perPage) * perPage;
+      this.first = Math.floor((next >= 0 ? next : this.first) / perPage) * perPage;
       this.render();
     }
   }
@@ -66,7 +128,77 @@ class DrawingGrid {
     const p = Math.max(0, Math.min(this.pageCount - 1, page));
     this.first = p * this.perPage;
     this.focus = null;
+    clearTimeout(this.advanceTimer);
     this.render();
+  }
+
+  // „Ein Zeichen groß“ an oder aus. Es geht mit dem ersten leeren Kästchen der Seite weiter (wie
+  // markNext, auch wenn die Markierung noch auf die Pause wartet), sonst mit dem ersten der Seite.
+  // Danach layout() aufrufen: Es rechnet die Seite neu.
+  setBig(on) {
+    if (Boolean(on) === this.big) return;
+    const next = this.nextKey() ?? [...this.cells.keys()][0];
+    const at = this.slots.findIndex((s) => s.key === next);
+    this.big = Boolean(on);
+    this.root.classList.toggle('is-big', this.big);
+    if (!this.big) this.root.style.removeProperty('--big-w');
+    if (at >= 0) this.first = at;
+    clearTimeout(this.advanceTimer);
+    this.cols = null; // layout() zeichnet neu
+  }
+
+  // Ein Zeichen groß: Nach einer Pause kommt das nächste leere Kästchen (danach das erste leere
+  // überhaupt). Ein neuer Strich, Blättern oder Rückgängig in der Pause hält es an.
+  advanceLater(key) {
+    clearTimeout(this.advanceTimer);
+    this.advanceTimer = setTimeout(() => {
+      if (this.active || !this.big || !this.cells.has(key) || !this.hooks.getCell(key)?.length) return;
+      const at = this.slots.findIndex((s) => s.key === key);
+      const empty = (slot) => !this.hooks.getCell(slot.key)?.length;
+      let to = this.slots.findIndex((slot, i) => i > at && empty(slot));
+      if (to < 0) to = this.slots.findIndex(empty);
+      if (to >= 0 && to !== at) this.goTo(to);
+    }, BIG_PAUSE);
+  }
+
+  // Wischen neben der Schreibfläche (Kopf und Rand des großen Kästchens): waagerecht blättert.
+  // Senkrecht scrollt der Browser selbst (style.css: touch-action: pan-y). Nach dem ersten
+  // Stiftstrich zählt der Finger hier so wenig wie auf der Schreibfläche: Es ist die Hand.
+  bindFlick() {
+    this.root.addEventListener('pointerdown', (e) => {
+      this.flick = null;
+      if (!this.big || e.pointerType !== 'touch' || this.penSeen || e.target.closest('canvas, button')) return;
+      const r = (e.target.closest('.cell') ?? this.root).getBoundingClientRect();
+      this.flick = { id: e.pointerId, track: [[e.clientX, e.clientY, e.timeStamp]], box: { left: r.left, right: r.right, top: r.top, bottom: r.bottom } };
+    });
+    this.root.addEventListener('pointermove', (e) => {
+      if (this.flick?.id === e.pointerId) this.flick.track.push([e.clientX, e.clientY, e.timeStamp]);
+    });
+    this.root.addEventListener('pointerup', (e) => {
+      if (this.flick?.id !== e.pointerId) return;
+      const { track } = this.flick;
+      this.flick = null;
+      track.push([e.clientX, e.clientY, e.timeStamp]);
+      const [x0, y0, t0] = track[0];
+      const dx = e.clientX - x0;
+      // Neben der Schreibfläche ist jeder Zug ein Wischer: nur lang genug, waagerecht, nicht träge
+      if (Math.abs(dx) >= SWIPE.min && Math.abs(e.clientY - y0) <= Math.abs(dx) / 2 && e.timeStamp - t0 <= 800) {
+        this.goTo(this.page + (dx < 0 ? 1 : -1));
+      }
+    });
+    this.root.addEventListener('pointercancel', () => { this.flick = null; });
+  }
+
+  // Ein Wischer zum Scrollen ist zu Ende: Die Seite gleitet noch etwas weiter, so schnell, wie der
+  // Finger zuletzt war (die letzten 80 ms), höchstens 900 px.
+  glide(track) {
+    const last = track[track.length - 1];
+    let i = track.length - 1;
+    while (i > 0 && last[2] - track[i - 1][2] <= 80) i--;
+    const dt = last[2] - track[i][2];
+    if (dt <= 0) return;
+    const top = Math.max(-900, Math.min(900, -((last[1] - track[i][1]) / dt) * 250));
+    if (Math.abs(top) >= 24) window.scrollBy({ top, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
   // Springt zur Seite mit dem ersten leeren Kästchen.
@@ -131,11 +263,15 @@ class DrawingGrid {
   // Das erste leere Kästchen der Seite hervorheben: dort geht es weiter.
   // Nach einem Sprung (goToKey) wird ab dem angesprungenen Kästchen gesucht.
   markNext() {
+    const next = this.nextKey();
+    for (const [k, cell] of this.cells) cell.el.classList.toggle('next', k === next);
+  }
+
+  nextKey() {
     const keys = [...this.cells.keys()];
     const from = Math.max(0, keys.indexOf(this.focus));
     const empty = (k) => !this.hooks.getCell(k)?.length;
-    const next = keys.slice(from).find(empty) ?? keys.find(empty);
-    for (const [k, cell] of this.cells) cell.el.classList.toggle('next', k === next);
+    return keys.slice(from).find(empty) ?? keys.find(empty);
   }
 
   // Alle Kästchen der Seite ausgefüllt?
@@ -159,7 +295,8 @@ class DrawingGrid {
     if (!cell) return;
     clearTimeout(cell.unlock);
     if (on) cell.el.classList.add('is-writing');
-    else cell.unlock = setTimeout(() => cell.el.classList.remove('is-writing'), PAUSE);
+    // Ein Zeichen groß: erst nach dem Weiterblättern, sonst stünde das × kurz da und verschwände
+    else cell.unlock = setTimeout(() => cell.el.classList.remove('is-writing'), this.big ? BIG_PAUSE + 100 : PAUSE);
   }
 
   size(cell) {
@@ -255,23 +392,63 @@ class DrawingGrid {
       canvas.setPointerCapture(e.pointerId);
       // Weiterschreiben im selben Feld hält die Markierung fest, ein neues Feld zieht sie sofort nach
       clearTimeout(this.nextTimer);
+      clearTimeout(this.advanceTimer);
       if (!this.hooks.getCell(key)?.length) this.markNext();
-      this.active = { pointerId: e.pointerId, type: e.pointerType, key, points: [toGlyph(e)] };
+      // Für den Finger auch die Bahn in Fenster-Pixeln mit Zeit: Vielleicht ist es ein Wischer (swipeOf)
+      const r = canvas.getBoundingClientRect();
+      this.active = {
+        pointerId: e.pointerId, type: e.pointerType, key, points: [toGlyph(e)],
+        track: [[e.clientX, e.clientY, e.timeStamp]], box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, scroll: false,
+      };
       this.writing(key, true);
       this.paint(key);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
+      const active = this.active;
+      if (!active || active.pointerId !== e.pointerId || active.key !== key) return;
       e.preventDefault();
+      // Wischer zum Scrollen: Die Seite folgt dem Finger, es wird nichts gezeichnet
+      if (active.scroll) {
+        window.scrollBy(0, active.lastY - e.clientY);
+        active.lastY = e.clientY;
+        active.track.push([e.clientX, e.clientY, e.timeStamp]);
+        return;
+      }
       const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      for (const ev of events.length ? events : [e]) this.active.points.push(toGlyph(ev));
+      for (const ev of events.length ? events : [e]) {
+        active.points.push(toGlyph(ev));
+        if (active.type === 'touch') active.track.push([ev.clientX, ev.clientY, ev.timeStamp || e.timeStamp]);
+      }
+      // Schnell und gerade senkrecht über den Rand: kein Strich, sondern Scrollen. Was der Finger
+      // bis hier zurückgelegt hat, holt die Seite auf einmal nach.
+      if (active.type === 'touch' && swipeOf(active.track, active.box) === 'scroll') {
+        active.scroll = true;
+        active.points = [];
+        window.scrollBy(0, active.track[0][1] - e.clientY);
+        active.lastY = e.clientY;
+      }
       this.paint(key);
     });
     const finish = (e) => {
       if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
-      const { points } = this.active;
+      const { points, type, track, box, scroll } = this.active;
       this.active = null;
       this.writing(key, false);
+      if (scroll) {
+        this.paint(key);
+        this.glide(track);
+        return;
+      }
+      // Ein Zeichen groß: schnell und gerade zur Seite über den Rand (oder bis nah an ihn) blättert
+      if (type === 'touch' && this.big && e.type === 'pointerup') {
+        track.push([e.clientX, e.clientY, e.timeStamp]);
+        const swipe = swipeOf(track, box, { sides: true });
+        if (swipe === 'next' || swipe === 'prev') {
+          this.paint(key);
+          this.goTo(this.page + (swipe === 'next' ? 1 : -1));
+          return;
+        }
+      }
       // Was über den Kästchenrand rutscht, zeigt das Kästchen nicht. Es wird auch nicht
       // gespeichert: Sonst wäre der Buchstabe im Satz breiter, als man ihn geschrieben sieht.
       const parts = clipToRect(points, 0, toGlyphY(0), BOX_ASPECT, toGlyphY(1));
@@ -282,6 +459,7 @@ class DrawingGrid {
       this.undoStack.push({ key, before });
       this.paint(key);
       this.changed();
+      if (this.big) this.advanceLater(key);
     };
     canvas.addEventListener('pointerup', finish);
     canvas.addEventListener('pointercancel', finish);
@@ -299,6 +477,7 @@ class DrawingGrid {
   undo() {
     const step = this.undoStack.pop();
     if (!step) return false;
+    clearTimeout(this.advanceTimer);
     this.hooks.setCell(step.key, step.before.length ? step.before : null);
     if (!this.cells.has(step.key)) this.goToKey(step.key);
     else this.paint(step.key);
@@ -307,4 +486,4 @@ class DrawingGrid {
   }
 }
 
-export { DrawingGrid };
+export { DrawingGrid, swipeOf };

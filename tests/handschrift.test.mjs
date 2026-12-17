@@ -18,6 +18,7 @@ import { ATTACHMENT_UUID, BUILTIN_PAPER } from '../src/goodnotes/writer.js';
 import { TEMPLATE_FILES } from '../src/goodnotes/template-data.js';
 import { handoffLink, readHandoff, packCells, unpackCells } from '../src/handoff.js';
 import { encodeStrokes, decodeStrokes } from '../src/store.js';
+import { swipeOf } from '../src/draw.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
@@ -431,6 +432,47 @@ test('Zeilen beginnen nicht alle bündig: Einzug wandert mit der Schwankung, ble
     assert.ok(Math.max(...xs) <= 210 - FORMATS.a4.margins.right + 0.5, `${natural}: rechter Rand`);
     assert.ok(Math.min(...xs) >= FORMATS.a4.margins.left - 0.5, `${natural}: linker Rand`);
   }
+});
+
+test('Finger auf dem Kästchen: schnell und gerade über den Rand ist ein Wischer, sonst ein Strich', () => {
+  // Schreibfläche wie am Handy mit zwei Spalten (157 × 137 px) und ein Kästchen groß (342 × 297 px)
+  const small = { left: 24, top: 400, right: 181, bottom: 537 };
+  const big = { left: 24, top: 400, right: 366, bottom: 697 };
+  // Bahn von a nach b in n Schritten über ms Millisekunden, mit Bogen (Ausschlag quer in px)
+  const path = ([x0, y0], [x1, y1], ms, bow = 0, n = 12) => Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n;
+    const bend = bow * Math.sin(Math.PI * t);
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+    return [x0 + (x1 - x0) * t - ((y1 - y0) / len) * bend, y0 + (y1 - y0) * t + ((x1 - x0) / len) * bend, 1000 + ms * t];
+  });
+  // Scrollen: schnell nach oben oder unten über den Rand
+  assert.equal(swipeOf(path([100, 500], [104, 330], 160), small), 'scroll');
+  assert.equal(swipeOf(path([100, 450], [96, 600], 200), small), 'scroll');
+  assert.equal(swipeOf(path([200, 600], [206, 330], 250), big), 'scroll');
+  // Langsam, aber weit über den Rand hinaus: auch Scrollen
+  assert.equal(swipeOf(path([100, 500], [100, 300], 900), small), 'scroll');
+  // Strich: im Kästchen, knapp über den Rand, langsam, krumm, schräg oder zu kurz
+  assert.equal(swipeOf(path([100, 420], [100, 530], 120), small), null, 'schnelles l im Kästchen');
+  assert.equal(swipeOf(path([100, 430], [100, 542], 150), small), null, '5 px über den Rand');
+  assert.equal(swipeOf(path([100, 430], [100, 555], 700), small), null, 'langsam, 18 px über den Rand');
+  assert.equal(swipeOf(path([100, 520], [100, 360], 150, 40), small), null, 'Bogen');
+  assert.equal(swipeOf(path([40, 520], [170, 380], 150), small), null, 'schräg');
+  assert.equal(swipeOf(path([100, 410], [100, 390], 50), small), null, 'zu kurz');
+  // Ein Bogen wie in den Browser-Tests (harness.mjs, strokePoints) ist nie ein Wischer
+  const arc = Array.from({ length: 9 }, (_, i) => [big.left + (0.2 + 0.5 * i / 8) * 342, big.top + (0.58 + 0.2 * Math.sin(Math.PI * i / 8)) * 297, 1000 + i]);
+  assert.equal(swipeOf(arc, big), null);
+  assert.equal(swipeOf(arc, big, { sides: true }), null);
+  // Waagerecht blättert nur mit sides (ein Kästchen groß): nach links über den Rand oder bis nah daran
+  const left = path([330, 550], [10, 560], 180);
+  assert.equal(swipeOf(left, big), null);
+  assert.equal(swipeOf(left, big, { sides: true }), 'next');
+  assert.equal(swipeOf(path([300, 550], [60, 545], 160), big, { sides: true }), 'next', 'bis nah an den Rand');
+  assert.equal(swipeOf(path([60, 550], [380, 550], 200), big, { sides: true }), 'prev');
+  // Querstrich eines T mitten im Kästchen, auch schnell: ein Strich
+  assert.equal(swipeOf(path([110, 500], [280, 500], 120), big, { sides: true }), null);
+  assert.equal(swipeOf(path([280, 500], [110, 500], 120), big, { sides: true }), null);
+  // Langsam bis nah an den Rand: ein Strich
+  assert.equal(swipeOf(path([300, 550], [60, 545], 800), big, { sides: true }), null);
 });
 
 test('Eigene Farben: #rrggbb geht in Vorschau, PDF und GoodNotes, Unsinn fällt auf Schwarz', () => {

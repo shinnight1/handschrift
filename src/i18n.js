@@ -52,6 +52,11 @@ const EN = {
   'Datei nicht lesbar': 'File not readable',
   'Seite': 'Page',
   'Seite {a} von {b}': 'Page {a} of {b}',
+  'Kästchen {a} von {b}': 'Box {a} of {b}',
+  'Vorherige Seite': 'Previous page',
+  'Nächste Seite': 'Next page',
+  'Voriges Kästchen': 'Previous box',
+  'Nächstes Kästchen': 'Next box',
 
   // Schreiben
   'Basis': 'Main set',
@@ -65,6 +70,9 @@ const EN = {
   '+ {n} Durchgänge für mehr Abwechslung': '+ {n} rounds for more variety',
   'Noch fünfmal alles, freiwillig': 'Five more rounds of everything, if you like',
   'Nichts rückgängig zu machen': 'Nothing to undo',
+  'Nach einer kurzen Pause kommt das nächste Zeichen.': 'After a short pause, the next character comes up.',
+  'Zum Blättern wischst du mit dem Finger zur Seite.': 'To move back or forward, swipe sideways with your finger.',
+  'Mit den Pfeiltasten blätterst du.': 'The arrow keys move back and forward.',
   'Kleinbuchstaben': 'Lowercase',
   'Großbuchstaben': 'Uppercase',
   'Ziffern': 'Digits',

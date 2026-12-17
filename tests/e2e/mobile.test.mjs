@@ -5,7 +5,7 @@
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, settle, stroke, textOf } from './harness.mjs';
+import { openSite, openApp, reloadApp, settle, stroke, textOf } from './harness.mjs';
 
 const site = await openSite();
 
@@ -195,6 +195,171 @@ for (const device of ['phone', 'ipad']) test(`${device}: Farbfelder 40 px mit 44
   // Ein Tipp auf das Farbfeld wählt die Farbe
   await page.locator('#inks > label').nth(3).tap();
   assert.equal(await page.locator('#inks > label').nth(3).locator('input').isChecked(), true);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// ---------- R20: Schreiben am Handy ----------
+
+// Ein Fingerzug als echte Eingabe über das Chrome-Protokoll: von a nach b in `steps` Schritten,
+// je Schritt `ms` Millisekunden. Die Zeit steht in den Ereignissen selbst (timestamp): So hängt
+// „schnell“ nicht davon ab, wie lange der Browser im Test zum Zeichnen braucht.
+async function swipe(page, [x0, y0], [x1, y1], { steps = 10, ms = 12 } = {}) {
+  const cdp = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000;
+  const touch = (type, x, y, i) => cdp.send('Input.dispatchTouchEvent', { type, timestamp: start + (i * ms) / 1000, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await touch('touchStart', x0, y0, 0);
+  for (let i = 1; i <= steps; i++) await touch('touchMove', x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, i);
+  await touch('touchEnd', x1, y1, steps);
+  await cdp.detach();
+}
+
+// Warten, bis die Seite nicht mehr scrollt (nach einem Wischer gleitet sie noch etwas)
+async function scrollRest(page) {
+  await page.waitForFunction(() => new Promise((resolve) => {
+    const y = scrollY;
+    setTimeout(() => resolve(scrollY === y), 200);
+  }), null, { polling: 50 });
+  return page.evaluate(() => scrollY);
+}
+
+// Ein Stiftstrich (Apple Pencil) von a nach b, schnell
+async function penLine(page, [x0, y0], [x1, y1], steps = 10) {
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type, x, y, buttons) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1, pointerType: 'pen', force: 0.5 });
+  await pen('mousePressed', x0, y0, 1);
+  for (let i = 1; i <= steps; i++) await pen('mouseMoved', x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, 1);
+  await pen('mouseReleased', x1, y1, 0);
+  await cdp.detach();
+}
+
+const canvasBox = (page, n = 0) => page.locator('#grid .cell canvas').nth(n).boundingBox();
+// Platz unter der App, damit sich die Seite scrollen lässt
+const roomBelow = (page) => page.addStyleTag({ content: 'body { padding-bottom: 1600px; }' });
+
+test('Handy: zwei Spalten, die Kästchen stehen im ersten Bildschirm', { skip: site.skip }, async () => {
+  for (const path of ['app/', 'en/app/']) {
+    const { page, errors, context } = await site.newPage('phone');
+    await openApp(page, `${site.url}${path}`);
+    const cells = await page.$$eval('#grid .cell canvas', (els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, width: r.width, left: r.left })));
+    assert.equal(new Set(cells.map((c) => Math.round(c.left))).size, 2, 'zwei Spalten');
+    assert.ok(cells[0].width >= 150, `Kästchen ${cells[0].width} px breit`);
+    assert.ok(cells[0].top < 480, `Gitter beginnt bei ${cells[0].top} px (Einleitung eingeklappt)`);
+    assert.ok(cells.length >= 4 && cells.every((c) => c.bottom <= 844), 'alle Kästchen der Seite ohne Scrollen');
+    assert.equal(await page.isVisible('#tips'), true, 'Anleitung bleibt beim ersten Mal');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test('Handy: schneller Wisch über den Rand scrollt, zeichnet nicht; langsam im Kästchen bleibt ein Strich', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}app/`);
+  await roomBelow(page);
+  const box = await canvasBox(page, 2);
+  const cx = box.x + box.width / 2;
+  // Nach oben über den oberen Rand: Die Seite scrollt um etwa den Weg des Fingers
+  await swipe(page, [cx, box.y + box.height * 0.8], [cx + 3, box.y - 60]);
+  const y1 = await scrollRest(page);
+  assert.ok(y1 > 100, `gescrollt: ${y1}`);
+  assert.equal(await page.textContent('#count'), '0', 'kein Strich');
+  assert.equal(await page.locator('#grid .cell.filled').count(), 0);
+  // Nach unten über den unteren Rand: zurück
+  const b2 = await canvasBox(page, 2);
+  await swipe(page, [cx, b2.y + b2.height * 0.2], [cx, b2.y + b2.height + 60]);
+  assert.ok(await scrollRest(page) < y1 - 80, 'zurückgescrollt');
+  assert.equal(await page.textContent('#count'), '0');
+  // Derselbe Weg langsam und im Kästchen: ein Strich wie immer
+  const b3 = await canvasBox(page, 0);
+  await swipe(page, [b3.x + b3.width / 2, b3.y + b3.height * 0.2], [b3.x + b3.width / 2, b3.y + b3.height * 0.85], { ms: 40 });
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+for (const device of ['phone', 'ipad']) {
+  test(`${device}: Ein Zeichen groß: ein Kästchen über die Breite, nach der Pause das nächste, Wischen blättert, die Wahl bleibt`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/`);
+    assert.equal(await page.getAttribute('#big-mode', 'aria-pressed'), 'false');
+    await page.tap('#big-mode');
+    assert.equal(await page.getAttribute('#big-mode', 'aria-pressed'), 'true');
+    await page.waitForSelector('#toast:has-text("Nach einer kurzen Pause kommt das nächste Zeichen.")');
+    assert.equal(await page.locator('#grid .cell').count(), 1);
+    const vw = await page.evaluate(() => innerWidth);
+    let box = await canvasBox(page);
+    assert.ok(box.width >= (device === 'phone' ? 0.85 * vw : 600), `Kästchen ${box.width} px breit`);
+    assert.ok(box.y + box.height <= (await page.evaluate(() => innerHeight)), 'ganz im Fenster');
+    assert.equal(await page.textContent('#page-info'), 'Kästchen 1 von 196');
+    assert.equal(await page.getAttribute('#next', 'aria-label'), 'Nächstes Kästchen');
+    assert.equal(await page.textContent('.cell-char'), 'a');
+
+    // Schreiben: Während der Pause bleibt das Kästchen, danach kommt das nächste
+    await stroke(page, page.locator('#grid .cell canvas'), { pointer: 'touch' });
+    assert.equal(await textOf(page, '#count', '1'), '1');
+    await new Promise((r) => setTimeout(r, 700));
+    assert.equal(await page.textContent('.cell-char'), 'a', 'in der Pause bleibt es');
+    await stroke(page, page.locator('#grid .cell canvas'), { pointer: 'touch', k: 3 }); // zweiter Strich, etwa der Punkt
+    await page.waitForFunction(() => document.querySelector('.cell-char')?.textContent === 'b', null, { timeout: 4000 });
+    assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 196');
+    assert.equal(await page.textContent('#count'), '1', 'a ist da, mit zwei Strichen');
+
+    // Wischen nach links über den Rand: nächstes, nach rechts: voriges. Kein Strich bleibt.
+    box = await canvasBox(page);
+    const mid = box.y + box.height * 0.55;
+    await swipe(page, [box.x + box.width * 0.85, mid], [Math.max(2, box.x - 12), mid + 4]);
+    await page.waitForFunction(() => document.querySelector('.cell-char')?.textContent === 'c');
+    await swipe(page, [box.x + box.width * 0.15, mid], [box.x + box.width + 12, mid]);
+    await page.waitForFunction(() => document.querySelector('.cell-char')?.textContent === 'b');
+    // Wischen über den Kopf des Kästchens (neben der Schreibfläche) blättert auch
+    const head = await page.locator('#grid .cell .cell-head').boundingBox();
+    await swipe(page, [head.x + head.width * 0.8, head.y + 11], [head.x + head.width * 0.2, head.y + 13]);
+    await page.waitForFunction(() => document.querySelector('.cell-char')?.textContent === 'c');
+    assert.equal(await page.textContent('#count'), '1', 'Wischen schreibt nichts');
+    await settle(page);
+    assert.deepEqual(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('handschrift.profile.v1')).cells)), ['0']);
+
+    // Die Wahl bleibt nach dem Neuladen; aus geht es zurück zum Gitter
+    await reloadApp(page);
+    assert.equal(await page.getAttribute('#big-mode', 'aria-pressed'), 'true');
+    assert.equal(await page.locator('#grid .cell').count(), 1);
+    assert.equal(await page.textContent('.cell-char'), 'b', 'beim ersten leeren');
+    await page.tap('#big-mode');
+    assert.ok(await page.locator('#grid .cell').count() >= 4);
+    assert.match(await page.textContent('#page-info'), /^Seite 1 von \d+$/);
+    assert.equal(await page.getAttribute('#next', 'aria-label'), 'Nächste Seite');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+test('iPad mit Stift: schnelle gerade Stiftstriche bleiben Striche, die Hand zeichnet und wischt nicht', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('ipad');
+  await openApp(page, `${site.url}app/`);
+  await roomBelow(page);
+  // Ein schneller, gerader Stiftstrich über den unteren Rand: ein Strich (abgeschnitten), kein Scrollen
+  const box = await canvasBox(page, 0);
+  const cx = box.x + box.width / 2;
+  await penLine(page, [cx, box.y + box.height * 0.15], [cx, box.y + box.height + 80]);
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  assert.equal(await page.isVisible('#pen-chip'), true);
+  assert.equal(await page.evaluate(() => scrollY), 0, 'der Stift scrollt nicht');
+  // Jetzt ist ein Finger die Hand: kein Strich, kein Scrollen
+  const b1 = await canvasBox(page, 1);
+  await swipe(page, [b1.x + b1.width / 2, b1.y + b1.height * 0.8], [b1.x + b1.width / 2, b1.y - 80]);
+  await settle(page);
+  assert.equal(await page.textContent('#count'), '1');
+  assert.equal(await page.evaluate(() => scrollY), 0, 'die Hand scrollt nicht');
+  // Ein Zeichen groß mit Stift: Die Hand blättert nicht, der Stift schreibt, nach der Pause kommt das nächste
+  await page.click('#big-mode');
+  const before = await page.textContent('.cell-char');
+  const big = await canvasBox(page);
+  await swipe(page, [big.x + big.width * 0.85, big.y + big.height / 2], [big.x - 10, big.y + big.height / 2]);
+  await settle(page);
+  assert.equal(await page.textContent('.cell-char'), before, 'Hand blättert nicht');
+  await penLine(page, [big.x + big.width * 0.85, big.y + big.height * 0.6], [big.x - 10, big.y + big.height * 0.6]);
+  assert.equal(await textOf(page, '#count', '2'), '2', 'gerader Stiftstrich zur Seite ist ein Strich');
+  await page.waitForFunction((b) => document.querySelector('.cell-char')?.textContent !== b, before, { timeout: 4000 });
   assert.deepEqual(errors, []);
   await context.close();
 });

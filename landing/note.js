@@ -6,9 +6,9 @@
 
 import { GUIDES, CELL_CHARS } from '../src/charset.js?v=8188ef8f';
 import { simplify, smooth, round4 } from '../src/geometry.js?v=0028a34f';
-import { encodeStrokes } from '../src/store.js?v=4799ccdc';
+import { encodeStrokes } from '../src/store.js?v=f718b3a4';
 import { GLYPHS } from './hand-font.js?v=1629fd0b';
-import { tr } from '../src/i18n.js?v=278bb053';
+import { tr } from '../src/i18n.js?v=9bd9ea91';
 
 const PROFILE_KEY = 'handschrift.profile.v1';
 const FONT_XHEIGHT = 440; // x-Höhe der Vorlage in Font-Einheiten (1000 je em)

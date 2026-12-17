@@ -233,7 +233,12 @@ Modul mit Version, keins doppelt) und iPad hochkant und Handy (`mobile.test.mjs`
 700 px zweispaltig, die Vorschau bleibt beim Tippen sichtbar, auch mit Bildschirmtastatur (eine
 Attrappe für `visualViewport`), am Handy steht sie gleich nach dem Text; das × eines Kästchens
 nimmt erst nach einer Pause Tipps an und hat 44 px Fläche, die nicht in die Schreibfläche reicht;
-der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß genug. Jede Testdatei startet den Server selbst auf einem freien Port
+der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß genug; am Handy
+zwei Spalten im ersten Bildschirm; ein schneller, gerader Fingerwisch über den Rand scrollt statt zu
+zeichnen, ein langsamer Strich im Kästchen bleibt ein Strich; „Ein Zeichen groß“ (ein Kästchen über
+die Breite, nach der Pause das nächste, Wischen blättert, die Wahl bleibt nach dem Neuladen); mit
+dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert
+nicht. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
 laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der
@@ -371,7 +376,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
-| `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig |
+| `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen, Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
