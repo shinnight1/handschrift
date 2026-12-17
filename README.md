@@ -90,13 +90,41 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
 - **Tippen** auf eine Antwortlinie, eine Lücke (`______`) oder in eine Tabellenzelle legt ein Feld an,
   das passt: bei Linien alle gleich langen, leeren Linien im gleichen Abstand darunter und darüber
   (mehrzeilige Antwort) samt Platz zum Schreiben darüber; bei einer Lücke nur die Lücke; in einer
-  Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile. Das geht auch,
+  Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile, etwa 40 mm breit;
+  liegt dort schon ein Feld oder ein erkanntes Ankreuzkästchen, endet das neue davor (R48,
+  `freeField()`). Das geht auch,
   während ein anderes Feld gewählt ist: Ein Tipp je Feld reicht. Gibt es für die Stelle schon ein Feld
   (Tipp knapp unter seine Linie), wird es gewählt statt verdoppelt; ein Tipp neben jede Linie wählt ab.
   Hat nur ein Teil eines Blocks schon ein Feld (etwa das erste, auf Linie 1 verkleinert, weil jede
   Linie eine eigene Antwort bekommt), legt ein Tipp auf eine andere Linie ein Feld nur für sie an.
+- **Ankreuzkästchen** (R48): Ein Tipp in ein kleines Kästchen („☐ ja ☐ nein“) setzt ein Kreuz in
+  Kästchengröße (zwei Striche, wie von Hand, in der Farbe und Stiftbreite der Handschrift, im PDF
+  und in GoodNotes radierbar), ein weiterer Tipp nimmt es weg. Die Trefferfläche misst mindestens
+  11 mm auf dem Blatt und mindestens 44 px auf dem Bildschirm (iPad hochkant etwa 22 mm, Handy etwa
+  26 mm), so trifft auch ein Tipp auf „ja“ daneben; liegen zwei Kästchen in Reichweite, gilt das
+  nähere. Über die 11 mm hinaus nur, wo keine Linie und keine Tabellenzelle ist (`boxAt()`, `tap()`
+  in `src/sheet.js`). Mit der Tastatur: Tab bis zum Kästchen, Leertaste.
+  Ein Kreuz ist kein Feld: Es hat keine Nummer, steht nicht in der Liste und bekommt keine Antwort.
+  Es liegt mit `check: true` bei den Feldern im localStorage. Blätter, die vor dieser Erkennung
+  geöffnet wurden, haben keine erkannten Kästchen; einmal neu öffnen hilft.
 - **Aufziehen** mit Maus oder Stift (Apple Pencil zeichnet, der Finger scrollt weiter). Felder lassen
   sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder der Papierkorb).
+- **Mit der Tastatur** (R52): „Feld hinzufügen“ im Bedienfeld legt ein Feld an der nächsten freien
+  erkannten Linie oder leeren Tabellenzelle an (nach dem gewählten oder zuletzt fokussierten Feld,
+  dann auf den nächsten Seiten). In Tabellen geht es Zelle für Zelle durch alle Spalten; Zellen mit
+  Gedrucktem (Kopfzeile) und die Oberkante der Tabelle zählen nicht. Ohne freie Linie ein Feld für
+  eine Zeile unter dem letzten, wo nichts gedruckt ist, Zeile für Zeile über die ganze Breite. Ist
+  auf der Seite keine leere Stelle von 30 × 8 mm mehr, sagt eine Meldung, dass man dorthin tippen
+  oder ein Feld aufziehen kann. Der Knopf hilft auch am Touch-Gerät. Jedes Feld ist ein Knopf
+  (`tabindex=0`, `role=button`, „Feld n“), Tab geht in Lesereihenfolge durchs Blatt. Am Feld: Enter
+  schreibt; Esc, Enter und „Fertig“ per Taste bringen den Fokus zurück ans Feld (ein Klick oder Tipp
+  daneben nicht: Sonst bliebe der Fokusring stehen, und die Pfeiltasten verschöben das Feld, statt
+  die Seite zu rollen). Pfeiltasten verschieben um 1 mm (steht es genau an einer Linie, springen
+  hoch und runter zur vorigen oder nächsten freien Linie, und die Seite rollt mit), Umschalt+Pfeil
+  ändert die Größe, Entf löscht; danach steht der Fokus am nächsten Feld, beim letzten auf „Feld
+  hinzufügen“. Ein Hinweis für Screenreader (`aria-describedby`) nennt die Tasten. Weil Felder jetzt
+  fokussierbar sind, lenkt Chrome einen Fingertipp gern auf ein Feld in der Nähe um; die App nimmt
+  deshalb beim Finger, was wirklich unter ihm liegt (`elementFromPoint`).
 - **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Eingabe am Feld ist eine
   Zeile hoch (Text, Papierkorb, „Fertig“; Enter heißt Fertig) und wächst mit Umschalt+Enter bis
   vier Zeilen, darüber rollt sie; langer Text hat rechts Luft. Sie steht unter dem Feld, wenn dort
@@ -133,13 +161,24 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
 - **Ausgabe** wie sonst: PDF mit dem Blatt als Bild unter den Strichen, GoodNotes eine Datei je
   Seite, das Blatt als Seitenhintergrund, die Handschrift radierbar. Die Seiten haben die Größe des
   Blatts; das ist in GoodNotes ungetestet, deshalb „Beta“.
+- **Lange Blätter** (R38): Ein Tastendruck setzt nur die Seite des Felds neu (`layoutSheet()` mit
+  Cache: Seiten mit gleichen Feldern, gleicher Handschrift und gleichen Einstellungen kommen als
+  dasselbe Objekt zurück). Auf Touch-Geräten baut die App die GoodNotes-Dateien nach einer
+  Tipp-Pause Seite für Seite in eigenen Aufgaben vor (`scheduler.yield()`, sonst `setTimeout`) und
+  behält Datei und Vorschaubild jeder Seite, die sich nicht geändert hat. Gemessen mit 6 Seiten,
+  30 Feldern und vierfach gedrosselter CPU: Skriptzeit je Tastendruck etwa 20 statt 70 ms,
+  die längste Aufgabe beim Vorbereiten 260 statt 1040 ms, nach einer Änderung auf einer Seite 130 ms.
 
 Wie es geht: `src/worksheet.js` (ohne Browser, getestet) findet gedruckte Linien in einem
 Graustufenbild der Seite (150 dpi). Eine Linie ist eine Pixelzeile, die in Fenstern von 1,5 mm
 dunkel genug ist, während 0,8 und 1,2 mm darüber und darunter fast nichts gedruckt ist; daran fällt
 Text heraus. Punkt- und Strichlinien halten Lücken bis 3 mm aus, im Foto zerfallene Punktlinien
 werden über leere Lücken wieder verbunden. Senkrechte Linien (dieselbe Suche auf dem gedrehten Bild)
-grenzen Tabellenzellen ab. Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Liegt das
+grenzen Tabellenzellen ab. Ankreuzkästchen sind zusammenhängende dunkle Flächen von 2,5 bis 8,5 mm,
+fast quadratisch, auf allen vier Seiten geschlossen und innen leer (`findBoxes()`); Buchstaben wie O
+fallen an den Seiten heraus, Tabellen und Kästchenpapier an der Größe. Gesucht wird einmal je Seite,
+Zeile für Zeile über Läufe dunkler Pixel; das Öffnen kostet so je A4-Seite etwa 10 bis 15 ms mehr
+(Laptop, vorher mit zwei Durchläufen und Nachbarsuche je Pixel 25 bis 40 ms). Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Liegt das
 Blatt auf einem Tisch, sucht `findSheet()` es zuerst auf einer Kopie mit 400 Pixeln Länge als
 hellste zusammenhängende Fläche (an Kanten springt die Helligkeit, Schatten verlaufen weich), legt
 Geraden durch ihre Ränder und schneidet auf dieses Viereck zu; außerhalb wird es weiß. Hebt sich
@@ -323,7 +362,9 @@ Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px 
 „Speichern“ steht mit „Seite einpassen“ im Fenster; ein Handyfoto mit Tisch wird aufs Blatt
 zugeschnitten und gerade gedreht, alle Linien sind gefunden; Word-Datei, RTF und HEIC-Foto bekommen
 einen Hinweis, ein PDF mit Passwort aus `tests/locked-pdf.mjs` fragt danach, auch noch einmal nach
-einem falschen, ein langer Dateiname bleibt im Fenster; „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
+einem falschen, ein langer Dateiname bleibt im Fenster; Felder mit der Tastatur („Feld hinzufügen“
+an der nächsten freien Linie, ohne Linie an einer freien Stelle, Pfeiltasten, Umschalt+Pfeil, Enter,
+Esc, Tab-Reihenfolge, Entf); „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
 Rückgängig; mehrere Blätter: zweites Blatt ohne Verlust, Liste, Wechseln, Löschen mit Rückgängig,
 ein Doppelklick oder Doppeltipp auf × löscht nur ein Blatt, „Rückgängig“ holt alles kurz
 nacheinander Gelöschte samt Antworten, der Fokus bleibt nach Öffnen und Löschen in der Liste, die
@@ -361,7 +402,10 @@ dem Kästchen, nennt mit Stift die Pfeile und geht weg, wenn der Modus aus ist);
 dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert
 nicht; der erste Stiftstrich verschiebt auf iPad hochkant und quer, iPad Pro und Handy nichts
 (`write.test.mjs`, auch mit fertiger Basis), nach „Ruhige Hand“ mit der Maus gehen Strg+Z und
-die Pfeile wieder an die Kästchen, und die leere Spur der Regler hebt sich mit mindestens 3:1 ab. Jede Testdatei startet den Server selbst auf einem freien Port
+die Pfeile wieder an die Kästchen, und die leere Spur der Regler hebt sich mit mindestens 3:1 ab;
+beim Blättern entstehen keine neuen Leinwände, und ein Strich landet danach im richtigen Kästchen.
+Ein Blatt mit zwei Seiten auf dem iPad: Nach einer Änderung auf Seite 1 bleibt die GoodNotes-Datei
+von Seite 2 Byte für Byte dieselbe. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
 laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der
@@ -506,7 +550,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden, freiwillige Gruppen (Akzente, Mathe) und welche Akzente ein Buchstabe braucht |
-| `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
+| `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`); beim Blättern nehmen die Kästchen die Leinwände der vorigen Seite, übrige werden 0 × 0 (R38: zehnmal Blättern machte 176 neue Canvas, jetzt keine) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |

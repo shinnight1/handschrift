@@ -215,10 +215,11 @@
               </span>
             </div>
             <input class="sr-only" type="file" id="sheet-file" accept="application/pdf,.pdf,image/*">
-            <p class="hint" id="sheet-help">Tippe im Blatt auf eine Antwortlinie, eine Lücke oder eine Tabellenzelle: Dort entsteht ein Feld, das auf die Linien passt. Mit Maus oder Stift lassen sich Felder auch aufziehen.</p>
+            <p class="hint" id="sheet-help">Tippe im Blatt auf eine Antwortlinie, eine Lücke oder eine Tabellenzelle: Dort entsteht ein Feld, das auf die Linien passt. Mit Maus oder Stift lassen sich Felder auch aufziehen. Ein Tipp in ein Ankreuzkästchen setzt ein Kreuz, ein zweiter nimmt es wieder weg. „Feld hinzufügen“ legt ein Feld an der nächsten freien Linie an.</p>
             <ol class="sfields" id="sheet-fields"></ol>
             <p class="hint hint-warn" id="sheet-over" role="status" hidden></p>
             <div class="sheet-actions">
+              <button class="btn" id="sheet-add" type="button" hidden>Feld hinzufügen</button>
               <button class="btn" id="sheet-paste" type="button" hidden>Antworten einfügen</button>
             </div>
             <div class="ssheets" id="sheet-saved" hidden>

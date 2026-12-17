@@ -482,3 +482,48 @@ test('Ruhige Hand: glättet neue Striche, aus wie bisher, die Wahl bleibt', { sk
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// Blättern (R38): Die Kästchen nehmen die Leinwände der vorigen Seite, statt bei jedem Blättern
+// ein Dutzend neue anzulegen (iOS hat eine feste Grenze für Canvas-Speicher). Was übrig bleibt,
+// hat 0 × 0 Pixel. Ein Strich landet trotzdem im richtigen Kästchen.
+test('Blättern: Leinwände werden wiederverwendet, Striche bleiben im richtigen Kästchen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('ipad');
+  await context.addInitScript(() => {
+    window.__canvases = [];
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...a) {
+      if (this.closest?.('#grid') || this.classList.contains('cell-canvas')) if (!window.__canvases.includes(this)) window.__canvases.push(this);
+      return own.apply(this, a);
+    };
+  });
+  await openApp(page, `${site.url}app/`);
+  await settle(page);
+  const count = () => page.evaluate(() => ({
+    made: window.__canvases.length,
+    shown: document.querySelectorAll('#grid canvas').length,
+    big: window.__canvases.filter((c) => !c.isConnected && c.width * c.height > 0).length,
+  }));
+  const start = await count();
+  assert.ok(start.shown >= 6, `${start.shown} Kästchen`);
+  for (let i = 0; i < 5; i++) { await page.tap('#next'); await settle(page); }
+  for (let i = 0; i < 5; i++) { await page.tap('#prev'); await settle(page); }
+  for (let i = 0; i < 2; i++) { await page.tap('#next'); await settle(page); }
+  const after = await count();
+  assert.ok(after.made <= Math.max(start.made, after.shown), `nach zwölfmal Blättern ${after.made} Leinwände (am Anfang ${start.made})`);
+  assert.equal(after.big, 0, 'unbenutzte Leinwände geben ihren Speicher frei');
+
+  // Auf Seite 3 ins dritte Kästchen schreiben, weg- und zurückblättern: Es ist dasselbe Kästchen
+  const third = page.locator('#grid .cell').nth(2);
+  const num = await third.locator('.cell-num').textContent();
+  await stroke(page, third.locator('canvas'), { pointer: 'touch' });
+  await page.waitForFunction((n) => [...document.querySelectorAll('#grid .cell.filled .cell-num')].map((el) => el.textContent).join() === n, num);
+  assert.deepEqual(await storedCells(page), [String(Number(num) - 1)]);
+  await page.tap('#prev');
+  await settle(page);
+  assert.equal(await page.locator('#grid .cell.filled').count(), 0, 'auf der Seite davor ist nichts geschrieben');
+  await page.tap('#next');
+  await settle(page);
+  assert.deepEqual(await page.$$eval('#grid .cell.filled .cell-num', (els) => els.map((el) => el.textContent)), [num]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

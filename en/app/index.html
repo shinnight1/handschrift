@@ -215,10 +215,11 @@
               </span>
             </div>
             <input class="sr-only" type="file" id="sheet-file" accept="application/pdf,.pdf,image/*">
-            <p class="hint" id="sheet-help">Tap an answer line, a gap or a table cell on the worksheet: a field appears there that fits the lines. With a mouse or pen you can also drag fields open.</p>
+            <p class="hint" id="sheet-help">Tap an answer line, a gap or a table cell on the worksheet: a field appears there that fits the lines. With a mouse or pen you can also drag fields open. Tapping a checkbox puts a cross in it, and tapping again takes it out. “Add field” puts a field on the next free line.</p>
             <ol class="sfields" id="sheet-fields"></ol>
             <p class="hint hint-warn" id="sheet-over" role="status" hidden></p>
             <div class="sheet-actions">
+              <button class="btn" id="sheet-add" type="button" hidden>Add field</button>
               <button class="btn" id="sheet-paste" type="button" hidden>Paste answers</button>
             </div>
             <div class="ssheets" id="sheet-saved" hidden>

@@ -5,7 +5,7 @@ import { DrawingGrid } from './draw.js?v=4df9985d';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=c4e00ec4';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ba88eb86';
 import { layoutText, missingChars, fillTable } from './layout.js?v=9974f160';
-import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=60e40f24';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=60e40f24';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=394cb31c';
@@ -886,6 +886,9 @@ const settings = { ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY))
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
+// Gesetzte Seiten des Arbeitsblatts (layoutSheet): Beim Tippen wird nur die Seite des Felds neu
+// gesetzt, die anderen kommen als dieselben Objekte zurück (R38).
+let sheetCache = {};
 
 // Worauf geschrieben wird: 'text' (leeres Blatt, Text aus dem Textfeld) oder 'sheet'
 // (Arbeitsblatt mit Feldern, sheet.js und worksheet.js).
@@ -1239,7 +1242,7 @@ function compose() {
 
   if (mode === 'sheet' && !guest) {
     // Felder ohne Linien nehmen den eigenen Zeilenabstand, nicht den des Papiers
-    const res = sheet ? layoutSheet(sheet.pages, editor.fields, table, layoutOptions(preset, { lineSpacingMm: settings.lines })) : null;
+    const res = sheet ? layoutSheet(sheet.pages, editor.fields, table, layoutOptions(preset, { lineSpacingMm: settings.lines }), sheetCache) : null;
     editor.setResults(res?.fields ?? new Map());
     updateOverflow();
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
@@ -1394,19 +1397,50 @@ function thumbnail(page) {
   }
 }
 
-function buildGoodNotes() {
-  const files = pagesToGoodNotes(currentLayout.pages, {
-    paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, thumbnail,
-  });
+// Fertige .goodnotes-Datei je gesetzter Seite (R38). Eine Seite, die sich nicht geändert hat
+// (dasselbe Objekt aus layoutSheet), behält ihre Datei samt Vorschaubild, solange Papier, Farbe
+// und das Bild des Blatts gleich sind. Neue Sätze machen neue Seiten; die alten fallen mit der
+// WeakMap weg.
+const pageFiles = new WeakMap();
+function pageFile(page, layout) {
+  const key = `${outputPaper()}|${inkRgb(settings.ink).join(',')}|${backgroundOf(page) ? 1 : 0}`;
+  const done = pageFiles.get(page);
+  if (done?.key === key) return done.bytes;
+  const bytes = pageToGoodNotes(page, { paper: outputPaper(), ink: inkRgb(settings.ink), layout, thumbnail });
+  pageFiles.set(page, { key, bytes });
+  return bytes;
+}
+
+function goodNotesNames(count) {
   const base = fileBase();
-  const names = files.map((_, i) => (files.length > 1 ? `${base} (${tr('Seite')} ${i + 1}).goodnotes` : `${base}.goodnotes`));
-  return { layout: currentLayout, files, names };
+  return Array.from({ length: count }, (_, i) => (count > 1 ? `${base} (${tr('Seite')} ${i + 1}).goodnotes` : `${base}.goodnotes`));
+}
+
+function buildGoodNotes() {
+  const layout = currentLayout;
+  const files = layout.pages.map((page) => pageFile(page, layout));
+  return { layout, files, names: goodNotesNames(files.length) };
+}
+
+// Wie buildGoodNotes, aber jede Seite in einer eigenen Aufgabe: Bei langen Blättern blockiert
+// sonst das Vorbereiten (LZ4, ZIP, Vorschaubild je Seite) die nächste Taste für eine Sekunde und
+// mehr. Ändert sich der Satz dazwischen, bricht es ab (null).
+const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
+async function buildGoodNotesInSteps() {
+  const layout = currentLayout;
+  const files = [];
+  for (const page of layout.pages) {
+    files.push(pageFile(page, layout));
+    await nextTask();
+    if (currentLayout !== layout || guest) return null;
+  }
+  return { layout, files, names: goodNotesNames(files.length) };
 }
 
 // Felder, deren Text auch klein nicht hineinpasst, mit ihrer Nummer aus der Liste.
 function overfullFields() {
   if (mode !== 'sheet' || !sheet) return [];
-  return orderFields(editor.fields).flatMap((f, i) => (editor.results.get(f.id)?.overflow ? [{ id: f.id, n: i + 1 }] : []));
+  return orderFields(editor.textFields).flatMap((f, i) => (editor.results.get(f.id)?.overflow ? [{ id: f.id, n: i + 1 }] : []));
 }
 
 // Übervolle Felder laufen über gedruckte Aufgaben: sagen, welche, und wie es passt.
@@ -1483,8 +1517,13 @@ function scheduleOutput() {
   // Dann erst nach einer längeren Tipp-Pause, sonst hakt nach jedem Wort die nächste Taste.
   clearTimeout(prepareTimer);
   if (currentLayout && !guest && !$('view-setzen').hidden && isTouch()) {
-    prepareTimer = setTimeout(() => {
-      try { prepared = buildGoodNotes(); } catch { prepared = null; } // der Klick versucht es noch einmal und meldet den Fehler
+    prepareTimer = setTimeout(async () => {
+      try {
+        const ready = await buildGoodNotesInSteps();
+        if (ready) prepared = ready;
+      } catch {
+        prepared = null; // der Klick versucht es noch einmal und meldet den Fehler
+      }
     }, currentLayout.pages.length > 1 ? 1500 : 300);
   }
   outputTimer = setTimeout(async () => {
@@ -1678,6 +1717,7 @@ const editor = new SheetEditor({
   onPage: (page) => { sheetPage = page; renderSheet(); },
   onRemove: (field, index) => toast(tr('Feld gelöscht'), { label: tr('Rückgängig'), run: () => editor.restore(field, index) }),
   image: (page) => sheetImages[page] ?? null,
+  home: () => $('sheet-add'),
 });
 // Wer gleich nach dem Verschieben die Seite schließt oder die App wechselt,
 // soll das Feld nicht verlieren: den wartenden Speicherauftrag sofort ausführen.
@@ -1712,10 +1752,11 @@ function setMode(next) {
 for (const input of document.querySelectorAll('input[name="mode"]')) input.addEventListener('change', () => setMode(input.value));
 
 function updateSheetPanel() {
-  const count = editor.fields.length;
+  const count = editor.textFields.length;
   $('sheet-name').textContent = sheet?.name ?? '';
   $('sheet-pick').textContent = sheet ? tr('Anderes') : tr('Öffnen');
   $('sheet-remove').hidden = !sheet;
+  $('sheet-add').hidden = !sheet;
   $('sheet-help').hidden = Boolean(sheet && count);
   $('sheet-paste').hidden = !count;
 }
@@ -1734,6 +1775,7 @@ async function useSheet(next, fields, stored = false) {
   sheetStored = Boolean(next && stored);
   sheetImages.forEach(dropImage);
   sheetImages = [];
+  sheetCache = {};
   sheetPage = 0;
   editor.setSheet(next, fields);
   updateSheetPanel();
@@ -1776,7 +1818,7 @@ function askPdfPassword(name) {
 // bleibt unter „Weitere Blätter“. Nur wenn es dort nicht liegt (der Browser speichert nichts oder
 // ist voll) und Felder Text haben, fragt die App vorher.
 function confirmReplace() {
-  if (!sheet || sheetStored || !editor.fields.some((f) => f.text?.trim())) return Promise.resolve(true);
+  if (!sheet || sheetStored || !editor.fields.some((f) => f.text?.trim() || f.check)) return Promise.resolve(true);
   return new Promise((resolve) => askDialog({
     title: tr('Anderes Blatt öffnen?'),
     text: [tr('„{name}“ ist nicht gespeichert und bleibt nur bis zum Neuladen. Öffnest du ein anderes Blatt, sind die Antworten darin weg.', { name: sheet.name })],
@@ -2018,9 +2060,14 @@ function pasteNotes({ unplaced, kept, replaced = 0 }) {
 }
 
 function updatePasteNote() {
-  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.fields.length);
+  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.textFields.length);
   $('paste-note').textContent = pasteNotes({ unplaced, ...fillPlan(answers, editor.orderedTexts(), { onlyEmpty: onlyEmpty() }) });
 }
+
+// „Feld hinzufügen“ (R52): ohne Maus und Finger, auch für Screenreader
+$('sheet-add').addEventListener('click', () => {
+  if (!editor.addNext()) toast(tr('Auf dieser Seite ist keine leere Stelle mehr für ein Feld. Tippe dorthin, wo du schreiben willst, oder zieh dort ein Feld auf.'));
+});
 
 $('sheet-paste').addEventListener('click', () => {
   $('paste-text').value = '';
@@ -2033,7 +2080,7 @@ $('paste-text').addEventListener('input', updatePasteNote);
 $('paste-only-empty').addEventListener('change', updatePasteNote);
 $('paste-close').addEventListener('click', () => $('paste-dialog').close());
 $('paste-apply').addEventListener('click', () => {
-  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.fields.length);
+  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.textFields.length);
   const before = { sheet, texts: editor.texts() };
   const { filled, kept } = editor.fill(answers, { onlyEmpty: onlyEmpty() });
   $('paste-dialog').close();

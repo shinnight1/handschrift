@@ -87,6 +87,11 @@ class DrawingGrid {
     this.starts = [0]; // erster Platz jeder Seite (paginate)
     this.focus = null; // Kästchen, zu dem goToKey gesprungen ist: wird als nächstes markiert
     this.cells = new Map(); // Schlüssel → {canvas, ctx, el, char}
+    // Leinwände der Kästchen werden beim Blättern wiederverwendet (R38): iOS hat eine feste Grenze
+    // für Canvas-Speicher, und jede neue Seite machte bisher ein Dutzend neue. keyOf: Leinwand →
+    // Kästchen, das sie gerade zeigt; spare: gerade unbenutzte, auf 0 × 0 verkleinert.
+    this.keyOf = new WeakMap();
+    this.spare = [];
     this.penSeen = false;
     this.active = null; // {pointerId, type, key, points, times, track, box, scroll, held}
     this.steady = 0; // „Ruhige Hand“, 0 = aus (setSteady)
@@ -346,6 +351,10 @@ class DrawingGrid {
     // Kästchen oder bliebe für immer offen und sperrte jedes weitere Schreiben.
     this.active = null;
     this.root.style.setProperty('--cols', this.cols ?? 4);
+    for (const cell of this.cells.values()) {
+      clearTimeout(cell.unlock);
+      this.spare.push(cell.canvas);
+    }
     this.root.replaceChildren();
     this.cells.clear();
     const last = this.pageEnd;
@@ -369,14 +378,23 @@ class DrawingGrid {
       clear.textContent = '×';
       clear.addEventListener('click', () => this.clearCell(key));
       head.append(label, num, clear);
-      const canvas = document.createElement('canvas');
-      canvas.className = 'cell-canvas';
+      let canvas = this.spare.pop();
+      // Bis zum Malen im nächsten Bild nicht das vorige Zeichen zeigen
+      if (canvas?.width) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.className = 'cell-canvas';
+        this.bind(canvas);
+      }
+      this.keyOf.set(canvas, key);
       canvas.setAttribute('aria-label', tr('Kästchen für {char}', { char }));
       el.append(head, canvas);
       this.root.append(el);
       this.cells.set(key, { el, canvas, ctx: canvas.getContext('2d'), char });
-      this.bind(canvas, key);
     }
+    // Was übrig bleibt (die neue Seite hat weniger Kästchen, etwa „Ein Zeichen groß“), gibt seinen
+    // Speicher gleich frei; Safari hielte ihn sonst, bis die Leinwand eingesammelt wird.
+    for (const canvas of this.spare) canvas.width = canvas.height = 0;
     requestAnimationFrame(() => {
       for (const i of this.cells.keys()) this.paint(i);
       this.markNext();
@@ -493,7 +511,8 @@ class DrawingGrid {
     ctx.stroke();
   }
 
-  bind(canvas, key) {
+  // Ereignisse einer Leinwand, einmal je Leinwand: Welches Kästchen sie zeigt, steht in keyOf.
+  bind(canvas) {
     const toGlyph = (e) => {
       const r = canvas.getBoundingClientRect();
       return [(e.clientX - r.left) / r.height, toGlyphY((e.clientY - r.top) / r.height)];
@@ -508,6 +527,8 @@ class DrawingGrid {
     };
 
     canvas.addEventListener('pointerdown', (e) => {
+      const key = this.keyOf.get(canvas);
+      if (key === undefined || !this.cells.has(key)) return;
       if (ignore(e) || (e.pointerType === 'mouse' && e.button !== 0)) return;
       // Lag die Hand vor dem ersten Stiftstrich auf, ist ihr Strich der aktive: Der Stift gewinnt,
       // der Handballen-Fleck fällt weg (sonst ginge der Buchstabe verloren und das Kästchen
@@ -540,6 +561,7 @@ class DrawingGrid {
     });
     canvas.addEventListener('pointermove', (e) => {
       const active = this.active;
+      const key = this.keyOf.get(canvas);
       if (!active || active.pointerId !== e.pointerId || active.key !== key) return;
       e.preventDefault();
       // Wischer zum Scrollen: Die Seite folgt dem Finger, es wird nichts gezeichnet
@@ -569,6 +591,7 @@ class DrawingGrid {
       this.paint(key);
     });
     const finish = (e) => {
+      const key = this.keyOf.get(canvas);
       if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
       const { points, times, type, track, box, scroll, held } = this.active;
       this.active = null;

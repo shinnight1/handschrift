@@ -4,11 +4,11 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=fa473581';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=7c9bca6f';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
-} from './sheetlist.js?v=58afe2ef';
-import { tr } from './i18n.js?v=c73869ce';
+} from './sheetlist.js?v=05edd9d8';
+import { tr } from './i18n.js?v=6bfd611a';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -132,9 +132,9 @@ async function canvasToPage(source, width, height, { photo = false, straight = f
   const scale = Math.min(ANALYSIS_DPI / 72, canvas.width / width);
   const aw = Math.max(1, Math.round(width * scale));
   const ah = Math.max(1, Math.round(height * scale));
-  const { rules, columns } = findLines(grayOf(canvas, aw, ah), aw, ah, aw / width, { photo });
+  const { rules, columns, boxes } = findLines(grayOf(canvas, aw, ah), aw, ah, aw / width, { photo });
   canvas.width = canvas.height = 0;
-  return { width, height, jpeg, rules, columns };
+  return { width, height, jpeg, rules, columns, boxes };
 }
 
 // askPassword({again}): fragt nach dem Passwort eines geschützten PDFs (again: das letzte war
@@ -454,7 +454,8 @@ async function restoreSheet() {
   return sheet ?? null;
 }
 
-// Felder nur prüfen und runden; was nicht passt, fällt weg.
+// Felder nur prüfen und runden; was nicht passt, fällt weg. check: ein Kreuz in einem
+// Ankreuzkästchen (R48), ohne Text.
 function cleanFields(list, sheet) {
   if (!Array.isArray(list) || !sheet) return [];
   const num = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN);
@@ -462,7 +463,8 @@ function cleanFields(list, sheet) {
     id: typeof f?.id === 'string' ? f.id : newId(),
     page: Number.isInteger(f?.page) ? f.page : -1,
     x: num(f?.x), y: num(f?.y), w: num(f?.w), h: num(f?.h),
-    text: typeof f?.text === 'string' ? f.text : '',
+    text: typeof f?.text === 'string' && f?.check !== true ? f.text : '',
+    ...(f?.check === true ? { check: true } : {}),
   })).filter((f) => sheet.pages[f.page] && [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0);
 }
 
@@ -510,6 +512,10 @@ function shared(a, b, pick) {
 }
 const overlap = (a, b) => shared(a, b, Math.min);
 const cover = (a, b) => shared(a, b, Math.max);
+// Lesereihenfolge wie orderFields: von oben nach unten, auf einer Höhe von links
+const reading = (a, b) => (Math.abs(a.y - b.y) > 3 * MM ? a.y - b.y : a.x - b.x);
+// Gleiche Stelle bis auf Rundung (gespeichert wird auf 0,01 pt); schon 1 mm daneben zählt nicht
+const sameBox = (a, b) => ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) < 0.25 * MM);
 
 class SheetEditor {
   /**
@@ -521,9 +527,12 @@ class SheetEditor {
    * @param {(field: object, index: number) => void} o.onRemove  Feld gelöscht (für Rückgängig)
    * @param {(page: number) => HTMLImageElement|null} [o.image]  Bild einer Seite, sobald geladen:
    *   Daran sieht die Eingabe, ob unter ihrem Feld etwas gedruckt ist
+   * @param {() => HTMLElement|null} [o.home]  wohin der Fokus geht, wenn mit der Tastatur das letzte
+   *   Feld der Seite gelöscht wurde („Feld hinzufügen“)
    */
-  constructor({ layer, list, onChange, onPage, onRemove, image = () => null }) {
+  constructor({ layer, list, onChange, onPage, onRemove, image = () => null, home = () => null }) {
     this.layer = layer;
+    this.home = home;
     this.list = list;
     this.onChange = onChange;
     this.onPage = onPage;
@@ -538,6 +547,8 @@ class SheetEditor {
     this.results = new Map();
     this.boxes = new Map(); // Id → Element über der Vorschau
     this.items = new Map(); // Id → Eintrag in der Liste
+    this.checks = []; // Elemente über den Ankreuzkästchen der Seite (R48)
+    this.checkOf = new WeakMap(); // Element → erkanntes Kästchen
     this.gesture = null;
 
     // Eingabe direkt am gewählten Feld, eine Zeile hoch (R36): Text, Löschen, Fertig nebeneinander.
@@ -560,7 +571,7 @@ class SheetEditor {
       this.setText(this.selected, this.editorText.value, this.editorText);
     });
     this.editorText.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); this.select(null); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); this.select(null, { back: true }); }
     });
     const del = document.createElement('button');
     del.type = 'button';
@@ -568,12 +579,19 @@ class SheetEditor {
     del.setAttribute('aria-label', tr('Feld löschen'));
     del.title = tr('Feld löschen');
     del.innerHTML = '<svg width="18" height="18" aria-hidden="true"><use href="#i-trash"/></svg>';
-    del.addEventListener('click', () => this.remove(this.selected));
+    // Mit der Tastatur (detail 0) geht der Fokus danach zum nächsten Feld, wie mit Entf am Feld
+    del.addEventListener('click', (e) => {
+      if (e.detail === 0) { this.removeByKey(this.selected); return; }
+      this.leaveEditor();
+      this.remove(this.selected);
+    });
     const done = document.createElement('button');
     done.type = 'button';
     done.className = 'btn btn-quiet sedit-done';
     done.textContent = tr('Fertig');
-    done.addEventListener('click', () => this.select(null));
+    // Mit Maus oder Finger geht der Fokus nicht ans Feld (sein Ring bliebe sonst stehen), mit der
+    // Tastatur schon (select, back)
+    done.addEventListener('click', (e) => this.select(null, { back: e.detail === 0 }));
     // Mit der Maus bleibt der Fokus in der Eingabe, wenn ein Knopf gedrückt wird
     for (const b of [del, done]) b.addEventListener('mousedown', (e) => e.preventDefault());
     const field = document.createElement('label'); // ein Tipp auf den Rand trifft das Textfeld
@@ -598,6 +616,14 @@ class SheetEditor {
     this.band.className = 'sbox is-band';
     this.band.hidden = true;
     this.layer.append(this.band);
+
+    // Felder mit der Tastatur (R52): Was die Tasten an einem Feld tun, liest der Screenreader vor
+    this.keysHint = document.createElement('p');
+    this.keysHint.className = 'sr-only';
+    this.keysHint.id = 'sbox-keys';
+    this.keysHint.textContent = tr('Mit Enter schreibst du in das Feld. Die Pfeiltasten verschieben es, auf Linien springt es zur nächsten Linie. Mit Umschalt und Pfeiltaste änderst du die Größe, mit Entf löschst du es.');
+    this.layer.append(this.keysHint);
+    this.lastFocus = null; // Feld, das zuletzt den Fokus hatte („Feld hinzufügen“ macht danach weiter)
 
     // Die Felder stehen in Prozent und wachsen mit dem Blatt, die Eingabe in Pixeln. Wird das
     // Blatt schmaler oder breiter (Bildschirmtastatur auf dem iPad, Drehen, Fenster), rückt sie
@@ -638,6 +664,10 @@ class SheetEditor {
 
   field(id) { return this.fields.find((f) => f.id === id) ?? null; }
 
+  // Felder für Text, ohne die Kreuze in Ankreuzkästchen (R48): nur sie haben Nummern, stehen in
+  // der Liste und bekommen Antworten.
+  get textFields() { return this.fields.filter((f) => !f.check); }
+
   get pageSize() { return this.sheet?.pages[this.page] ?? null; }
 
   // Punkte pro CSS-Pixel der Vorschau
@@ -667,14 +697,32 @@ class SheetEditor {
     return f;
   }
 
-  remove(id) {
+  // quiet: ohne Meldung mit Rückgängig (ein Kreuz nimmt man mit einem weiteren Tipp zurück)
+  remove(id, { quiet = false } = {}) {
     const i = this.fields.findIndex((f) => f.id === id);
     if (i < 0) return;
     const [f] = this.fields.splice(i, 1);
     if (this.selected === id) this.selected = null;
     this.render();
     this.onChange('shape');
-    this.onRemove?.(f, i);
+    if (!quiet) this.onRemove?.(f, i);
+  }
+
+  // Kreuz im Ankreuzkästchen box (R48) auf der offenen Seite, oder null
+  crossIn(box) {
+    return this.fields.find((f) => f.check && f.page === this.page && overlap(f, box) > 0.5) ?? null;
+  }
+
+  // Ein Tipp setzt das Kreuz, ein weiterer nimmt es weg. Ein gewähltes Feld ist danach nicht mehr
+  // gewählt: Wer ankreuzt, ist mit dem Text fertig.
+  toggleCross(box) {
+    this.leaveEditor();
+    this.selected = null;
+    const cross = this.crossIn(box);
+    if (cross) { this.remove(cross.id, { quiet: true }); return; }
+    this.fields.push({ id: newId(), page: this.page, text: '', check: true, x: box.x, y: box.y, w: box.w, h: box.h });
+    this.render();
+    this.onChange('shape');
   }
 
   restore(f, index) {
@@ -702,7 +750,7 @@ class SheetEditor {
   // Antworten aus placeAnswers(): Index = Feld in Lesereihenfolge. onlyEmpty: Felder mit Text
   // behalten ihn. Liefert fillPlan() (worksheet.js): wie viele Felder Text bekamen und mehr.
   fill(answers, { onlyEmpty = false } = {}) {
-    const order = orderFields(this.fields);
+    const order = orderFields(this.textFields);
     const plan = fillPlan(answers, this.orderedTexts(), { onlyEmpty });
     this.setTexts(new Map(order.flatMap((f, i) => (typeof plan.texts[i] === 'string' ? [[f.id, plan.texts[i]]] : []))));
     return plan;
@@ -710,12 +758,12 @@ class SheetEditor {
 
   // Text der Felder in Lesereihenfolge
   orderedTexts() {
-    return orderFields(this.fields).map((f) => f.text ?? '');
+    return orderFields(this.textFields).map((f) => f.text ?? '');
   }
 
   // Text aller Felder (Id → Text), etwa um „Verteilen“ rückgängig zu machen
   texts() {
-    return new Map(this.fields.map((f) => [f.id, f.text ?? '']));
+    return new Map(this.textFields.map((f) => [f.id, f.text ?? '']));
   }
 
   // Text mehrerer Felder auf einmal (Id → Text); Felder, die es nicht mehr gibt, fallen weg
@@ -730,8 +778,16 @@ class SheetEditor {
     this.onChange('text');
   }
 
-  select(id, { focus = false } = {}) {
+  // back: Abwählen mit der Tastatur (Enter, Esc, „Fertig“ per Taste). Stand der Fokus in der
+  // Eingabe, geht er dann zurück an das Feld (R52), sonst stünde er nirgends, und die Tastatur
+  // müsste von vorn anfangen. Mit Maus oder Finger (Tipp daneben, „Fertig“) verlässt er die
+  // Eingabe ganz: Am Feld bliebe sonst der Fokusring stehen, und die Pfeiltasten verschöben es,
+  // statt die Seite zu rollen.
+  select(id, { focus = false, back = false } = {}) {
     const f = this.field(id);
+    const before = this.selected;
+    const typing = this.editor.contains(document.activeElement);
+    if (!f && !back) this.leaveEditor();
     this.selected = f ? f.id : null;
     if (f && f.page !== this.page) {
       this.onPage(f.page); // zeichnet neu
@@ -739,6 +795,7 @@ class SheetEditor {
       this.render();
     }
     if (f && focus) this.focusEditor();
+    if (!f && before && typing && back) this.boxes.get(before)?.focus({ preventScroll: true });
   }
 
   // Höhe der Eingabe: eine Zeile, bei mehrzeiligem Text bis zu vier, darüber rollt sie.
@@ -749,6 +806,12 @@ class SheetEditor {
     if (this.editorText.style.height === height) return false;
     this.editorText.style.height = height;
     return true;
+  }
+
+  // Fokus aus der Eingabe nehmen, bevor sie verschwindet (Maus, Finger). Safari ließe ihn sonst in
+  // der versteckten Eingabe stehen, Chrome setzt ihn auf die Seite.
+  leaveEditor() {
+    if (this.editor.contains(document.activeElement)) document.activeElement.blur();
   }
 
   focusEditor() {
@@ -777,9 +840,9 @@ class SheetEditor {
   }
 
   // Ist im Rechteck (Punkte der Seite) etwas gedruckt? Ohne Bild der Seite (lädt noch): nein.
-  printedIn(box) {
-    const img = this.image(this.page);
-    const page = this.pageSize;
+  printedIn(box, pageIndex = this.page) {
+    const img = this.image(pageIndex);
+    const page = this.sheet?.pages[pageIndex];
     if (!img?.naturalWidth || !page) return false;
     let ink = this.inks.get(page);
     if (!ink) {
@@ -792,30 +855,200 @@ class SheetEditor {
     return inkIn(ink, box) >= 12;
   }
 
+  // ----- Tastatur (R52) -----
+
+  // Wie ein Tipp aus einer Stelle (fieldAt) ein Feld macht: Hat ein Teil eines Blocks mit mehreren
+  // Linien schon ein Feld, nur die angetippte Linie (want); liegt dort schon ein Feld, dieses (twin).
+  claim(box, texts) {
+    const same = texts.some((f) => cover(f, box) > 0.5);
+    const want = box.row && !same && texts.some((f) => overlap(f, box) > 0) ? box.row : box;
+    return { want, twin: texts.find((f) => overlap(f, want) > 0.5) ?? null };
+  }
+
+  // Freie Stellen an erkannten Linien einer Seite, in Lesereihenfolge: je Linie das Feld, das ein
+  // Tipp knapp darüber anlegen würde, ohne doppelte und ohne die mit Feld. In Tabellen jede Zelle
+  // über der Linie (ein Tipp in jede Spalte), aber keine mit gedrucktem Text darin: Das ist die
+  // Kopfzeile oder eine Vorgabe. Die Oberkante einer Tabelle ist keine Antwortlinie. except:
+  // dieses Feld zählt nicht mit (es soll gerade dorthin).
+  spots(pageIndex = this.page, except = null) {
+    const page = this.sheet.pages[pageIndex];
+    const others = this.fields.filter((f) => f.page === pageIndex && f.id !== except);
+    const texts = others.filter((f) => !f.check);
+    const out = [];
+    for (const r of page.rules ?? []) {
+      const across = (page.columns ?? []).filter((c) => c.x >= r.x0 - 3 * MM && c.x <= r.x1 + 3 * MM);
+      const cols = across.filter((c) => c.y0 <= r.y + MM && c.y1 >= r.y - 10 * MM).map((c) => c.x).sort((a, b) => a - b);
+      const xs = [(r.x0 + r.x1) / 2, ...cols.slice(1).map((x, i) => (cols[i] + x) / 2)];
+      const tableTop = across.filter((c) => Math.abs(c.y0 - r.y) < 3 * MM && c.y1 > r.y + 4 * MM).length >= 2;
+      for (const x of xs) {
+        const box = fieldAt(page, x, r.y - 1.5 * MM, others);
+        if (!box?.snapped || (box.cell ? this.printedIn(box, pageIndex) : tableTop)) continue;
+        const { want, twin } = this.claim(box, texts);
+        if (!twin && !out.some((s) => sameBox(s, want))) out.push({ x: want.x, y: want.y, w: want.w, h: want.h });
+      }
+    }
+    return out.sort(reading);
+  }
+
+  // „Feld hinzufügen“: ein Feld an der nächsten freien erkannten Linie oder Tabellenzelle. Weiter
+  // nach dem gewählten (oder zuletzt fokussierten) Feld, dann auf den folgenden Seiten, dann von
+  // vorn. Ohne freie Linie ein Feld für eine Zeile an der nächsten freien Stelle der Seite. Die
+  // Eingabe hat danach den Fokus; mit Esc geht er an das Feld, die Pfeiltasten bringen es zur
+  // nächsten Linie. null: Auf der Seite ist keine Stelle von 30 × 8 mm ohne Druck und Feld frei.
+  addNext() {
+    if (!this.sheet) return null;
+    const from = this.field(this.selected) ?? this.field(this.lastFocus);
+    const after = (s) => !from || reading(s, from) > 0;
+    const n = this.sheet.pages.length;
+    const start = from?.page ?? this.page;
+    const tries = [...Array(n).keys()].map((i) => [(start + i) % n, i === 0 ? after : () => true]);
+    if (from) tries.push([start, (s) => !after(s)]);
+    for (const [p, ok] of tries) {
+      const spot = this.spots(p).find(ok);
+      if (!spot) continue;
+      if (p !== this.page) this.onPage(p);
+      return this.add(spot);
+    }
+    // Ohne freie Linie: unter dem gewählten Feld, sonst unter dem letzten der Seite, an einer
+    // Stelle ohne Druck, ohne Feld und ohne Ankreuzkästchen; Zeile für Zeile von links nach rechts.
+    // Findet sich darunter nichts, von oben.
+    const page = this.pageSize;
+    const mine = this.fields.filter((f) => f.page === this.page);
+    const ref = from?.page === this.page ? from : orderFields(mine.filter((f) => !f.check)).at(-1);
+    const top = ref ? ref.y + ref.h + 2 * MM : 20 * MM;
+    for (const y0 of [top, 20 * MM]) {
+      for (let y = y0; y < page.height - 10 * MM; y += 5 * MM) {
+        for (let x = 22 * MM; x <= Math.max(22 * MM, page.width - 40 * MM); x += 20 * MM) {
+          const box = freeField(page, x, y + 5 * MM, mine);
+          if (box && box.w > 30 * MM && box.h > 8 * MM && !this.printedIn(box)) return this.add(box);
+        }
+      }
+    }
+    return null;
+  }
+
+  // Tasten an einem Feld auf dem Blatt: Enter oder Leertaste schreibt, Entf löscht, Pfeiltasten
+  // verschieben um 1 mm, Umschalt+Pfeil ändert die Größe. Steht das Feld genau an einer erkannten
+  // Linie, springen Pfeil hoch und runter zur vorigen oder nächsten freien Linie.
+  boxKey(e, id) {
+    const f = this.field(id);
+    if (!f || e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      this.select(id, { focus: true });
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      this.removeByKey(id);
+      return;
+    }
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    this.nudge(f, dir, e.shiftKey);
+    this.boxes.get(id)?.focus({ preventScroll: true });
+    this.showBox(id); // ein Sprung zur nächsten Linie kann aus dem Fenster führen
+  }
+
+  // Löschen mit der Tastatur (Entf am Feld, Papierkorb per Taste): Der Fokus geht zum nächsten
+  // Feld der Seite, sonst zum vorigen. War es das letzte, geht er zu „Feld hinzufügen“ (home),
+  // sonst zum ersten Ankreuzkästchen: nie ins Leere, sonst finge die Tastatur oben auf der Seite an.
+  removeByKey(id) {
+    const f = this.field(id);
+    if (!f) return;
+    const order = orderFields(this.textFields).filter((g) => g.page === f.page);
+    const i = order.indexOf(f);
+    const next = order[i + 1] ?? order[i - 1] ?? null;
+    this.remove(id);
+    const box = next && this.boxes.get(next.id);
+    if (box) {
+      box.focus({ preventScroll: true });
+      this.showBox(next.id);
+      return;
+    }
+    const home = this.home();
+    if (home?.isConnected && !home.closest('[hidden]')) home.focus();
+    else this.checks[0]?.focus();
+  }
+
+  // Feld nach einer Taste ins Bild rollen, wenn es außerhalb steht: unter die klebende Kopfleiste
+  // (.top), über die Speichern-Leiste, die am Handy unten klebt, und über eine Meldung (#toast).
+  // Mit etwas Luft, damit auch der Fokusring zu sehen ist.
+  showBox(id) {
+    const f = this.field(id);
+    if (!f) return;
+    const head = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0;
+    let foot = innerHeight;
+    const bar = document.querySelector('.export');
+    const r = bar?.getBoundingClientRect();
+    if (r && getComputedStyle(bar).position === 'sticky' && r.bottom > innerHeight - 80) foot = r.top;
+    const toast = document.getElementById('toast');
+    if (toast && !toast.hidden) foot = Math.min(foot, toast.getBoundingClientRect().top);
+    this.reveal(f, Math.max(0, head) + 16, foot - 16);
+  }
+
+  nudge(f, [dx, dy], resize) {
+    const page = this.pageSize;
+    if (resize) {
+      f.w = clamp(f.w + dx * MM, MIN_W, page.width - f.x);
+      f.h = clamp(f.h + dy * MM, MIN_H, page.height - f.y);
+    } else {
+      const spots = dy ? this.spots(this.page, f.id) : [];
+      const onLine = spots.some((s) => sameBox(s, f));
+      const ahead = spots.filter((s) => (dy > 0 ? s.y > f.y + MM : s.y < f.y - MM));
+      const spot = onLine ? (dy > 0 ? ahead[0] : ahead.at(-1)) : null;
+      if (spot) {
+        Object.assign(f, spot);
+      } else {
+        f.x = clamp(f.x + dx * MM, 0, page.width - f.w);
+        f.y = clamp(f.y + dy * MM, 0, page.height - f.h);
+      }
+    }
+    this.render();
+    this.onChange('shape');
+  }
+
+  // Felder und Ankreuzkästchen der Seite im DOM in Lesereihenfolge: So geht Tab der Reihe nach
+  // durch das Blatt. Nur wenn sie sich geändert hat; der Fokus bleibt, wo er war.
+  keepOrder(items) {
+    const els = items.sort(reading).map((i) => i.el);
+    if (els.every((el, i) => el.nextElementSibling === (els[i + 1] ?? this.band))) return;
+    const had = document.activeElement;
+    for (const el of els) this.layer.insertBefore(el, this.band);
+    if (els.includes(had) && document.activeElement !== had) had.focus({ preventScroll: true });
+  }
+
   // ----- Zeichnen -----
 
   render() {
     if (!this.sheet) {
       for (const el of this.boxes.values()) el.remove();
       this.boxes.clear();
+      this.renderChecks();
       this.editor.hidden = true;
       this.setBar(false);
       this.renderList();
       return;
     }
     const page = this.pageSize;
-    const order = orderFields(this.fields);
+    const order = orderFields(this.textFields);
     const number = new Map(order.map((f, i) => [f.id, i + 1]));
     const pct = (v, of) => `${((100 * v) / of).toFixed(3)}%`;
     const shown = new Set();
     for (const f of this.fields) {
-      if (f.page !== this.page) continue;
+      if (f.page !== this.page || f.check) continue;
       shown.add(f.id);
       let el = this.boxes.get(f.id);
       if (!el) {
         el = document.createElement('div');
         el.className = 'sbox';
         el.dataset.id = f.id;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-describedby', this.keysHint.id);
+        el.addEventListener('keydown', (e) => this.boxKey(e, f.id));
+        el.addEventListener('focus', () => { this.lastFocus = f.id; });
         const num = document.createElement('span');
         num.className = 'sbox-num';
         el.append(num);
@@ -830,6 +1063,7 @@ class SheetEditor {
       }
       Object.assign(el.style, { left: pct(f.x, page.width), top: pct(f.y, page.height), width: pct(f.w, page.width), height: pct(f.h, page.height) });
       el.querySelector('.sbox-num').textContent = number.get(f.id);
+      el.setAttribute('aria-label', tr('Feld {n}', { n: number.get(f.id) }));
       el.classList.toggle('is-selected', f.id === this.selected);
       el.classList.toggle('is-empty', !f.text.trim());
       el.classList.toggle('is-over', Boolean(this.results.get(f.id)?.overflow));
@@ -837,14 +1071,53 @@ class SheetEditor {
     for (const [id, el] of this.boxes) {
       if (!shown.has(id)) { el.remove(); this.boxes.delete(id); }
     }
+    this.renderChecks();
+    const boxes = this.pageSize.boxes ?? [];
+    this.keepOrder([
+      ...[...shown].map((id) => ({ ...this.field(id), el: this.boxes.get(id) })),
+      ...this.checks.map((el, i) => ({ ...boxes[i], el })),
+    ]);
     this.placeEditor(number);
     this.renderList(order, number);
+  }
+
+  // Ankreuzkästchen der Seite (R48): durchsichtige Flächen über den erkannten Kästchen, das Kreuz
+  // malt die Vorschau. Mit Tab erreichbar, Leertaste oder Enter kreuzt an; Maus, Finger und Stift
+  // gehen über tap() (dort mit größerer Trefferfläche als das Kästchen selbst).
+  renderChecks() {
+    const page = this.sheet ? this.pageSize : null;
+    const boxes = page?.boxes ?? [];
+    while (this.checks.length > boxes.length) this.checks.pop().remove();
+    const pct = (v, of) => `${((100 * v) / of).toFixed(3)}%`;
+    boxes.forEach((b, i) => {
+      let el = this.checks[i];
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'scheck';
+        el.tabIndex = 0;
+        el.setAttribute('role', 'checkbox');
+        el.addEventListener('keydown', (e) => {
+          if (e.key !== ' ' && e.key !== 'Enter') return;
+          e.preventDefault();
+          this.toggleCross(this.checkOf.get(el));
+          el.focus({ preventScroll: true });
+        });
+        // Klick ohne Zeiger (Screenreader); mit Zeiger hat tap() schon angekreuzt
+        el.addEventListener('click', (e) => { if (e.detail === 0) this.toggleCross(this.checkOf.get(el)); });
+        this.layer.insertBefore(el, this.band);
+        this.checks.push(el);
+      }
+      this.checkOf.set(el, b);
+      Object.assign(el.style, { left: pct(b.x, page.width), top: pct(b.y, page.height), width: pct(b.w, page.width), height: pct(b.h, page.height) });
+      el.setAttribute('aria-checked', String(Boolean(this.crossIn(b))));
+      el.setAttribute('aria-label', tr('Ankreuzkästchen {n}', { n: i + 1 }));
+    });
   }
 
   // Eingabe am gewählten Feld (R36): darunter, wenn sie dort ins Blatt passt und nichts Gedrucktes
   // verdeckt; liegt darunter Text (meist die nächste Aufgabe), steht sie über dem Feld. Am Handy
   // ist sie beim Tippen eine Leiste über der Bildschirmtastatur.
-  placeEditor(number = new Map(orderFields(this.fields).map((f, i) => [f.id, i + 1]))) {
+  placeEditor(number = new Map(orderFields(this.textFields).map((f, i) => [f.id, i + 1]))) {
     const f = this.field(this.selected);
     if (!f || f.page !== this.page) { this.editor.hidden = true; this.setBar(false); return; }
     const page = this.pageSize;
@@ -896,7 +1169,7 @@ class SheetEditor {
     }
   }
 
-  renderList(order = orderFields(this.fields), number = new Map(order.map((f, i) => [f.id, i + 1]))) {
+  renderList(order = orderFields(this.textFields), number = new Map(order.map((f, i) => [f.id, i + 1]))) {
     const keep = new Set(order.map((f) => f.id));
     for (const [id, li] of this.items) {
       if (!keep.has(id)) { li.remove(); this.items.delete(id); }
@@ -957,7 +1230,12 @@ class SheetEditor {
     layer.addEventListener('pointerdown', (e) => {
       if (!this.sheet || (e.pointerType === 'mouse' && e.button !== 0) || this.gesture) return;
       if (e.target.closest('.sedit')) return;
-      const boxEl = e.target.closest('.sbox:not(.is-band)');
+      // Felder lassen sich fokussieren (R52). Chrome lenkt einen Fingertipp deshalb auf ein Feld
+      // in der Nähe um (Touch-Anpassung); ein Tipp knapp über einem Feld legte dann kein neues an,
+      // sondern wählte das alte. Hier zählt, was wirklich unter dem Finger liegt.
+      const under = e.pointerType === 'touch' ? document.elementFromPoint(e.clientX, e.clientY) : e.target;
+      const target = under && layer.contains(under) ? under : layer;
+      const boxEl = target.closest('.sbox:not(.is-band)');
       const [x, y] = this.point(e);
       if (boxEl) {
         const f = this.field(boxEl.dataset.id);
@@ -966,7 +1244,7 @@ class SheetEditor {
         layer.setPointerCapture(e.pointerId);
         const was = this.selected === f.id;
         if (!was) this.select(f.id);
-        this.gesture = { kind: e.target.dataset.h ?? 'move', id: e.pointerId, field: f, start: [x, y], from: { ...f }, moved: false, was, touch: e.pointerType === 'touch' };
+        this.gesture = { kind: target.dataset.h ?? 'move', id: e.pointerId, field: f, start: [x, y], from: { ...f }, moved: false, was, touch: e.pointerType === 'touch' };
         return;
       }
       if (e.pointerType === 'touch') {
@@ -1043,9 +1321,9 @@ class SheetEditor {
 
     // Tasten: Esc wählt ab, Entf löscht das gewählte Feld (nicht beim Tippen)
     document.addEventListener('keydown', (e) => {
-      if (!this.sheet || !this.selected || this.layer.closest('[hidden]')) return;
+      if (e.defaultPrevented || !this.sheet || !this.selected || this.layer.closest('[hidden]')) return;
       if (e.key === 'Escape') {
-        this.select(null);
+        this.select(null, { back: true });
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.target.closest('input, textarea, [contenteditable]')) {
         e.preventDefault();
         this.remove(this.selected);
@@ -1060,20 +1338,28 @@ class SheetEditor {
     return { x: ax, y: ay, w: clamp(Math.max(x0, x1), 0, page.width) - ax, h: clamp(Math.max(y0, y1), 0, page.height) - ay };
   }
 
-  // Tipp aufs Blatt außerhalb der Felder: Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
+  // Tipp aufs Blatt außerhalb der Felder: Trifft er ein Ankreuzkästchen (oder knapp daneben), setzt
+  // oder nimmt er das Kreuz (R48). In einem Quadrat von 11 mm um seine Mitte gilt das immer;
+  // weiter weg, bis die Trefferfläche auf dem Bildschirm 44 px misst (iPad hochkant 22 mm, Handy
+  // 26 mm), nur wo keine Linie und keine Zelle ist: Sonst entstünde ein Feld ohne Linie über dem
+  // Kästchen, und eine Antwortlinie dicht darunter bekäme keins mehr.
+  // Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
   // entsteht dort sofort ein neues Feld, auch wenn gerade eines gewählt ist (R36: vorher wählte
   // der erste Tipp nur ab). Gibt es für diese Stelle schon ein Feld (Tipp knapp unter seine letzte
   // Linie), wird es gewählt statt verdoppelt. Hat nur ein Teil eines Blocks mit mehreren Linien
   // ein Feld (das erste Feld auf Linie 1 verkleinert, weil jede Linie eine eigene Antwort bekommt),
   // bekommt das neue Feld nur die angetippte Linie. Ein Tipp neben jede Linie wählt ab; ist nichts
-  // gewählt, legt er ein Feld für eine Zeile an.
+  // gewählt, legt er ein Feld für eine Zeile an, aber nicht über andere Felder.
   tap(x, y) {
-    const box = fieldAt(this.pageSize, x, y);
-    if (!box.snapped && this.selected) { this.select(null); return; }
+    const page = this.pageSize;
+    const hit = boxAt(page, x, y);
+    if (hit) { this.toggleCross(hit); return; }
     const mine = this.fields.filter((f) => f.page === this.page);
-    const same = mine.some((f) => cover(f, box) > 0.5);
-    const want = box.row && !same && mine.some((f) => overlap(f, box) > 0) ? box.row : box;
-    const twin = mine.find((f) => overlap(f, want) > 0.5);
+    const box = fieldAt(page, x, y, mine);
+    const near = !box?.snapped && boxAt(page, x, y, 44 * this.unit);
+    if (near) { this.toggleCross(near); return; }
+    if (!box || (!box.snapped && this.selected)) { if (this.selected) this.select(null); return; }
+    const { want, twin } = this.claim(box, mine.filter((f) => !f.check));
     if (twin) { this.select(twin.id, { focus: true }); return; }
     this.add(want);
   }

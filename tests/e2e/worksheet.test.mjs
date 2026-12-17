@@ -327,7 +327,8 @@ for (const device of ['desktop', 'ipad', 'phone']) {
   });
 }
 
-// Tipp auf eine Stelle des Blatts (mm); vorher so rollen, dass sie mitten im Fenster steht
+// Tipp auf eine Stelle des Blatts (mm); vorher so rollen, dass sie mitten im Fenster steht, wenn
+// sie nah am Rand liegt oder etwas darüber liegt (Meldung, Speichern-Leiste am Handy)
 async function tapSheet(page, xmm, ymm, touch) {
   const where = async () => {
     const box = await page.locator('#sheet-layer').boundingBox();
@@ -336,7 +337,8 @@ async function tapSheet(page, xmm, ymm, touch) {
   };
   let p = await where();
   const vh = page.viewportSize().height;
-  if (p.y < 150 || p.y > vh - 150) {
+  const covered = await page.evaluate(([x, y]) => !document.elementFromPoint(x, y)?.closest('#sheet-layer'), [p.x, p.y]);
+  if (covered || p.y < 150 || p.y > vh - 150) {
     await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'instant' }), p.y - vh / 2);
     await settle(page);
     p = await where();
@@ -1083,3 +1085,431 @@ test('Mehrere Arbeitsblätter: zwei Tabs', { skip: site.skip }, async () => {
   assert.deepEqual([...errors, ...otherErrors], []);
   await context.close();
 });
+
+// Langes Blatt (R38): Auf dem iPad baut die App die GoodNotes-Dateien nach einer Tipp-Pause Seite
+// für Seite vor und behält die Datei einer Seite, die sich nicht geändert hat. Ändert sich danach
+// ein Feld auf Seite 1, ist nur deren Datei neu, die von Seite 2 bleibt Byte für Byte dieselbe.
+test('Langes Blatt (ipad): GoodNotes je Seite vorbereitet, unveränderte Seiten behalten ihre Datei', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('ipad');
+  await page.addInitScript(() => {
+    window.__shared = [];
+    navigator.canShare = (data) => Array.isArray(data?.files) && data.files.length > 0;
+    navigator.share = async (data) => {
+      window.__shared.push(await Promise.all(data.files.map(async (f) => ({ name: f.name, bytes: [...new Uint8Array(await f.arrayBuffer())] }))));
+    };
+  });
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Zwei.pdf', mimeType: 'application/pdf', buffer: twoPagePdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  const type = async (text) => {
+    await page.locator('#sheet-layer .sbox.is-selected').tap();
+    await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+    await page.keyboard.type(text);
+    await page.locator('.sedit-done').tap();
+  };
+  await tapSheet(page, 100, 98, true);
+  await type('Eins');
+  await page.tap('#page-next');
+  await page.waitForFunction(() => document.getElementById('sheet-info').textContent === '2/2');
+  await tapSheet(page, 100, 98, true);
+  await type('Zwei');
+  const share = async () => {
+    const n = await page.evaluate(() => window.__shared.length);
+    await page.locator('#save-goodnotes').tap();
+    await page.waitForFunction((k) => window.__shared.length > k, n);
+    return (await page.evaluate(() => window.__shared.at(-1))).map((f) => ({ name: f.name, bytes: Uint8Array.from(f.bytes) }));
+  };
+  // Größe der Striche in der Datei (notes/…): wächst mit jedem Buchstaben
+  const ink = (file) => {
+    const entries = readStoredZip(file.bytes);
+    return entries.get([...entries.keys()].find((k) => k.startsWith('notes/'))).length;
+  };
+  // Nach der Pause vorbereitet: Der Tipp nimmt die fertigen Dateien
+  await page.waitForTimeout(2500);
+  const before = await share();
+  assert.deepEqual(before.map((f) => f.name), ['Handschrift - Zwei (Seite 1).goodnotes', 'Handschrift - Zwei (Seite 2).goodnotes']);
+  assert.ok(ink(before[0]) > 0 && ink(before[1]) > 0, 'beide Seiten haben Striche');
+
+  // Seite 1 ändern und sofort speichern (die Vorbereitung ist noch nicht dran)
+  await page.tap('#page-prev');
+  await page.waitForFunction(() => document.getElementById('sheet-info').textContent === '1/2');
+  await page.locator('#sheet-layer .sbox:not(.is-band)').first().tap();
+  await type(' und drei');
+  const typed = await share();
+  assert.ok(ink(typed[0]) > ink(before[0]), 'Seite 1 hat die neuen Striche');
+  assert.deepEqual(typed[1].bytes, before[1].bytes, 'Seite 2 ist dieselbe Datei');
+  // Und wieder vorbereitet: dasselbe Ergebnis
+  await page.waitForTimeout(2500);
+  const again = await share();
+  assert.equal(ink(again[0]), ink(typed[0]));
+  assert.deepEqual(again[1].bytes, before[1].bytes);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Ankreuzkästchen (R48): „☐ ja ☐ nein“ mit 4-mm-Kästchen. Ein Tipp setzt ein Kreuz in
+// Kästchengröße, ein weiterer nimmt es weg; ein Tipp auf „ja“ daneben trifft auch. Mit der
+// Tastatur: Tab und Leertaste. Ohne Linie entsteht ein Feld von 40 mm, nicht über anderen Feldern.
+const CHECKS = { y: 60, boxes: [25, 45], size: 4 };
+function checkboxPdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Arbeitsblatt Biologie', true);
+  page.text(25 * MM, 50 * MM, 11, '1. Ist Chlorophyll grün?');
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  for (const x of CHECKS.boxes) page.rect(x * MM, CHECKS.y * MM, CHECKS.size * MM, CHECKS.size * MM);
+  page.text(31 * MM, (CHECKS.y + 3.5) * MM, 11, 'ja');
+  page.text(51 * MM, (CHECKS.y + 3.5) * MM, 11, 'nein');
+  page.text(25 * MM, 90 * MM, 11, '2. Notizen');
+  return Buffer.from(doc.toBytes());
+}
+
+for (const device of ['desktop', 'ipad']) {
+  const touch = device !== 'desktop';
+  test(`Ankreuzkästchen (${device}): Tipp setzt und nimmt das Kreuz, ohne Linie ein Feld von 40 mm`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Kreuze.pdf', mimeType: 'application/pdf', buffer: checkboxPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    await page.waitForSelector('#sheet-layer .scheck');
+    const states = () => page.$$eval('#sheet-layer .scheck', (els) => els.map((el) => [el.getAttribute('aria-label'), el.getAttribute('aria-checked')]));
+    assert.deepEqual(await states(), [['Ankreuzkästchen 1', 'false'], ['Ankreuzkästchen 2', 'false']]);
+    // Tinte im Kästchen auf der Vorschau (das gedruckte Kästchen ist schwarz, das Kreuz blau)
+    const inkIn = (xmm) => page.evaluate(({ xmm, y, s }) => {
+      const c = document.getElementById('preview');
+      const k = c.width / 595.28;
+      const mm = 72 / 25.4;
+      const d = c.getContext('2d').getImageData(Math.round((xmm + 0.8) * mm * k), Math.round((y + 0.8) * mm * k), Math.round((s - 1.6) * mm * k), Math.round((s - 1.6) * mm * k)).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 2] > d[i] + 40) n++;
+      return n;
+    }, { xmm, y: CHECKS.y, s: CHECKS.size });
+    const crosses = async () => (await storedFields(page)).filter((f) => f.check);
+    assert.equal(await inkIn(25), 0);
+
+    // Tipp ins erste Kästchen: Kreuz
+    await tapSheet(page, 27, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'true');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').some((f) => f.check));
+    const [cross] = await crosses();
+    assert.ok(Math.abs(cross.x - 25 * MM) < 1 && Math.abs(cross.w - 4 * MM) < 1.5, `Kreuz in Kästchengröße: ${JSON.stringify(cross)}`);
+    await settle(page);
+    assert.ok(await inkIn(25) > 5, 'Kreuz in der Vorschau');
+    assert.equal(await inkIn(45), 0);
+    assert.equal(await page.locator('#sheet-fields li').count(), 0, 'ein Kreuz ist kein Feld in der Liste');
+    assert.equal(await page.isVisible('#sheet-paste'), false, 'ohne Felder kein „Antworten einfügen“');
+
+    // Noch ein Tipp: weg
+    await tapSheet(page, 27, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'false');
+    await settle(page);
+    assert.equal(await inkIn(25), 0);
+    // Auf „nein“ neben dem zweiten Kästchen: trifft das zweite
+    await tapSheet(page, 51.5, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-layer .scheck')[1]?.getAttribute('aria-checked') === 'true');
+    assert.deepEqual((await states()).map((s) => s[1]), ['false', 'true']);
+
+    if (!touch) {
+      // Tastatur: Fokus aufs erste Kästchen, Leertaste kreuzt an, noch einmal nimmt es weg
+      await page.locator('#sheet-layer .scheck').first().focus();
+      await page.keyboard.press('Space');
+      assert.deepEqual((await states()).map((s) => s[1]), ['true', 'true']);
+      assert.equal(await page.evaluate(() => document.activeElement?.className), 'scheck', 'Fokus bleibt');
+      await page.keyboard.press('Space');
+      assert.deepEqual((await states()).map((s) => s[1]), ['false', 'true']);
+    }
+
+    // Knapp daneben: 4 mm links vom Kästchen „ja“ (auf dem iPad hochkant 8 px neben seinem Rand,
+    // außerhalb der 11 mm um das Kästchen). Die Trefferfläche misst auf dem Bildschirm mindestens
+    // 44 px, also gibt es ein Kreuz und kein Feld ohne Linie über beiden Optionen.
+    await tapSheet(page, 21, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'true');
+    assert.equal(await page.locator('#sheet-layer .sbox:not(.is-band)').count(), 0, 'kein Feld');
+    await tapSheet(page, 21, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'false');
+
+    // Ohne Linie: ein Feld von 40 mm, das nicht über das nächste reicht
+    await tapSheet(page, 100, 120, touch);
+    await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+    if (touch) await page.locator('.sedit-done').tap();
+    else await page.keyboard.press('Escape');
+    await tapSheet(page, 80, 121, touch);
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-layer .sbox:not(.is-band)').length === 2);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').filter((f) => !f.check).length === 2);
+    const [a, b] = (await storedFields(page)).filter((f) => !f.check).sort((p, q) => p.x - q.x);
+    assert.ok(Math.abs(b.w - 40 * MM) < 0.5, `erstes Feld 40 mm: ${b.w / MM}`);
+    assert.ok(a.x + a.w <= b.x, `zweites Feld endet vor dem ersten: ${(a.x + a.w) / MM} ≤ ${b.x / MM}`);
+    assert.ok(a.w < 40 * MM && a.w > 15 * MM, `${a.w / MM} mm`);
+
+    // Nach dem Neuladen ist das Kreuz noch da
+    await reloadApp(page);
+    await page.waitForSelector('#sheet-layer .scheck');
+    assert.deepEqual((await states()).map((s) => s[1]), ['false', 'true']);
+    assert.equal(await page.locator('#sheet-fields li').count(), 2);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Felder mit der Tastatur (R52): „Feld hinzufügen“ legt ein Feld an der nächsten freien Linie an,
+// Esc bringt den Fokus ans Feld. Dort verschieben die Pfeiltasten (an einer Linie springt es zur
+// nächsten freien), Umschalt+Pfeil ändert die Größe, Enter schreibt, Entf löscht.
+test('Arbeitsblatt mit der Tastatur: Feld hinzufügen, verschieben, Größe, schreiben, löschen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  assert.equal(await page.isVisible('#sheet-add'), true);
+  const fields = () => storedFields(page).then((list) => list.map((f) => ({ ...f, x: f.x / MM, y: f.y / MM, w: f.w / MM, h: f.h / MM })));
+  const stored = (n) => page.waitForFunction((k) => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').length === k, n);
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return { cls: el?.className, role: el?.getAttribute('role'), label: el?.getAttribute('aria-label'), tab: el?.tabIndex };
+  });
+
+  // Erstes Feld: über die drei Linien von Aufgabe 1, die Eingabe hat den Fokus
+  await page.focus('#sheet-add');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.keyboard.type('Erste');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await focused(), { cls: 'sbox', role: 'button', label: 'Feld 1', tab: 0 });
+  await stored(1);
+  let [one] = await fields();
+  assert.ok(Math.abs(one.y + one.h - TASKS.lines[0][2]) < 2, `Feld 1 reicht bis Linie 3: ${JSON.stringify(one)}`);
+  assert.match(await page.$eval('#sbox-keys', (el) => el.textContent), /^Mit Enter schreibst du in das Feld\./);
+  assert.equal(await page.getAttribute('#sheet-layer .sbox:not(.is-band)', 'aria-describedby'), 'sbox-keys');
+
+  // Zweites: die nächste freie Linie (Aufgabe 2)
+  await page.focus('#sheet-add');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.keyboard.type('Zweite');
+  await page.keyboard.press('Enter');
+  assert.equal((await focused()).label, 'Feld 2');
+  await stored(2);
+  let two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.y + two.h - TASKS.lines[1][0]) < 2, `Feld 2 an Linie 100: ${JSON.stringify(two)}`);
+
+  // Pfeil runter: springt zur nächsten freien Linie (Aufgabe 3), hoch wieder zurück
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Feld 2');
+  await page.waitForTimeout(500);
+  two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.y + two.h - TASKS.lines[2][0]) < 2, `Feld 2 an Linie 128: ${JSON.stringify(two)}`);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(500);
+  two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.y + two.h - TASKS.lines[1][0]) < 2, `wieder an Linie 100: ${JSON.stringify(two)}`);
+  const at = two;
+
+  // Pfeil rechts: 1 mm; danach liegt es nicht mehr genau an der Linie, Pfeil runter auch 1 mm
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(500);
+  two = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(two.x - at.x - 1) < 0.05 && Math.abs(two.y - at.y - 1) < 0.05, `1 mm nach rechts und unten: ${JSON.stringify(two)}`);
+  // Umschalt+Pfeil: Größe
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.waitForTimeout(500);
+  const sized = (await fields()).find((f) => f.text === 'Zweite');
+  assert.ok(Math.abs(sized.w - (two.w - 2)) < 0.05 && Math.abs(sized.h - (two.h + 1)) < 0.05 && Math.abs(sized.x - two.x) < 0.05, `Größe: ${JSON.stringify(sized)}`);
+  assert.equal((await focused()).label, 'Feld 2', 'der Fokus bleibt am Feld');
+
+  // Enter: schreiben; Tab-Reihenfolge folgt dem Blatt
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  assert.equal(await page.inputValue('.sedit textarea'), 'Zweite');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal((await focused()).label, 'Feld 1');
+  await page.keyboard.press('Tab');
+  assert.equal((await focused()).label, 'Feld 2');
+
+  // Entf: löscht, mit Rückgängig; der Fokus geht zum Feld davor
+  await page.keyboard.press('Delete');
+  await page.waitForSelector('#toast:not([hidden]):has-text("Feld gelöscht")');
+  await stored(1);
+  assert.equal((await focused()).label, 'Feld 1');
+  // „Fertig“ mit der Maus: kein Fokusring am Feld
+  await page.click('#sheet-layer .sbox:not(.is-band)');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.click('.sedit-done');
+  assert.notEqual((await focused()).cls, 'sbox');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Ohne freie Linie legt „Feld hinzufügen“ ein Feld für eine Zeile an einer freien Stelle an.
+test('Feld hinzufügen: ohne freie Linie eine freie Stelle', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  for (let i = 0; i < 4; i++) {
+    await page.click('#sheet-add');
+    await page.waitForFunction((n) => document.querySelectorAll('#sheet-layer .sbox:not(.is-band)').length === n, i + 1);
+    await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+    await page.keyboard.press('Escape');
+  }
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').length === 4);
+  const list = (await storedFields(page)).sort((a, b) => a.y - b.y);
+  assert.equal(list.length, 4);
+  const last = list[3];
+  assert.ok(last.y > TASKS.lines[2][0] * MM, `das vierte liegt unter den Linien: ${last.y / MM}`);
+  assert.ok(Math.abs(last.w - 40 * MM) < 1, `${last.w / MM} mm breit`);
+  for (const a of list) for (const b of list) if (a !== b) assert.ok(a.y + a.h <= b.y + 0.01 || b.y + b.h <= a.y + 0.01 || a.x + a.w <= b.x || b.x + b.w <= a.x, 'keine Felder übereinander');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Mängel aus der Prüfung von R52: Ein Klick neben das Feld lässt den Fokus nicht am Feld stehen
+// (sonst bliebe der Ring, und die Pfeiltasten verschöben es statt zu rollen). Springt ein Feld per
+// Pfeil zur nächsten Linie außerhalb des Fensters, rollt die Seite mit. Wird das letzte Feld mit
+// Entf gelöscht, geht der Fokus zu „Feld hinzufügen“.
+function farPdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Arbeitsblatt Biologie', true);
+  page.text(25 * MM, 50 * MM, 11, '1. Wie heißt das grüne Blattpigment?');
+  page.text(25 * MM, 260 * MM, 11, '2. Was brauchen Pflanzen zum Wachsen?');
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  for (const y of [60, 275]) page.line(25 * MM, y * MM, 185 * MM, y * MM);
+  return Buffer.from(doc.toBytes());
+}
+
+test('Arbeitsblatt mit der Tastatur: Klick daneben, Sprung außer Sicht, letztes Feld gelöscht', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Weit.pdf', mimeType: 'application/pdf', buffer: farPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  const one = async () => (await storedFields(page))[0];
+  const active = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return { tag: el?.tagName, cls: el?.className, id: el?.id, label: el?.getAttribute('aria-label'), ring: Boolean(el?.matches(':focus-visible')) };
+  });
+
+  // Feld an Linie 1, tippen, Esc: Fokus am Feld, oben im Fenster
+  await page.focus('#sheet-add');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.keyboard.type('Chlorophyll');
+  await page.keyboard.press('Escape');
+  assert.equal((await active()).label, 'Feld 1');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  // Pfeil runter: springt zur Linie bei 275 mm, weit unter dem Fenster; die Seite rollt mit
+  await page.keyboard.press('ArrowDown');
+  const inView = () => page.evaluate(() => {
+    const r = document.activeElement.getBoundingClientRect();
+    const head = document.querySelector('.top').getBoundingClientRect().bottom;
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), head: Math.round(head), vh: innerHeight };
+  });
+  let v = await inView();
+  assert.ok(v.top >= v.head && v.bottom <= v.vh, `Feld nach dem Sprung im Fenster: ${JSON.stringify(v)}`);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]')[0]?.y > 250 * 72 / 25.4);
+  // und wieder hoch
+  await page.keyboard.press('ArrowUp');
+  v = await inView();
+  assert.ok(v.top >= v.head && v.bottom <= v.vh, `Feld nach dem Sprung zurück im Fenster: ${JSON.stringify(v)}`);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]')[0]?.y < 60 * 72 / 25.4);
+  const before = await one();
+
+  // Mit der Maus ins Feld, tippen, daneben klicken: Der Fokus geht nicht ans Feld, kein Ring,
+  // und die Pfeiltasten rollen die Seite, statt das Feld zu verschieben
+  await tapSheet(page, 100, 55, false);
+  await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+  await page.keyboard.type(' a');
+  await tapSheet(page, 150, 170, false);
+  const away = await active();
+  assert.notEqual(away.cls, 'sbox', `Fokus nach dem Klick daneben: ${JSON.stringify(away)}`);
+  assert.equal(await page.locator('#sheet-layer .sbox:focus-visible').count(), 0, 'kein Fokusring am Feld');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(600);
+  const after = await one();
+  assert.ok(Math.abs(after.y - before.y) < 0.01 && Math.abs(after.x - before.x) < 0.01, `Feld bleibt: ${before.y / MM} → ${after.y / MM}`);
+  assert.ok(await page.evaluate(() => scrollY) > 0, 'die Seite rollt');
+
+  // Entf am einzigen Feld: gelöscht, der Fokus geht zu „Feld hinzufügen“
+  await page.focus('#sheet-layer .sbox:not(.is-band)');
+  await page.keyboard.press('Delete');
+  await page.waitForSelector('#toast:not([hidden]):has-text("Feld gelöscht")');
+  assert.equal((await active()).id, 'sheet-add');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// „Feld hinzufügen“ in einer Tabelle: jede leere Zelle, Zeile für Zeile, alle Spalten; nicht die
+// bedruckte Kopfzeile und nicht über die Tabelle (ihre Oberkante ist keine Antwortlinie).
+function tablePdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Tiere im Wald', true);
+  page.text(25 * MM, 45 * MM, 11, 'Fülle die Tabelle aus.');
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  for (const y of [55, 65, 77, 89]) page.line(25 * MM, y * MM, 185 * MM, y * MM);
+  for (const x of [25, 75, 125, 185]) page.line(x * MM, 55 * MM, x * MM, 89 * MM);
+  page.text(27 * MM, 62 * MM, 11, 'Tier');
+  page.text(77 * MM, 62 * MM, 11, 'Nahrung');
+  page.text(127 * MM, 62 * MM, 11, 'Lebensraum');
+  return Buffer.from(doc.toBytes());
+}
+
+test('Feld hinzufügen: Tabelle Zelle für Zelle ohne Kopfzeile', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Tabelle.pdf', mimeType: 'application/pdf', buffer: tablePdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  for (let i = 0; i < 6; i++) {
+    await page.click('#sheet-add');
+    await page.waitForFunction((n) => document.querySelectorAll('#sheet-layer .sbox:not(.is-band)').length === n, i + 1);
+    await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
+    await page.keyboard.press('Escape');
+  }
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').length === 6);
+  const order = (await storedFields(page)).map((f) => [Math.round(f.x / MM), Math.round(f.y / MM), Math.round((f.y + f.h) / MM)]);
+  // Zeile 2 (65–77 mm) in allen drei Spalten, dann Zeile 3 (77–89 mm)
+  assert.deepEqual(order.map(([x]) => x), [26, 76, 126, 26, 76, 126], JSON.stringify(order));
+  for (const [, y0, y1] of order.slice(0, 3)) assert.ok(y0 >= 65 && y1 <= 77, `Zeile 2: ${y0}–${y1}`);
+  for (const [, y0, y1] of order.slice(3)) assert.ok(y0 >= 77 && y1 <= 89, `Zeile 3: ${y0}–${y1}`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Ist auf der Seite keine leere Stelle mehr (hier ist alles grau bedruckt), sagt die Meldung,
+// was man tun kann.
+for (const lang of ['de', 'en']) {
+  test(`Feld hinzufügen (${lang}): ohne leere Stelle eine Meldung, die sagt, was zu tun ist`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage('desktop', { locale: lang === 'en' ? 'en-US' : 'de-DE' });
+    await openApp(page, `${site.url}${lang === 'en' ? 'en/' : ''}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    const doc = new PdfDoc();
+    const p = doc.addPage();
+    p.fillColor(0.4, 0.4, 0.4);
+    p.rect(5 * MM, 5 * MM, 200 * MM, 287 * MM, 'f');
+    await page.setInputFiles('#sheet-file', { name: 'Grau.pdf', mimeType: 'application/pdf', buffer: Buffer.from(doc.toBytes()) });
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector('#preview')?.width > 0);
+    await page.waitForTimeout(500); // das Bild der Seite (printedIn)
+    await page.click('#sheet-add');
+    const text = lang === 'en' ? "There's no empty spot left on this page for a field. Tap where you want to write, or drag out a field there."
+      : 'Auf dieser Seite ist keine leere Stelle mehr für ein Feld. Tippe dorthin, wo du schreiben willst, oder zieh dort ein Feld auf.';
+    await page.waitForSelector(`#toast:not([hidden]):has-text("${text.slice(0, 40)}")`);
+    assert.equal(await page.locator('#sheet-layer .sbox:not(.is-band)').count(), 0);
+    assert.ok((await page.textContent('#toast')).includes(text));
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}

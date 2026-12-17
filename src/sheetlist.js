@@ -110,9 +110,9 @@ function writeFields(id, fields) {
   return writeJson(fieldsKey(id), fields);
 }
 
-/** Für die Liste: wie viele Felder ein Blatt hat und wie viele davon Text. */
+/** Für die Liste: wie viele Felder ein Blatt hat und wie viele davon Text. Kreuze (R48) sind keine Felder. */
 function fieldStats(id) {
-  const fields = readFields(id) ?? [];
+  const fields = (readFields(id) ?? []).filter((f) => !f?.check);
   return { total: fields.length, filled: fields.filter((f) => typeof f?.text === 'string' && f.text.trim()).length };
 }
 
