@@ -51,7 +51,8 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    den Zeilenabstand vor (breit 8,7 mm, schmal 6,35 mm; Goodnotes nennt keine Maße, das sind die
    amerikanischen Linierungen, die zu Messungen von Nutzern passen, nicht an Goodnotes nachgemessen);
    beim Wechsel wächst oder schrumpft die Schrift im selben Verhältnis mit. Auf Karo rastet der
-   Zeilenabstand auf 5, 10 oder 15 mm ein, und das Karo läuft durch die erste Grundlinie: Jede Zeile
+   Zeilenabstand auf 5, 10 oder 15 mm ein (die Schrift rastet mit, auch am Regler; der Abstand für
+   leeres Papier bleibt dabei, wie er war), und das Karo läuft durch die erste Grundlinie: Jede Zeile
    sitzt auf einer Karolinie wie im Heft. Gliederung und Farbe (R30, `src/markup.js`), so wie
    Chatbots Markdown schreiben: Eine Zeile mit `# ` am Anfang wird eine Überschrift (`#` 1,4-fach,
    `##` 1,2-fach, ab `###` in Textgröße, immer von Hand unterstrichen), `- ` und `1. ` (auch `–`,

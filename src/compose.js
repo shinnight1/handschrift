@@ -124,6 +124,17 @@ function sizeForSpacing(size, fromSpacing, toSpacing) {
   return Math.round(Math.max(lo, Math.min(hi, (size * toSpacing) / fromSpacing)) * 10) / 10;
 }
 
+// Vor dem Einrasten galt auf Karo jeder Abstand von 6 bis 14 mm, die gespeicherte Schrift passte
+// dazu. Rastet so ein Abstand jetzt so viel enger ein, dass die Zeilen ineinanderlaufen (7 mm mit
+// 3,2 mm Schrift → 5 mm, weniger als 2,2 x-Höhen wie in layoutBox), schrumpft die Schrift einmal
+// mit, und der Abstand steht danach auf dem eingerasteten Wert. Für Einstellungen aus dem Speicher.
+function settleGrid(settings) {
+  if (settings.paper !== 'grid') return settings;
+  const spacing = gridSpacing(settings.lines);
+  if (spacing >= settings.lines || spacing >= 2.2 * settings.size) return settings;
+  return { ...settings, lines: spacing, size: sizeForSpacing(settings.size, settings.lines, spacing) };
+}
+
 // Satz-Optionen; fertige Handschriften setzen nach ihren Vorschüben (presets.js).
 function layoutOptions(settings, preset, overrides = {}) {
   return {
@@ -156,4 +167,4 @@ function fileBase(text, name) {
   return words ? `${name} - ${words}` : name;
 }
 
-export { DEFAULT_SETTINGS, RANGES, GRID_SPACINGS, gridSpacing, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase };
+export { DEFAULT_SETTINGS, RANGES, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase };

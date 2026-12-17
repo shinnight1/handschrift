@@ -9,11 +9,11 @@ import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, 
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=ac827703';
-import { handoffLink, readHandoff } from './handoff.js?v=b6d80e0c';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=56542471';
+import { handoffLink, readHandoff } from './handoff.js?v=d41459ec';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=6cafba9d';
 import { stripMarkdown } from './plaintext.js?v=0154d35a';
 import { fingerprint, changes, contains } from './sync.js?v=bdc419ba';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=5cac57a0';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=6629d1a4';
 import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=1ec2adf7';
 import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=2b8295b2';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=58afe2ef';
@@ -881,8 +881,9 @@ $('clear-all').addEventListener('click', askClear);
 
 // ---------- Schritt 2: Setzen ----------
 
-// Standardwerte und Prüfung der Einstellungen: compose.js (teilt sich die App mit agent/).
-const settings = { ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY)) };
+// Standardwerte und Prüfung der Einstellungen: compose.js (teilt sich die App mit agent/). Karo
+// von vor dem Einrasten mit Schrift, die jetzt überlappte: einmal passend machen (settleGrid).
+const settings = settleGrid({ ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY)) });
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
@@ -1208,10 +1209,14 @@ function syncControls() {
   $('ink-name').textContent = inkLabel(settings.ink);
 }
 
-function readControls() {
+// target: das Bedienelement, das sich geändert hat
+function readControls(target) {
   const before = { paper: settings.paper, spacing: lineSpacing(settings) };
   for (const key of Object.keys(RANGE_FORMAT)) {
     if (key === 'lines' && $('lines').disabled) continue; // zeigt gerade den Linienabstand
+    // Bei Karo zeigt der Regler den eingerasteten Abstand. Übernommen wird er nur, wenn man ihn
+    // selbst bewegt, sonst stünde nach Farbe oder Format auf Karo zurück auf Leer 10 statt 9 mm.
+    if (key === 'lines' && gridLines() && target !== $('lines')) continue;
     settings[key] = Number($(key).value);
   }
   for (const name of ['format', 'paper', 'ink']) {
@@ -1220,9 +1225,10 @@ function readControls() {
   }
   fitLines();
   // Anderes Papier, anderer Zeilenabstand: die Schrift wächst oder schrumpft mit, wie man auf
-  // schmal liniertem Papier auch kleiner schreibt.
+  // schmal liniertem Papier auch kleiner schreibt. Bei Karo auch am Regler: Ein Schritt sind dort
+  // 5 mm, mit gleicher Schrift liefen die Zeilen bei 5 mm ineinander.
   const spacing = lineSpacing(settings);
-  if (settings.paper !== before.paper && spacing !== before.spacing) {
+  if (spacing !== before.spacing && (settings.paper !== before.paper || gridLines())) {
     settings.size = sizeForSpacing(settings.size, before.spacing, spacing);
     $('size').value = settings.size;
   }
@@ -1581,7 +1587,7 @@ document.addEventListener('paste', (e) => {
     },
   });
 });
-document.querySelector('.settings').addEventListener('input', () => { readControls(); scheduleCompose(); });
+document.querySelector('.settings').addEventListener('input', (e) => { readControls(e.target); scheduleCompose(); });
 $('reshuffle').addEventListener('click', () => {
   settings.seed = (settings.seed % 100000) + 1 + Math.floor(Math.random() * 1000);
   writeJson(SETTINGS_KEY, settings);

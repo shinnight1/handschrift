@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { FIRST_PASS } from '../src/charset.js';
 import { glyphTable } from '../src/profile.js';
 import { layoutText, FORMATS } from '../src/layout.js';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, cleanSettings, lineSpacing, layoutOptions } from '../src/compose.js';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, cleanSettings, lineSpacing, layoutOptions, settleGrid } from '../src/compose.js';
 import { paperLines, GRID_STEP } from '../src/render.js';
 import { MM } from '../src/pdf.js';
 import { makeHandwriting } from '../agent/make.mjs';
@@ -24,6 +24,21 @@ test('Karo: Zeilenabstand rastet auf 5, 10 und 15 mm ein, die anderen Papiere bl
   assert.equal(cleanSettings({ lines: 5 }).lines, 5);
   assert.equal(cleanSettings({ lines: 15 }).lines, 15);
   assert.equal(cleanSettings({ lines: 40 }).lines, 15);
+});
+
+test('Karo aus dem Speicher von vor dem Einrasten: die Schrift schrumpft einmal mit, wenn die Zeilen sonst ineinanderliefen', () => {
+  // 7 mm mit 3,2 mm Schrift rastet auf 5 mm ein: Die Schrift schrumpft im selben Verhältnis
+  const old = { ...DEFAULT_SETTINGS, paper: 'grid', lines: 7, size: 3.2 };
+  const settled = settleGrid(old);
+  assert.deepEqual([settled.lines, settled.size], [5, 2.3]);
+  assert.equal(settleGrid(settled), settled, 'danach ändert sich nichts mehr');
+  // Wo nichts überlappt, bleibt alles, wie es ist: weiter auseinander, schon kleine Schrift, kein Karo
+  for (const s of [
+    { ...DEFAULT_SETTINGS, paper: 'grid', lines: 9, size: 3.7 },
+    { ...DEFAULT_SETTINGS, paper: 'grid', lines: 7, size: 2.2 },
+    { ...DEFAULT_SETTINGS, paper: 'grid', lines: 11, size: 3.2 },
+    { ...DEFAULT_SETTINGS, paper: 'blank', lines: 7, size: 3.2 },
+  ]) assert.equal(settleGrid(s), s, JSON.stringify(s));
 });
 
 test('Karo: alle Grundlinien liegen auf Karolinien, in jedem Format und Zeilenabstand', () => {
