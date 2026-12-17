@@ -257,6 +257,38 @@ test('Rückgängig: ⌘ auf Apple-Geräten, Strg sonst, auf Touch ein Satz zum P
   }
 });
 
+test('Ruhige Hand mit der Maus gestellt: Strg+Z und die Pfeile gehen danach weiter an die Kästchen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/`);
+  // Ein Klick in die Spur bei einem Viertel stellt 25 % ein, der Fokus steht dann auf dem Regler
+  const track = await page.locator('#steady').boundingBox();
+  await page.mouse.click(track.x + track.width * 0.25, track.y + track.height / 2);
+  assert.equal(await page.inputValue('#steady'), '0.25');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'steady');
+  // Ein Strich in ein Kästchen löst den Fokus wie ein Klick irgendwo sonst
+  await stroke(page, page.locator('#grid .cell canvas').first());
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'steady');
+  await page.keyboard.press('Control+z');
+  assert.equal(await textOf(page, '#count', '0'), '0', 'Strg+Z nimmt den Strich zurück');
+  await page.keyboard.press('ArrowRight');
+  assert.match(await textOf(page, '#page-info', /^Seite 2 /), /^Seite 2 von /, '→ blättert');
+  assert.equal(await page.inputValue('#steady'), '0.25', 'der Regler bleibt');
+  await page.keyboard.press('ArrowLeft');
+  assert.match(await textOf(page, '#page-info', /^Seite 1 /), /^Seite 1 von /);
+  // Mit der Tastatur gewählt: Die Pfeile stellen den Regler, Strg+Z bleibt das Rückgängig der Kästchen
+  await stroke(page, page.locator('#grid .cell canvas').first());
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  await page.focus('#steady');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.inputValue('#steady'), '0.5');
+  assert.match(await page.textContent('#page-info'), /^Seite 1 von /, 'nicht geblättert');
+  await page.keyboard.press('Control+z');
+  assert.equal(await textOf(page, '#count', '0'), '0');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 // Ein zitternder Bogen wie von einer unruhigen Hand: 9 Hz, 480 ms lang, die Lage aus der echten
 // Zeit, damit das Zittern auch auf einer ausgelasteten Maschine 9 Hz bleibt.
 async function shakyStroke(page, n) {

@@ -1,7 +1,7 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=f49ac6d9';
+import { DrawingGrid } from './draw.js?v=e52e4070';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=f8b044d1';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=a8491cff';
 import { layoutText, missingChars, fillTable } from './layout.js?v=0b1e014b';
@@ -512,13 +512,17 @@ $('to-compose').addEventListener('click', () => {
   if (filledCount(store.profile) && settings.hand !== 'own') chooseHand('own');
 });
 
-// Tasten: Strg/Cmd+Z macht rückgängig, Pfeile blättern. Nicht beim Tippen im Textfeld.
+// Tasten: Strg/Cmd+Z macht rückgängig, Pfeile blättern. Nicht beim Tippen im Textfeld. Auf einem
+// Regler („Ruhige Hand“) bleibt Strg+Z das Rückgängig der Kästchen; die Pfeile stellen dort den
+// Regler, denn wer ihn mit der Tastatur gewählt hat, will ihn stellen.
 document.addEventListener('keydown', (e) => {
-  if ($('view-schreiben').hidden || e.target.closest('input, textarea, [contenteditable]')) return;
+  if ($('view-schreiben').hidden || e.target.closest('input:not([type="range"]), textarea, [contenteditable]')) return;
   if (document.querySelector('.app').inert) return; // gerade wird alles gelöscht
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     if (!grid.undo()) toast(tr('Nichts rückgängig zu machen'));
+  } else if (e.target.closest('input')) {
+    // Regler: Pfeile gehören ihm
   } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
     e.preventDefault();
     grid.goTo(grid.page + (e.key === 'ArrowRight' ? 1 : -1));

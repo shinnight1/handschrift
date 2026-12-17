@@ -520,6 +520,11 @@ class DrawingGrid {
       }
       if (this.active) return;
       e.preventDefault();
+      // preventDefault hält auch den Fokus fest, wo er war. Ein Klick auf die Leinwand soll ihn
+      // aber wie überall sonst lösen: Stünde er noch auf einem Regler oder Knopf, gingen Strg+Z
+      // und die Pfeile dorthin statt an die Kästchen.
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
       canvas.setPointerCapture(e.pointerId);
       // Weiterschreiben im selben Feld hält die Markierung fest, ein neues Feld zieht sie sofort nach
       const held = this.hold();
