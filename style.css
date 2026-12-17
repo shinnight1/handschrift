@@ -254,6 +254,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Fortschritt als Satz in mittlerer Größe („Basis: 64 von 87“), darunter eine flache Leiste.
    Die Zahl steht nur hier; der Hinweis links nennt, was fehlt (M11). Kein Schimmer. */
 .progress-row { margin: 0; font: 500 var(--fs-num)/1.3 var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
+/* „Stift erkannt“ steht rechts neben dem Fortschritt, nicht in der Werkzeugleiste: Dort brach es
+   beim ersten Stiftstrich die Knöpfe oder den Seitenzähler um, und die Kästchen sprangen unter dem
+   Stift nach unten. Hier ist es nicht höher als die Zeile und hat Platz. */
+.progress-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.progress-head .chip { min-height: 0; padding: 1px 10px; font-size: var(--fs-xs); line-height: 1.4; }
 #pass-label { color: var(--text); }
 .num { color: var(--bright); white-space: nowrap; }
 .num b { font-weight: 600; color: var(--bright); }
@@ -290,10 +295,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Ein Zeichen groß am Handy: Das Kästchen braucht jede Zeile bis zum unteren Rand (iPhone mit den
    Leisten von Safari), der Satz steht in der normalen Ansicht. Der Pfeil selbst bleibt da. */
 @media (max-width: 560px) and (hover: none) and (pointer: coarse) { :root.is-big .tips .keys-touch { display: none; } }
-/* Handy: Text und „Verstanden“ in einer Reihe */
+/* Handy: Text und „Verstanden“ in einer Reihe, der Satz zum Pfeil ohne Abstand darunter */
 @media (max-width: 560px) {
-  .tips { gap: 2px 12px; padding: 6px 6px 6px 16px; }
+  .tips { gap: 0 12px; padding: 6px 6px 6px 16px; }
   .tips p { flex-basis: 180px; font-size: var(--fs-sm); }
+  .tips .keys-touch { line-height: 1.15; }
 }
 .sep { width: 1px; height: 12px; background: var(--edge-hi); margin-inline: 6px; }
 kbd {
@@ -370,17 +376,15 @@ kbd {
 .chip-action.is-static svg { display: none; }
 .chip-action.is-static:hover { background-color: rgba(255, 122, 125, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 122, 125, 0.3); }
 
-/* „Ruhige Hand“: Regler in der Werkzeugleiste. Wo die Zeile nicht reicht (iPad hochkant, Handy),
-   steht er in einer eigenen Zeile darunter, damit die Knöpfe nicht einzeln umbrechen. */
-.steady { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding-inline: 8px 4px; }
+/* „Ruhige Hand“: freiwilliger Regler unter den Kästchen. In der Werkzeugleiste kostete er allen
+   eine Zeile (Handy) oder brach die Knöpfe um, sobald „Stift erkannt“ erschien (iPad quer); unter
+   den Kästchen verschiebt er nichts, und die Tab-Folge ist die sichtbare. */
+.steady { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
 .steady-label { color: var(--text); font-weight: 500; white-space: nowrap; }
-.steady input[type="range"] { width: 120px; margin: 0; }
+.steady input[type="range"] { flex: 0 1 180px; min-width: 120px; margin: 0; }
 .steady output { min-width: 3.2em; color: var(--muted); font-variant-numeric: tabular-nums; transition: color var(--t-2); }
 .steady:has(input[type="range"]:active) output { color: var(--moon); }
-@media (max-width: 1099px) {
-  .steady { order: 1; flex-basis: 100%; padding-inline: 4px; }
-  .steady input[type="range"] { flex: 0 1 220px; width: auto; min-width: 120px; }
-}
+.steady-hint { flex: 1 1 18em; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 
 .pager { display: flex; align-items: center; gap: 12px; }
 .pager-label { display: grid; gap: 4px; min-width: 9.5em; }
@@ -393,13 +397,13 @@ kbd {
   .toolbar > .pager { flex: 1 1 0; }
   .toolbar > .spacer { display: none; }
 }
-/* Handy: Der zweizeilige Zähler, der Satz zum Rückgängig-Pfeil und die Zeilen der Leiste rücken
-   so eng, dass die Kästchen weiter im ersten Bildschirm beginnen (R20) */
+/* Handy: Der zweizeilige Zähler (eine Stufe kleiner) und die Zeilen der Leiste rücken so eng,
+   dass die Kästchen weiter im ersten Bildschirm beginnen (R20) */
 @media (max-width: 560px) {
   .toolbar { row-gap: 6px; }
   .toolbar > .btn:not(.btn-icon) { padding-inline: 14px; }
   .toolbar .pager-label { gap: 2px; }
-  .toolbar .page-num { line-height: 1.15; }
+  .toolbar .page-num { font-size: var(--fs-xs); line-height: 1.15; }
 }
 #page-group { color: var(--bright); font: 600 18px/1.1 var(--sans); }
 /* Seite voll: der Pfeil nach rechts wird zur Hauptaktion (flaches Gold) und stupst dreimal nach vorn, dann ruht er (M04) */

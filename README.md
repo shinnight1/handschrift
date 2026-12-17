@@ -23,12 +23,14 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    wird davon nichts, und jede selbst geschriebene Variante geht vor (`glyphTable()` in
    `src/profile.js`, Stärke in `src/compose.js`, im Agenten-Paket genauso).
    Wer noch mehr Abwechslung will, schaltet „+ 5 Durchgänge“ dazu: noch fünfmal alles, freiwillig.
-   Für eine unruhige Hand gibt es den Regler „Ruhige Hand“ (aus, 25 bis 100 %): Er glättet jeden
-   neuen Strich beim Loslassen über die Zeit (Gauß mit 10 bis 40 ms, `steady()` in
+   Für eine unruhige Hand gibt es unter den Kästchen den Regler „Ruhige Hand“ (aus, 25 bis
+   100 %): Er glättet jeden neuen Strich beim Loslassen über die Zeit (Gauß mit 10 bis 40 ms, `steady()` in
    `src/geometry.js`) und vereinfacht ihn danach gröber, gegen Zittern von 4 bis 12 Hz. Während
    des Schreibens rechnet er nichts, der Strich folgt dem Stift wie ohne. Aus heißt wie bisher.
    Schon geschriebene Kästchen bleiben, wie sie sind (dafür müsste die App die Rohstriche
-   speichern). Die Wahl steht in `handschrift.steady.v1`.
+   speichern). Die Wahl steht in `handschrift.steady.v1`. Ein Strich in ein Kästchen löst den
+   Fokus vom Regler, damit Strg+Z und die Pfeile danach wieder an die Kästchen gehen.
+   „Stift erkannt“ steht rechts neben dem Fortschritt; so verschiebt der erste Stiftstrich nichts.
 2. **Setzen:** Oben die Handschrift wählen: „Meine“ oder eine der fünf fertigen (Schreibschrift,
    Elegant, Feder, Druckschrift, Verspielt). Text eintippen, Format (A3, A4, A5, GoodNotes), Papier
    (liniert breit, liniert schmal, kariert, leer), Farbe und Abstände einstellen. Liniertes Papier gibt
@@ -291,7 +293,9 @@ die Breite, nach der Pause das nächste, Wischen über den Rand blättert, ein s
 Schreibfläche nicht, die Wahl bleibt nach dem Neuladen; der Hinweis beim Einschalten liegt nicht auf
 dem Kästchen, nennt mit Stift die Pfeile und geht weg, wenn der Modus aus ist); mit
 dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert
-nicht. Jede Testdatei startet den Server selbst auf einem freien Port
+nicht; der erste Stiftstrich verschiebt auf iPad hochkant und quer, iPad Pro und Handy nichts
+(`write.test.mjs`, auch mit fertiger Basis), nach „Ruhige Hand“ mit der Maus gehen Strg+Z und
+die Pfeile wieder an die Kästchen, und die leere Spur der Regler hebt sich mit mindestens 3:1 ab. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
 laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der

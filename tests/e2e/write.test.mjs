@@ -295,6 +295,53 @@ test('Ruhige Hand mit der Maus gestellt: Strg+Z und die Pfeile gehen danach weit
   await context.close();
 });
 
+// Der erste Stiftstrich zeigt „Stift erkannt“. Weder dabei noch sonst darf die Werkzeugleiste
+// umbrechen oder wachsen: Sonst springen die Kästchen unter dem Stift nach unten.
+for (const [name, device, options] of [
+  ['iPad hochkant', 'ipad', {}],
+  ['iPad quer', 'ipad', { viewport: { width: 1180, height: 820 } }],
+  ['iPad Pro quer', 'ipad', { viewport: { width: 1366, height: 1024 } }],
+  ['Handy', 'phone', {}],
+]) {
+  test(`${name}: Der erste Stiftstrich verschiebt nichts, „Ruhige Hand“ steht unter den Kästchen`, { skip: site.skip }, async () => {
+    for (const lang of ['de', 'en']) {
+      for (const basisDone of [false, true]) {
+        const { page, errors, context } = await site.newPage(device, { ...options, ...(lang === 'en' ? { locale: 'en-US' } : {}) });
+        await openApp(page, `${site.url}${lang === 'en' ? 'en/' : ''}app/`);
+        if (basisDone) {
+          await storeBasis(page);
+          await page.click('a.step[data-view="schreiben"]').catch(() => {});
+          await page.waitForSelector('#view-schreiben:not([hidden])');
+        }
+        const where = () => page.evaluate(() => {
+          const top = (el) => Math.round(el.getBoundingClientRect().top);
+          const cells = [...document.querySelectorAll('#grid .cell')];
+          return {
+            grid: top(document.querySelector('#grid .cell canvas')),
+            toolbar: Math.round(document.querySelector('.toolbar').getBoundingClientRect().height),
+            composeRow: top(document.getElementById('to-compose')) - top(document.getElementById('big-mode')),
+            steadyBelow: top(document.querySelector('.steady')) - Math.round(cells.at(-1).getBoundingClientRect().bottom),
+          };
+        });
+        const before = await where();
+        await stroke(page, page.locator('#grid .cell canvas').nth(1), { pointer: 'pen' });
+        await page.waitForSelector('#pen-chip:not([hidden])');
+        await page.waitForTimeout(100);
+        const after = await where();
+        const label = `${lang}, ${basisDone ? 'Basis fertig' : 'leer'}`;
+        assert.deepEqual(after, before, `${label}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+        assert.equal(after.composeRow, 0, `${label}: „${await page.textContent('#to-compose')}“ in der Zeile von „Ein Zeichen groß“`);
+        assert.ok(after.steadyBelow > 0, `${label}: Ruhige Hand unter den Kästchen`);
+        // Tab-Folge wie im Bild: nach der Werkzeugleiste kommt nicht gleich der Regler unter den Kästchen
+        const order = await page.$$eval('#view-schreiben :is(button, a, input):not([disabled])', (els) => els.map((el) => el.id).filter(Boolean));
+        assert.ok(order.indexOf('to-compose') < order.indexOf('steady'), order.join(' '));
+        assert.deepEqual(errors, []);
+        await context.close();
+      }
+    }
+  });
+}
+
 // Ein zitternder Bogen wie von einer unruhigen Hand: 9 Hz, 480 ms lang, die Lage aus der echten
 // Zeit, damit das Zittern auch auf einer ausgelasteten Maschine 9 Hz bleibt.
 async function shakyStroke(page, n) {
