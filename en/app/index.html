@@ -25,32 +25,33 @@
   <link rel="icon" href="../../icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/ibm-plex-sans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=002d66db">
+  <link rel="stylesheet" href="../../style.css?v=9b2233a4">
   <script type="importmap">{
     "imports": {
-      "../../landing/eraser.js": "../../landing/eraser.js?v=8a75933c",
-      "../../landing/film.js": "../../landing/film.js?v=26e277c5",
+      "../../landing/eraser.js": "../../landing/eraser.js?v=c2436d8b",
+      "../../landing/film.js": "../../landing/film.js?v=448f8a45",
       "../../landing/glass.js": "../../landing/glass.js?v=6a86db69",
       "../../landing/hand-font.js": "../../landing/hand-font.js?v=1629fd0b",
       "../../landing/motion.js": "../../landing/motion.js?v=ea34e087",
-      "../../landing/note.js": "../../landing/note.js?v=2688c7bb",
-      "../../landing/scribble.js": "../../landing/scribble.js?v=7aa4eb63",
-      "../../landing/sheet.js": "../../landing/sheet.js?v=5137bdfb",
+      "../../landing/note.js": "../../landing/note.js?v=ebe65d6e",
+      "../../landing/scribble.js": "../../landing/scribble.js?v=f37152ff",
+      "../../landing/sheet.js": "../../landing/sheet.js?v=89050000",
       "../../landing/sky.js": "../../landing/sky.js?v=7682813a",
-      "../../src/app.js": "../../src/app.js?v=1a0b2784",
-      "../../src/backup.js": "../../src/backup.js?v=ba24cffa",
+      "../../src/app.js": "../../src/app.js?v=6cae085b",
+      "../../src/backup.js": "../../src/backup.js?v=d92410b4",
+      "../../src/cards.js": "../../src/cards.js?v=f44f9bff",
       "../../src/charset.js": "../../src/charset.js?v=21abbf36",
-      "../../src/cloud.js": "../../src/cloud.js?v=16989a50",
-      "../../src/compose.js": "../../src/compose.js?v=752b0a4b",
-      "../../src/draw.js": "../../src/draw.js?v=ef49fa24",
-      "../../src/drive.js": "../../src/drive.js?v=a040ebc0",
+      "../../src/cloud.js": "../../src/cloud.js?v=9946a7c2",
+      "../../src/compose.js": "../../src/compose.js?v=8cdae282",
+      "../../src/draw.js": "../../src/draw.js?v=3c8b70ca",
+      "../../src/drive.js": "../../src/drive.js?v=f99d01b8",
       "../../src/geometry.js": "../../src/geometry.js?v=fb287a83",
       "../../src/goodnotes/bytes.js": "../../src/goodnotes/bytes.js?v=1d82511c",
       "../../src/goodnotes/lz4.js": "../../src/goodnotes/lz4.js?v=6c53a224",
       "../../src/goodnotes/proto.js": "../../src/goodnotes/proto.js?v=9ca083c8",
       "../../src/goodnotes/template-data.js": "../../src/goodnotes/template-data.js?v=feddcebf",
       "../../src/goodnotes/tpl.js": "../../src/goodnotes/tpl.js?v=f179c92c",
-      "../../src/goodnotes/writer.js": "../../src/goodnotes/writer.js?v=fcb09758",
+      "../../src/goodnotes/writer.js": "../../src/goodnotes/writer.js?v=f16fc91f",
       "../../src/goodnotes/zip.js": "../../src/goodnotes/zip.js?v=feb564bd",
       "../../src/handoff.js": "../../src/handoff.js?v=886d604a",
       "../../src/i18n.js": "../../src/i18n.js?v=dee4bba4",
@@ -84,6 +85,7 @@
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-left" viewBox="0 0 20 20"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="M4.5 7.5 10 13l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-right" viewBox="0 0 20 20"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-undo" viewBox="0 0 20 20"><path d="M7 5.5 3.5 9 7 12.5M4 9h8a4.5 4.5 0 0 1 0 9h-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-google" viewBox="0 0 256 262">
@@ -189,9 +191,10 @@
           </div>
           <div class="field">
             <span class="label" id="mode-label">Start from</span>
-            <div class="seg" role="radiogroup" aria-labelledby="mode-label">
+            <div class="seg seg-wrap" role="radiogroup" aria-labelledby="mode-label">
               <label><input type="radio" name="mode" id="mode-text" value="text" checked>Blank page</label>
               <label><input type="radio" name="mode" id="mode-sheet" value="sheet">Worksheet</label>
+              <label><input type="radio" name="mode" id="mode-cards" value="cards">Flashcards</label>
             </div>
           </div>
           <div class="field">
@@ -206,6 +209,13 @@
             <textarea id="text" spellcheck="true"></textarea>
             <p class="hint" id="text-help">Write superscript and subscript as x^{2} and H_{2}O, fractions as {1}/{2}.</p>
             <p class="hint" id="markup-help">Start a line with # and a space to make it a heading. You can mark ==yellow==, strike ~~through~~ and write !!red!!. A \&nbsp;in front keeps a character as it is.</p>
+          </div>
+
+          <div class="field" id="cards-field" hidden>
+            <label class="label" for="cards-text">Flashcards</label>
+            <textarea id="cards-text" spellcheck="true" aria-describedby="cards-help"></textarea>
+            <p class="hint" id="cards-help">Write one card per line: front = back. You can paste an export from Anki or Quizlet with a tab between the sides as it is.</p>
+            <p class="hint hint-warn" id="cards-over" role="status" hidden></p>
           </div>
 
           <div class="field" id="sheet-field" hidden>
@@ -271,13 +281,38 @@
           <fieldset class="settings">
             <legend class="sr-only">Settings</legend>
             <div class="field span-2" id="format-field">
-              <span class="label" id="format-label">Format</span>
-              <div class="seg" role="radiogroup" aria-labelledby="format-label">
-                <label><input type="radio" name="format" id="format-a3" value="a3">A3</label>
-                <label><input type="radio" name="format" id="format-a4" value="a4" checked>A4</label>
-                <label><input type="radio" name="format" id="format-a5" value="a5">A5</label>
-                <label><input type="radio" name="format" id="format-standard" value="standard">GoodNotes</label>
+              <label class="label" for="format" id="format-label">Format</label>
+              <span class="select">
+                <select class="input" id="format" aria-describedby="layout-help">
+                  <optgroup label="Page">
+                    <option value="a4" selected>A4</option>
+                    <option value="a5">A5</option>
+                    <option value="a3">A3</option>
+                    <option value="letter">Letter (US)</option>
+                    <option value="standard">GoodNotes</option>
+                  </optgroup>
+                  <optgroup label="Card">
+                    <option value="a6">A6</option>
+                    <option value="a6-landscape">A6 landscape, postcard</option>
+                    <option value="a7-landscape">A7 landscape</option>
+                  </optgroup>
+                  <optgroup label="Envelope">
+                    <option value="dl">DL</option>
+                    <option value="c6">C6</option>
+                  </optgroup>
+                </select>
+                <svg width="18" height="18" aria-hidden="true"><use href="#i-down"/></svg>
+              </span>
+              <p class="hint" id="layout-help">In the text, <span class="nobr">-&gt;Title&lt;-</span> is centred and <span class="nobr">-&gt;date-&gt;</span> goes to the right. A line with only <span class="nobr">---</span> starts a new page.</p>
+            </div>
+            <div class="field span-2" id="card-field" hidden>
+              <span class="label" id="card-label">Card size</span>
+              <div class="seg" role="radiogroup" aria-labelledby="card-label">
+                <label><input type="radio" name="card" id="card-a6" value="a6-landscape" checked>A6 landscape</label>
+                <label><input type="radio" name="card" id="card-a7" value="a7-landscape">A7 landscape</label>
               </div>
+              <label class="check" id="card-sheet-row"><input type="checkbox" id="card-sheet">In the PDF, four cards on one A4 page, with cut marks</label>
+              <p class="hint" id="card-sheet-help" hidden>Print double-sided at actual size and flip on the short edge. Then each back lands behind its front.</p>
             </div>
             <div class="field span-2" id="paper-field">
               <span class="label" id="paper-label">Paper</span>
@@ -286,6 +321,7 @@
                 <label class="paper"><input type="radio" name="paper" id="paper-narrow" value="narrow"><span class="paper-sheet paper-narrow" aria-hidden="true"></span><span class="paper-name">Narrow ruled</span></label>
                 <label class="paper"><input type="radio" name="paper" id="paper-grid" value="grid"><span class="paper-sheet paper-grid" aria-hidden="true"></span><span class="paper-name">Squared</span></label>
                 <label class="paper"><input type="radio" name="paper" id="paper-blank" value="blank"><span class="paper-sheet paper-blank" aria-hidden="true"></span><span class="paper-name">Blank</span></label>
+                <label class="paper"><input type="radio" name="paper" id="paper-school" value="school"><span class="paper-sheet paper-school" aria-hidden="true"></span><span class="paper-name">Primary ruled</span></label>
               </div>
             </div>
             <div class="field">
@@ -295,6 +331,10 @@
             <div class="field">
               <div class="field-row"><label class="label" for="size">Size</label><output for="size" id="size-out"></output></div>
               <input type="range" id="size" min="2" max="6" step="0.1" value="3.2">
+            </div>
+            <div class="field span-2" id="trace-field">
+              <label class="check" id="trace-row"><input type="checkbox" id="trace" aria-describedby="trace-help">For tracing</label>
+              <p class="hint" id="trace-help">The writing turns light and dashed, and each stroke starts at a dot. Below each line, one stays free for practice. For now this is PDF only. On primary ruled paper, the size goes up to 15&nbsp;mm.</p>
             </div>
 
             <details class="more span-2">

@@ -47,7 +47,9 @@ Options:
   --paper lined             lined (wide ruled, default), narrow (narrow ruled), grid, blank
   --ink blau                blau (default), schwarz, dunkelblau, grau, a colour word
                             (rot/red, grün/green, lila/purple …) or #rrggbb
-  --format a4               a4 (default), a5, a3 or standard (GoodNotes' own page size)
+  --format a4               a4 (default), a5, a3, letter (US Letter), standard (GoodNotes'
+                            own page size), a6, a6-landscape (postcard), a7-landscape,
+                            dl or c6 (envelopes)
   --size 3.2                x-height in mm, 2 to 6 (default 3.2; smaller on narrow paper)
   --pen 0.35                pen width in mm, 0.15 to 0.9
   --spacing 9               line spacing in mm, 5 to 15, on grid and blank paper only
@@ -68,7 +70,8 @@ GoodNotes gets one .goodnotes file per page. Existing files are never overwritte
 second run gets " (2)" etc. Markdown from a chat is cleaned up: **bold** loses its stars,
 links keep their text, bullets become "–". Drawn as in a notebook: "# " headings (bigger,
 underlined), lists with a hanging indent, indentation, ==highlight==, ~~strike~~ and
-!!red!! (for corrections). A "\\" before # = ~ ! writes it literally. Characters the
+!!red!! (for corrections), ->centred<- and ->right-aligned-> lines. A "\\" before
+# = ~ ! writes it literally. Characters the
 handwriting does not have leave a gap of their width and are listed as "missing".`;
 
 const expandHome = (p) => (typeof p === 'string' && /^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
@@ -177,34 +180,57 @@ function withShortLink(r, how) {
   return { ...r, link: null, linkOmitted: `The link would have ${r.link.length} characters, too long to be useful. To get it anyway, run with the same text and only these options: ${linkOptions(r, how)}` };
 }
 
+const CLI_OPTIONS = {
+  text: { type: 'string', short: 't' },
+  'text-file': { type: 'string', short: 'f' },
+  hand: { type: 'string' },
+  profile: { type: 'string', short: 'p' },
+  paper: { type: 'string' },
+  ink: { type: 'string' },
+  format: { type: 'string' },
+  size: { type: 'string' },
+  pen: { type: 'string' },
+  spacing: { type: 'string' },
+  pdf: { type: 'boolean' },
+  out: { type: 'string', short: 'o' },
+  name: { type: 'string' },
+  seed: { type: 'string' },
+  lang: { type: 'string' },
+  'max-pages': { type: 'string' },
+  'keep-markdown': { type: 'boolean' },
+  link: { type: 'boolean' },
+  json: { type: 'boolean' },
+  help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean' },
+};
+
+// Text, der mit „-“ beginnt („->Frohe Weihnachten<-“, „- Milch“, „---“), hält parseArgs für eine
+// Option. Was keine sein kann (nach dem Strich kein Buchstabe), wird hier zum Wert: hinter einer
+// Option, die einen Wert nimmt, als „--text=…“, sonst als Text hinter „--“. „--text --pdf“ ohne
+// Text meldet parseArgs weiter.
+const optionLike = (arg) => /^--?[A-Za-z]/.test(arg);
+function cliArgs(argv) {
+  const takesValue = new Map();
+  for (const [name, o] of Object.entries(CLI_OPTIONS)) {
+    if (o.type !== 'string') continue;
+    takesValue.set(`--${name}`, name);
+    if (o.short) takesValue.set(`-${o.short}`, name);
+  }
+  const args = [];
+  const texts = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--') { texts.push(...argv.slice(i + 1)); break; }
+    const name = takesValue.get(arg);
+    if (name && i + 1 < argv.length && !optionLike(argv[i + 1])) args.push(`--${name}=${argv[++i]}`);
+    else if (optionLike(arg)) args.push(arg);
+    else texts.push(arg);
+  }
+  return texts.length ? [...args, '--', ...texts] : args;
+}
+
 async function cli(argv) {
-  const { values: v, positionals } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    options: {
-      text: { type: 'string', short: 't' },
-      'text-file': { type: 'string', short: 'f' },
-      hand: { type: 'string' },
-      profile: { type: 'string', short: 'p' },
-      paper: { type: 'string' },
-      ink: { type: 'string' },
-      format: { type: 'string' },
-      size: { type: 'string' },
-      pen: { type: 'string' },
-      spacing: { type: 'string' },
-      pdf: { type: 'boolean' },
-      out: { type: 'string', short: 'o' },
-      name: { type: 'string' },
-      seed: { type: 'string' },
-      lang: { type: 'string' },
-      'max-pages': { type: 'string' },
-      'keep-markdown': { type: 'boolean' },
-      link: { type: 'boolean' },
-      json: { type: 'boolean' },
-      help: { type: 'boolean', short: 'h' },
-      version: { type: 'boolean' },
-    },
-  });
+  const { values: v, positionals } = parseArgs({ args: cliArgs(argv), allowPositionals: true, options: CLI_OPTIONS });
   if (v.help) { console.log(HELP); return; }
   if (v.version) { console.log(VERSION); return; }
 
@@ -256,11 +282,11 @@ const HAND_PROP = {
 const STYLE_PROPS = {
   paper: { type: 'string', enum: ['lined', 'narrow', 'grid', 'blank'], description: 'Paper: lined (wide ruled, default), narrow (narrow ruled), grid (squared), blank. Ruled paper sets the line spacing.' },
   ink: { type: 'string', description: 'blau (blue ballpoint, default), schwarz (black), dunkelblau (ink), grau (pencil), a colour word (rot/red, grün/green, lila/purple, orange, pink, braun/brown, türkis/turquoise), or a colour as #rrggbb.' },
-  format: { type: 'string', enum: ['a4', 'a5', 'a3', 'standard'], description: "Page size: a4 (default), a5, a3 or standard (GoodNotes' own page size)." },
+  format: { type: 'string', enum: ['a4', 'a5', 'a3', 'letter', 'standard', 'a6', 'a6-landscape', 'a7-landscape', 'dl', 'c6'], description: "Page size: a4 (default), a5, a3, letter (US Letter), standard (GoodNotes' own page size), a6, a6-landscape (A6 postcard, 148 × 105 mm), a7-landscape (105 × 74 mm), dl (envelope 220 × 110 mm) or c6 (envelope 162 × 114 mm)." },
 };
 const TEXT_PROP = {
   type: 'string',
-  description: 'Text to write by hand. Line breaks and blank lines are kept. Markdown is cleaned up: **bold** loses its stars, bullets become "–", links keep their text, table rows become "cell – cell". Drawn like in a notebook: "# " headings (bigger, underlined; ## and ### smaller), "- " and "1. " lists with a hanging indent, leading spaces indent, ==highlight== in yellow, ~~strike through~~, !!red!! for corrections. A backslash before # = ~ ! writes it literally.',
+  description: 'Text to write by hand. Line breaks and blank lines are kept. Markdown is cleaned up: **bold** loses its stars, bullets become "–", links keep their text, table rows become "cell – cell". Drawn like in a notebook: "# " headings (bigger, underlined; ## and ### smaller), "- " and "1. " lists with a hanging indent, leading spaces indent, ==highlight== in yellow, ~~strike through~~, !!red!! for corrections. A line written as ->text<- is centred, ->text-> aligned right. A backslash before # = ~ ! writes it literally.',
 };
 const KEEP_MD_PROP = { type: 'boolean', description: 'Write # * | == ~~ !! and other Markdown characters literally instead of cleaning them up or drawing them. Default: false.' };
 

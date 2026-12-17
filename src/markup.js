@@ -7,8 +7,11 @@
 //   ==markiert==       mit Textmarker hinterlegt
 //   ~~gestrichen~~     durchgestrichen
 //   !!rot!!            in Rot, etwa für Korrekturen
+//   ->Titel<-          mittig (R45), wie in Markdown von rentry.co
+//   ->Datum->          rechtsbündig
+//   ---                allein auf einer Zeile: hier beginnt eine neue Seite
 //
-// Ein „\“ davor schreibt das Zeichen wörtlich: \# am Zeilenanfang, \==, \~~, \!!. In einem
+// Ein „\“ davor schreibt das Zeichen wörtlich: \# am Zeilenanfang, \==, \~~, \!!, \-> und \---. In einem
 // Pfad („C:\temp\!neu“, „\\server\share“: ein „\“ vor Buchstabe oder Ziffer) bleibt jeder „\“
 // stehen, wie in plaintext.js.
 // Gesetzt wird in layout.js; plaintext.js räumt Chat-Text so auf, dass das hier stehen bleibt.
@@ -50,6 +53,15 @@ const HEADING_AT = /^([\s\p{Cf}]*)(#{1,6}[ \t\u00a0\u1680\u2000-\u200a\u202f\u20
 // Marke einer Liste: Strich oder Punkt, „1.“ „1)“, „a)“
 const LIST = /^(?:[-–•*]|\d{1,3}[.)]|[a-z]\))[ \t]+(?=\S)/;
 
+// Ausrichtung je Absatz (R45): ->Text<- mittig, ->Text-> rechtsbündig. Nur mit beiden Marken,
+// damit „-> siehe oben“ Text bleibt. Seitenumbruch: eine Zeile nur aus drei oder mehr „-“.
+const ALIGN = /^->[ \t]*(.*?\S)[ \t]*(<-|->)[ \t]*$/;
+const BREAK = /^-{3,}[ \t]*$/;
+const alignOf = (text) => {
+  const m = text.match(ALIGN);
+  return m && { align: m[2] === '<-' ? 'center' : 'right', text: m[1] };
+};
+
 // Größe der Überschriften je Ebene (# bis ######)
 const HEADING_SCALE = [1.4, 1.2, 1, 1, 1, 1];
 
@@ -57,23 +69,36 @@ const HEADING_SCALE = [1.4, 1.2, 1, 1, 1, 1];
  * Eine Zeile (ein Absatz) lesen.
  * @param {string} line  ohne Zeilenumbruch, aus cleanText()
  * @param {{headings?: boolean}} [o]  headings: false in Feldern eines Arbeitsblatts, dort gehört
- *   keine Überschrift hin (wie worksheet.js placeAnswers): „# “ bleibt dann Text
- * @returns {{spaces: number, heading: number, list: boolean, text: string}}  spaces: Leerzeichen
- *   am Anfang; heading: Ebene 1–6 oder 0; list: beginnt mit einer Listenmarke; text: die Zeile
- *   ohne Leerzeichen am Anfang und ohne „# “, Auszeichnung und wörtliche Zeichen als Platzhalter
+ *   keine Überschrift hin (wie worksheet.js placeAnswers): „# “ bleibt dann Text, ebenso „->“
+ *   und „---“
+ * @returns {{spaces: number, heading: number, list: boolean, text: string, align?: string, pageBreak?: true}}
+ *   spaces: Leerzeichen am Anfang; heading: Ebene 1–6 oder 0; list: beginnt mit einer Listenmarke;
+ *   text: die Zeile ohne Leerzeichen am Anfang, ohne „# “ und ohne Marken der Ausrichtung,
+ *   Auszeichnung und wörtliche Zeichen als Platzhalter; align: 'center' oder 'right' (nur dann
+ *   da); pageBreak: die Zeile ist „---“ (R45)
  */
 function readLine(line, { headings = true } = {}) {
   const spaces = line.match(/^ */)[0].length;
-  let text = unescape(line.slice(spaces).replace(CODES, ''));
+  let rest = line.slice(spaces).replace(CODES, '');
+  let align = null;
+  if (headings) {
+    if (BREAK.test(rest)) return { spaces, heading: 0, list: false, text: '', pageBreak: true };
+    // „\->…<-“ und „\---“ stehen wörtlich da
+    if (rest.startsWith('\\') && (alignOf(rest.slice(1)) || BREAK.test(rest.slice(1)))) rest = rest.slice(1);
+    else if ((align = alignOf(rest))) rest = align.text;
+  }
+  let text = unescape(rest);
   let heading = 0;
   const h = headings && text.match(HEADING);
   if (h) {
     heading = h[1].length;
     text = text.slice(h[0].length);
+    // „# ->Titel<-“ geht wie „-># Titel<-“
+    if (!align && (align = alignOf(text))) text = align.text;
   }
   const list = !heading && LIST.test(text);
   for (const [style, , re] of SPAN_RES) text = text.replace(re, (m, before, inner) => `${before}${ON[style]}${inner}${OFF[style]}`);
-  return { spaces, heading, list, text };
+  return { spaces, heading, list, text, ...(align ? { align: align.align } : {}) };
 }
 
 /** Text ohne Auszeichnung, wie er geschrieben wird (etwa um fehlende Zeichen zu finden). o wie readLine. */
@@ -95,7 +120,12 @@ function markupPlain(text, o) {
 function escapeMarkup(text, { headings = true } = {}) {
   return String(text).split('\n').map((line) => {
     let s = line.replace(/\S+/g, (w) => (PATH.test(w) ? w : w.replace(/\\(?=[#=~!])/g, '\\\\')));
-    if (headings) s = s.replace(HEADING_AT, '$1\\$2');
+    if (headings) {
+      s = s.replace(HEADING_AT, '$1\\$2');
+      // ->…<-, ->…-> und --- am Zeilenanfang (R45)
+      const lead = s.match(/^ */)[0];
+      if (alignOf(s.slice(lead.length)) || BREAK.test(s.slice(lead.length))) s = `${lead}\\${s.slice(lead.length)}`;
+    }
     for (const [, c, re] of SPAN_RES) {
       // Von innen nach außen: Ein maskierter Anfang zählt beim nächsten Durchgang nicht mehr
       for (let before = null; before !== s;) {

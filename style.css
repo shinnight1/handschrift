@@ -602,6 +602,12 @@ textarea::placeholder { color: var(--muted); }
   border: 0; background: rgba(0, 0, 0, 0.5); color: var(--bright); font-size: 16px; box-shadow: var(--well);
   transition: box-shadow .4s var(--ease), background-color var(--t-2);
 }
+/* Auswahl (Format, R45): wie ein Eingabefeld, rechts ein Pfeil nach unten. Die Liste malt das
+   Betriebssystem, dunkel wie die Seite (color-scheme). */
+.select { position: relative; display: block; width: min(100%, 320px); }
+.select select { appearance: none; -webkit-appearance: none; margin-top: 0; padding-right: 44px; cursor: pointer; font: 500 16px/1.25 var(--sans); } /* 16 px: Safari zoomt sonst beim Tippen */
+.select option, .select optgroup { background-color: var(--raise-2); color: var(--bright); }
+.select svg { position: absolute; right: 14px; top: 50%; translate: 0 -50%; pointer-events: none; color: var(--text); }
 /* Ankreuzen (Antworten einfügen: nur leere Felder): die ganze Zeile ist das Ziel */
 .check {
   display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 10px; cursor: pointer;
@@ -611,7 +617,8 @@ textarea::placeholder { color: var(--muted); }
 .check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--moon); cursor: pointer; }
 .input:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
-@media (max-width: 699px) { #text { min-height: 150px; } }
+@media (max-width: 699px) { #text, #cards-text { min-height: 150px; } }
+#cards-text { tab-size: 4; } /* Export aus Anki oder Quizlet: Tab zwischen den Seiten */
 textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* 232 px: fünf Farbfelder mit 48 px Fläche passen in eine Zeile. Ist die Spalte schmaler (iPad
    quer), stehen Farbe und Größe untereinander, statt dass das Plus allein umbricht. */
@@ -640,6 +647,13 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
 .seg:not(.has-thumb) label:has(input:checked) { background: var(--moon); transition: none; }
 .seg .lg-thumb { background: var(--moon); box-shadow: none; }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* „Worauf schreiben“ hat drei Wahlen (R31). Wo sie nicht in eine Zeile passen (kleines Handy,
+   schmale Spalte), bricht die dritte um und die Rinne wird ein Rechteck mit runden Ecken; jede Wahl
+   füllt ihre Zeile. In einer Zeile sieht sie aus wie jede andere Rinne (25 px = halbe Höhe). */
+.seg-wrap { flex-wrap: wrap; border-radius: 25px; }
+.seg-wrap label { flex: 1 1 auto; }
+/* Am Handy (390 bis 430 px) passen die drei so in eine Zeile, und die Vorschau rückt nicht tiefer */
+@media (max-width: 439px) { .seg-wrap label { padding-inline: 10px; } }
 .swatches label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* Farben: runde Farbfelder; das gewählte bekommt einen Goldring */
 /* Farbfelder: 40 px sichtbar, 48 px Trefferfläche mit dem Goldring der Wahl außen herum (R26) */
@@ -825,11 +839,15 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   .export .btn-primary { flex: 2.2 1 0; }
 }
 .hint { font-size: var(--fs-xs); color: var(--muted); margin: 0; }
+.nobr { white-space: nowrap; } /* Schreibweisen wie ->Titel<- und --- nicht am Strich umbrechen */
 .hint-warn { color: #ff9b9e; }
 
 /* Papier: kleine Ausschnitte wie in GoodNotes' Vorlagenwahl. Breit (8,7 mm) und schmal
    (6,35 mm) stehen hier als 9 und 6,6 px Linienabstand, also im selben Verhältnis. */
-.papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.papers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+/* Fünf Papiere brauchen gut 380 px. In schmaleren Spalten (Handy, „Setzen“ zweispaltig bis
+   999 px) stehen sie in zwei Reihen zu drei und zwei, jedes mindestens 69 px breit (R47). */
+@media (max-width: 459px), (min-width: 700px) and (max-width: 999px) { .papers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .paper {
   position: relative; display: grid; gap: 8px; justify-items: center; align-content: start; min-width: 0; padding: 10px 6px 9px;
   border-radius: var(--r-md); cursor: pointer; color: var(--muted); background: rgba(0, 0, 0, 0.34); box-shadow: var(--well);
@@ -845,6 +863,8 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 }
 .paper-lined { background-image: repeating-linear-gradient(180deg, transparent 0 8px, #a9c0e2 8px 9px); background-size: 100% calc(100% - 7px); background-position: 0 7px; }
 .paper-narrow { background-image: repeating-linear-gradient(180deg, transparent 0 5.6px, #a9c0e2 5.6px 6.6px); background-size: 100% calc(100% - 7px); background-position: 0 7px; }
+/* Schullineatur: vier Linien je Zeile (Ober-, Mittel-, Grund- und Unterlinie), dann Abstand */
+.paper-school { background-image: repeating-linear-gradient(180deg, #a9c0e2 0 1px, transparent 1px 4px, #a9c0e2 4px 5px, transparent 5px 8px, #a9c0e2 8px 9px, transparent 9px 12px, #a9c0e2 12px 13px, transparent 13px 19px); background-size: 100% calc(100% - 6px); background-position: 0 6px; }
 .paper-grid { background-image: linear-gradient(#c6d4ea 1px, transparent 1px), linear-gradient(90deg, #c6d4ea 1px, transparent 1px); background-size: 6px 6px; background-repeat: repeat; }
 .paper-name { font: 500 var(--fs-xs)/1.25 var(--sans); text-align: center; text-wrap: balance; }
 #lines-field:has(input:disabled) input { opacity: 0.45; cursor: default; }

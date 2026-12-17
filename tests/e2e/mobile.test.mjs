@@ -38,10 +38,10 @@ for (const [device, viewport] of [['ipad', { width: 820, height: 1180 }], ['ipad
       assert.ok(b['#settings-panel'].top > b['.panel-text'].bottom && b['#settings-panel'].right <= b['#preview'].left);
       // Tab-Reihenfolge wie im Markenbuch beschrieben: nach dem Text rechts die Vorschau mit
       // Speichern, dann zurück nach links unten zu den Einstellungen
-      const tabOrder = await page.evaluate(() => [...document.querySelectorAll('#compose button, #compose textarea, #compose input')]
+      const tabOrder = await page.evaluate(() => [...document.querySelectorAll('#compose button, #compose textarea, #compose input, #compose select')]
         .filter((el) => el.getClientRects().length && !el.disabled && el.tabIndex >= 0).map((el) => el.id).filter(Boolean));
       const at = (id) => tabOrder.indexOf(id);
-      assert.ok(at('text') < at('reshuffle') && at('reshuffle') < at('save-goodnotes') && at('save-pdf') < at('format-a4'), `Tab-Reihenfolge: ${tabOrder.join(' ')}`);
+      assert.ok(at('text') < at('reshuffle') && at('reshuffle') < at('save-goodnotes') && at('save-pdf') < at('format'), `Tab-Reihenfolge: ${tabOrder.join(' ')}`);
 
       // Tippen: Text ganz unten im Feld, die Vorschau bleibt im Fenster und zeigt ihn
       await page.click('#text');
@@ -92,7 +92,7 @@ for (const [lang, path] of [['de', TEXT], ['en', TEXT_EN]]) {
     assert.ok(tops[3] < 1000, `Vorschau beginnt bei ${tops[3]}`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     // Die Tab-Reihenfolge folgt dem Bild: nach dem Text kommen die Knöpfe der Vorschau
-    const tabOrder = await page.evaluate(() => [...document.querySelectorAll('#compose button, #compose textarea, #compose input')]
+    const tabOrder = await page.evaluate(() => [...document.querySelectorAll('#compose button, #compose textarea, #compose input, #compose select')]
       .filter((el) => el.getClientRects().length && !el.disabled && el.tabIndex >= 0).map((el) => el.id).filter(Boolean));
     assert.ok(tabOrder.indexOf('text') < tabOrder.indexOf('save-goodnotes') && tabOrder.indexOf('save-goodnotes') < tabOrder.indexOf('size'));
     assert.deepEqual(errors, []);
@@ -127,16 +127,24 @@ test('Schmale Spalten (320, 700, 720, 744 px): Segmentschalter bleiben in ihrem 
   for (const width of [320, 700, 720, 744]) for (const path of [TEXT, TEXT_EN]) {
     const { page, errors, context } = await site.newPage('phone', { viewport: { width, height: 1000 } });
     await openApp(page, `${site.url}${path}`);
-    const segs = await page.$$eval('#compose .field .seg', (els) => els.map((seg) => {
+    // Sichtbare: „Worauf schreiben“ (drei Wahlen, darf umbrechen, R31); die Kartengröße erst mit Karten
+    const segs = await page.$$eval('#compose .field .seg', (els) => els.filter((seg) => seg.getClientRects().length).map((seg) => {
       const s = seg.getBoundingClientRect();
       const f = seg.closest('.field').getBoundingClientRect();
       return { id: seg.getAttribute('aria-labelledby'), over: s.right - f.right, labels: [...seg.querySelectorAll('label')].map((el) => el.getBoundingClientRect()).map((b) => Math.min(b.width, b.height)) };
     }));
-    assert.equal(segs.length, 2);
+    assert.equal(segs.length, 1);
     for (const seg of segs) {
       assert.ok(seg.over <= 0.5, `${width} px, ${seg.id}: ragt ${seg.over} px über das Feld`);
       assert.ok(seg.labels.every((v) => v >= 44), `${width} px, ${seg.id}: ${seg.labels}`);
     }
+    // Das Format ist eine Auswahl (R45): ganz im Feld, 44 px hoch
+    const format = await page.$eval('#format', (el) => {
+      const s = el.getBoundingClientRect();
+      const f = el.closest('.field').getBoundingClientRect();
+      return { over: s.right - f.right, height: s.height };
+    });
+    assert.ok(format.over <= 0.5 && format.height >= 44, `${width} px, Format: ${JSON.stringify(format)}`);
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -229,7 +237,8 @@ for (const [device, options, name = device] of SWATCH_DEVICES) test(`${name}: Fa
   assert.ok(sizes.swatch.length >= 5 && sizes.swatch.every((v) => v >= 40), `Farbfelder sichtbar: ${sizes.swatch}`);
   assert.ok(sizes.target.length >= 5 && sizes.target.every((v) => v >= 44), `Farbfelder Ziel: ${sizes.target}`);
   assert.equal(new Set(sizes.rows).size, 1, `Farbfelder und Plus in einer Zeile: ${sizes.rows}`);
-  assert.ok(sizes.seg.length >= 6 && sizes.seg.every((v) => v >= 44), `Segmente: ${sizes.seg}`);
+  assert.ok(sizes.seg.length >= 2 && sizes.seg.every((v) => v >= 44), `Segmente: ${sizes.seg}`);
+  assert.ok((await page.locator('#format').boundingBox()).height >= 44, 'Format-Auswahl 44 px');
   // Ein Tipp auf das Farbfeld wählt die Farbe
   await page.locator('#inks > label').nth(3).tap();
   assert.equal(await page.locator('#inks > label').nth(3).locator('input').isChecked(), true);

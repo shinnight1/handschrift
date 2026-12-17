@@ -24,6 +24,12 @@ const PAGE_FORMATS = {
   a3: { width: 841.89, height: 1190.55, label: 'A3', tested: false },
   a4: { width: 595.28, height: 841.89, label: 'A4', tested: false },
   a5: { width: 419.53, height: 595.28, label: 'A5', tested: false },
+  letter: { width: 612, height: 792, label: 'Letter', tested: false },
+  a6: { width: 297.64, height: 419.53, label: 'A6', tested: false },
+  'a6-landscape': { width: 419.53, height: 297.64, label: 'A6 quer', tested: false },
+  'a7-landscape': { width: 297.64, height: 209.76, label: 'A7 quer', tested: false },
+  dl: { width: 623.62, height: 311.81, label: 'DL', tested: false },
+  c6: { width: 459.21, height: 323.15, label: 'C6', tested: false },
 };
 
 const PAGE_UUID = '47C42002-8FC8-521C-80C0-A3C6E11DA9C1';

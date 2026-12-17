@@ -9,6 +9,9 @@ const EN = {
   // Allgemein
   'Handschrift': 'Handwriting',
   'Handschrift-Profil': 'Handwriting-Profile',
+  // Formate (R45, R31), wie PAGE_FORMATS in goodnotes/writer.js sie nennt
+  'A6 quer': 'A6 landscape',
+  'A7 quer': 'A7 landscape',
   'Meine Handschrift': 'My handwriting',
   'Rückgängig': 'Undo',
   'Zurückgeholt': 'Restored',
@@ -178,6 +181,10 @@ const EN = {
   // Arbeitsblatt
   'Arbeitsblatt': 'Worksheet',
   'Arbeitsblätter sind in GoodNotes noch Beta.': 'Worksheets are still beta in GoodNotes.',
+  'Karteikarten': 'Flashcards',
+  'Nachspuren gibt es vorerst nur als PDF.': 'For now, tracing is PDF only.',
+  'Die Schullineatur richtet sich nach der Größe': 'Primary ruling follows the size',
+  'Auf Karte {list} passt nicht alles. Kürze dort den Text.': 'Not everything fits on card {list}. Shorten the text there.',
   'Öffnen': 'Open',
   'Anderes': 'Change',
   'Öffne {name} …': 'Opening {name} …',

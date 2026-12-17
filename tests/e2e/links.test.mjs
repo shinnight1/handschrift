@@ -24,7 +24,7 @@ test('Text-Link öffnet das Setzen mit Text und Einstellungen; Rückgängig holt
   await ready(page);
   assert.equal(await page.isChecked('input[name="hand"][value="cursive"]'), true);
   assert.equal(await page.isChecked('#paper-grid'), true);
-  assert.equal(await page.isChecked('#format-a5'), true);
+  assert.equal(await page.inputValue('#format'), 'a5');
   assert.equal(await page.isChecked('input[name="ink"][value="blau"]'), true, '„blue“ heißt in der App „blau“');
   assert.equal(await page.isHidden('#missing'), true, 'fertige Handschrift hat alle Zeichen');
   assert.match(await page.textContent('#goodnotes-note'), /A5 ist Beta/);

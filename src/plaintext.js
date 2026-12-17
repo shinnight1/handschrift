@@ -15,7 +15,7 @@
 // Keine Regex mit Lookbehind („(?<!…)“): Safari kennt sie erst ab 16.4, auf iPadOS 15 bräche
 // sonst die ganze App beim Laden ab (tests/robust.test.mjs prüft das).
 
-import { escapeMarkup } from './markup.js?v=2b9b1444';
+import { escapeMarkup } from './markup.js?v=c9b90ca6';
 
 const BULLET = '–';
 
@@ -33,6 +33,7 @@ const TASK = /^\[[ xX]\][ \t]+/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+|$)(.*?)(?:[ \t]+#+)?[ \t]*$/;
 const RULE = /^ {0,3}-[ \t]*-[ \t]*-[ \t-]*$/; // --- (Trennlinie oder Unterstreichung einer Überschrift)
+const PAGE_BREAK = /^ *-{3,}[ \t]*$/; // „---“ allein: im Satz eine neue Seite (markup.js, R45)
 const UNDERLINE = /^ {0,3}={3,}[ \t]*$/; // === unter einer Überschrift
 const QUOTE = /^ {0,3}(?:>[ \t]?)+/;
 // Link-Verweis „[1]: https://…“ am Ende einer Antwort
@@ -91,10 +92,12 @@ const PARAGRAPH = /^ {0,3}(?![-*+•]\s|\d{1,3}[.)]\s|#|>|\|)\S/;
  * Markdown und Aufzählungszeichen aus Chat-Text entfernen; was der Satz als Gliederung zeichnet,
  * bleibt (siehe oben).
  * @param {string} text
- * @param {{headings?: boolean}} [o]  headings: false nimmt auch „#“ und „===“ weg (Arbeitsblätter)
+ * @param {{headings?: boolean, pageBreaks?: boolean}} [o]  headings: false nimmt auch „#“ und „===“
+ *   weg (Arbeitsblätter); pageBreaks: eine Zeile nur aus „---“ bleibt (neue Seite) und macht die
+ *   Zeile davor nicht zur Überschrift
  * @returns {{text: string, changed: boolean}}  changed: ob sich außer Zeilenenden etwas geändert hat
  */
-function stripMarkdown(text, { headings = true } = {}) {
+function stripMarkdown(text, { headings = true, pageBreaks = false } = {}) {
   const src = String(text ?? '').replace(/\r\n?/g, '\n');
   const kept = [];
   const keep = (s) => `${OPEN}${kept.push(s) - 1}${CLOSE}`;
@@ -124,6 +127,10 @@ function stripMarkdown(text, { headings = true } = {}) {
         out.push(inline(cells(lines[i]).join(` ${BULLET} `), keep));
       }
       i--;
+      continue;
+    }
+    if (pageBreaks && PAGE_BREAK.test(line)) {
+      out.push(line);
       continue;
     }
     // „Titel“ mit „===“ (Ebene 1) oder „---“ (Ebene 2) direkt darunter: eine Überschrift

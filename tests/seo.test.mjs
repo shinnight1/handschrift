@@ -240,8 +240,8 @@ test('Ratgeber: in Sitemap, llms.txt und FAQ_PAGES, von der Startseite verlinkt;
   for (const [page, needles] of [
     ['text-in-handschrift-umwandeln/index.html', ['Word-Dateien, Bilder oder Schriftarten macht es nicht', 'Jeder Strich ist gleich dick']],
     ['en/text-to-handwriting/index.html', ['It doesn’t make Word files, images or fonts', 'Every stroke has the same width']],
-    ['lernzettel-karteikarten-handschrift/index.html', ['Ein eigenes Format für Karteikarten hat Siebwrite noch nicht', 'Große Formeln wie Matrizen oder Wurzeln mit Strich über dem ganzen Ausdruck setzt Siebwrite nicht', 'Zählt ein Lernzettel aus Siebwrite als handgeschrieben?']],
-    ['en/study-notes-flashcards-handwriting/index.html', ['Siebwrite doesn’t have its own flashcard format yet', 'doesn’t set large formulas such as matrices', 'Does a study sheet from Siebwrite count as handwritten?']],
+    ['lernzettel-karteikarten-handschrift/index.html', ['Vier Karten auf einer A4-Seite gibt es für A6, nicht für A7', 'Große Formeln wie Matrizen oder Wurzeln mit Strich über dem ganzen Ausdruck setzt Siebwrite nicht', 'Zählt ein Lernzettel aus Siebwrite als handgeschrieben?']],
+    ['en/study-notes-flashcards-handwriting/index.html', ['Four cards on one A4 page works for A6, not for A7', 'doesn’t set large formulas such as matrices', 'Does a study sheet from Siebwrite count as handwritten?']],
     ['handschrift-ohne-schreiben/index.html', ['Eine Therapie oder einen Nachteilsausgleich ersetzt Siebwrite aber nicht', 'Ein Text aus Siebwrite ist nicht von Hand geschrieben', 'Ist Siebwrite ein anerkanntes Hilfsmittel?']],
     ['en/handwriting-when-writing-is-hard/index.html', ['Siebwrite doesn’t replace therapy or school accommodations', 'A text from Siebwrite isn’t handwritten', 'Is Siebwrite an approved aid?']],
   ]) {

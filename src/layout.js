@@ -10,16 +10,26 @@ import { measureXHeight } from './profile.js?v=c4562d85';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
-import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=2b9b1444';
+import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=c9b90ca6';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
-// so wie man auch auf A3 keine 3 cm Rand lässt.
+// so wie man auch auf A3 keine 3 cm Rand lässt. Karten und Umschläge (R45, R31) liegen quer.
 const FORMATS = {
   a3: { width: 841.89, height: 1190.55, margins: { top: 28, right: 20, bottom: 20, left: 28 } },
   a4: { width: 595.28, height: 841.89, margins: { top: 22, right: 15, bottom: 15, left: 22 } },
   a5: { width: 419.53, height: 595.28, margins: { top: 16, right: 11, bottom: 11, left: 16 } },
+  // US Letter, 8,5 × 11 Zoll, Ränder wie A4
+  letter: { width: 612, height: 792, margins: { top: 22, right: 15, bottom: 15, left: 22 } },
   // Seitengröße der geprüften GoodNotes-Vorlage (ca. 160 × 208 mm).
   standard: { width: 455.04, height: 588.45, margins: { top: 15, right: 10, bottom: 10, left: 14 } },
+  a6: { width: 297.64, height: 419.53, margins: { top: 12, right: 8, bottom: 8, left: 12 } },
+  // A6 quer, 148 × 105 mm: Postkarte und Karteikarte
+  'a6-landscape': { width: 419.53, height: 297.64, margins: { top: 10, right: 10, bottom: 8, left: 12 } },
+  // A7 quer, 105 × 74 mm: kleine Karteikarte
+  'a7-landscape': { width: 297.64, height: 209.76, margins: { top: 8, right: 7, bottom: 6, left: 8 } },
+  // Umschläge: DL 220 × 110 mm, C6 162 × 114 mm
+  dl: { width: 623.62, height: 311.81, margins: { top: 12, right: 15, bottom: 10, left: 15 } },
+  c6: { width: 459.21, height: 323.15, margins: { top: 12, right: 12, bottom: 10, left: 12 } },
 };
 
 const DEFAULTS = {
@@ -32,6 +42,7 @@ const DEFAULTS = {
   penWidthMm: 0.35,
   seed: 1,
   headings: true, // „# “ am Zeilenanfang als Überschrift (markup.js); in Feldern nicht
+  align: 'left', // Ausrichtung der Absätze ohne eigene (->…<-, R45): left, center, right
 };
 
 // Platz, den eine Zeile über und unter der Grundlinie braucht, als Vielfaches der x-Höhe.
@@ -662,10 +673,16 @@ function typesetter(table, o) {
     let afterHeading = false; // die Zeile davor ist eine Überschrift
     for (const paragraph of cleanText(text).split('\n')) {
       // Auszeichnung der Zeile (R30, markup.js): Überschrift, Liste, Abschnitte im Text
-      const { spaces, heading, list, text: body } = readLine(paragraph, { headings: o.headings });
+      const { spaces, heading, list, text: body, align = o.align, pageBreak } = readLine(paragraph, { headings: o.headings });
+      // „---“ (R45): hier beginnt eine neue Seite (layoutText). Eine leere Zeile, die das weiß.
+      if (pageBreak) {
+        lines.push(Object.assign([], { lead: 0, pageBreak: true }));
+        afterHeading = false;
+        continue;
+      }
       // Leerzeichen am Anfang (ein Tab zählt vier) rücken den ganzen Absatz ein, etwa die
-      // Unterpunkte einer Liste aus dem Chat. Höchstens 40 % der Zeile.
-      const lead = Math.min(spaces * LEAD * xhPt, 0.4 * widthFor(lines.length));
+      // Unterpunkte einer Liste aus dem Chat. Höchstens 40 % der Zeile. Mittig und rechts nicht.
+      const lead = align === 'left' ? Math.min(spaces * LEAD * xhPt, 0.4 * widthFor(lines.length)) : 0;
       // Eine Überschrift ist unterstrichen, über alle ihre Zeilen
       style = heading ? { under: ++spans } : {};
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
@@ -710,8 +727,8 @@ function typesetter(table, o) {
       const first = lines.length;
       let hang = 0;
       const room = (i) => Math.max(xhPt, widthFor(i) - lead - (i > first ? hang : 0));
-      const push = (l) => { l.lead = lead + (lines.length > first ? hang : 0); lines.push(l); };
-      if (list && words.length > 1) hang = Math.min(wordWidth(words[0].glyphs) + words[1].space, 0.3 * room(first));
+      const push = (l) => { l.lead = lead + (lines.length > first ? hang : 0); l.align = align; lines.push(l); };
+      if (list && words.length > 1 && align === 'left') hang = Math.min(wordWidth(words[0].glyphs) + words[1].space, 0.3 * room(first));
       let line = [];
       let used = 0;
       const flush = () => { push(line); line = []; used = 0; };
@@ -854,7 +871,20 @@ function typesetter(table, o) {
     sink.push({ width, points: densify(points, 0.5), ...paint });
   }
 
-  return { breakLines, placeLine, indent, missing, approx, xhPt };
+  // Wo Zeile i beginnt, die in room ab left Platz hat (R45). Links: mit Einzug (indent) und
+  // eingerücktem Absatz (lead). Rechts endet sie um den Einzug vor dem Rand, so wandert die Kante
+  // von Hand wie links. Mittig schwankt sie um die Mitte halb so weit. Nie über den Rand hinaus.
+  const lineWidth = (line) => line.reduce((sum, w) => sum + w.space + wordWidth(w.glyphs), 0);
+  function lineStart(line, i, left, room) {
+    const ind = indent(i, room);
+    if (line.align !== 'center' && line.align !== 'right') return left + ind + line.lead;
+    const free = Math.max(0, room - lineWidth(line));
+    if (line.align === 'right') return left + Math.max(0, free - ind);
+    const sway = (ind - Math.min(n * 2.5 * xhPt, 0.08 * room) / 2) / 2;
+    return left + Math.min(free, Math.max(0, free / 2 + sway));
+  }
+
+  return { breakLines, placeLine, lineStart, indent, missing, approx, xhPt };
 }
 
 /**
@@ -883,18 +913,38 @@ function layoutText(text, table, options = {}) {
   // einer Seite weg; Einzug und Zufall gehen weiter nach der Nummer der Zeile (i).
   const linesPerPage = Math.max(1, Math.floor((bottom - top) / lineH));
   const pages = [];
+  const page = (index) => (pages[index] ??= { width: format.width, height: format.height, strokes: [], blanks: [] });
   let slot = 0;
   lines.forEach((line, i) => {
+    // „---“ (R45): weiter oben auf der nächsten Seite. Steht man dort schon, weil die Seite davor
+    // gerade voll wurde, nicht noch einmal; am Anfang und nach einem „---“ bleibt eine Seite leer.
+    if (line.pageBreak) {
+      const at = Math.floor(slot / linesPerPage);
+      if (slot % linesPerPage || pages[at] || slot === 0) {
+        page(at);
+        slot = (at + 1) * linesPerPage;
+        page(at + 1);
+      }
+      return;
+    }
     if (line.gap && slot % linesPerPage === 0) return;
+    // Übungszeile (R47): eine beschriebene Zeile und die leere darunter bleiben auf einer Seite.
+    // Passt nur eine Zeile auf die Seite (große Schrift auf Karte oder Umschlag), steht die
+    // Übungszeile allein auf der nächsten Seite; auch die gibt es dann, mit ihrer Lineatur.
+    const practice = o.practice && line.length > 0;
+    if (practice && slot % linesPerPage === linesPerPage - 1 && linesPerPage > 1) slot++;
     const pageIndex = Math.floor(slot / linesPerPage);
-    if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [], blanks: [] };
     const baseline = top + ((slot % linesPerPage) + 1) * lineH;
-    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, pages[pageIndex].blanks, i);
-    slot++;
+    t.placeLine(page(pageIndex).strokes, line, t.lineStart(line, i, left, maxWidth), baseline, pages[pageIndex].blanks, i);
+    if (practice) page(Math.floor((slot + 1) / linesPerPage));
+    slot += practice ? 2 : 1;
   });
-  if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [], blanks: [] });
+  // Keine Lücken: Vorschau und PDF gehen jede Seite von der ersten bis zur letzten durch
+  for (let k = 0; k < pages.length; k++) page(k);
+  if (!pages.length) page(0);
 
-  return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage };
+  // xHeight (Punkte): für die Schullineatur (render.js) und die Striche zum Nachspuren
+  return { pages, missing: [...t.missing], approx: [...t.approx], lineHeight: lineH, top, linesPerPage, xHeight: o.xHeightMm * MM };
 }
 
 /**
@@ -964,7 +1014,8 @@ function boxGeometry(box, rules, xhPt, ratio) {
  * @param {Map} table  aus glyphTable()
  * @param {{x: number, y: number, w: number, h: number, rules?: {y: number, x0: number, x1: number}[]}} box
  *   in Punkten; rules: gedruckte Linien im Feld (y = Oberkante der Linie)
- * @param {object} options  wie layoutText, xHeightMm ist die größte Schrift
+ * @param {object} options  wie layoutText, xHeightMm ist die größte Schrift; align: Ausrichtung der
+ *   Zeilen (left, center, right); middle: senkrecht in die Mitte statt oben
  * @returns {{strokes: Array, missing: string[], overflow: boolean, xHeightMm: number, lines: number}}
  */
 function layoutBox(text, table, box, options = {}) {
@@ -995,11 +1046,14 @@ function layoutBox(text, table, box, options = {}) {
       const strokes = [];
       const blanks = [];
       // Niedriges Feld ohne Linien, eine Zeile: mittig hinein (Ober- bis Unterlänge), wie man in
-      // eine Tabellenzelle schreibt. In großen Feldern beginnt der Text oben.
+      // eine Tabellenzelle schreibt. In großen Feldern beginnt der Text oben, außer mit o.middle
+      // (Karteikarten, R31): dann steht er senkrecht in der Mitte, mit Linien auf den mittleren.
       const single = !rules.length && lines.length === 1 && geo.capacity <= 2;
-      const middle = box.y + (box.h - (ASCENT + DESCENT) * xh * MM) / 2 + ASCENT * xh * MM;
-      const baseline = (i) => (single ? Math.max(geo.first, middle) : geo.baseline(i));
-      lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)) + line.lead, baseline(i), blanks, i));
+      const block = (ASCENT + DESCENT) * xh * MM + (Math.max(1, used) - 1) * (geo.step ?? 0);
+      const middle = box.y + (box.h - block) / 2 + ASCENT * xh * MM;
+      const skip = o.middle && rules.length ? Math.max(0, Math.floor((geo.capacity - used) / 2)) : 0;
+      const baseline = (i) => (single || (o.middle && !rules.length) ? Math.max(geo.first, middle) + i * (geo.step ?? 0) : geo.baseline(i + skip));
+      lines.forEach((line, i) => t.placeLine(strokes, line, t.lineStart(line, i, geo.extent(i + skip)[0], room(i + skip)), baseline(i), blanks, i));
       return { strokes, blanks, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
     }
     xh = Math.max(minXh, xh * 0.9);

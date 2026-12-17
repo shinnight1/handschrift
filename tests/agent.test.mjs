@@ -99,7 +99,7 @@ test('Text-Link trägt die Mischung (seed); ohne seed oder mit Unsinn darin geht
 test('Einstellungen: pickSettings meldet Unbrauchbares, cleanSettings wie bisher', () => {
   assert.deepEqual(pickSettings({ hand: 'own', ink: 'BLACK', paper: 'lined' }),
     { settings: { hand: 'own', ink: 'schwarz', paper: 'lined' }, invalid: [] });
-  assert.deepEqual(pickSettings({ ink: 'magenta-glitzer', format: 'letter', paper: ' ' }).invalid, ['ink', 'format']);
+  assert.deepEqual(pickSettings({ ink: 'magenta-glitzer', format: 'legal', paper: ' ' }).invalid, ['ink', 'format']);
   const { size, hand, ...rest } = DEFAULT_SETTINGS;
   assert.deepEqual(cleanSettings({ ...DEFAULT_SETTINGS, size: 'x', hand: 'gibtsnicht', extra: 1 }), rest);
 });
@@ -203,7 +203,7 @@ test('Agent: eigene Handschrift aus der Profildatei, fehlende Zeichen werden gem
   await assert.rejects(makeHandwriting({ text: 'x', profile: '{"app":"anders"}' }), /not a Siebwrite handwriting file/);
   await assert.rejects(makeHandwriting({ text: 'x', profile: { app: 'handschrift', version: 1, cells: {} } }), /empty/);
   await assert.rejects(makeHandwriting({ text: '  \n' }), /empty/);
-  await assert.rejects(makeHandwriting({ text: 'x', ink: 'glitzer', format: 'letter' }), /Unknown ink "glitzer".*Unknown format "letter"/);
+  await assert.rejects(makeHandwriting({ text: 'x', ink: 'glitzer', format: 'legal' }), /Unknown ink "glitzer".*Unknown format "legal"/);
   await assert.rejects(makeHandwriting({ text: 'x', output: 'docx' }), /goodnotes or pdf/);
 });
 
@@ -319,6 +319,20 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
     assert.throws(() => execFileSync(process.execPath, [CLI, '-t', 'x', '--ink', 'glitzer', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
       assert.equal(e.status, 1);
       assert.match(JSON.parse(e.stdout).error, /Unknown ink "glitzer"/);
+      return true;
+    });
+    // Text, der mit einem Strich beginnt (R45: ->mittig<-), nach --text, -t oder als letztes Argument
+    const card = '->Frohe Weihnachten<-\nLiebe Oma';
+    for (const args of [['--text', card], ['-t', card], [card], ['--', card]]) {
+      const res = JSON.parse(execFileSync(process.execPath, [CLI, '--hand', 'print', '--pdf', '-o', dir, '--json', ...args], { encoding: 'utf8' }));
+      assert.equal(res.ok, true, args[0]);
+      assert.match(res.files[0], /Handschrift - Frohe Weihnachten Liebe( \(\d\))?\.pdf$/, args[0]);
+    }
+    assert.match(execFileSync(process.execPath, [CLI, '--link', '-t', '- Milch'], { encoding: 'utf8' }), /#text=%E2%80%93%20Milch/);
+    // Vergessener Text bleibt ein Fehler
+    assert.throws(() => execFileSync(process.execPath, [CLI, '--text', '--pdf', '--json'], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
+      assert.equal(e.status, 1);
+      assert.match(JSON.parse(e.stdout).error, /ambiguous/);
       return true;
     });
   } finally {

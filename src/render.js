@@ -2,8 +2,8 @@
 // Eine Seite ist {width, height, strokes}; Seiten eines Arbeitsblatts tragen dazu image:
 // {jpeg} (das Blatt als Bild, worksheet.js), das unter der Handschrift liegt.
 
-import { PdfDoc, MM } from './pdf.js?v=7c6399df';
-import { writeGoodNotes } from './goodnotes/writer.js?v=fcb09758';
+import { PdfDoc, MM } from './pdf.js?v=3a744a00';
+import { writeGoodNotes } from './goodnotes/writer.js?v=f16fc91f';
 import { simplify } from './geometry.js?v=fb287a83';
 
 // Der Satz verdichtet Striche auf 0,5-pt-Schritte (für GoodNotes' Glättung). Im PDF liegen die
@@ -30,7 +30,7 @@ function inkRgb(ink) {
 
 const inkHex = (ink) => `#${inkRgb(ink).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
 
-const PAPERS = { lined: 'Liniert breit', narrow: 'Liniert schmal', grid: 'Kariert', blank: 'Leer' };
+const PAPERS = { lined: 'Liniert breit', narrow: 'Liniert schmal', grid: 'Kariert', blank: 'Leer', school: 'Schullineatur' };
 
 // Linienabstand der linierten Papiere in mm, nach GoodNotes' „breit“ und „schmal“ liniert.
 // Goodnotes nennt keine Maße; Nutzer messen schmal 6,2–6,4 mm und breit 8,5–8,8 mm. Genommen
@@ -45,9 +45,18 @@ const GRID_STEP = 5 * MM;
 // nimmt bei liniertem Papier dessen Linienabstand als Zeilenabstand, compose.js). Kariert: die
 // waagrechten Linien laufen durch die erste Grundlinie; der Zeilenabstand ist bei Karo ein
 // Vielfaches von 5 mm (compose.js, lineSpacing), so sitzt jede Zeile auf einer Karolinie (R24).
+// Schullineatur (R47): je Zeile vier Linien, eine und zwei x-Höhen über der Grundlinie, die
+// Grundlinie und eine x-Höhe darunter, für jede Zeile, die der Satz füllen kann.
 function paperLines(page, paper, layout) {
   const lines = [];
-  if (RULINGS[paper]) {
+  if (paper === 'school' && layout?.xHeight) {
+    const xh = layout.xHeight;
+    const rows = layout.linesPerPage ?? Math.floor((page.height - layout.top - 4 * MM) / layout.lineHeight);
+    for (let k = 1; k <= rows; k++) {
+      const base = layout.top + k * layout.lineHeight;
+      for (const y of [base - 2 * xh, base - xh, base, base + xh]) if (y > 0 && y < page.height - 2 * MM) lines.push([0, y, page.width, y]);
+    }
+  } else if (RULINGS[paper]) {
     for (let y = layout.top + layout.lineHeight; y < page.height - 4 * MM; y += layout.lineHeight) {
       lines.push([0, y, page.width, y]);
     }
@@ -58,6 +67,18 @@ function paperLines(page, paper, layout) {
   }
   return lines;
 }
+
+// Nachspuren (R47): Die Schrift ist hell und gestrichelt, am Anfang jedes Strichs sitzt ein Punkt
+// in voller Farbe. Der Textmarker bleibt, wie er ist. Die Maße wachsen mit der x-Höhe (Punkte,
+// layout.xHeight): große Schrift für Erstklässler bekommt lange Striche und große Punkte. Bei
+// runden Enden wird jeder Strich um die Strichbreite länger, die Lücke darum um sie größer.
+const TRACE_LIGHT = 0.5;
+const lighter = (c) => c.map((v) => v + (1 - v) * TRACE_LIGHT);
+function traceLook(layout) {
+  const xh = layout?.xHeight ?? 3.2 * MM;
+  return { on: Math.max(0.8 * MM, 0.14 * xh), gap: Math.max(0.5 * MM, 0.07 * xh), dot: Math.max(0.45 * MM, 0.065 * xh) };
+}
+const traced = (st) => st.kind !== 'mark';
 
 const css = ([r, g, b]) => `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
 
@@ -70,7 +91,7 @@ const drawOrder = (strokes) => (strokes.some((st) => st.kind === 'mark')
 // Zeichnet eine Seite; pxPerPt = Pixel pro PDF-Punkt. background: Bild des Arbeitsblatts
 // (alles, was drawImage nimmt), füllt die ganze Seite. blanks: Farbe (CSS), in der Lücken für
 // fehlende Zeichen als blasse Kästchen erscheinen; nur in der Vorschau, nicht im Vorschaubild.
-function drawPage(ctx, page, pxPerPt, { paper = 'blank', ink = INKS.schwarz.rgb, layout, background = null, blanks = null }) {
+function drawPage(ctx, page, pxPerPt, { paper = 'blank', ink = INKS.schwarz.rgb, layout, background = null, blanks = null, trace = false }) {
   ctx.save();
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, page.width * pxPerPt, page.height * pxPerPt);
@@ -103,15 +124,27 @@ function drawPage(ctx, page, pxPerPt, { paper = 'blank', ink = INKS.schwarz.rgb,
   ctx.lineJoin = 'round';
   // Eine Farbe am Strich (rot, Textmarker) geht vor die Farbe der Datei; der Textmarker
   // multipliziert wie im PDF, die Linien des Papiers bleiben darunter zu sehen.
+  const look = trace ? traceLook(layout) : null;
   for (const st of drawOrder(page.strokes)) {
-    ctx.strokeStyle = css(st.color ?? ink);
+    const dashed = look && traced(st);
+    ctx.strokeStyle = css(dashed ? lighter(st.color ?? ink) : st.color ?? ink);
     ctx.globalCompositeOperation = st.kind === 'mark' ? 'multiply' : 'source-over';
     ctx.lineWidth = st.width;
+    ctx.setLineDash(dashed ? [look.on, look.gap + st.width] : []);
     ctx.beginPath();
     ctx.moveTo(st.points[0][0], st.points[0][1]);
     if (st.points.length === 1) ctx.lineTo(st.points[0][0] + 0.01, st.points[0][1]);
     for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i][0], st.points[i][1]);
     ctx.stroke();
+  }
+  if (look) {
+    ctx.globalCompositeOperation = 'source-over';
+    for (const st of page.strokes.filter(traced)) {
+      ctx.fillStyle = css(st.color ?? ink);
+      ctx.beginPath();
+      ctx.arc(st.points[0][0], st.points[0][1], look.dot, 0, 2 * Math.PI);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -128,26 +161,46 @@ function addPaper(doc, pdfPage, page, paper, layout) {
   for (const l of lines) pdfPage.line(...l);
 }
 
-// Eine Seite an das PDF `doc` hängen. Einzeln, damit agent/ zwischen den Seiten anderes
-// erledigen kann (Abbruch, ping im MCP-Server). Farbe und Mischmodus wechseln nur, wo ein
-// Strich sie ändert (R30: rot, Textmarker).
-function addPdfPage(doc, page, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
-  const p = doc.addPage(page.width, page.height);
+// Eine Seite ins PDF: Papier, dann die Striche. Farbe, Mischmodus und Strichelung wechseln nur, wo
+// ein Strich sie ändert (R30: rot, Textmarker; R47: Nachspuren). Auch für Karten auf dem
+// Druckbogen (cards.js).
+function drawPdfPage(doc, p, page, { paper = 'blank', ink = INKS.schwarz.rgb, layout, trace = false }) {
   addPaper(doc, p, page, paper, layout);
   p.round();
+  const look = trace ? traceLook(layout) : null;
   let width = null;
   let color = null;
   let mark = false;
+  let dash = '';
+  const same = (a, b) => b !== null && a.every((v, i) => v === b[i]);
   for (const st of drawOrder(page.strokes)) {
-    const c = st.color ?? ink;
-    if (color === null || c.some((v, i) => v !== color[i])) { p.strokeColor(...c); color = c; }
+    const dashed = look && traced(st);
+    const c = dashed ? lighter(st.color ?? ink) : st.color ?? ink;
+    if (!same(c, color)) { p.strokeColor(...c); color = c; }
     if ((st.kind === 'mark') !== mark) { mark = !mark; p.blend(mark ? 'multiply' : 'normal'); }
     if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
+    const want = dashed ? `${look.on} ${look.gap + st.width}` : '';
+    if (want !== dash) { p.dash(...(dashed ? [look.on, look.gap + st.width] : [0])); dash = want; }
     p.polyline(simplify(st.points, PDF_TOLERANCE));
+  }
+  if (!look) return;
+  if (dash) p.dash(0);
+  if (mark) p.blend('normal');
+  let fill = null;
+  for (const st of page.strokes.filter(traced)) {
+    const c = st.color ?? ink;
+    if (!same(c, fill)) { p.fillColor(...c); fill = c; }
+    p.circle(st.points[0][0], st.points[0][1], look.dot);
   }
 }
 
-function pagesToPdf(pages, options) {
+// Eine Seite an das PDF `doc` hängen. Einzeln, damit agent/ zwischen den Seiten anderes
+// erledigen kann (Abbruch, ping im MCP-Server).
+function addPdfPage(doc, page, options = {}) {
+  drawPdfPage(doc, doc.addPage(page.width, page.height), page, options);
+}
+
+function pagesToPdf(pages, options = {}) {
   const doc = new PdfDoc();
   for (const page of pages) addPdfPage(doc, page, options);
   return doc.toBytes();
@@ -175,4 +228,4 @@ function pagesToGoodNotes(pages, options = {}) {
   return pages.map((page) => pageToGoodNotes(page, options));
 }
 
-export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, addPdfPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };
+export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, drawPdfPage, addPdfPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };

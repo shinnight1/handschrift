@@ -1,25 +1,26 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=ef49fa24';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=3e6a7173';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=c4562d85';
-import { layoutText, missingChars, fillTable } from './layout.js?v=b9f544f4';
-import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=7acef310';
-import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
+import { DrawingGrid } from './draw.js?v=3c8b70ca';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=5b3b4ece';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=e406845e';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=27d4a757';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=f44f9bff';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=c802ab6c';
+import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=ce0ca9a7';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4b49eac8';
 import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=886d604a';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c5934a96';
-import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { fingerprint, changes, contains } from './sync.js?v=ef5e41b6';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=752b0a4b';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b41a01cc';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=409c57b1';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2577525f';
+import { stripMarkdown } from './plaintext.js?v=57245301';
+import { fingerprint, changes, contains } from './sync.js?v=907d028e';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=8cdae282';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=94a68954';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a561a5d0';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=16989a50';
+import { createCloud } from './cloud.js?v=9946a7c2';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=dee4bba4';
+import { lang, tr } from './i18n.js?v=fc1f1228';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
@@ -36,6 +37,7 @@ const MODE_KEY = 'handschrift.mode.v1';
 const BIG_KEY = 'handschrift.big.v1';
 const FIT_KEY = 'handschrift.fit.v1';
 const STEADY_KEY = 'handschrift.steady.v1';
+const CARDS_KEY = 'handschrift.cards.v1';
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -47,6 +49,8 @@ vielen Dank für das schöne Paket! Die Plätzchen waren schon am ersten Abend w
 
 Bis bald und ganz liebe Grüße
 Lena`;
+// Karteikarten wie auf der Startseite: je Zeile vorn = hinten (cards.js)
+const EXAMPLE_CARDS = lang === 'en' ? 'la mer = the sea\nle ciel = the sky\nla plage = the beach' : 'la mer = das Meer\nle ciel = der Himmel\nla plage = der Strand';
 
 // Adressen der beiden Schritte; die englische Seite hat eigene Namen dafür.
 const HASH = lang === 'en' ? { schreiben: 'write', setzen: 'compose' } : { schreiben: 'schreiben', setzen: 'setzen' };
@@ -159,6 +163,7 @@ function cssVar(name) {
 // Dateiname aus den ersten Wörtern des Texts bzw. dem Namen des Arbeitsblatts (compose.js).
 function fileBase() {
   if (mode === 'sheet' && sheet) return textFileBase(sheet.name, tr('Handschrift'));
+  if (mode === 'cards' && !guest) return textFileBase(parseCards($('cards-text').value)[0]?.front ?? '', tr('Karteikarten'));
   return textFileBase($('text').value, tr('Handschrift'));
 }
 
@@ -929,7 +934,10 @@ $('clear-all').addEventListener('click', askClear);
 
 // Standardwerte und Prüfung der Einstellungen: compose.js (teilt sich die App mit agent/). Karo
 // von vor dem Einrasten mit Schrift, die jetzt überlappte: einmal passend machen (settleGrid).
-const settings = settleGrid({ ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY)) });
+// In den USA und Kanada ist Letter das Papier: Auf der englischen Seite steht es dort vorn, bis
+// jemand selbst ein Format wählt. Eine gespeicherte Wahl bleibt, wie sie ist (R45).
+const localDefaults = () => (lang === 'en' && /^en-(us|ca)\b/i.test(navigator.language ?? '') ? { format: 'letter' } : {});
+const settings = settleGrid({ ...DEFAULT_SETTINGS, ...localDefaults(), ...cleanSettings(readJson(SETTINGS_KEY)) });
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
@@ -937,9 +945,10 @@ let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
 // gesetzt, die anderen kommen als dieselben Objekte zurück (R38).
 let sheetCache = {};
 
-// Worauf geschrieben wird: 'text' (leeres Blatt, Text aus dem Textfeld) oder 'sheet'
-// (Arbeitsblatt mit Feldern, sheet.js und worksheet.js).
-let mode = readJson(MODE_KEY) === 'sheet' ? 'sheet' : 'text';
+// Worauf geschrieben wird: 'text' (leeres Blatt, Text aus dem Textfeld), 'sheet'
+// (Arbeitsblatt mit Feldern, sheet.js und worksheet.js) oder 'cards' (Karteikarten, cards.js).
+const MODES = ['text', 'sheet', 'cards'];
+let mode = MODES.includes(readJson(MODE_KEY)) ? readJson(MODE_KEY) : 'text';
 let sheet = null; // {id, name, pages}
 let sheetStored = false; // liegt das offene Blatt im Speicher (IndexedDB und Liste)?
 let sheetImages = []; // Bild je Seite für die Vorschau
@@ -1021,7 +1030,7 @@ function activeTable(text = '') {
   const own = ownGlyphs();
   const fallback = fillMissing ? presetTable(FILL_HAND) : null;
   if (!fallback) return { table: own, preset: null };
-  const chars = missingChars(text, own, { headings: mode !== 'sheet' }); // in Feldern bleibt „# “ Text
+  const chars = missingChars(text, own, { headings: mode === 'text' }); // in Feldern und auf Karten bleibt „# “ Text
   const key = chars.join('');
   if (filledCache?.own !== own || filledCache.key !== key) filledCache = { own, key, value: fillTable(own, fallback, chars) };
   return { table: filledCache.value.table, preset: null, filled: filledCache.value.filled };
@@ -1221,7 +1230,8 @@ function showRange(key) {
 
 // Liniertes Papier gibt den Zeilenabstand vor (render.js, RULINGS); der Regler zeigt ihn dann
 // nur. Auf Arbeitsblättern gilt der eigene Wert, für Felder ohne Linien.
-const ruledLines = () => (mode === 'sheet' ? null : RULINGS[settings.paper] ?? null);
+// Auf der Schullineatur (R47) richtet sich der Abstand nach der Schrift: fünf x-Höhen.
+const ruledLines = () => (mode === 'sheet' ? null : RULINGS[settings.paper] ?? (settings.paper === 'school' ? lineSpacing(settings) : null));
 // Bei Karo rastet der Regler auf 5, 10 und 15 mm ein (R24), sonst geht er von 6 bis 14 mm.
 const gridLines = () => mode !== 'sheet' && settings.paper === 'grid';
 const linesRange = () => (gridLines() ? [GRID_SPACINGS[0], GRID_SPACINGS[GRID_SPACINGS.length - 1], GRID_SPACINGS[1] - GRID_SPACINGS[0]] : [6, 14, 0.05]);
@@ -1238,21 +1248,30 @@ function syncLines() {
   const [min, max, step] = linesRange();
   fitLines();
   input.min = min;
-  input.max = max;
+  input.max = Math.max(max, ruled ?? 0); // Schullineatur mit großer Schrift: bis 75 mm
   input.step = step;
   input.disabled = Boolean(ruled);
   input.value = ruled ?? (grid ? gridSpacing(settings.lines) : settings.lines);
-  $('lines-field').title = ruled ? tr('Liniertes Papier gibt den Zeilenabstand vor') : '';
+  $('lines-field').title = !ruled ? '' : settings.paper === 'school' ? tr('Die Schullineatur richtet sich nach der Größe') : tr('Liniertes Papier gibt den Zeilenabstand vor');
+}
+
+// Größe bis 15 mm nur auf der Schullineatur (R47); erst die Grenze, dann der Wert, sonst klemmt
+// der Regler den Wert auf die alte Grenze.
+function syncSize() {
+  $('size').max = sizeMax(settings.paper);
+  $('size').value = settings.size;
 }
 
 function syncControls() {
+  syncSize();
   for (const key of Object.keys(RANGE_FORMAT)) $(key).value = settings[key];
   syncLines();
   for (const key of Object.keys(RANGE_FORMAT)) showRange(key);
-  for (const name of ['format', 'paper']) {
-    const input = document.querySelector(`input[name="${name}"][value="${settings[name]}"]`);
-    if (input) input.checked = true;
-  }
+  $('format').value = settings.format;
+  $('trace').checked = settings.trace;
+  const paper = document.querySelector(`input[name="paper"][value="${settings.paper}"]`);
+  if (paper) paper.checked = true;
+  syncCard();
   renderInks();
   renderHands();
   $('ink-name').textContent = inkLabel(settings.ink);
@@ -1260,7 +1279,7 @@ function syncControls() {
 
 // target: das Bedienelement, das sich geändert hat
 function readControls(target) {
-  const before = { paper: settings.paper, spacing: lineSpacing(settings) };
+  const before = { ...settings };
   for (const key of Object.keys(RANGE_FORMAT)) {
     if (key === 'lines' && $('lines').disabled) continue; // zeigt gerade den Linienabstand
     // Bei Karo zeigt der Regler den eingerasteten Abstand. Übernommen wird er nur, wenn man ihn
@@ -1268,23 +1287,35 @@ function readControls(target) {
     if (key === 'lines' && gridLines() && target !== $('lines')) continue;
     settings[key] = Number($(key).value);
   }
-  for (const name of ['format', 'paper', 'ink']) {
+  if ($('format').value) settings.format = $('format').value;
+  for (const name of ['paper', 'ink', 'card']) {
     const input = document.querySelector(`input[name="${name}"]:checked`);
     if (input) settings[name] = input.value;
   }
+  settings.cardSheet = $('card-sheet').checked;
+  settings.trace = $('trace').checked;
   fitLines();
   // Anderes Papier, anderer Zeilenabstand: die Schrift wächst oder schrumpft mit, wie man auf
-  // schmal liniertem Papier auch kleiner schreibt. Bei Karo auch am Regler: Ein Schritt sind dort
-  // 5 mm, mit gleicher Schrift liefen die Zeilen bei 5 mm ineinander.
-  const spacing = lineSpacing(settings);
-  if (spacing !== before.spacing && (settings.paper !== before.paper || gridLines())) {
-    settings.size = sizeForSpacing(settings.size, before.spacing, spacing);
-    $('size').value = settings.size;
-  }
+  // schmal liniertem Papier auch kleiner schreibt (sizeForPaper, mit der Schullineatur als
+  // Ausnahme). Bei Karo auch am Regler: Ein Schritt sind dort 5 mm, mit gleicher Schrift liefen
+  // die Zeilen bei 5 mm ineinander.
+  if (settings.paper !== before.paper) settings.size = sizeForPaper(settings.size, before, settings);
+  else if (gridLines() && lineSpacing(settings) !== lineSpacing(before)) settings.size = sizeForSpacing(settings.size, lineSpacing(before), lineSpacing(settings));
+  syncSize();
   syncLines();
   for (const key of Object.keys(RANGE_FORMAT)) showRange(key);
   $('ink-name').textContent = inkLabel(settings.ink);
+  syncCard();
   writeJson(SETTINGS_KEY, settings);
+}
+
+// Karteikarten: Größe und Druckbogen. Den Bogen gibt es nur für A6 (vier auf A4).
+function syncCard() {
+  for (const input of document.querySelectorAll('input[name="card"]')) input.checked = input.value === settings.card;
+  $('card-sheet').checked = settings.cardSheet;
+  const a6 = settings.card === SHEET_FORMAT;
+  $('card-sheet-row').hidden = !a6;
+  $('card-sheet-help').hidden = !a6 || !settings.cardSheet;
 }
 
 let composeQueued = false;
@@ -1294,10 +1325,26 @@ function scheduleCompose() {
   requestAnimationFrame(() => { composeQueued = false; compose(); });
 }
 
-// Text, der gerade gesetzt wird: aus dem Textfeld, den Feldern des Arbeitsblatts oder dem Link
+// Text, der gerade gesetzt wird: aus dem Textfeld, den Feldern des Arbeitsblatts, den Karten
+// oder dem Link
 function composedText() {
   if (guest) return guest.text;
+  if (mode === 'cards') return parseCards($('cards-text').value).map((c) => `${c.front}\n${c.back}`).join('\n');
   return mode === 'sheet' ? editor.fields.map((f) => f.text ?? '').join('\n') : $('text').value;
+}
+
+// Karteikarten (R31): jede Karte zwei Seiten, vorn und hinten. Ohne Karten eine leere, damit
+// die Vorschau das Format zeigt. Karten, deren Text gleich bleibt, setzt cardPages nicht neu.
+const cardCache = {};
+function composeCards(table, preset) {
+  const cards = parseCards($('cards-text').value);
+  const res = cardPages(cards.length ? cards : [{ front: '', back: '' }], table, layoutOptions(preset, {
+    format: FORMATS[settings.card], ruled: settings.paper !== 'blank',
+  }), cardCache);
+  const over = [...new Set(res.overflow.map((o) => o.card))];
+  $('cards-over').hidden = !over.length;
+  $('cards-over').textContent = over.length ? tr('Auf Karte {list} passt nicht alles. Kürze dort den Text.', { list: over.join(', ') }) : '';
+  return { ...res, cards: cards.length };
 }
 
 function compose() {
@@ -1315,6 +1362,8 @@ function compose() {
     editor.setResults(res?.fields ?? new Map());
     updateOverflow();
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
+  } else if (mode === 'cards' && !guest) {
+    currentLayout = composeCards(table, preset);
   } else {
     currentLayout = layoutText(guest ? guest.text : $('text').value, table, layoutOptions(preset));
   }
@@ -1348,6 +1397,8 @@ function compose() {
 
 // Papier der Ausgabe: auf Arbeitsblättern ist das Blatt selbst der Hintergrund.
 const outputPaper = () => (mode === 'sheet' && !guest ? 'blank' : shown().paper);
+// Zum Nachspuren (R47): nur Text auf dem leeren Blatt, vorerst nur als PDF (und in der Vorschau)
+const tracing = () => (guest || mode === 'text') && shown().trace === true;
 const backgroundOf = (page) => (page?.image ? sheetImages[currentLayout.pages.indexOf(page)] ?? null : null);
 
 // Breite oder Seite einpassen (R36): Auf einem Arbeitsblatt will man die gedruckte Schrift lesen
@@ -1402,7 +1453,7 @@ function renderSheet() {
   $('preview').hidden = waiting;
   $('sheet-layer').hidden = !isSheet || !sheet;
   // Nur ansehen: nichts speichern, auch keine Datei
-  $('save-goodnotes').disabled = !currentLayout || Boolean(guest);
+  $('save-goodnotes').disabled = !currentLayout || Boolean(guest) || tracing();
   $('save-pdf').disabled = !currentLayout || Boolean(guest);
   $('reshuffle').disabled = !currentLayout || Boolean(guest);
   if (!currentLayout) {
@@ -1423,7 +1474,7 @@ function renderSheet() {
   canvas.width = Math.round(page.width * pxPerPt);
   canvas.height = Math.round(page.height * pxPerPt);
   drawPage(canvas.getContext('2d'), page, pxPerPt, {
-    paper: outputPaper(), ink: inkRgb(shown().ink), layout: currentLayout, background: backgroundOf(page), blanks: cssVar('--danger'),
+    paper: outputPaper(), ink: inkRgb(shown().ink), layout: currentLayout, background: backgroundOf(page), blanks: cssVar('--danger'), trace: tracing(),
   });
   if (isSheet) {
     editor.setPage(sheetPage);
@@ -1435,13 +1486,18 @@ function renderSheet() {
   squeezeBar();
 }
 
+// Name eines Formats in der Sprache der Seite (PAGE_FORMATS nennt es auf Deutsch)
+const formatName = (key) => ({ 'a6-landscape': tr('A6 quer'), 'a7-landscape': tr('A7 quer') })[key] ?? PAGE_FORMATS[key].label;
+
 // Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt.
 function updateGoodNotesNote() {
   if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: Speichern geht erst, wenn du die Handschrift übernimmst.'); return; }
+  if (tracing()) { $('goodnotes-note').textContent = tr('Nachspuren gibt es vorerst nur als PDF.'); return; }
   const parts = [isTouch() ? tr('Im Teilen-Menü GoodNotes wählen.') : tr('Lädt die .goodnotes-Datei herunter.')];
   if (currentLayout?.pages.length > 1) parts.push(tr('Eine Datei pro Seite.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
-  else if (!PAGE_FORMATS[settings.format].tested) parts.push(tr('{format} ist Beta.', { format: PAGE_FORMATS[settings.format].label }));
+  else if (mode === 'cards') parts.push(tr('{format} ist Beta.', { format: formatName(settings.card) }));
+  else if (!PAGE_FORMATS[settings.format].tested) parts.push(tr('{format} ist Beta.', { format: formatName(settings.format) }));
   $('goodnotes-note').textContent = parts.join(' ');
 }
 
@@ -1543,7 +1599,7 @@ function saveFailed(e) {
 }
 
 async function exportGoodNotes() {
-  if (!currentLayout || guest) return;
+  if (!currentLayout || guest || tracing()) return;
   try {
     // Vorbereitete Dateien nehmen: das Teilen-Menü muss kurz nach dem Tippen aufgehen.
     const { files, names } = prepared?.layout === currentLayout ? prepared : buildGoodNotes();
@@ -1561,7 +1617,10 @@ async function exportGoodNotes() {
 async function exportPdf() {
   if (!currentLayout || guest) return;
   try {
-    const pdf = pagesToPdf(currentLayout.pages, { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout });
+    const options = { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, trace: tracing() };
+    // Karteikarten A6 auf Wunsch je vier auf einem A4-Bogen, mit Schnittmarken (cards.js)
+    const sheetOfCards = mode === 'cards' && !guest && settings.cardSheet && settings.card === SHEET_FORMAT;
+    const pdf = sheetOfCards ? cardSheetPdf(currentLayout.pages, options) : pagesToPdf(currentLayout.pages, options);
     await saveFile(`${fileBase()}.pdf`, pdf);
     savedToast(tr('PDF gespeichert'));
   } catch (e) {
@@ -1585,7 +1644,7 @@ function scheduleOutput() {
   // Die Dateien zu bauen blockiert bei mehreren Seiten spürbar (LZ4, ZIP, Vorschaubilder je Seite).
   // Dann erst nach einer längeren Tipp-Pause, sonst hakt nach jedem Wort die nächste Taste.
   clearTimeout(prepareTimer);
-  if (currentLayout && !guest && !$('view-setzen').hidden && isTouch()) {
+  if (currentLayout && !guest && !tracing() && !$('view-setzen').hidden && isTouch()) {
     prepareTimer = setTimeout(async () => {
       try {
         const ready = await buildGoodNotesInSteps();
@@ -1615,6 +1674,16 @@ $('text').addEventListener('input', () => {
   updateTextClear();
   clearTimeout(textTimer);
   if ($('text').value.length > 3000) textTimer = setTimeout(scheduleCompose, 150);
+  else scheduleCompose();
+});
+
+// Karten: wie das Textfeld, gespeichert für sich. Bei vielen Karten (Export aus Anki) erst nach
+// einer kurzen Pause setzen; Karten, deren Text gleich bleibt, setzt cardPages nicht neu.
+let cardsTimer = null;
+$('cards-text').addEventListener('input', () => {
+  writeJson(CARDS_KEY, $('cards-text').value);
+  clearTimeout(cardsTimer);
+  if ($('cards-text').value.length > 3000) cardsTimer = setTimeout(scheduleCompose, 150);
   else scheduleCompose();
 });
 
@@ -1652,11 +1721,15 @@ $('text-clear').addEventListener('click', () => {
 // räumt selbst auf (splitAnswers).
 document.addEventListener('paste', (e) => {
   const area = e.target;
-  if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.readOnly || area.disabled) return;
+  // Karten nicht: Ein Export aus Anki trennt mit Tab und schreibt <br> in ein Feld (cards.js)
+  if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.id === 'cards-text' || area.readOnly || area.disabled) return;
   const raw = e.clipboardData?.getData('text/plain');
   if (!raw) return;
   const { text, changed } = stripMarkdown(raw, { headings: area.id === 'text' });
   if (!changed) return;
+  // Eigener Text mit „---“ für eine neue Seite (R45), etwa ein Brief aus einer Notiz: Ändert das
+  // Aufräumen sonst nichts, bleibt er, wie er kam. In Chat-Text mit Markdown fällt „---“ weg.
+  if (area.id === 'text' && !stripMarkdown(raw, { pageBreaks: true }).changed) return;
   e.preventDefault();
   const start = area.selectionStart;
   // insertText lässt das Rückgängig des Browsers (Strg+Z) heil; geht das nicht, von Hand
@@ -1674,6 +1747,8 @@ document.addEventListener('paste', (e) => {
   });
 });
 document.querySelector('.settings').addEventListener('input', (e) => { readControls(e.target); scheduleCompose(); });
+// Eine Auswahl meldet in älteren Browsern nur „change“
+$('format').addEventListener('change', (e) => { readControls(e.target); scheduleCompose(); });
 $('reshuffle').addEventListener('click', () => {
   settings.seed = (settings.seed % 100000) + 1 + Math.floor(Math.random() * 1000);
   writeJson(SETTINGS_KEY, settings);
@@ -1804,9 +1879,12 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function applyMode() {
   const isSheet = mode === 'sheet';
   for (const input of document.querySelectorAll('input[name="mode"]')) input.checked = input.value === mode;
-  $('text-field').hidden = isSheet || Boolean(guest);
+  $('text-field').hidden = mode !== 'text' || Boolean(guest);
   $('sheet-field').hidden = !isSheet || Boolean(guest);
-  $('format-field').hidden = isSheet; // das Blatt bringt Format und Papier mit
+  $('cards-field').hidden = mode !== 'cards' || Boolean(guest);
+  $('format-field').hidden = mode !== 'text'; // das Blatt bringt Format und Papier mit, Karten ihre Größe
+  $('card-field').hidden = mode !== 'cards';
+  $('trace-field').hidden = mode !== 'text'; // Nachspuren gibt es für Text auf dem leeren Blatt
   $('paper-field').hidden = isSheet;
   syncLines();
   showRange('lines');
@@ -1814,7 +1892,7 @@ function applyMode() {
 }
 
 function setMode(next) {
-  mode = next === 'sheet' ? 'sheet' : 'text';
+  mode = MODES.includes(next) ? next : 'text';
   writeJson(MODE_KEY, mode);
   sheetPage = 0;
   applyMode();
@@ -2363,11 +2441,11 @@ function receiveTextLink() {
   // Text aus Adresszeile und Verlauf nehmen, wie beim Mitnehmen-Link.
   history.replaceState(null, '', `${location.pathname}#${HASH.setzen}`);
   const before = $('text').value;
-  const spacingBefore = lineSpacing(settings);
+  const settingsBefore = { ...settings };
   Object.assign(settings, link.settings);
   // Papier aus dem Link mit anderem Linienabstand: Schrift mitnehmen, sonst überlappen auf
   // schmal liniertem Papier die Zeilen (wie beim Antippen des Papiers in readControls)
-  settings.size = sizeForSpacing(settings.size, spacingBefore, lineSpacing(settings));
+  if (settings.paper !== settingsBefore.paper) settings.size = sizeForPaper(settings.size, settingsBefore, settings);
   writeJson(SETTINGS_KEY, settings);
   if (mode !== 'text') setMode('text'); // der Text soll zu sehen sein
   setText(link.text);
@@ -2484,6 +2562,7 @@ if (wanted) {
 }
 
 $('text').value = readJson(TEXT_KEY) ?? EXAMPLE_TEXT;
+$('cards-text').value = readJson(CARDS_KEY) ?? EXAMPLE_CARDS;
 updateTextClear();
 syncControls();
 applyMode();

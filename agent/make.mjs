@@ -8,7 +8,7 @@ import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
 import { pageToGoodNotes, addPdfPage, inkRgb, RULINGS } from '../src/render.js';
 import { PdfDoc } from '../src/pdf.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
-import { DEFAULT_SETTINGS, RANGES, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
+import { DEFAULT_SETTINGS, RANGES, SIZE_MAX, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForPaper, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
 import { textLink, readSeed } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
 import { escapeMarkup } from '../src/markup.js';
@@ -21,7 +21,7 @@ const CHOICES = {
   hand: HANDS.join(', '),
   paper: 'lined (wide ruled), narrow (narrow ruled), grid, blank',
   ink: 'blau (blue ballpoint), schwarz (black), dunkelblau (ink), grau (pencil), a colour word (rot/red, grün/green, lila/purple, orange, pink, braun/brown, türkis/turquoise) or #rrggbb',
-  format: 'a4, a5, a3, standard (GoodNotes page size)',
+  format: 'a4, a5, a3, letter (US Letter), standard (GoodNotes page size), a6, a6-landscape (postcard), a7-landscape, dl or c6 (envelopes)',
 };
 
 // Zahlen wie die Regler der App (compose.js RANGES): Name der Option → Einstellung, Bedeutung
@@ -47,7 +47,8 @@ function readNumber(o, name) {
   const raw = o[name];
   if (raw === undefined || raw === null || raw === '') return undefined;
   const [key, what] = NUMBERS[name];
-  const [lo, hi] = RANGES[key];
+  // Die Schrift bis 15 mm gibt es nur auf der Schullineatur der App (R47), hier bis SIZE_MAX
+  const [lo, hi] = key === 'size' ? [RANGES.size[0], SIZE_MAX] : RANGES[key];
   const n = typeof raw === 'number' ? raw : /^\s*(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*$/.test(String(raw)) ? Number(String(raw).trim().replace(',', '.')) : NaN;
   if (!(n >= lo && n <= hi)) throw new UsageError(`${name} must be a number from ${lo} to ${hi} (${what}).`);
   return n;
@@ -60,7 +61,7 @@ function readNumber(o, name) {
  * @param {string} [o.hand]    'own' oder eine fertige: cursive, elegant, quill, print, playful
  * @param {string} [o.paper]   lined (breit liniert), narrow (schmal liniert), grid, blank
  * @param {string} [o.ink]     blau, schwarz, dunkelblau, grau, rot, grün … oder #rrggbb (auch blue, red …)
- * @param {string} [o.format]  a4, a5, a3 oder standard
+ * @param {string} [o.format]  a4, a5, a3, letter, standard, a6, a6-landscape, a7-landscape, dl oder c6
  * @param {'goodnotes'|'pdf'} [o.output]
  * @param {number} [o.seed]    andere Zahl, andere Varianten (wie „Mischen“ in der App)
  * @param {string} [o.name]    Dateiname ohne Endung
@@ -125,8 +126,9 @@ async function makeHandwriting(o) {
   }
   if (pen !== undefined) settings.pen = pen;
   // Wie in der App: Anderes Papier, anderer Zeilenabstand, und die Schrift wächst oder schrumpft
-  // mit (auf schmal liniertem Papier schreibt man kleiner). Ein eigener Zeilenabstand nicht.
-  settings.size = size ?? sizeForSpacing(base.size, lineSpacing(base), lineSpacing({ ...settings, lines: base.lines }));
+  // mit (auf schmal liniertem Papier schreibt man kleiner; aus der Schullineatur heraus wie auf
+  // liniert breit). Ein eigener Zeilenabstand nicht.
+  settings.size = size ?? sizeForPaper(base.size, base, { ...settings, lines: base.lines });
 
   stop();
   const preset = presetById(hand);
