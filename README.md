@@ -142,7 +142,10 @@ Setzen, siehe unten).
 Anki („Notizen als Text“, mit Kopfzeilen `#separator:tab`, `#html:true`, `#guid column:1` …) oder
 Quizlet (Tab zwischen Begriff und Definition) geht auch: Tab trennt, Felder in Anführungszeichen
 dürfen Zeilenumbrüche haben, `<br>` und `<div>` werden Zeilen, sonst fällt HTML weg, Lücken
-`{{c1::…}}` stehen mit ihrer Lösung, Ton und Bilder fallen weg. Beim Einfügen in die Karten räumt
+`{{c1::…}}` stehen mit ihrer Lösung (auch ohne HTML, `#html:false`), Ton und Bilder fallen weg.
+Ohne Kopfzeilen von Anki dürfen Zeilen mit Tab und Zeilen mit `=` gemischt sein: Jede Zeile trennt
+für sich. Nur Kopfzeilen, die Anki schreibt, fallen weg; `#Lektion: 3` bleibt eine Karte. Ein `"`
+gilt nur als Anfang eines Felds, wenn das Feld mit `"` vor Tab oder Zeilenende schließt. Beim Einfügen in die Karten räumt
 die App kein Markdown auf (sonst würde `<br>` eine neue Karte). Jede Karte wird zwei Seiten, vorn
 und hinten, in A6 quer (148 × 105 mm) oder A7 quer (105 × 74 mm), mit `layoutBox` waagrecht und
 senkrecht mittig gesetzt; auf liniertem oder kariertem Papier stehen die Zeilen auf den mittleren

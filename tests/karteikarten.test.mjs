@@ -58,6 +58,31 @@ test('Export aus Quizlet und Anki: Tab trennt, Kopfzeilen, Anführungszeichen un
   assert.deepEqual(parseCards('eins\tone\r\nzwei\t\r\n'), [{ front: 'eins', back: 'one' }, { front: 'zwei', back: '' }]);
 });
 
+test('Eigene Karten mit „=“ und Zeilen aus Quizlet gemischt; nur Ankis Kopfzeilen fallen weg', () => {
+  // Ein Tab irgendwo macht aus den Zeilen mit „=“ keine Karten ohne Rückseite
+  assert.deepEqual(parseCards('la mer = das Meer\nle ciel\tder Himmel\n\nle vent = der Wind'), [
+    { front: 'la mer', back: 'das Meer' },
+    { front: 'le ciel', back: 'der Himmel' },
+    { front: 'le vent', back: 'der Wind' },
+  ]);
+  // Ein Anführungszeichen am Anfang ohne passendes Ende ist ein Zeichen, kein Feld über alle Zeilen
+  assert.deepEqual(parseCards('"Hallo\tHello\nla mer\tthe sea'), [{ front: '"Hallo', back: 'Hello' }, { front: 'la mer', back: 'the sea' }]);
+  assert.deepEqual(parseCards('"to be" or not\tSein'), [{ front: '"to be" or not', back: 'Sein' }]);
+  // Aus einer Tabelle kopiert: Zelle mit Zeilenumbruch in Anführungszeichen
+  assert.deepEqual(parseCards('"eins\nzwei"\tone, two\ndrei = three'), [{ front: 'eins\nzwei', back: 'one, two' }, { front: 'drei', back: 'three' }]);
+  // Eigene Zeilen mit „#“ und Doppelpunkt bleiben Karten
+  assert.deepEqual(parseCards('#Lektion: 3\nHund = dog\n#Thema:Tiere = topic'), [
+    { front: '#Lektion: 3', back: '' },
+    { front: 'Hund', back: 'dog' },
+    { front: '#Thema:Tiere', back: 'topic' },
+  ]);
+  // Anki ohne HTML: Lücken und Ton fallen trotzdem weg; mit Kopfzeilen trennt nur der Tab
+  assert.deepEqual(parseCards('#separator:tab\n#html:false\n{{c1::Paris}} ist die Hauptstadt\t\n[sound:a.mp3]E = mc^{2}\tEinstein'), [
+    { front: 'Paris ist die Hauptstadt', back: '' },
+    { front: 'E = mc^{2}', back: 'Einstein' },
+  ]);
+});
+
 test('Je Karte zwei Seiten im Kartenformat, Text waagrecht und senkrecht in der Mitte', () => {
   const format = FORMATS['a6-landscape'];
   const res = cardPages(parseCards('mer = Meer\nciel = Himmel'), table, options({ ruled: false }));

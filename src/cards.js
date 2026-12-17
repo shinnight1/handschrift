@@ -27,63 +27,78 @@ function splitAt(line) {
   return -1;
 }
 
-// Anki-Kopfzeilen: „#separator:tab“, „#html:true“, „#notetype column:1“ …
-const HEADER = /^#[a-z][a-z ]*:/i;
+// Kopfzeilen, die Anki (ab 2.1.55) über einen Export schreibt: „#separator:tab“, „#html:true“,
+// „#notetype column:1“ … Nur diese Namen: Eigene Zeilen wie „#Lektion: 3“ bleiben Karten.
+const HEADER = /^#(?:separator|html|tags|columns|notetype|deck|(?:guid|notetype|deck|tags) column):/i;
+// Ein Feld mit HTML (Anki mit „HTML einschließen“, Quizlet selten)
+const HTML = /<[a-z/][^>]*>|&[a-z#0-9]+;/i;
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-// Ein Feld aus Anki: Zeilenumbrüche aus <br> und <div>, sonst ohne HTML; Lücken {{c1::…}} mit
-// ihrer Lösung, Tonspuren [sound:…] fallen weg.
-function ankiField(field) {
-  return field
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(div|p|li)>\s*/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/\{\{c\d+::(.*?)(?:::[^}]*)?\}\}/g, '$1')
-    .replace(/\[sound:[^\]]*\]/g, '')
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, name) => {
+// Ein Feld aus Anki oder Quizlet. Mit HTML: Zeilenumbrüche aus <br> und <div>, sonst ohne
+// Tags, Entitäten als Zeichen. Immer: Lücken {{c1::…}} mit ihrer Lösung, Tonspuren [sound:…]
+// fallen weg; beides schreibt Anki auch ohne HTML.
+function ankiField(field, html) {
+  let s = field;
+  if (html) {
+    s = s.replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(div|p|li)>\s*/gi, '\n')
+      .replace(/<[^>]*>/g, '');
+  }
+  s = s.replace(/\{\{c\d+::(.*?)(?:::[^}]*)?\}\}/g, '$1').replace(/\[sound:[^\]]*\]/g, '');
+  if (html) {
+    s = s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, name) => {
       if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? all;
       const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
-    })
-    .replace(/[ \t]+\n/g, '\n')
-    .trim();
+    });
+  }
+  return s.replace(/[ \t]+\n/g, '\n').trim();
+}
+
+// Ende eines Felds in "…", das bei at beginnt: das schließende ", nach dem ein Tab, ein
+// Zeilenende oder das Ende des Texts kommt ("" ist ein " im Feld). -1 ohne: Dann ist das " ein
+// Zeichen wie jedes andere („"to be" or not“).
+function closingQuote(text, at) {
+  for (let i = text.indexOf('"', at + 1); i >= 0; i = text.indexOf('"', i + 1)) {
+    if (text[i + 1] === '"') { i++; continue; }
+    return i + 1 >= text.length || text[i + 1] === '\t' || text[i + 1] === '\n' ? i : -1;
+  }
+  return -1;
 }
 
 // Zeilen mit Tab-getrennten Feldern; ein Feld in "…" darf Tab, Zeilenumbruch und "" enthalten.
+// raw: die Zeile(n), wie sie dastehen.
 function tsvRows(text) {
   const rows = [];
   let i = 0;
   while (i < text.length) {
+    const start = i;
     const fields = [];
     for (;;) {
       let field = '';
-      if (text[i] === '"') {
-        i++;
-        for (;;) {
-          const q = text.indexOf('"', i);
-          if (q < 0) { field += text.slice(i); i = text.length; break; }
-          field += text.slice(i, q);
-          i = q + 1;
-          if (text[i] !== '"') break;
-          field += '"';
-          i++;
-        }
+      const close = text[i] === '"' ? closingQuote(text, i) : -1;
+      if (close >= 0) {
+        field = text.slice(i + 1, close).replaceAll('""', '"');
+        i = close + 1;
+      } else {
+        while (i < text.length && text[i] !== '\t' && text[i] !== '\n') field += text[i++];
       }
-      while (i < text.length && text[i] !== '\t' && text[i] !== '\n') field += text[i++];
       fields.push(field);
       if (text[i] !== '\t') break;
       i++;
     }
+    rows.push({ fields, raw: text.slice(start, i) });
     i++; // Zeilenende
-    rows.push(fields);
   }
   return rows;
 }
 
 /**
  * Karten aus dem Text: je Zeile „Vorderseite = Rückseite“, oder Tab-getrennt wie aus Anki und
- * Quizlet. Leere Zeilen zählen nicht; eine Zeile ohne „=“ ist eine Karte mit leerer Rückseite.
+ * Quizlet. Beides darf gemischt sein: Eine Zeile mit Tab trennt am Tab, eine ohne am „=“. Mit
+ * Kopfzeilen von Anki ist der ganze Text ein Export, dort trennt nur der Tab. Leere Zeilen zählen
+ * nicht; eine Zeile ohne „=“ ist eine Karte mit leerer Rückseite.
  * @param {string} text
  * @returns {{front: string, back: string}[]}
  */
@@ -92,27 +107,30 @@ function parseCards(text) {
   // Spalten, die Anki dazuschreibt (#guid column:1 …), gehören nicht auf die Karte
   const skip = new Set();
   const body = [];
+  let anki = false;
   let html = false;
   for (const line of lines) {
+    if (!HEADER.test(line)) { body.push(line); continue; }
+    anki = true;
     const m = line.match(/^#(guid|notetype|deck|tags) column:\s*(\d+)\s*$/i);
     if (m) skip.add(Number(m[2]) - 1);
     if (/^#html:\s*true\s*$/i.test(line)) html = true;
-    if (!HEADER.test(line)) body.push(line);
   }
-  const rest = body.join('\n');
   const cards = [];
-  if (rest.includes('\t')) {
-    for (const row of tsvRows(rest)) {
-      const fields = row.filter((f, i) => !skip.has(i)).map((f) => (html || /<[a-z/][^>]*>|&[a-z#0-9]+;/i.test(f) ? ankiField(f) : f.trim()));
-      if (!fields.some(Boolean)) continue;
-      cards.push({ front: fields[0] ?? '', back: fields[1] ?? '' });
-    }
-    return cards;
-  }
-  for (const line of body) {
-    if (!line.trim()) continue;
+  const byEquals = (line) => {
+    if (!line.trim()) return;
     const at = splitAt(line);
     cards.push(at < 0 ? { front: line.trim(), back: '' } : { front: line.slice(0, at).trim(), back: line.slice(at + 1).trim() });
+  };
+  if (!anki && !body.some((line) => line.includes('\t'))) {
+    body.forEach(byEquals);
+    return cards;
+  }
+  for (const { fields, raw } of tsvRows(body.join('\n'))) {
+    if (!anki && fields.length < 2) { raw.split('\n').forEach(byEquals); continue; }
+    const cells = fields.filter((f, i) => !skip.has(i)).map((f) => ankiField(f, html || HTML.test(f)));
+    if (!cells.some(Boolean)) continue;
+    cards.push({ front: cells[0] ?? '', back: cells[1] ?? '' });
   }
   return cards;
 }
