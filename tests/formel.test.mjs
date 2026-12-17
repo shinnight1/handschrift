@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { glyphTable, parseProfile, measureXHeight } from '../src/profile.js';
 import { MATH, groupOf, isCustomChar } from '../src/charset.js';
 import { layoutText, layoutBox, missingChars, FORMATS } from '../src/layout.js';
-import { presetProfile, loadFonts, PRESETS } from '../src/presets.js';
+import { presetProfile, loadFonts, PRESETS, presetById } from '../src/presets.js';
+import { DEFAULT_SETTINGS, layoutOptions } from '../src/compose.js';
 import { stripMarkdown } from '../src/plaintext.js';
 import { textLink, readTextLink } from '../src/textlink.js';
 import { MM } from '../src/pdf.js';
@@ -152,6 +153,95 @@ test('Formeln: eine Formel bricht nicht um, auch im schmalen Feld', () => {
   const r = layoutBox('{a + b + c}/{2}', table, box, { natural: 0 });
   assert.equal(r.lines, 1);
   assert.deepEqual(r.missing, []);
+});
+
+// ---- Formeln breiter als die Zeile ----
+
+// Wie die App setzt: Einstellungen aus compose.js, fertige Handschrift ohne Einrasten
+const like = (hand, format, size) => [
+  glyphTable(presetProfile(hand, fonts), { snap: 0 }),
+  layoutOptions({ ...DEFAULT_SETTINGS, hand, format, size }, presetById(hand)),
+];
+const maxOf = (values) => values.reduce((a, b) => Math.max(a, b), -Infinity);
+const minOf = (values) => values.reduce((a, b) => Math.min(a, b), Infinity);
+const xsOf = (strokes) => strokes.flatMap((st) => st.points.map(([x]) => x));
+// Wie weit die Tinte über den rechten Rand des Satzspiegels ragt (Punkte). Auch normaler Text
+// ragt um Strichbreite und Neigung hinein, gut 2 pt.
+const overRight = (r, format) => maxOf(r.pages.flatMap((p) => xsOf(p.strokes))) - (format.width - format.margins.right * MM);
+const LAPLACE = 'P(E) = {Anzahl der günstigen Ergebnisse}/{Anzahl aller möglichen Ergebnisse}';
+
+test('Formeln: ein Bruch breiter als die Zeile wird kleiner und bleibt auf dem Blatt', () => {
+  const texts = [LAPLACE, 'v = {zurückgelegte Strecke in Kilometern}/{benötigte Zeit in Stunden}'];
+  for (const p of PRESETS) {
+    for (const format of ['a5', 'a4', 'standard']) {
+      for (const size of [3.2, 4.5, 6]) {
+        const [table, o] = like(p.id, format, size);
+        for (const text of texts) {
+          const r = layoutText(text, table, o);
+          const over = overRight(r, o.format);
+          assert.ok(over < 3, `${p.id} ${format} ${size} mm: ${over.toFixed(1)} pt über den Rand, ${text}`);
+          assert.deepEqual(r.missing, []);
+          // Es bleibt ein Bruch, mit denselben Strichen wie auf A3, nur kleiner
+          const roomy = layoutText(text, table, { ...o, format: FORMATS.a3 });
+          assert.equal(r.pages[0].strokes.length, roomy.pages[0].strokes.length, `${p.id} ${format} ${size} mm`);
+        }
+      }
+    }
+  }
+});
+
+test('Formeln: ein Punkt hinter dem eingepassten Bruch bleibt auf seiner Zeile', () => {
+  const [table, o] = like('cursive', 'a5', 4.5);
+  const r = layoutText(`${LAPLACE}. Danach`, table, o);
+  const strokes = r.pages[0].strokes;
+  const width = (st) => maxOf(st.points.map(([x]) => x)) - minOf(st.points.map(([x]) => x));
+  const bar = strokes.reduce((a, b) => (width(b) > width(a) ? b : a));
+  const barY = bar.points.reduce((sum, [, y]) => sum + y, 0) / bar.points.length;
+  const barRight = maxOf(bar.points.map(([x]) => x));
+  // Rechts neben dem Bruchstrich, auf derselben Zeile: der Punkt
+  const after = strokes.filter((st) => minOf(st.points.map(([x]) => x)) > barRight);
+  assert.ok(after.length, 'etwas steht rechts vom Bruch');
+  for (const st of after) for (const [, y] of st.points) assert.ok(Math.abs(y - barY) < r.lineHeight, `Punkt auf der Zeile des Bruchs: ${y} / ${barY}`);
+  assert.ok(overRight(r, o.format) < 3);
+});
+
+test('Formeln: lange Hochzahl bricht um, ein sehr langer Bruch steht als (Zähler)/(Nenner)', () => {
+  const [table, o] = like('print', 'a5', 4.5);
+  const lines = (r) => new Set(r.pages.flatMap((p) => p.strokes.map((st) => Math.round((maxOf(st.points.map(([, y]) => y)) - r.top) / r.lineHeight)))).size;
+  // Hochgestelltes mit 6000 Zeichen: viele Zeilen statt einer, die über den Rand läuft
+  const sup = layoutText(`x^{${'a '.repeat(3000)}}`, table, o);
+  assert.deepEqual(sup.missing, []);
+  assert.ok(sup.pages.length > 1, `${sup.pages.length} Seiten`);
+  for (const p of sup.pages) assert.ok(maxOf(xsOf(p.strokes)) - (o.format.width - o.format.margins.right * MM) < 3);
+  // Das x steht nicht allein auf seiner Zeile: Die Hochzahl beginnt gleich daneben
+  const first = sup.pages[0].strokes;
+  const xs = count('x', table);
+  const firstLine = (st) => maxOf(st.points.map(([, y]) => y)) < sup.top + 1.2 * sup.lineHeight;
+  assert.ok(first.slice(xs).filter(firstLine).length > 10, 'Hochzahl auf der Zeile des x');
+  // Ein Bruch, der auch halb so groß nicht passt: auf der Zeile, in voller Größe, mit Klammern
+  const long = `{${'a + '.repeat(100)}b}/{2}`;
+  const r = layoutText(long, table, o);
+  assert.deepEqual(r.missing, []);
+  assert.ok(lines(r) >= 3, `${lines(r)} Zeilen`);
+  assert.ok(overRight(r, o.format) < 3);
+  const plain = layoutText(`(${'a+'.repeat(100)}b)/2`, table, o);
+  assert.equal(r.pages[0].strokes.length, plain.pages[0].strokes.length, 'dieselben Zeichen wie (a+…+b)/2');
+  // Fehlt der Handschrift „/“, wird der Bruch nur kleiner, und nichts fehlt
+  const noSlash = new Map(table);
+  noSlash.delete('/');
+  const small = layoutText(long, noSlash, o);
+  assert.deepEqual(small.missing, []);
+  assert.equal(lines(small), 1);
+  assert.ok(overRight(small, o.format) < 3);
+});
+
+test('Formeln: im schmalen Feld passt ein breiter Bruch in die Feldbreite', () => {
+  const table = own();
+  const box = { x: 100, y: 0, w: 22 * MM, h: 12 * MM, rules: [] };
+  const r = layoutBox('{Anzahl der günstigen}/{alle}', table, box, { natural: 0 });
+  assert.deepEqual(r.missing, []);
+  const xs = xsOf(r.strokes);
+  assert.ok(minOf(xs) > box.x - 1 && maxOf(xs) < box.x + box.w + 1, JSON.stringify([minOf(xs), maxOf(xs), box.x + box.w]));
 });
 
 test('Formeln: fertige Handschriften setzen hoch, tief und Brüche ohne Lücke', () => {

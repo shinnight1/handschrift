@@ -56,8 +56,11 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    wird ein Bruch mit kleinerem Zähler und Nenner und dem eigenen Bindestrich als Bruchstrich,
    auf die Breite des Bruchs gezogen. Nur mit geschweiften Klammern, damit km/h, und/oder, 24/7,
    12/24/2026, Mail-Adressen, snake_case und x^2 bleiben, wie sie sind; eine Ebene Klammern darf
-   drinstehen (`e^{x_{1}}`). Eine Formel bricht nicht um. Der Hinweis unter dem Textfeld nennt die
-   Schreibweise. LaTeX (`\frac`, `$…$`) versteht der Satz nicht, auch nicht im Text-Link.
+   drinstehen (`e^{x_{1}}`). Eine Formel bricht nicht um. Ist sie breiter als die Zeile, wird ein
+   Bruch kleiner, bis er passt (höchstens auf die Hälfte, sonst steht er als `(Zähler)/(Nenner)` auf
+   der Zeile), und lange Hoch- oder Tiefstellung bricht um wie ein Wort; so läuft nichts über den
+   Blattrand. Der Hinweis unter dem Textfeld nennt die Schreibweise. LaTeX (`\frac`, `$…$`)
+   versteht der Satz nicht, auch nicht im Text-Link.
    Das `+` hinter den Farben öffnet das Farbfeld des Browsers für jede andere Farbe
    (gespeichert werden die letzten sechs). „Mischen“ würfelt die Varianten neu. Steht oben
    „Fehlt: *“, führt ein Tipp darauf direkt zum Kästchen für das Zeichen. Zeichen, die nicht in

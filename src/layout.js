@@ -81,7 +81,8 @@ const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
 // Strich. Nur mit geschweiften Klammern, damit Text bleibt, wie er ist: km/h, und/oder, 24/7,
 // 12/24/2026, max_muster@web.de, snake_case und x^2. Drinnen darf eine Ebene Klammern stehen
 // (e^{x_{1}}, {x^{2}}/{2}). Leerzeichen in einer Formel trennen keine Wörter, ein Bruch bricht
-// nicht um: Sie werden vor dem Teilen zu TIE (cleanText lässt kein solches Zeichen im Text).
+// nicht um: Sie werden vor dem Teilen zu TIE (cleanText lässt kein solches Zeichen im Text). Nur
+// wenn eine Formel breiter ist als die Zeile, passt breakLines() sie ein (fitFormula).
 const INNER = String.raw`(?:[^{}\n]|\{[^{}\n]*\})+`;
 const FORMULA = new RegExp(String.raw`([\^_])\{(${INNER})\}|\{(${INNER})\}\/\{(${INNER})\}`, 'g');
 const TIE = '\u0000';
@@ -90,6 +91,8 @@ const tieFormulas = (s) => s.replace(FORMULA, (m) => m.replaceAll(' ', TIE));
 const formulaText = (s) => s.replace(FORMULA, (m, op, inner, num, den) => ` ${formulaText(op ? inner : `${num} ${den}`)} `);
 // Zähler und Nenner im Bruch, Anteil der Schriftgröße (hoch- und tiefgestellt: SMALL)
 const FRACTION = 0.7;
+// So weit wird ein Bruch, der breiter ist als die Zeile, höchstens verkleinert
+const MIN_FIT = 0.5;
 
 // Wie ein Zeichen aus mehreren Codepunkten gesetzt wird. chars: einzeln zu setzen (fehlt eins
 // davon, wird nur das zur Lücke); missing: das Ganze fehlt (ein Emoji); approx: ohne Akzent
@@ -404,19 +407,22 @@ function typesetter(table, o) {
   // um, und placeLine() zeichnet die Teile mit Welle und Einzug der Zeile.
   const letterGap = (r) => xhPt * Math.max(o.minGap, o.letterSpacing + n * 0.05 * r.gauss());
   const spacer = () => ({ spacer: true, width: 0.5 * Math.max(0.3, o.wordSpacing) * xhPt, f: 1, rot: 0, dy: 0, gap: 0 });
-  const group = (parts, width, gap, top, bottom) => ({ parts, width, gap, top, bottom, f: 1, rot: 0, dy: 0 });
+  // kind: 'row' (hoch- oder tiefgestellt) oder 'fraction'
+  const group = (kind, parts, width, gap, top, bottom) => ({ kind, parts, width, gap, top, bottom, f: 1, rot: 0, dy: 0 });
 
   function formula([, op, inner, num, den], r, lastVariant) {
     const m = metrics(table);
     if (op) {
       const b = row(wordGlyphs(inner, r, lastVariant), SMALL);
       const rise = (op === '^' ? m.sup : m.sub) * xhPt;
-      return group(b.parts.map((p) => ({ ...p, dy: p.dy - rise })), b.width, letterGap(r), b.top + rise, b.bottom + rise);
+      return group('row', b.parts.map((p) => ({ ...p, dy: p.dy - rise })), b.width, letterGap(r), b.top + rise, b.bottom + rise);
     }
     // Bruch: Zähler und Nenner kleiner und mittig, dazwischen der Bruchstrich. Nenner aus Ziffern
     // und aus kleinen Buchstaben stehen gleich tief.
-    const a = row(wordGlyphs(num, r, lastVariant), FRACTION);
-    const b = row(wordGlyphs(den, r, lastVariant), FRACTION);
+    const above = wordGlyphs(num, r, lastVariant);
+    const below = wordGlyphs(den, r, lastVariant);
+    const a = row(above, FRACTION);
+    const b = row(below, FRACTION);
     const pad = 0.15 * xhPt;
     const width = Math.max(a.width, b.width) + 2 * pad;
     const bar = fractionBar(width - pad, r);
@@ -424,11 +430,42 @@ function typesetter(table, o) {
     const up = bar.axis + clear - a.bottom;
     const down = Math.max(b.top, FRACTION * m.digit * xhPt) + clear - bar.axis;
     const centred = (p, w, dy) => ({ ...p, dx: p.dx + (width - w) / 2, dy: p.dy + dy });
-    return group([
+    const g = group('fraction', [
       ...a.parts.map((p) => centred(p, a.width, -up)),
       { g: bar.g, dx: pad / 2, dy: 0 },
       ...b.parts.map((p) => centred(p, b.width, down)),
     ], width, letterGap(r), up + a.top, b.bottom - down);
+    g.inline = () => inlineFraction(above, below, num, den);
+    return g;
+  }
+
+  // Ein Bruch, der auch halb so groß nicht in die Zeile passt, auf der Zeile als (Zähler)/(Nenner)
+  // in voller Größe: Das bricht um wie Text. Mit eigenem Zufall, damit die Zeichen davor und danach
+  // bleiben, wie sie sind. null, wenn der Handschrift „/“ oder eine Klammer fehlt.
+  function inlineFraction(above, below, num, den) {
+    if (![...'/()'].every((c) => resolve(c, table))) return null;
+    const r = rng(hash(o.seed, '/', num, den));
+    const last = new Map();
+    const mark = (c) => instance(c, r, last);
+    const wrap = (glyphs) => (glyphs.length > 1 ? [...mark('('), ...glyphs, ...mark(')')] : glyphs);
+    return [...wrap(above), ...mark('/'), ...wrap(below)];
+  }
+
+  // Eine Formel, die breiter ist als die Zeile (width), passend machen. Hoch- und Tiefgestelltes
+  // wird wieder zu einzelnen Glyphen an derselben Stelle und bricht dann um wie ein Wort. Ein Bruch
+  // wird kleiner, bis er passt, höchstens auf die Hälfte; danach steht er auf der Zeile (inline).
+  // Gibt die Glyphen zurück, die an die Stelle von g treten.
+  function fitFormula(g, width) {
+    if (g.kind === 'row') {
+      return g.parts.map((p, i) => {
+        const next = g.parts[i + 1];
+        return { ...p.g, dy: g.dy + p.dy + p.g.dy, gap: next ? next.dx - p.dx - p.g.width : g.gap };
+      });
+    }
+    const k = (width / g.width) * (1 - 1e-9); // knapp darunter, damit es sicher passt
+    const flat = k < MIN_FIT && g.inline ? g.inline() : null;
+    if (flat) return flat;
+    return [{ ...shrink(g, k), dy: g.dy, gap: g.gap }];
   }
 
   // Glyphen nebeneinander, um k verkleinert: Teile und Umriss (Punkte)
@@ -455,6 +492,7 @@ function typesetter(table, o) {
       out.parts = g.parts.map((p) => ({ g: shrink(p.g, k), dx: p.dx * k, dy: p.dy * k }));
       out.top = g.top * k;
       out.bottom = g.bottom * k;
+      out.inline = null; // ein Bruch in einer Formel wird nur kleiner
     }
     return out;
   }
@@ -538,10 +576,24 @@ function typesetter(table, o) {
         while (w > room(lines.length + (line.length ? 1 : 0))) {
           if (line.length) { push(line); line = []; used = 0; }
           const maxWidth = room(lines.length);
+          // Formeln, die so nicht auf die Zeile passen, passend machen (R33): Hoch- und
+          // Tiefgestelltes breiter als die Zeile überall im Wort, einen Bruch, wenn er vorn steht.
+          // Was ihm folgt, etwa ein Punkt, soll mit auf die Zeile, wenn es kurz ist.
+          const rest = wordWidth(word) - word[0].width;
+          const lead = rest < 0.25 * maxWidth ? maxWidth - rest : maxWidth;
+          const wide = (g, i) => (g.kind === 'row' ? g.width > maxWidth : g.kind === 'fraction' && i === 0 && g.width > lead);
+          if (word.some(wide)) {
+            word = word.flatMap((g, i) => (wide(g, i) ? fitFormula(g, lead) : [g]));
+            w = wordWidth(word);
+            continue;
+          }
           let k = 1;
           while (k < word.length && wordWidth(word.slice(0, k + 1)) <= maxWidth) k++;
+          // In einer Formel lieber an einem ihrer Leerzeichen, das dann wegfällt
+          if (k < word.length) for (let j = k; j > 0; j--) if (word[j].spacer) { k = j; break; }
           push([{ glyphs: word.slice(0, k), space: 0 }]);
           word = word.slice(k);
+          while (word[0]?.spacer) word = word.slice(1);
           w = wordWidth(word);
         }
         if (!word.length) continue;
