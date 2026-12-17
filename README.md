@@ -526,8 +526,10 @@ eigenen Server:
   im Link dann mit `&markdown=keep`. Eine Profildatei aus „Sichern“ bringt die Einstellungen der App
   mit (Papier, Farbe, Format, Größe, Stift, Mischung): Sie sind die Grundlage, genannte Schalter
   gelten davor, dazu `--size`, `--pen` und `--spacing` (Zeilenabstand, nur kariert und leer) mit den
-  Grenzen der Regler. Ältere Dateien ohne Einstellungen nehmen die Standardwerte. `--json` gibt den
-  Text-Link nur bis 2000 Zeichen aus, sonst `link: null` und `linkOmitted`; `--link` gibt ihn immer.
+  Grenzen der Regler (auch als `.3`, `3.` oder `3,5`). Ältere Dateien ohne Einstellungen nehmen
+  die Standardwerte. `--json` gibt den Text-Link nur bis 2000 Zeichen aus, sonst `link: null` und
+  `linkOmitted` mit den Schaltern, mit denen `--link` genau diesen Link ausgibt (`--link` allein
+  liest die Profildatei nicht und setzt nur genannte Einstellungen in den Link).
 - **MCP-Server:** `node agent/siebwrite.mjs mcp` (stdio) mit den Werkzeugen `create_handwriting`
   und `handwriting_link`. `SIEBWRITE_PROFILE` zeigt auf eine `Handschrift-Profil.json`,
   `SIEBWRITE_OUT` auf den Zielordner (sonst Downloads). Werkzeug-Aufrufe laufen nacheinander und
