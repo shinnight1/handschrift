@@ -42,11 +42,14 @@ const isCustomChar = (c) => typeof c === 'string' && /^[\p{L}\p{N}\p{P}\p{S}]$/u
 // Freiwillige Kästchengruppen. Sie liegen wie eigene Zeichen unter custom, mit dem Zeichen als
 // Schlüssel: So bleiben die Nummern der Kästchen oben gleich, und Sichern, Mitnehmen-Link und
 // Abgleich kennen sie schon. Akzente (R44): jeden einmal schreiben, der Satz setzt ihn auf jeden
-// Buchstaben (é aus e und ´, layout.js). Die App zeigt eine Gruppe, wenn man sie einschaltet,
-// über „Fehlt“ hinkommt oder schon etwas darin steht.
+// Buchstaben (é aus e und ´, layout.js). Mathe (R33): Zeichen für Formeln, sie stehen beim Setzen
+// so hoch und so groß, wie sie im Kästchen geschrieben sind. Die App zeigt eine Gruppe, wenn man
+// sie einschaltet, über „Fehlt“ hinkommt oder schon etwas darin steht.
 const ACCENTS = [...'´`^~¨¸ˇ'];
+const MATH = [...'√π≈≤≥·÷±∞Δ'];
 const GROUPS = [
   { id: 'accents', group: 'Akzente', chars: ACCENTS },
+  { id: 'math', group: 'Mathe', chars: MATH },
 ];
 const groupOf = (c) => GROUPS.find((g) => g.chars.includes(c)) ?? null;
 
@@ -80,4 +83,4 @@ const GUIDES = { ascender: 0.18, xline: 0.46, baseline: 0.7 };
 const fromTop = (glyphY) => glyphY + GUIDES.baseline;
 const toGlyphY = (fractionFromTop) => fractionFromTop - GUIDES.baseline;
 
-export { LOWER, UPPER, DIGITS, PUNCT, FREQUENT, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, CELL_CHARS, CELL_GROUPS, isCustomChar, ACCENTS, GROUPS, groupOf, MARKS, accentsOf, SITS_ON_BASELINE, X_HEIGHT_CHARS, BOX_ASPECT, GUIDES, fromTop, toGlyphY };
+export { LOWER, UPPER, DIGITS, PUNCT, FREQUENT, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, CELL_CHARS, CELL_GROUPS, isCustomChar, ACCENTS, MATH, GROUPS, groupOf, MARKS, accentsOf, SITS_ON_BASELINE, X_HEIGHT_CHARS, BOX_ASPECT, GUIDES, fromTop, toGlyphY };

@@ -2,9 +2,9 @@
 // Glyphen-Tabelle mit Maßen. Zeichen außerhalb der festen Liste (z. B. "*")
 // liegen unter `custom`, mit dem Zeichen selbst als Schlüssel.
 
-import { CELL_CHARS, BASE_CELLS, SITS_ON_BASELINE, X_HEIGHT_CHARS, GUIDES, isCustomChar } from './charset.js?v=d1339147';
-import { tr } from './i18n.js?v=1e17df0b';
-import { vary } from './presets.js?v=ebefaa12';
+import { CELL_CHARS, BASE_CELLS, SITS_ON_BASELINE, X_HEIGHT_CHARS, GUIDES, isCustomChar } from './charset.js?v=21abbf36';
+import { tr } from './i18n.js?v=987ab018';
+import { vary } from './presets.js?v=eb2da8f7';
 
 const PROFILE_VERSION = 1;
 

@@ -32,6 +32,9 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    kennen sie so schon). Die Gruppe steht da, sobald darin etwas geschrieben ist; eingeschaltet
    und leer bleibt sie bis zum Neuladen, gespeichert wird dafür nichts. Den fertigen Handschriften
    fehlt ˇ, dort setzt der Satz ein umgedrehtes ^ (š, č, ž).
+   „+ Mathe-Zeichen wie √, π, ≤“ schaltet zehn Kästchen für Formeln dazu (√ π ≈ ≤ ≥ · ÷ ± ∞ Δ),
+   genauso freiwillig und gespeichert wie die Akzente. Sie stehen im Satz so hoch und so groß, wie
+   sie im Kästchen geschrieben sind, wie eigene Zeichen; den Malpunkt also auf halber Höhe schreiben.
    Für eine unruhige Hand gibt es unter den Kästchen den Regler „Ruhige Hand“ (aus, 25 bis
    100 %): Er glättet jeden neuen Strich beim Loslassen über die Zeit (Gauß mit 10 bis 40 ms, `steady()` in
    `src/geometry.js`) und vereinfacht ihn danach gröber, gegen Zittern von 4 bis 12 Hz. Während
@@ -54,7 +57,8 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    „Fehlt: *“, führt ein Tipp darauf direkt zum Kästchen für das Zeichen. Zeichen, die nicht in
    der Liste sind (z. B. `*`, `#`, `§`), bekommen dabei ein eigenes Kästchen unter „Eigene Zeichen“.
    „Ohne Akzent: é“ führt zum Kästchen für ´ unter „Akzente“; nur Akzente, die es dort nicht gibt
-   (ğ, å), bekommen ein eigenes Kästchen für den ganzen Buchstaben.
+   (ğ, å), bekommen ein eigenes Kästchen für den ganzen Buchstaben. „Fehlt: ≤“ führt zum Kästchen
+   unter „Mathe“.
    Bei fertigen Handschriften lässt sich nichts nachschreiben; dort fehlt aber kaum etwas. Ein
    fehlendes Zeichen lässt eine Lücke in seiner Breite, in der Vorschau ein blasses rotes Kästchen
    (in PDF und GoodNotes bleibt die Stelle frei, zum Nachtragen von Hand). Vor dem Speichern fragt
@@ -450,7 +454,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `sitemap.xml`, `robots.txt` | Für Suchmaschinen: alle Seiten mit ihrer Fassung in der anderen Sprache |
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |
-| `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden, freiwillige Gruppen (Akzente) und welche Akzente ein Buchstabe braucht |
+| `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden, freiwillige Gruppen (Akzente, Mathe) und welche Akzente ein Buchstabe braucht |
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), gebaute Zeichen (², ₂, •, °, →, ½), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |

@@ -5,9 +5,9 @@
 // Speicher und das Zeichen, das hineingehört, dazu der Abschnitt (section, etwa Basis und
 // Varianten). Wo der Abschnitt wechselt, beginnt eine neue Seite.
 
-import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=d1339147';
+import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=21abbf36';
 import { simplify, smooth, steady, round4, clipToRect } from './geometry.js?v=fb287a83';
-import { tr } from './i18n.js?v=1e17df0b';
+import { tr } from './i18n.js?v=987ab018';
 
 const SIMPLIFY_EPS = 0.002;
 // „Ruhige Hand“ (0 = aus … 1): glättet jeden neuen Strich beim Loslassen über die Zeit, Gauß mit

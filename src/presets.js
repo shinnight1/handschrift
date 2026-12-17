@@ -4,7 +4,7 @@
 // gestempelt aussieht. Ergebnis ist ein Profil {cells, custom} wie in profile.js: Satz,
 // Vorschau, PDF und .goodnotes behandeln es wie die eigene Schrift, also radierbar.
 
-import { CELL_CHARS, BASE_CELLS } from './charset.js?v=d1339147';
+import { CELL_CHARS, BASE_CELLS } from './charset.js?v=21abbf36';
 import { rng } from './random.js?v=100ea841';
 import { round4 } from './geometry.js?v=fb287a83';
 

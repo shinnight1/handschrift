@@ -6,10 +6,10 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=95a1bbe4';
+import { measureXHeight } from './profile.js?v=be9387ad';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
-import { isCustomChar, MARKS } from './charset.js?v=d1339147';
+import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.
