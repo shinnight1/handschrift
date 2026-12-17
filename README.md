@@ -515,3 +515,39 @@ Nicht dokumentiert; der Aufbau folgt InkLift (siehe `THIRD_PARTY_NOTICES.md`).
   Vorlage stammt aus einem Heft auf Goodnotes' eingebautem Punktpapier; mit dessen Namen an der Seite
   zeigt Goodnotes sein Punktraster statt unseres PDFs. Deshalb fällt der Vorlagenname weg, der Anhang
   bekommt pro Datei eine eigene UUID und seine echte Größe im Ereignisprotokoll.
+
+### Am echten iPad prüfen (offen)
+
+Geprüft ist nur „GoodNotes-Standard“. A3, A4 (voreingestellt) und A5 stehen in `PAGE_FORMATS`
+(`src/goodnotes/writer.js`) auf `tested: false` und heißen in der App „Beta“. Außerdem tragen alle
+erzeugten Dateien dieselbe Seiten-UUID (`PAGE_UUID`). Ob GoodNotes daran beim Zusammenführen oder
+beim Abgleich über iCloud scheitert, ist offen. Stand 17.12.2026: noch nicht geprüft, es stand kein
+iPad zur Verfügung. Ablauf für die Prüfung:
+
+1. **Vorbereiten:** iPad mit aktuellem GoodNotes, iCloud-Abgleich in GoodNotes an, dazu ein zweites
+   Gerät mit GoodNotes und derselben Apple-ID (iPhone, zweites iPad oder Mac). GoodNotes- und
+   iPadOS-Version notieren. In Safari `siebwrite.de/app/?hand=cursive#setzen` öffnen, zwei Absätze
+   Text, Papier „Liniert breit“.
+2. **A4, A3, A5 einzeln:** Format wählen, „Als GoodNotes importieren“, im Teilen-Menü GoodNotes.
+   Zur Gegenprobe dasselbe mit „GoodNotes“. Je Format prüfen:
+   - Die Datei öffnet sich ohne Fehlermeldung.
+   - Die Seite hat das richtige Format (A4 hochkant 210 × 297 mm, A3 und A5 entsprechend), nichts ist
+     abgeschnitten oder verzerrt.
+   - Unter der Schrift liegen unsere Linien, nicht das Punktraster von GoodNotes.
+   - Die Schrift steht auf den Linien und an derselben Stelle wie in der Vorschau.
+   - Der Radierer nimmt einzelne Striche weg, das Lasso verschiebt Wörter, mit dem Stift lässt sich
+     weiterschreiben. Nach Schließen und erneutem Öffnen ist alles noch da.
+3. **Zwei Dateien zusammenführen:** zwei Importe (A4 und A4, dann A4 und A5) in ein Notizbuch
+   bringen, etwa indem du die Seite der zweiten Datei in die erste kopierst oder verschiebst. Prüfen:
+   Beide Seiten sind da, keine ersetzt die andere, beide bleiben radierbar.
+4. **Gerät wechseln:** warten, bis der Abgleich auf dem zweiten Gerät angekommen ist. Prüfen: Dateien
+   und Seiten sind da, die Striche sehen gleich aus, es gibt keine doppelten Seiten und keine
+   Konfliktmeldung. Auf dem zweiten Gerät etwas radieren und prüfen, dass es auf dem iPad ankommt.
+5. **Arbeitsblatt (auch Beta):** ein A4-PDF mit zwei ausgefüllten Feldern importieren und Schritt 2
+   und 4 dafür wiederholen.
+
+Ergebnis hier eintragen (Datum, GoodNotes- und iPadOS-Version, je Format bestanden oder Fehler).
+Erst danach bei bestandenen Formaten `tested: true` setzen; dann verschwindet „Beta“ in der App.
+Scheitern Zusammenführen oder Abgleich, bekommt jede Datei eine eigene Seiten-UUID (wie schon der
+Anhang über `replaceAscii` in `src/goodnotes/writer.js`), oder `format` in `DEFAULT_SETTINGS`
+(`src/compose.js`) geht bis dahin auf `'standard'`.
