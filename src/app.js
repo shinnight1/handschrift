@@ -10,13 +10,13 @@ import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, i
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4b49eac8';
-import { handoffLink, readHandoff } from './handoff.js?v=d1d96490';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=b8ddbb67';
-import { stripMarkdown } from './plaintext.js?v=d492b4c6';
+import { handoffLink, readHandoff } from './handoff.js?v=2f1cfa44';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=4a3688ba';
+import { stripMarkdown } from './plaintext.js?v=57245301';
 import { fingerprint, changes, contains } from './sync.js?v=907d028e';
 import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=14fca1f7';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=bf864578';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=cdf84b73';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=94a68954';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=a561a5d0';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
 import { createCloud } from './cloud.js?v=9946a7c2';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
@@ -1681,6 +1681,9 @@ document.addEventListener('paste', (e) => {
   if (!raw) return;
   const { text, changed } = stripMarkdown(raw, { headings: area.id === 'text' });
   if (!changed) return;
+  // Eigener Text mit „---“ für eine neue Seite (R45), etwa ein Brief aus einer Notiz: Ändert das
+  // Aufräumen sonst nichts, bleibt er, wie er kam. In Chat-Text mit Markdown fällt „---“ weg.
+  if (area.id === 'text' && !stripMarkdown(raw, { pageBreaks: true }).changed) return;
   e.preventDefault();
   const start = area.selectionStart;
   // insertText lässt das Rückgängig des Browsers (Strg+Z) heil; geht das nicht, von Hand

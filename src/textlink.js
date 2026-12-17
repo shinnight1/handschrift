@@ -7,7 +7,7 @@
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
 import { pickSettings } from './compose.js?v=14fca1f7';
-import { stripMarkdown } from './plaintext.js?v=d492b4c6';
+import { stripMarkdown } from './plaintext.js?v=57245301';
 import { escapeMarkup } from './markup.js?v=c9b90ca6';
 
 const SITE = 'https://siebwrite.de/';

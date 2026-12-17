@@ -73,6 +73,14 @@ test('Seitenumbruch lesen: eine Zeile nur aus ---, wörtlich mit \\, Chat-Trennl
   // Aus dem Chat: eine Trennlinie --- ist keine neue Seite, ->…<- bleibt
   assert.equal(stripMarkdown('Teil 1\n\n---\n\nTeil 2').text, 'Teil 1\n\nTeil 2');
   assert.equal(stripMarkdown('->Mitte<-').text, '->Mitte<-');
+  // Beim Einfügen ins Textfeld (app.js): Mit pageBreaks bleibt „---“ und macht die Zeile davor
+  // nicht zur Überschrift. Ein eigener Brief ändert sich so gar nicht, Chat-Text wird aufgeräumt.
+  const letter = 'Liebe Oma,\ndanke!\nLena\n---\n->Frohe Weihnachten<-';
+  assert.equal(stripMarkdown(letter).text, 'Liebe Oma,\ndanke!\n## Lena\n->Frohe Weihnachten<-', 'ohne: Überschrift');
+  assert.deepEqual(stripMarkdown(letter, { pageBreaks: true }), { text: letter, changed: false });
+  assert.deepEqual(stripMarkdown('Vorne\r\n  -----  \r\nInnen', { pageBreaks: true }).changed, false);
+  assert.equal(stripMarkdown('**Teil 1**\n---\nTeil 2', { pageBreaks: true }).text, 'Teil 1\n---\nTeil 2');
+  assert.equal(stripMarkdown('Titel\n===\nText', { pageBreaks: true }).text, '# Titel\nText');
 });
 
 test('Mittig und rechts: die Zeile steht in der Mitte oder am rechten Rand, auch mit Schwankung', () => {

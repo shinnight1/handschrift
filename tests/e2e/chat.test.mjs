@@ -39,6 +39,19 @@ for (const device of ['desktop', 'phone']) {
     await page.waitForTimeout(200);
     assert.equal(await page.isHidden('#toast'), true);
 
+    // Eigener Brief mit „---“ (neue Seite, R45): bleibt, wie er kam, und hat zwei Seiten
+    const letter = 'Liebe Oma,\ndanke!\nLena\n---\n->Frohe Weihnachten<-';
+    await page.fill('#text', '');
+    await paste(page, '#text', letter);
+    await page.waitForTimeout(200);
+    assert.equal(await page.isHidden('#toast'), true);
+    // Die App greift nicht ein. Einfügen tut dann der Browser, bei einem erfundenen
+    // paste-Ereignis aber nicht; darum hier von Hand
+    assert.ok(['', letter].includes(await page.inputValue('#text')), await page.inputValue('#text'));
+    await page.fill('#text', letter);
+    await page.waitForFunction(() => document.getElementById('sheet-info').textContent === '1/2');
+    await page.fill('#text', '');
+
     // Text-Link mit Markdown: aufgeräumt, Rückgängig holt den Text aus dem Link
     await page.goto(`${site.url}app/#text=${encodeURIComponent('## Titel\n- **eins**')}`);
     await toast(page, 'Markdown aufgeräumt');

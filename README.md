@@ -109,7 +109,9 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    beginnt eine neue Seite. Ist die Seite davor gerade voll, kommt keine leere dazwischen; steht
    `---` ganz am Anfang oder zweimal hintereinander, bleibt eine Seite leer (Vorderseite einer
    Klappkarte). Aus dem Chat eingefügte Trennlinien `---` fallen weiter weg (`src/plaintext.js`),
-   sonst bekäme jeder Abschnitt einer Chat-Antwort eine eigene Seite; im Text-Link und für Agenten
+   sonst bekäme jeder Abschnitt einer Chat-Antwort eine eigene Seite. Würde das Aufräumen beim
+   Einfügen außer `---` nichts ändern (ein eigener Brief aus einer Notiz), bleibt der Text, wie er
+   kam, und `---` macht die Zeile davor nicht zur Überschrift (`pageBreaks`); im Text-Link und für Agenten
    geht der Seitenumbruch darum nicht, die Ausrichtung schon. In Feldern eines Arbeitsblatts bleibt
    beides Text. Formate: US Letter (612 × 792 pt), A6 (105 × 148 mm), A6 quer als Postkarte und
    Karteikarte (148 × 105 mm), A7 quer (105 × 74 mm), Umschläge DL (220 × 110 mm) und C6

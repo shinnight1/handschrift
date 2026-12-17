@@ -9,7 +9,7 @@
 
 import { MM } from './pdf.js?v=3a744a00';
 import { layoutBox } from './layout.js?v=27d4a757';
-import { plainText } from './plaintext.js?v=d492b4c6';
+import { plainText } from './plaintext.js?v=57245301';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
 // leer. Bei Fotos ist das Weiß grauer, Schwellen wandern damit mit.
