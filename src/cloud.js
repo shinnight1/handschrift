@@ -5,9 +5,9 @@
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=2e6f292c';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=fb0c813a';
-import { lang, tr } from './i18n.js?v=b85a9c79';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=8e277659';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=5a7cebbc';
+import { lang, tr } from './i18n.js?v=fccecb88';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen

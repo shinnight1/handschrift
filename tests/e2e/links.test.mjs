@@ -250,7 +250,7 @@ for (const device of ['desktop', 'phone']) {
     await page.waitForSelector('#ask-dialog[open]');
     assert.equal(await page.textContent('#ask-title'), 'Der Link wäre zu lang');
     const texts = await page.$$eval('#ask-text p', (ps) => ps.map((p) => p.textContent));
-    const chars = Number(/hätte der Link ([\d.]+) Zeichen/.exec(texts[0])[1].replace(/\./g, ''));
+    const chars = Number(/^Deine Handschrift hat so viele Kästchen, dass der Link ([\d.]+) Zeichen hätte\./.exec(texts[0])[1].replace(/\./g, ''));
     assert.ok(chars > MAX_LINK, texts[0]);
     assert.match(texts[1], touch ? /als Datei, etwa per AirDrop/ : /als Datei und bring sie/);
     assert.equal(texts[2], 'Der Text kommt dabei nicht mit, und das andere Gerät behält seine Einstellungen.');
@@ -273,7 +273,8 @@ for (const device of ['desktop', 'phone']) {
       file = JSON.parse(new TextDecoder().decode(saved.bytes));
     }
     assert.equal(Object.keys(file.cells).length, CELL_CHARS.length);
-    await page.waitForSelector('#toast:not([hidden]):has-text("Gesichert")');
+    // Die Meldung nimmt das Wort des Knopfs: Teilen → Geteilt, Sichern → Gesichert
+    await toast(page, touch ? 'Geteilt' : 'Gesichert');
 
     // „Mit Google anmelden“ öffnet das Fenster zum Verbinden; Google lädt erst danach
     if (touch) await page.tap('#share-profile');
@@ -285,3 +286,88 @@ for (const device of ['desktop', 'phone']) {
     await context.close();
   });
 }
+
+// Text aus Wörtern, der sich ähnlich schlecht packen lässt wie echter
+function wordsText(length) {
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  const words = 'Haus Baum Schule lernen schreiben Heft Mathe Aufgabe Lösung über Größe Brief Oma Wetter heute morgen Zeile Seite Stift Papier'.split(' ');
+  let text = '';
+  while (text.length < length) text += words[Math.floor(rnd() * words.length)] + (rnd() < 0.1 ? '.\n' : ' ');
+  return text.slice(0, length);
+}
+
+test('Mitnehmen mit langem Text: Link mit den ersten 20 000 Zeichen; liegt es nur am Text, sagt das Fenster es', { skip: site.skip }, async () => {
+  const a = await site.newPage('desktop');
+  const cells = allCells();
+  const setProfile = async (count) => {
+    await a.page.evaluate(([profile, backup]) => {
+      localStorage.setItem('handschrift.profile.v1', profile);
+      localStorage.setItem('handschrift.backup.v1', backup);
+    }, [JSON.stringify(packProfile({ cells: Object.fromEntries(Object.entries(cells).slice(0, count)), custom: {} })), JSON.stringify({ reminded: Date.now() })]);
+    await reloadApp(a.page);
+    await a.page.click('a.step[data-view="setzen"]');
+  };
+  await openApp(a.page, `${site.url}app/`);
+
+  // Wenige Kästchen, 60 000 Zeichen: Der Link geht, das andere Gerät liest die ersten 20 000
+  await setProfile(4);
+  const long = wordsText(60000);
+  await a.page.fill('#text', long);
+  await a.page.click('#share-profile');
+  const link = await lastCopied(a.page);
+  assert.ok(link.length < MAX_LINK / 2, `${link.length} Zeichen`);
+  assert.equal(await a.page.isVisible('#ask-dialog'), false);
+  const b = await site.newPage('desktop');
+  await openApp(b.page, link);
+  await b.page.waitForSelector('#goodnotes-result[data-state="ok"]');
+  assert.match(await b.page.textContent('#goodnotes-result'), /Der Text im Link war zu lang und endet nach 20\.000 Zeichen\./);
+  assert.equal(await b.page.inputValue('#text'), long.slice(0, 20000));
+
+  // 210 Kästchen: mit kurzem Text ein Link, mit 20 000 Zeichen zu lang, und das liegt am Text
+  await setProfile(210);
+  await a.page.fill('#text', wordsText(1000));
+  await a.page.evaluate(() => { window.__copied.length = 0; });
+  await a.page.click('#share-profile');
+  assert.ok((await lastCopied(a.page)).length <= MAX_LINK);
+  await a.page.fill('#text', wordsText(20000));
+  await a.page.click('#share-profile');
+  await a.page.waitForSelector('#ask-dialog[open]');
+  const texts = await a.page.$$eval('#ask-text p', (ps) => ps.map((p) => p.textContent));
+  assert.match(texts[0], /^Mit dem langen Text hätte der Link [\d.]+ Zeichen\. So lange Links kommen in manchen Apps nicht ganz an\. Mit einem kürzeren Text geht es\.$/);
+  assert.match(texts[1], /^Sichere die Handschrift als Datei/);
+
+  for (const d of [a, b]) {
+    assert.deepEqual(d.errors, []);
+    await d.context.close();
+  }
+});
+
+// Handy quer: Das lange Fenster ist höher als der Bildschirm und beginnt oben, mit der Überschrift
+test('Mitnehmen auf dem Handy quer: das Fenster „Der Link wäre zu lang“ beginnt oben', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone', { viewport: { width: 844, height: 390 } });
+  await openApp(page, `${site.url}app/`);
+  await page.evaluate(([profile, backup]) => {
+    localStorage.setItem('handschrift.profile.v1', profile);
+    localStorage.setItem('handschrift.backup.v1', backup);
+  }, [JSON.stringify(packProfile({ cells: allCells(), custom: {} })), JSON.stringify({ reminded: Date.now() })]);
+  await reloadApp(page);
+  await page.click('a.step[data-view="setzen"]');
+  await page.fill('#text', 'Quer');
+  await page.tap('#share-profile');
+  await page.waitForSelector('#ask-dialog[open]');
+  const box = await page.evaluate(() => {
+    const d = document.getElementById('ask-dialog');
+    const title = document.getElementById('ask-title').getBoundingClientRect();
+    return { overflow: d.scrollHeight > d.clientHeight, scrollTop: d.scrollTop, titleTop: title.top, dialogTop: d.getBoundingClientRect().top, focus: document.activeElement.id };
+  });
+  assert.ok(box.overflow, 'höher als der Bildschirm');
+  assert.equal(box.scrollTop, 0);
+  assert.ok(box.titleTop >= box.dialogTop, 'Überschrift ganz zu sehen');
+  assert.equal(box.focus, 'ask-dialog');
+  // Tab führt zum ersten Knopf
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Als Datei teilen');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

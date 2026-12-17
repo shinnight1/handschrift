@@ -11,9 +11,9 @@
 
 import { CELL_CHARS, isCustomChar } from './charset.js?v=21abbf36';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { tr } from './i18n.js?v=b85a9c79';
-import { cleanStrokes } from './profile.js?v=07cb7139';
-import { capText } from './textlink.js?v=60be0528';
+import { tr } from './i18n.js?v=fccecb88';
+import { cleanStrokes } from './profile.js?v=c3315816';
+import { capText, MAX_LINK_TEXT } from './textlink.js?v=74578d3f';
 import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // v1: Koordinaten in Zehntausendsteln, so genau wie gespeichert
@@ -313,7 +313,11 @@ async function deflate(bytes) {
  * @param {string} [base]  Adresse der Seite; im Browser die aktuelle.
  */
 async function handoffLink({ cells, custom, text, settings }, base = new URL('./', location.href).href) {
-  return `${base}#gn2=${toBase64Url(await deflate(packV2({ cells, custom, text, settings })))}`;
+  // Mehr als MAX_LINK_TEXT Zeichen liest das andere Gerät nicht (capText). Ein Zeichen mehr
+  // reist mit, damit es sagt, dass der Text gekürzt ist. Sonst machte ein langer Text allein den
+  // Link zu lang für „Mitnehmen“ (MAX_LINK).
+  const t = typeof text === 'string' && text.length > MAX_LINK_TEXT ? text.slice(0, MAX_LINK_TEXT + 1) : text;
+  return `${base}#gn2=${toBase64Url(await deflate(packV2({ cells, custom, text: t, settings })))}`;
 }
 
 // Liest "#gn2=…", "#gn1=…" (komprimiert) oder "#gn0=…". null, wenn der Teil fehlt.

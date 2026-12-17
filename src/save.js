@@ -1,7 +1,7 @@
 // Dateien an die Person geben: auf Touch-Geräten über das Teilen-Menü (dort
 // steht GoodNotes zur Wahl), sonst als normaler Download.
 
-import { tr } from './i18n.js?v=b85a9c79';
+import { tr } from './i18n.js?v=fccecb88';
 
 const MIME = {
   pdf: 'application/pdf',

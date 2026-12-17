@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=002915ce';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=a51ce7de';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=07cb7139';
-import { layoutText, missingChars, fillTable } from './layout.js?v=ca03c05a';
+import { DrawingGrid } from './draw.js?v=303f111a';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=2c1b91e9';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=c3315816';
+import { layoutText, missingChars, fillTable } from './layout.js?v=7a2b7171';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=d74fcdae';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=d35762e2';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=6c561dc2';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=60be0528';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=90b47b42';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=7438be16';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=74578d3f';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=fb0c813a';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=6894d5cb';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=96f7f055';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0cb53711';
+import { fingerprint, changes, contains } from './sync.js?v=5a7cebbc';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=8ae4e026';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=8c927ef8';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=9abccada';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=bbdb32df';
+import { createCloud } from './cloud.js?v=a7d5ac1f';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=b85a9c79';
+import { lang, tr } from './i18n.js?v=fccecb88';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=0c0208c0';
+} from './backup.js?v=e18d47b8';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -577,21 +577,21 @@ document.addEventListener('keydown', (e) => {
 // Sichern als Datei. Auch für „Mitnehmen“, wenn der Link zu lang würde (askLongLink). Die
 // Einstellungen (Größe, Papier, Stift …) kommen mit: Das Agenten-Paket (agent/make.mjs) nimmt sie
 // als Grundlage, damit eine Datei vom KI-Agenten aussieht wie aus der App. „Laden“ übernimmt nur
-// die Handschrift.
-async function exportProfile() {
+// die Handschrift. shared: Meldung nach dem Teilen-Menü (Knopf „Als Datei teilen“), sonst „Gesichert“.
+async function exportProfile({ shared = tr('Gesichert') } = {}) {
   const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom, settings });
   const print = fingerprint(store.profile);
   const basisDone = basisReady; // für den Stand in der Datei, nicht den nach dem Teilen-Menü
   try {
-    await saveFile(`${tr('Handschrift-Profil')}.json`, new TextEncoder().encode(json));
+    const how = await saveFile(`${tr('Handschrift-Profil')}.json`, new TextEncoder().encode(json));
     noteBackup(print, { basisDone });
     updateBackup();
-    toast(tr('Gesichert'));
+    toast(how === 'shared' ? shared : tr('Gesichert'));
   } catch (e) {
     if (e?.code !== 'declined') toast(e?.message ?? tr('Sichern fehlgeschlagen'));
   }
 }
-$('export-profile').addEventListener('click', exportProfile);
+$('export-profile').addEventListener('click', () => exportProfile());
 
 // Laden: Liegt hier schon eine andere Handschrift, erst fragen, wie beim Mitnehmen-Link.
 $('import-profile').addEventListener('change', async (e) => {
@@ -684,6 +684,13 @@ function askDialog({ title, text, choices, onDismiss = null }) {
   $('ask-actions').replaceChildren(...buttons.filter((b) => !quiet.includes(b)), spacer, ...quiet);
   dialog.showModal();
   if (choices.some((c) => c.kind === 'danger')) quiet[0]?.focus();
+  // Ist das Fenster höher als der Bildschirm (Handy quer), oben anfangen: Der Browser setzt den
+  // Fokus auf den ersten Knopf und scrollt dafür, die Überschrift wäre dann angeschnitten. Tab
+  // führt von hier zum ersten Knopf.
+  else if (dialog.scrollHeight > dialog.clientHeight + 1) {
+    dialog.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  }
 }
 
 // Dauerhafter Speicher: Sonst darf der Browser den Speicher der Seite von selbst löschen, bei
@@ -780,7 +787,7 @@ $('share-profile').addEventListener('click', async () => {
   if (!filledCount(store.profile)) { toast(tr('Noch nichts geschrieben')); return; }
   try {
     const url = shareLink ?? await currentShareLink();
-    if (url.length > MAX_LINK) { askLongLink(url.length); return; }
+    if (url.length > MAX_LINK) { await askLongLink(url.length); return; }
     if (isTouch() && navigator.share) {
       await navigator.share({ title: tr('Meine Handschrift'), url });
       return;
@@ -795,24 +802,30 @@ $('share-profile').addEventListener('click', async () => {
 // Mit vielen Kästchen (Zusatz-Durchgänge) wird der Link so lang, dass Messenger und Mail ihn
 // kürzen oder ablehnen (MAX_LINK, handoff.js). Dann die Profildatei übers Teilen-Menü (am
 // Rechner als Download); mit Google kommt die Handschrift ohne Datei hinüber. Der Knopf im
-// Fenster ist ein neuer Tipp: Erst damit öffnet Safari das Teilen-Menü sicher.
-function askLongLink(length) {
+// Fenster ist ein neuer Tipp: Erst damit öffnet Safari das Teilen-Menü sicher. Ginge der Link
+// ohne den Text (bis MAX_LINK_TEXT Zeichen reisen mit), liegt es am Text: Das sagt das Fenster,
+// denn mit einem kürzeren Text bleibt der Link der einfachste Weg.
+async function askLongLink(length) {
   const touch = isTouch();
   const google = cloud.available && !cloud.on;
+  const bare = await handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: '', settings });
+  const n = length.toLocaleString(lang);
   askDialog({
     title: tr('Der Link wäre zu lang'),
     text: [
-      tr('Mit allen Kästchen hätte der Link {n} Zeichen. So lange Links kommen in manchen Apps nicht ganz an.', { n: length.toLocaleString(lang) }),
+      bare.length <= MAX_LINK
+        ? tr('Mit dem langen Text hätte der Link {n} Zeichen. So lange Links kommen in manchen Apps nicht ganz an. Mit einem kürzeren Text geht es.', { n })
+        : tr('Deine Handschrift hat so viele Kästchen, dass der Link {n} Zeichen hätte. So lange Links kommen in manchen Apps nicht ganz an.', { n }),
       touch
-        ? tr('Teile die Handschrift darum als Datei, etwa per AirDrop oder Nachricht. Auf dem anderen Gerät tippst du unten auf „Laden“ und wählst die Datei.')
-        : tr('Sichere die Handschrift darum als Datei und bring sie auf das andere Gerät. Dort tippst du unten auf „Laden“ und wählst die Datei.'),
+        ? tr('Teile die Handschrift als Datei, etwa per AirDrop oder Nachricht. Auf dem anderen Gerät tippst du unten auf „Laden“ und wählst die Datei.')
+        : tr('Sichere die Handschrift als Datei und bring sie auf das andere Gerät. Dort tippst du unten auf „Laden“ und wählst die Datei.'),
       tr('Der Text kommt dabei nicht mit, und das andere Gerät behält seine Einstellungen.'),
       cloud.on
         ? tr('Du bist mit Google angemeldet. Meldest du dich auf dem anderen Gerät auch an, kommt die Handschrift ohne Datei dorthin.')
         : google ? tr('Ohne Datei geht es mit Google: Meldest du dich auf beiden Geräten an, kommt die Handschrift von selbst hinüber, auch jede Änderung.') : null,
     ],
     choices: [
-      { label: touch ? tr('Als Datei teilen') : tr('Als Datei sichern'), kind: 'primary', run: exportProfile },
+      { label: touch ? tr('Als Datei teilen') : tr('Als Datei sichern'), kind: 'primary', run: () => exportProfile({ shared: tr('Geteilt') }) },
       google ? { label: tr('Mit Google anmelden'), run: () => cloud.open() } : null,
       { label: tr('Abbrechen'), kind: 'text' },
     ].filter(Boolean),

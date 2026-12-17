@@ -7,6 +7,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { CELL_CHARS, BASE_CELLS, FIRST_PASS } from '../src/charset.js';
 import { round4 } from '../src/geometry.js';
 import { MAX_LINK, handoffLink, readHandoff, packCells, keepFiner } from '../src/handoff.js';
+import { MAX_LINK_TEXT } from '../src/textlink.js';
 import { loses } from '../src/backup.js';
 import { createProfile } from '../src/profile.js';
 import { fingerprint, serialize, syncProfile } from '../src/sync.js';
@@ -112,8 +113,8 @@ test('v2 ist etwa halb so lang wie v1; ab MAX_LINK schickt die App die Datei', a
 });
 
 test('v2 ohne CompressionStream (iPadOS 15): Blöcke ohne Kompression, lesbar wie gepackte', async () => {
-  const cells = writtenCells(150); // mehr als 64 KB: mehrere Blöcke
-  const text = 'Text '.repeat(14000);
+  const cells = writtenCells(CELL_CHARS.length); // mehr als 64 KB: mehrere Blöcke
+  const text = 'Text '.repeat(3000);
   const saved = [globalThis.CompressionStream, globalThis.DecompressionStream];
   globalThis.CompressionStream = undefined;
   let link;
@@ -123,7 +124,7 @@ test('v2 ohne CompressionStream (iPadOS 15): Blöcke ohne Kompression, lesbar wi
     globalThis.CompressionStream = saved[0];
   }
   const raw = Buffer.from(link.slice(link.indexOf('=') + 1), 'base64url');
-  assert.ok(inflateRawSync(raw).length > 65535, 'zlib liest es');
+  assert.ok(inflateRawSync(raw).length > 65535, `zlib liest es (${inflateRawSync(raw).length} Bytes)`);
   assertNear((await readHandoff(hashOf(link))).cells, cells);
   globalThis.DecompressionStream = undefined;
   try {
@@ -134,6 +135,23 @@ test('v2 ohne CompressionStream (iPadOS 15): Blöcke ohne Kompression, lesbar wi
   } finally {
     globalThis.DecompressionStream = saved[1];
   }
+});
+
+test('Langer Text: Der Link nimmt nur, was das andere Gerät liest, und es sagt, dass er gekürzt ist', async () => {
+  const cells = writtenCells(4);
+  const text = 'Grüße aus Beesten, Zeile für Zeile. '.repeat(2000); // 72 000 Zeichen
+  assert.ok(text.length > 3 * MAX_LINK_TEXT);
+  const link = await handoffLink({ cells, text, settings: {} }, 'https://siebwrite.de/app/');
+  const capped = await handoffLink({ cells, text: text.slice(0, MAX_LINK_TEXT + 1), settings: {} }, 'https://siebwrite.de/app/');
+  assert.equal(link, capped);
+  assert.ok(link.length < MAX_LINK / 2, `${link.length} Zeichen`);
+  const back = await readHandoff(hashOf(link));
+  assert.equal(back.text, text.slice(0, MAX_LINK_TEXT));
+  assert.equal(back.cut, true, 'das andere Gerät zeigt den Hinweis');
+  // Genau so lang wie erlaubt: nichts gekürzt, kein Hinweis
+  const exact = await readHandoff(hashOf(await handoffLink({ cells, text: text.slice(0, MAX_LINK_TEXT), settings: {} }, 'https://x/')));
+  assert.equal(exact.text.length, MAX_LINK_TEXT);
+  assert.equal(exact.cut, undefined);
 });
 
 test('Kaputte v2-Links und unbekannte Versionen geben eine verständliche Meldung', async () => {

@@ -272,8 +272,11 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   wird gespeichert, dazu „Eigene Handschrift schreiben“). „Rückgängig“ in der Meldung danach holt
   Handschrift, Text und Einstellungen zurück. Der Fokus folgt der Wahl (aufs Bedienfeld beim
   Ansehen, auf die Antwort danach), damit Tastatur und Screenreader nicht am Seitenanfang landen.
-  Würde der Link länger als 30 000 Zeichen (mit vielen Zusatz-Durchgängen), sagt ein Fenster das
-  und bietet die Profildatei an, auf iPad und Handy übers Teilen-Menü, dazu den Weg über Google.
+  Vom Text reisen höchstens die ersten 20 000 Zeichen mit (mehr liest das andere Gerät nicht; es
+  sagt dann, dass der Text gekürzt ist). Würde der Link länger als 30 000 Zeichen (mit vielen
+  Zusatz-Durchgängen), sagt ein Fenster das und bietet die Profildatei an, auf iPad und Handy übers
+  Teilen-Menü, dazu den Weg über Google. Ginge der Link ohne den Text, nennt das Fenster den Text
+  als Grund: Mit einem kürzeren bleibt der Link der einfachste Weg.
 - **Sichern / Laden:** die Handschrift als Datei `Handschrift-Profil.json`, dazu die Einstellungen
   der App (Feld `settings`; das Agenten-Paket nimmt sie als Grundlage, „Laden“ übernimmt nur die
   Handschrift). Laden fragt wie der Link, bevor es eine andere Handschrift ersetzt.
@@ -363,7 +366,9 @@ Rückgängig holt ihn), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage (mit allen
-Kästchen statt Link die Datei, am Handy übers Teilen-Menü), Sichern
+Kästchen statt Link die Datei, am Handy übers Teilen-Menü, danach „Geteilt“; ein langer Text allein
+macht den Link nicht zu lang, liegt es am Text, sagt das Fenster es; auf dem Handy quer beginnt das
+hohe Fenster oben), Sichern
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
 beide Arten zu löschen, „Zuletzt gesichert“ und die Erinnerung ans Sichern samt dauerhaftem
 Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem
