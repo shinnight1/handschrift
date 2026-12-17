@@ -82,11 +82,14 @@ class DrawingGrid {
     this.focus = null; // Kästchen, zu dem goToKey gesprungen ist: wird als nächstes markiert
     this.cells = new Map(); // Schlüssel → {canvas, ctx, el, char}
     this.penSeen = false;
-    this.active = null; // {pointerId, type, key, points, track, box, scroll}
+    this.active = null; // {pointerId, type, key, points, track, box, scroll, held}
     this.big = false; // „Ein Zeichen groß“: ein Kästchen je Seite
     this.flick = null; // Wischer neben der Schreibfläche (ein Kästchen groß)
     this.undoStack = [];
     this.glideFrame = null;
+    this.nextTimer = null;
+    this.advanceTimer = null;
+    this.advanceKey = null; // Kästchen, nach dem advanceLater weiterblättert
     // Gleitet die Seite noch nach (glide), hält sie jede neue Berührung an, noch bevor das Kästchen
     // darunter den Strich beginnt (Capture am Fenster), ebenso Mausrad und Tasten
     for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, () => this.stopGlide(), { capture: true, passive: true });
@@ -142,7 +145,7 @@ class DrawingGrid {
     const p = Math.max(0, Math.min(this.pageCount - 1, page));
     this.first = p * this.perPage;
     this.focus = null;
-    clearTimeout(this.advanceTimer);
+    this.stopAdvance();
     this.render();
   }
 
@@ -157,15 +160,18 @@ class DrawingGrid {
     this.root.classList.toggle('is-big', this.big);
     if (!this.big) this.root.style.removeProperty('--big-w');
     if (at >= 0) this.first = at;
-    clearTimeout(this.advanceTimer);
+    this.stopAdvance();
     this.cols = null; // layout() zeichnet neu
   }
 
   // Ein Zeichen groß: Nach einer Pause kommt das nächste leere Kästchen (danach das erste leere
   // überhaupt). Ein neuer Strich, Blättern oder Rückgängig in der Pause hält es an.
   advanceLater(key) {
-    clearTimeout(this.advanceTimer);
+    this.stopAdvance();
+    this.advanceKey = key;
     this.advanceTimer = setTimeout(() => {
+      this.advanceTimer = null;
+      this.advanceKey = null;
       if (this.active || !this.big || !this.cells.has(key) || !this.hooks.getCell(key)?.length) return;
       const at = this.slots.findIndex((s) => s.key === key);
       const empty = (slot) => !this.hooks.getCell(slot.key)?.length;
@@ -173,6 +179,29 @@ class DrawingGrid {
       if (to < 0) to = this.slots.findIndex(empty);
       if (to >= 0 && to !== at) this.goTo(to);
     }, BIG_PAUSE);
+  }
+
+  stopAdvance() {
+    clearTimeout(this.advanceTimer);
+    this.advanceTimer = null;
+    this.advanceKey = null;
+  }
+
+  // Was in der Pause nach dem letzten Strich noch aussteht: die Markierung (markLater) und bei
+  // einem Zeichen groß das nächste Zeichen (advanceLater). Ein neuer Strich hält beides an
+  // (hold); wird aus ihm ein Wischer zum Scrollen, läuft es danach weiter (resume). Sonst bliebe
+  // die Markierung auf dem gefüllten Kästchen stehen, und das nächste Zeichen käme nie.
+  hold() {
+    const held = { mark: this.nextTimer != null, advance: this.advanceKey };
+    clearTimeout(this.nextTimer);
+    this.nextTimer = null;
+    this.stopAdvance();
+    return held;
+  }
+
+  resume(held) {
+    if (held.mark) this.markLater();
+    if (held.advance != null) this.advanceLater(held.advance);
   }
 
   // Wischen neben der Schreibfläche (Kopf und Rand des großen Kästchens): waagerecht blättert.
@@ -323,9 +352,16 @@ class DrawingGrid {
   // Die Markierung wandert erst nach einer kurzen Pause weiter: Bei i, j, ä oder ! setzt man ab
   // und schreibt im selben Feld weiter, da soll nichts springen.
   changed() {
-    clearTimeout(this.nextTimer);
-    this.nextTimer = setTimeout(() => this.markNext(), PAUSE);
+    this.markLater();
     this.root.dispatchEvent(new CustomEvent('change'));
+  }
+
+  markLater() {
+    clearTimeout(this.nextTimer);
+    this.nextTimer = setTimeout(() => {
+      this.nextTimer = null;
+      this.markNext();
+    }, PAUSE);
   }
 
   // Solange in einem Kästchen geschrieben wird und eine Pause lang danach, ist sein × weg und
@@ -432,14 +468,13 @@ class DrawingGrid {
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       // Weiterschreiben im selben Feld hält die Markierung fest, ein neues Feld zieht sie sofort nach
-      clearTimeout(this.nextTimer);
-      clearTimeout(this.advanceTimer);
+      const held = this.hold();
       if (!this.hooks.getCell(key)?.length) this.markNext();
       // Für den Finger auch die Bahn in Fenster-Pixeln mit Zeit: Vielleicht ist es ein Wischer (swipeOf)
       const r = canvas.getBoundingClientRect();
       this.active = {
         pointerId: e.pointerId, type: e.pointerType, key, points: [toGlyph(e)],
-        track: [[e.clientX, e.clientY, e.timeStamp]], box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, scroll: false,
+        track: [[e.clientX, e.clientY, e.timeStamp]], box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, scroll: false, held,
       };
       this.writing(key, true);
       this.paint(key);
@@ -474,15 +509,16 @@ class DrawingGrid {
     });
     const finish = (e) => {
       if (!this.active || this.active.pointerId !== e.pointerId || this.active.key !== key) return;
-      const { points, type, track, box, scroll } = this.active;
+      const { points, type, track, box, scroll, held } = this.active;
       this.active = null;
       this.writing(key, false);
       if (scroll) {
         this.paint(key);
         this.glide(track);
+        this.resume(held);
         return;
       }
-      // Ein Zeichen groß: schnell und gerade zur Seite über den Rand (oder bis nah an ihn) blättert
+      // Ein Zeichen groß: schnell und gerade zur Seite über den Rand blättert
       if (type === 'touch' && this.big && e.type === 'pointerup') {
         track.push([e.clientX, e.clientY, e.timeStamp]);
         const swipe = swipeOf(track, box, { sides: true });
@@ -520,7 +556,7 @@ class DrawingGrid {
   undo() {
     const step = this.undoStack.pop();
     if (!step) return false;
-    clearTimeout(this.advanceTimer);
+    this.stopAdvance();
     this.hooks.setCell(step.key, step.before.length ? step.before : null);
     if (!this.cells.has(step.key)) this.goToKey(step.key);
     else this.paint(step.key);

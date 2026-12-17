@@ -1,7 +1,7 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=c438fb7d';
+import { DrawingGrid } from './draw.js?v=d1cb0f5a';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=791dd139';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=5f84578e';
 import { layoutText, missingChars, fillTable } from './layout.js?v=867c7ff6';

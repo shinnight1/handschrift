@@ -343,6 +343,38 @@ test('Handy mit reduzierter Bewegung: nach einem Wisch gleitet und springt die S
   await context.close();
 });
 
+test('Handy: Ein Wisch zum Scrollen in der Pause nach dem letzten Strich hält Markierung und nächstes Zeichen nicht auf', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}app/`);
+  await roomBelow(page);
+  // Zustand der Kästchen: Nummer, F für gefüllt, * für „hier weiter“
+  const cells = () => page.$$eval('#grid .cell', (els) => els.slice(0, 3).map((c) => `${c.querySelector('.cell-num').textContent}${c.classList.contains('filled') ? 'F' : ''}${c.classList.contains('next') ? '*' : ''}`).join(' '));
+  const scrollUp = async (n) => {
+    const b = await canvasBox(page, n);
+    await swipe(page, [b.x + b.width / 2, b.y + b.height * 0.8], [b.x + b.width / 2 + 3, b.y - 60]);
+  };
+  await stroke(page, page.locator('#grid .cell canvas').first(), { pointer: 'touch' });
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  await new Promise((r) => setTimeout(r, 300));
+  await scrollUp(0);
+  await page.waitForFunction(() => document.querySelector('#grid .cell:nth-child(2)').classList.contains('next'), null, { timeout: 4000 }).catch(() => {});
+  assert.equal(await cells(), '1F 2* 3', 'die Markierung wandert nach der Pause weiter');
+  assert.ok(await page.evaluate(() => scrollY) > 100, 'gescrollt');
+
+  // Ein Zeichen groß: nach dem Wisch kommt trotzdem das nächste Zeichen
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.tap('#big-mode');
+  assert.equal(await page.textContent('.cell-char'), 'b');
+  await stroke(page, page.locator('#grid .cell canvas'), { pointer: 'touch' });
+  assert.equal(await textOf(page, '#count', '2'), '2');
+  await new Promise((r) => setTimeout(r, 500));
+  await scrollUp(0);
+  await page.waitForFunction(() => document.querySelector('.cell-char')?.textContent === 'c', null, { timeout: 4000 }).catch(() => {});
+  assert.equal(await page.textContent('#page-info'), 'Kästchen 3 von 196');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Handy: ein schneller Abstrich knapp unter das Kästchen bleibt ein Strich, ebenso ein Wisch, für den die Seite nicht scrollen kann', { skip: site.skip }, async () => {
   const { page, errors, context } = await site.newPage('phone');
   await openApp(page, `${site.url}app/`);
