@@ -80,4 +80,18 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/ai/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/ai/"/>
   </url>
+  <url>
+    <loc>https://siebwrite.de/arbeitsblatt-ausfuellen-handschrift/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/arbeitsblatt-ausfuellen-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/fill-in-worksheet-handwriting/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/arbeitsblatt-ausfuellen-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
+  </url>
 </urlset>

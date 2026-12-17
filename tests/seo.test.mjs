@@ -161,3 +161,62 @@ test('Im Fuß jeder Seite steht der Link zum Quellcode auf GitHub, in der Sprach
     assert.match(foot, new RegExp(`<a (class="link" )?href="https://github\\.com/shinnight1/handschrift">${label}</a>`), `${page}: Link zum Quellcode im Fuß`);
   }
 });
+
+// Jeder Verweis einer Seite auf eine eigene Datei (Link, Bild, Stylesheet, Skript) führt zu etwas,
+// das es gibt. Abgeschnittene Pfade landeten sonst erst auf der echten Seite in der 404.
+test('Interne Links und Bilder jeder Seite zeigen auf Dateien, die es gibt', async () => {
+  const pages = (await pageList()).filter((p) => !p.startsWith('tools/'));
+  for (const page of pages) {
+    const dir = new URL(`../${page}`, import.meta.url);
+    for (const [, attr, ref] of read(page).matchAll(/\s(href|src)="([^"]*)"/g)) {
+      if (!ref || /^(#|[a-z]+:|\/\/)/i.test(ref)) continue;
+      const path = ref.replace(/[?#].*$/, '');
+      if (!path) continue;
+      const file = path.endsWith('/') ? `${path}index.html` : path;
+      const target = file.startsWith('/') ? new URL(`..${file}`, import.meta.url) : new URL(file, dir); // 404.html: ab der Wurzel
+      assert.ok(existsSync(target), `${page}: ${attr}="${ref}" zeigt ins Leere`);
+    }
+  }
+});
+
+// Bilder springen nicht beim Nachladen (CLS) und haben einen Alternativtext (leer nur als Schmuck)
+test('Bilder auf den Seiten: Breite, Höhe und alt gesetzt', async () => {
+  const pages = (await pageList()).filter((p) => !p.startsWith('tools/'));
+  for (const page of pages) {
+    for (const [tag] of read(page).matchAll(/<img\b[^>]*>/g)) {
+      if (!/\ssrc="/.test(tag)) continue; // Kontobild, das erst nach dem Anmelden kommt
+      assert.match(tag, /\swidth="\d+"/, `${page}: ${tag} ohne width`);
+      assert.match(tag, /\sheight="\d+"/, `${page}: ${tag} ohne height`);
+      assert.match(tag, /\salt="/, `${page}: ${tag} ohne alt`);
+    }
+  }
+});
+
+test('Arbeitsblatt: Ratgeber DE/EN mit vier Schritten, Vorher-Nachher-Bild, Beta und Schulfrage; Startseiten mit Abschnitt, Frage und featureList', () => {
+  const llms = read('llms.txt');
+  for (const [page, landing, guideHref, beta, school, feature] of [
+    ['arbeitsblatt-ausfuellen-handschrift/index.html', 'index.html', 'arbeitsblatt-ausfuellen-handschrift/', 'In GoodNotes sind Arbeitsblätter noch Beta.', 'Darf ich ein so ausgefülltes Blatt abgeben?', /^Arbeitsblätter ausfüllen/],
+    ['en/fill-in-worksheet-handwriting/index.html', 'en/index.html', 'fill-in-worksheet-handwriting/', 'In GoodNotes, worksheets are still beta.', 'Can I hand in a worksheet filled in like this?', /^Fill in worksheets/],
+  ]) {
+    const html = read(page);
+    const url = `${ORIGIN}${page.replace(/index\.html$/, '')}`;
+    assert.equal(html.match(/<ol class="howto">([\s\S]*?)<\/ol>/)[1].match(/<li>/g).length, 4, `${page}: vier Schritte`);
+    const shots = html.match(/<div class="shots">[\s\S]*?<\/div>/)?.[0] ?? '';
+    assert.equal(shots.match(/<img /g)?.length, 2, `${page}: Vorher und nachher`);
+    assert.ok(html.includes(beta), `${page}: Beta-Hinweis`);
+    const faq = ldNodes(html).find((n) => n['@type'] === 'FAQPage');
+    assert.ok(faq.mainEntity.some((q) => q.name === school), `${page}: Frage zur Schule`);
+    assert.ok(FAQ_PAGES.includes(page), `${page}: in FAQ_PAGES`);
+    assert.ok(LOCS.includes(url), `${url} in der Sitemap`);
+    assert.ok(llms.includes(`(${url})`), `${url} in llms.txt`);
+
+    const home = read(landing);
+    const section = home.match(/<section class="worksheet" id="arbeitsblatt"[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.equal(section.match(/<img /g)?.length, 2, `${landing}: Abschnitt mit Vorher und nachher`);
+    assert.ok(section.includes(`href="${guideHref}"`), `${landing}: Abschnitt verlinkt den Ratgeber`);
+    const app = ldNodes(home).find((n) => n.featureList);
+    assert.ok(app.featureList.some((f) => feature.test(f)), `${landing}: featureList nennt Arbeitsblätter`);
+    const homeFaq = [...home.matchAll(/<details[^>]*>\s*<summary>([^<]*)<\/summary>\s*<p>([\s\S]*?)<\/p>/g)];
+    assert.ok(homeFaq.some(([, , a]) => a.includes(`href="${guideHref}"`)), `${landing}: eine Frage verweist auf den Ratgeber`);
+  }
+});

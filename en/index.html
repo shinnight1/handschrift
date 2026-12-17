@@ -71,6 +71,7 @@
           "Every letter varies slightly, like real writing",
           "Export as a .goodnotes file with real, erasable strokes",
           "Export as a PDF with vector strokes",
+          "Fill in worksheets: open a PDF, photo or scan and type answers into fields on the lines",
           "Five ready-made handwritings",
           "No account; optional sync via Google Drive"
         ]
@@ -118,6 +119,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "Yes. Anything you can copy works: from Word, a website, your notes or a chatbot. Long texts are spread across several pages automatically."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I fill in worksheets with it?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. You open a PDF, photo or scan and tap an answer line. A field appears there, and you type the answer into it. Siebwrite writes it onto the sheet in your handwriting. The rest is in the worksheet guide."
             }
           },
           {
@@ -185,7 +194,7 @@
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/ibm-plex-sans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../fonts/brygada-1918-normal-500-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../landing/style.css?v=2e7a9314">
+  <link rel="stylesheet" href="../landing/style.css?v=17ddc17c">
   <script type="importmap">{
     "imports": {
       "../landing/eraser.js": "../landing/eraser.js?v=06a9f4dc",
@@ -397,6 +406,24 @@
       </div>
     </section>
 
+    <section class="worksheet" id="arbeitsblatt" aria-labelledby="worksheet-title">
+      <div class="section-head">
+        <h2 id="worksheet-title">Fill in worksheets</h2>
+        <p>Open a worksheet as a PDF, photo or scan and tap an answer line. What you type there ends up on the sheet in your handwriting, as a PDF or erasable in GoodNotes.</p>
+      </div>
+      <div class="shots">
+        <figure>
+          <img src="fill-in-worksheet-handwriting/before.jpg" width="740" height="580" loading="lazy" decoding="async" alt="Biology worksheet on photosynthesis with four questions, the answer lines are empty">
+          <figcaption>Before: the worksheet as a PDF</figcaption>
+        </figure>
+        <figure>
+          <img src="fill-in-worksheet-handwriting/after.jpg" width="740" height="580" loading="lazy" decoding="async" alt="The same worksheet with the answers in blue cursive on the lines">
+          <figcaption>After: the answers in cursive, set by Siebwrite</figcaption>
+        </figure>
+      </div>
+      <p class="aside">For GoodNotes, this is still beta. <a href="fill-in-worksheet-handwriting/">How it works and where the limits are</a></p>
+    </section>
+
     <section class="mine" aria-labelledby="mine-title">
       <div class="mine-text">
         <h2 id="mine-title">Your handwriting stays in your browser</h2>
@@ -429,6 +456,10 @@
         <details>
           <summary>Can I paste text I copied?</summary>
           <p>Yes. Anything you can copy works: from Word, a website, your notes or a chatbot. Long texts are spread across several pages automatically.</p>
+        </details>
+        <details>
+          <summary>Can I fill in worksheets with it?</summary>
+          <p>Yes. You open a PDF, photo or scan and tap an answer line. A field appears there, and you type the answer into it. Siebwrite writes it onto the sheet in your handwriting. The rest is in the <a href="fill-in-worksheet-handwriting/">worksheet guide</a>.</p>
         </details>
         <details>
           <summary>How long does the alphabet take?</summary>
@@ -475,6 +506,7 @@
     <a href="https://github.com/shinnight1/handschrift">Source code on GitHub</a>
     <a href="goodnotes-text-to-handwriting/">GoodNotes text to handwriting</a>
     <a href="handwriting-font/">Handwriting as a font</a>
+    <a href="fill-in-worksheet-handwriting/">Fill in a worksheet</a>
     <a href="ai/">With AI</a>
     <span>GoodNotes is a trademark of its owner.</span>
   </footer>

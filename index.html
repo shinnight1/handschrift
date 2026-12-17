@@ -71,6 +71,7 @@
           "Jeder Buchstabe leicht anders, wie beim echten Schreiben",
           "Export als .goodnotes-Datei mit echten, radierbaren Strichen",
           "Export als PDF mit Vektorstrichen",
+          "Arbeitsblätter ausfüllen: PDF, Foto oder Scan öffnen und Antworten in Felder auf den Linien tippen",
           "Fünf fertige Handschriften",
           "Ohne Konto; Abgleich über Google Drive freiwillig"
         ]
@@ -118,6 +119,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "Ja. Alles, was du kopieren kannst, geht: aus Word, von einer Website, aus deinen Notizen oder einem Chatbot. Lange Texte verteilt Siebwrite von selbst auf mehrere Seiten."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Kann ich damit Arbeitsblätter ausfüllen?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja. Du öffnest ein PDF, Foto oder Scan und tippst auf eine Antwortlinie. Dort entsteht ein Feld, und du schreibst die Antwort mit der Tastatur hinein. Siebwrite setzt sie in deiner Handschrift aufs Blatt. Alles Weitere steht in der Anleitung zum Arbeitsblatt."
             }
           },
           {
@@ -177,7 +186,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/ibm-plex-sans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/brygada-1918-normal-500-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="landing/style.css?v=2e7a9314">
+  <link rel="stylesheet" href="landing/style.css?v=17ddc17c">
   <script type="importmap">{
     "imports": {
       "./landing/eraser.js": "./landing/eraser.js?v=06a9f4dc",
@@ -389,6 +398,24 @@
       </div>
     </section>
 
+    <section class="worksheet" id="arbeitsblatt" aria-labelledby="worksheet-title">
+      <div class="section-head">
+        <h2 id="worksheet-title">Arbeitsblätter ausfüllen</h2>
+        <p>Öffne ein Arbeitsblatt als PDF, Foto oder Scan und tipp auf eine Antwortlinie. Was du dort eintippst, steht danach in deiner Handschrift auf dem Blatt, als PDF oder radierbar in GoodNotes.</p>
+      </div>
+      <div class="shots">
+        <figure>
+          <img src="arbeitsblatt-ausfuellen-handschrift/vorher.jpg" width="740" height="580" loading="lazy" decoding="async" alt="Arbeitsblatt Biologie: Fotosynthese mit vier Fragen, die Antwortlinien sind leer">
+          <figcaption>Vorher: das Blatt als PDF</figcaption>
+        </figure>
+        <figure>
+          <img src="arbeitsblatt-ausfuellen-handschrift/nachher.jpg" width="740" height="580" loading="lazy" decoding="async" alt="Dasselbe Arbeitsblatt mit den Antworten in blauer Schreibschrift auf den Linien">
+          <figcaption>Nachher: die Antworten in Schreibschrift, gesetzt von Siebwrite</figcaption>
+        </figure>
+      </div>
+      <p class="aside">Für GoodNotes ist das noch Beta. <a href="arbeitsblatt-ausfuellen-handschrift/">Wie es geht und wo es Grenzen gibt</a></p>
+    </section>
+
     <section class="mine" aria-labelledby="mine-title">
       <div class="mine-text">
         <h2 id="mine-title">Deine Handschrift liegt in deinem Browser</h2>
@@ -421,6 +448,10 @@
         <details>
           <summary>Kann ich kopierten Text einfügen?</summary>
           <p>Ja. Alles, was du kopieren kannst, geht: aus Word, von einer Website, aus deinen Notizen oder einem Chatbot. Lange Texte verteilt Siebwrite von selbst auf mehrere Seiten.</p>
+        </details>
+        <details>
+          <summary>Kann ich damit Arbeitsblätter ausfüllen?</summary>
+          <p>Ja. Du öffnest ein PDF, Foto oder Scan und tippst auf eine Antwortlinie. Dort entsteht ein Feld, und du schreibst die Antwort mit der Tastatur hinein. Siebwrite setzt sie in deiner Handschrift aufs Blatt. Alles Weitere steht in der <a href="arbeitsblatt-ausfuellen-handschrift/">Anleitung zum Arbeitsblatt</a>.</p>
         </details>
         <details>
           <summary>Wie lange dauert das Alphabet?</summary>
@@ -463,6 +494,7 @@
     <a href="https://github.com/shinnight1/handschrift">Quellcode auf GitHub</a>
     <a href="goodnotes-text-in-handschrift/">Text in GoodNotes in Handschrift</a>
     <a href="handschrift-als-schriftart/">Handschrift als Schriftart</a>
+    <a href="arbeitsblatt-ausfuellen-handschrift/">Arbeitsblatt ausfüllen</a>
     <a href="ki/">Mit KI</a>
     <span>GoodNotes ist eine Marke ihres Inhabers.</span>
   </footer>

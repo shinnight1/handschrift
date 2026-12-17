@@ -17,7 +17,7 @@ import { openSite } from './harness.mjs';
 
 const site = await openSite();
 
-const PAGES = ['', 'en/', 'app/', 'en/app/', 'goodnotes-text-in-handschrift/', 'en/goodnotes-text-to-handwriting/', 'handschrift-als-schriftart/', 'ki/', 'en/ai/', 'datenschutz/', 'impressum/', '404.html'];
+const PAGES = ['', 'en/', 'app/', 'en/app/', 'goodnotes-text-in-handschrift/', 'en/goodnotes-text-to-handwriting/', 'handschrift-als-schriftart/', 'arbeitsblatt-ausfuellen-handschrift/', 'en/fill-in-worksheet-handwriting/', 'ki/', 'en/ai/', 'datenschutz/', 'impressum/', '404.html'];
 
 // Sichtbar und deckend: gerendert, alle Vorfahren sichtbar, Deckkraft zusammen ≥ 0,99, Textfarbe deckend.
 function readability() {
@@ -209,7 +209,7 @@ async function pool(tasks, n) {
 }
 
 // Alle Seiten: Startseite, App, Ratgeber, /ki/, Rechtliches, je deutsch und englisch, und die 404.
-const STILL_PAGES = ['', 'en/', 'app/', 'en/app/', 'goodnotes-text-in-handschrift/', 'en/goodnotes-text-to-handwriting/', 'handschrift-als-schriftart/', 'en/handwriting-font/', 'ki/', 'en/ai/', 'datenschutz/', 'en/privacy/', 'impressum/', 'en/legal/', '404.html'];
+const STILL_PAGES = ['', 'en/', 'app/', 'en/app/', 'goodnotes-text-in-handschrift/', 'en/goodnotes-text-to-handwriting/', 'handschrift-als-schriftart/', 'en/handwriting-font/', 'arbeitsblatt-ausfuellen-handschrift/', 'en/fill-in-worksheet-handwriting/', 'ki/', 'en/ai/', 'datenschutz/', 'en/privacy/', 'impressum/', 'en/legal/', '404.html'];
 
 for (const device of ['desktop', 'phone']) {
   test(`Nach 5 s bewegt sich nichts mehr, auch nach dem Scrollen, mit reduzierter Bewegung schon vorher nicht (${device})`, { skip: site.skip, timeout: 180_000 }, async () => {
