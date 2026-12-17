@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=ea3ece8a';
-import { ProfileStore, PROFILE_KEY, HANDS_KEY, HAND_PREFIX, MAIN, MAX_HANDS, handKey } from './store.js?v=99c944e2';
-import { parseProfile, glyphTable, filledCount, createProfile, cleanName } from './profile.js?v=9f8eca4f';
-import { layoutText, missingChars, fillTable } from './layout.js?v=f9d75045';
+import { DrawingGrid } from './draw.js?v=1ae5bb20';
+import { ProfileStore, PROFILE_KEY, HANDS_KEY, HAND_PREFIX, MAIN, MAX_HANDS, handKey } from './store.js?v=34e87fb9';
+import { parseProfile, glyphTable, filledCount, createProfile, cleanName } from './profile.js?v=6265aa09';
+import { layoutText, missingChars, fillTable } from './layout.js?v=0283d15a';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=7acef310';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4165a3a3';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls } from './handoff.js?v=c28e5831';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=9aefbbe3';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=6022b2fa';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls } from './handoff.js?v=f4b50f72';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=bcda45b7';
 import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { fingerprint, changes, contains } from './sync.js?v=1894ee84';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=f0b6cf31';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=9ef15058';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=3d18ec6d';
+import { fingerprint, changes, contains } from './sync.js?v=b909416f';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=1b36c352';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=6c4d8697';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=15d7d1bd';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=7d4ea236';
+import { createCloud } from './cloud.js?v=0132d795';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=4fe448f7';
+import { lang, tr } from './i18n.js?v=d78b261a';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=f35b8c3f';
+} from './backup.js?v=145d3a31';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -651,10 +651,10 @@ $('import-profile').addEventListener('change', async (e) => {
     updateBackup();
     grid.goToFirstEmpty();
   };
-  const load = (hand = store.activeId) => {
-    const other = hand !== store.activeId;
-    if (other && !switchHand(hand)) return;
-    if (!replaceProfile(profile, other ? tr('Die Datei gehört zur Handschrift „{name}“: {n} Kästchen geladen.', { name: handName(hand), n }) : tr('{n} Kästchen geladen', { n }))) return;
+  // belongs: Die Datei gehört zu dieser Handschrift (matchingHand), sonst ersetzt sie sie
+  const load = (hand = store.activeId, belongs = false) => {
+    if (hand !== store.activeId && !switchHand(hand)) return;
+    if (!replaceProfile(profile, belongs ? tr('Die Datei gehört zur Handschrift „{name}“: {n} Kästchen geladen.', { name: handName(hand), n }) : tr('{n} Kästchen geladen', { n }))) return;
     loaded();
   };
   const loadNew = async () => {
@@ -672,8 +672,11 @@ $('import-profile').addEventListener('change', async (e) => {
   const mine = filledCount(store.profile);
   const fits = !loses(store.profile, profile);
   const match = !fits || !mine ? matchingHand(profile) : null;
-  if (match) { load(match); return; }
+  if (match) { load(match, true); return; }
   if (!mine || fits) { load(); return; }
+  // Ersetzt wird die Handschrift, die Frage und Knopf nennen, auch wenn ein zweiter Tab
+  // inzwischen eine andere gewählt hat
+  const target = store.activeId;
   askDialog({
     title: tr('Andere Handschrift laden?'),
     text: [
@@ -684,7 +687,7 @@ $('import-profile').addEventListener('change', async (e) => {
     ],
     choices: [
       { label: tr('Als neue Handschrift speichern'), kind: 'primary', run: loadNew },
-      { label: replaceLabel(), run: () => load() },
+      { label: replaceLabel(target), run: () => load(target) },
       { label: tr('Meine behalten'), run: () => toast(tr('Deine Handschrift bleibt')) },
     ],
   });
@@ -699,7 +702,9 @@ function matchingHand(profile) {
     return filledCount(theirs) && !loses(theirs, profile);
   }) ?? null;
 }
-const replaceLabel = () => (store.activeId === MAIN ? tr('Meine ersetzen') : tr('„{name}“ ersetzen', { name: handName(store.activeId) }));
+// Knopf zum Ersetzen mit demselben Namen wie in der Frage: „Meine ersetzen“ nur, solange die erste
+// Handschrift keinen eigenen Namen hat, sonst „„Lena“ ersetzen“
+const replaceLabel = (id = store.activeId) => (id === MAIN && !store.mainName ? tr('Meine ersetzen') : tr('„{name}“ ersetzen', { name: handName(id) }));
 
 // Vorige Handschrift (backup.js): nach jedem Ersetzen, bei dem etwas verloren ging. Zurückholen
 // tauscht, die gerade aktuelle wird dabei zur vorigen; so geht keine verloren.
@@ -1052,6 +1057,7 @@ let sheetLoading = false;
 // „Nur ansehen“ (Mitnehmen-Link mit fremder Handschrift): {data, linked, table, text, settings}.
 // Die Vorschau zeigt dann den Text aus dem Link in dessen Handschrift; gespeichert wird nichts.
 let guest = null;
+let linkAsk = null; // Frage zum Mitnehmen-Link (askLink): {data, incoming, cut, hand, name, row}, solange sie steht
 const shown = () => guest?.settings ?? settings; // Einstellungen, die die Vorschau gerade zeigt
 
 // ----- Handschrift: eigene oder fertige -----
@@ -1310,6 +1316,9 @@ function updateHandNote() {
   }
   $('empty-delete').hidden = active === MAIN;
   $('empty-delete').textContent = tr('„{name}“ löschen', { name });
+  // Frage zum Link und „… ersetzen“ beim Ansehen nennen immer die gewählte
+  refreshLinkAsk();
+  if (guest) { labelGuestTake(); updateGoodNotesNote(); }
 }
 
 // Name für eine Handschrift erfragen (Neu, Umbenennen, Als neue speichern). Leer und doppelt
@@ -1364,7 +1373,7 @@ function addHand(name, profile = createProfile()) {
 $('hand-new').addEventListener('click', async () => {
   const name = await askHandName({
     title: tr('Neue Handschrift'),
-    text: tr('Etwa für jemanden aus der Familie. Sie liegt nur auf diesem Gerät, mit Google abgeglichen wird nur „{name}“.', { name: handName(MAIN) }),
+    text: tr('Leg sie etwa für jemanden aus deiner Familie an. Sie liegt nur auf diesem Gerät, mit Google abgeglichen wird nur „{name}“.', { name: handName(MAIN) }),
     ok: tr('Anlegen'),
   });
   if (name === null) return;
@@ -1747,7 +1756,8 @@ function renderSheet() {
 
 // Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt.
 function updateGoodNotesNote() {
-  if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: Speichern geht erst, wenn du die Handschrift übernimmst.'); return; }
+  // Dieselben Wörter wie die Knöpfe im Bedienfeld: „Als neue Handschrift speichern“, „… ersetzen“
+  if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: GoodNotes und PDF gehen erst, wenn du die Handschrift als neue speicherst oder „{name}“ damit ersetzt.', { name: handName(store.activeId) }); return; }
   const parts = [isTouch() ? tr('Im Teilen-Menü GoodNotes wählen.') : tr('Lädt die .goodnotes-Datei herunter.')];
   if (currentLayout?.pages.length > 1) parts.push(tr('Eine Datei pro Seite.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
@@ -2680,7 +2690,8 @@ new MutationObserver(() => {
 }).observe($('goodnotes-result'), { attributes: true, attributeFilter: ['hidden', 'data-state'] });
 
 // Frage mit Knöpfen an derselben Stelle; bleibt stehen, bis gewählt ist (anders als eine Meldung).
-function showChoice(message, choices) {
+// Gibt die Zeile mit den Knöpfen zurück; scroll: false stellt die Frage neu, ohne hinzuscrollen.
+function showChoice(message, choices, { scroll = true } = {}) {
   const el = $('goodnotes-result');
   el.dataset.state = 'ask';
   el.replaceChildren(message);
@@ -2700,7 +2711,8 @@ function showChoice(message, choices) {
   }
   el.append(row);
   el.hidden = false;
-  requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  if (scroll) requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  return row;
 }
 
 // Kommt die Seite über einen Mitnehmen-Link (von hier oder aus dem
@@ -2738,15 +2750,7 @@ async function receiveHandoff() {
     // allen Geräten. Bis zur Antwort bleibt alles, wie es ist.
     if (strokes && mine && !fits) {
       showView();
-      const n = filledCount(linked);
-      showChoice((store.list.length || store.mainName
-        ? tr('Der Link bringt eine Handschrift mit {n} Kästchen. Gewählt ist hier „{name}“ mit {m}. Willst du sie als neue Handschrift speichern oder „{name}“ ersetzen? Du kannst sie auch erst nur ansehen.', { n, m: mine, name: handName(store.activeId) })
-        : tr('Der Link bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Willst du sie als neue Handschrift speichern oder deine ersetzen? Du kannst sie auch erst nur ansehen.', { n, m: mine })) + cut, [
-        { label: tr('Als neue Handschrift speichern'), primary: true, run: () => takeLinkAsNew(data, linked, cut) },
-        { label: replaceLabel(), run: () => takeLink(data, linked, 'replace') },
-        { label: tr('Meine behalten'), run: () => takeLink(data, linked, 'keep') },
-        { label: tr('Nur ansehen'), run: () => viewGuest(data, linked) },
-      ]);
+      askLink(data, incoming, cut);
       return;
     }
     takeLink(data, linked, strokes ? 'replace' : 'text', cut);
@@ -2754,6 +2758,51 @@ async function receiveHandoff() {
     showView();
     showResult('error', e?.message || tr('Der Link ließ sich nicht lesen.'));
   }
+}
+
+// Die Frage zum Link gilt immer der gewählten eigenen Handschrift (R49). Sie hält die Seite nicht
+// an: Wählt man eine andere, während sie steht (Kachel, „Neue Handschrift“, ein zweiter Tab), fragt
+// sie neu für diese (refreshLinkAsk). Jeder Knopf ersetzt genau die Handschrift, die er nennt,
+// nie eine andere, also auch nie die Haupt-Handschrift, wenn „„Oma“ ersetzen“ dasteht.
+function askLink(data, incoming, cut, { scroll = true } = {}) {
+  const hand = store.activeId;
+  const name = handName(hand);
+  const linked = keepFiner(incoming, store.profile);
+  const n = filledCount(linked);
+  const m = filledCount(store.profile);
+  const text = !m ? tr('Der Link bringt eine Handschrift mit {n} Kästchen. Gewählt ist hier „{name}“, sie ist noch leer. Willst du sie als neue Handschrift speichern oder „{name}“ ersetzen? Du kannst sie auch erst nur ansehen.', { n, name })
+    : store.list.length || store.mainName
+      ? tr('Der Link bringt eine Handschrift mit {n} Kästchen. Gewählt ist hier „{name}“ mit {m}. Willst du sie als neue Handschrift speichern oder „{name}“ ersetzen? Du kannst sie auch erst nur ansehen.', { n, m, name })
+      : tr('Der Link bringt eine Handschrift mit {n} Kästchen. Auf diesem Gerät gibt es schon eine mit {m}. Willst du sie als neue Handschrift speichern oder deine ersetzen? Du kannst sie auch erst nur ansehen.', { n, m });
+  const ask = { data, incoming, cut, hand, name, row: null };
+  // Während einer Antwort nicht neu fragen (sie wählt vielleicht selbst eine Handschrift). Geht
+  // sie nicht durch (Name abgebrochen, gerade ein Strich), steht die Frage wieder für die gewählte.
+  const answer = (run) => () => {
+    linkAsk = null;
+    Promise.resolve(run()).then((done) => {
+      if (done !== false || !ask.row.isConnected) return;
+      linkAsk = ask;
+      refreshLinkAsk();
+    });
+  };
+  ask.row = showChoice(text + cut, [
+    { label: tr('Als neue Handschrift speichern'), primary: true, run: answer(() => takeLinkAsNew(data, linked, cut)) },
+    { label: replaceLabel(hand), run: answer(() => takeLink(data, linked, 'replace', '', { target: hand })) },
+    { label: tr('Meine behalten'), run: answer(() => takeLink(data, linked, 'keep')) },
+    { label: tr('Nur ansehen'), run: answer(() => viewGuest(data, linked)) },
+  ], { scroll });
+  linkAsk = ask;
+}
+// Nach jedem Wechsel der gewählten Handschrift (updateHandNote): Steht die Frage noch und nennt sie
+// eine andere oder einen alten Namen, neu stellen. Der Fokus bleibt auf demselben Knopf.
+function refreshLinkAsk() {
+  if (!linkAsk) return;
+  const el = $('goodnotes-result');
+  if (!linkAsk.row.isConnected || el.hidden) { linkAsk = null; return; }
+  if (linkAsk.hand === store.activeId && linkAsk.name === handName(store.activeId)) return;
+  const focused = [...linkAsk.row.children].indexOf(document.activeElement);
+  askLink(linkAsk.data, linkAsk.incoming, linkAsk.cut, { scroll: false });
+  if (focused >= 0) linkAsk.row.children[focused]?.focus({ preventScroll: true });
 }
 
 // Als neue Handschrift speichern (R49): erst den Namen erfragen (der Link bringt vielleicht
@@ -2769,13 +2818,13 @@ function askLinkName(data) {
 function takeLinkNew(data, linked, name, cut = '') {
   const handBefore = store.activeId;
   if (!addHand(name, linked)) return false;
-  takeLink(data, linked, 'new', cut, { handBefore, added: store.activeId });
-  return true;
+  return takeLink(data, linked, 'new', cut, { handBefore, added: store.activeId });
 }
 async function takeLinkAsNew(data, linked, cut = '') {
   const name = await askLinkName(data);
-  if (name === null || !takeLinkNew(data, linked, name, cut)) return;
+  if (name === null || !takeLinkNew(data, linked, name, cut)) return false;
   focusQuietly($('goodnotes-result'));
+  return true;
 }
 
 // Link übernehmen: Text und Einstellungen; how 'replace' auch die Handschrift, 'keep' behält die
@@ -2783,14 +2832,21 @@ async function takeLinkAsNew(data, linked, cut = '') {
 // einer anderen eigenen Handschrift, die eben gewählt wurde (handBefore war es vorher); 'new': Er
 // liegt schon als neue Handschrift `added` da. Die Meldung holt Text, Handschrift und die vorher
 // gewählte kurz zurück; die bisherige Handschrift bleibt außerdem als vorige aufgehoben.
-function takeLink(data, linked, how, cut = '', { handBefore = null, added = null } = {}) {
+// target: die Handschrift, die der Knopf zum Ersetzen nannte. Ist inzwischen eine andere gewählt,
+// wird target wieder gewählt und ersetzt, nie die gerade gewählte (R49). false: nichts geschehen.
+function takeLink(data, linked, how, cut = '', { handBefore = null, added = null, target = null } = {}) {
+  if (target !== null && target !== store.activeId) {
+    const before = store.activeId;
+    if (!switchHand(target)) return false; // gelöscht oder gerade ein Strich
+    handBefore ??= before;
+  }
   const hand = store.activeId;
   const profileBefore = store.profile;
   const textBefore = $('text').value;
   const settingsBefore = { ...settings };
   const rollsBefore = rolls;
   const swap = (how === 'replace' || how === 'match') && fingerprint(linked) !== fingerprint(profileBefore);
-  if (swap && !replaceProfile(linked, null)) return; // gerade läuft ein Strich: die Frage bleibt stehen
+  if (swap && !replaceProfile(linked, null)) return false; // gerade läuft ein Strich: die Frage bleibt stehen
   // Die fertige Basis liegt schon auf dem Gerät, von dem der Link kommt: dort kam die Erinnerung.
   // Ist sie noch nicht fertig, erinnert die App hier, sobald sie es ist.
   if (swap && basisReady) noteReminded(Date.now(), store.activeId);
@@ -2843,6 +2899,7 @@ function takeLink(data, linked, how, cut = '', { handBefore = null, added = null
       },
     });
   }
+  return true;
 }
 
 // Nur ansehen: die Vorschau zeigt den Text aus dem Link in dessen Handschrift und mit dessen
@@ -2872,7 +2929,7 @@ function endGuest() {
 function applyGuest() {
   const on = Boolean(guest);
   $('guest-field').hidden = !on;
-  if (on) $('guest-take').textContent = replaceLabel(); // ersetzt würde die gewählte
+  if (on) labelGuestTake();
   $('mode-text').closest('.field').hidden = on;
   $('hands').closest('.field').hidden = on;
   $('settings-panel').hidden = on;
@@ -2882,11 +2939,18 @@ function applyGuest() {
   applyMode();
 }
 
+// Ersetzt würde die gewählte eigene Handschrift. Der Knopf nennt sie und ersetzt genau sie; wählt
+// ein zweiter Tab inzwischen eine andere, ändert er sich mit (updateHandNote).
+function labelGuestTake() {
+  $('guest-take').textContent = replaceLabel(store.activeId);
+  $('guest-take').dataset.hand = store.activeId;
+}
 $('guest-take').addEventListener('click', () => {
   const { data, linked } = guest ?? {};
   if (!data) return;
+  const target = $('guest-take').dataset.hand ?? store.activeId;
   endGuest();
-  takeLink(data, linked, 'replace');
+  takeLink(data, linked, 'replace', '', { target });
   // Das Bedienfeld ist weg; unten steht, was passiert ist
   focusQuietly($('goodnotes-result').hidden ? document.querySelector('input[name="mode"]:checked') : $('goodnotes-result'));
 });

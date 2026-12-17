@@ -261,6 +261,98 @@ for (const device of ['desktop', 'phone']) {
   });
 }
 
+// Mitnehmen-Link mit einer fremden Handschrift: `n` Kästchen in einer Form, die hier niemand hat
+const foreignLink = (page, n) => page.evaluate(async (n) => {
+  const { handoffLink } = await import('/src/handoff.js');
+  const cells = {};
+  for (let i = 0; i < n; i++) cells[i] = [[[0.25, 0.3], [0.6, 0.65 + i * 0.001], [0.8, 0.4]]];
+  return handoffLink({ cells, custom: {}, text: 'Fremd', settings: {} }, `${location.origin}/app/`);
+}, n);
+const buttons = (page, selector) => page.$$eval(`${selector} button`, (b) => b.map((x) => x.textContent));
+
+// Haupt-Handschrift (3 Kästchen, umbenannt in „Lena“) und „Oma“ (2 Kästchen), gewählt ist `pick`
+async function twoHands(page, pick) {
+  await writeCells(page, 3);
+  await page.click('a.step[data-view="setzen"]');
+  await page.click('#hand-new');
+  await nameHand(page, 'Oma');
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 15_000 });
+  await writeCells(page, 2, { shape: 1 });
+  await page.click('a.step[data-view="setzen"]');
+  await page.click('label:has(input[name="hand"][value="own"])');
+  await page.click('#hand-rename');
+  await nameHand(page, 'Lena');
+  if (pick === 'Oma') await page.click('label:has(input[value^="own:"])');
+}
+
+test('Nur ansehen: „… ersetzen“ nennt die gewählte Handschrift, auch wenn ein zweiter Tab wechselt, und ersetzt genau sie', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/`);
+  await twoHands(page, 'Lena');
+  const mainRaw = (await storage(page))['handschrift.profile.v1'];
+  await page.goto(await foreignLink(page, 6));
+  await page.waitForSelector('#goodnotes-result[data-state="ask"]');
+  // Die umbenannte Haupt-Handschrift heißt in Frage und Knopf gleich
+  assert.match(await page.textContent('#goodnotes-result'), /Gewählt ist hier „Lena“ mit 3\. Willst du sie als neue Handschrift speichern oder „Lena“ ersetzen\?/);
+  assert.deepEqual(await buttons(page, '#goodnotes-result'), ['Als neue Handschrift speichern', '„Lena“ ersetzen', 'Meine behalten', 'Nur ansehen']);
+  await page.click('#goodnotes-result button:has-text("Nur ansehen")');
+  await page.waitForSelector('#guest-field:not([hidden])');
+  assert.equal(await page.textContent('#guest-take'), '„Lena“ ersetzen');
+  assert.equal(await page.textContent('#goodnotes-note'), 'Nur ansehen: GoodNotes und PDF gehen erst, wenn du die Handschrift als neue speicherst oder „Lena“ damit ersetzt.');
+
+  // Ein zweiter Tab wählt „Oma“: Knopf und Hinweis ziehen mit
+  const other = await site.newTab(context, errors);
+  await openApp(other, `${site.url}app/#setzen`);
+  await other.click('label:has(input[value^="own:"])');
+  await page.waitForFunction(() => document.getElementById('guest-take').textContent === '„Oma“ ersetzen');
+  assert.match(await page.textContent('#goodnotes-note'), /oder „Oma“ damit ersetzt\.$/);
+  await other.close();
+  await page.click('#guest-take');
+  await page.waitForFunction(() => document.getElementById('goodnotes-result').dataset.state === 'ok');
+  assert.equal((await handCells(page, 'Oma')).length, 6, '„Oma“ ist ersetzt');
+  assert.equal((await storage(page))['handschrift.profile.v1'], mainRaw, '„Lena“ bleibt, wie sie ist');
+  assert.deepEqual(await tiles(page), ['Lena', 'Oma*']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Handy: Ein Name mit 40 Zeichen macht die Seite nicht breiter als den Bildschirm', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}app/`);
+  await writeCells(page, 2, { pointer: 'touch' });
+  await page.click('a.step[data-view="setzen"]');
+  const name = 'Hildegard-Wilhelmine Müller-Lüdenscheidt';
+  assert.equal(name.length, 40);
+  // Alles, was den Namen trägt, bleibt im Fenster
+  const fits = (what) => page.evaluate((what) => {
+    const vw = document.documentElement.clientWidth;
+    const out = [...document.querySelectorAll('button, .btn')].filter((b) => b.offsetParent && b.getBoundingClientRect().right > vw + 0.5).map((b) => b.id || b.textContent);
+    if (document.documentElement.scrollWidth > vw) out.push(`${what}: Seite ${document.documentElement.scrollWidth} px breit`);
+    return out;
+  }, what);
+  await page.click('#hand-new');
+  await nameHand(page, name);
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  await page.click('a.step[data-view="setzen"]');
+  await page.waitForSelector('#compose-empty:not([hidden])');
+  assert.deepEqual(await fits('leer'), []);
+  await page.click('a.step[data-view="schreiben"]');
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 15_000 });
+  await writeCells(page, 1, { pointer: 'touch', shape: 1 });
+  await page.click('a.step[data-view="setzen"]');
+  await page.waitForSelector('#hand-tools:not([hidden])');
+  assert.deepEqual(await fits('Auswahl'), []);
+  assert.equal(await page.textContent('#hand-rename'), `„${name}“ umbenennen`);
+  // Die Frage zum Link nennt den Namen im Knopf
+  await page.goto(await foreignLink(page, 6));
+  await page.waitForSelector('#goodnotes-result[data-state="ask"]');
+  assert.deepEqual(await fits('Frage'), []);
+  assert.ok(await page.isVisible(`#goodnotes-result button:has-text("„${name}“ ersetzen")`));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 // ---------- Google: nur die Haupt-Handschrift ----------
 
 function fakeDrive() {
@@ -352,6 +444,52 @@ test('Google Drive: Weitere Handschriften anlegen, beschreiben, wechseln und lö
   assert.equal(drive.text(), inDrive);
   assert.equal(patches(drive), writes);
 
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Google Drive: Die Frage zum Link folgt der Wahl; „„Oma“ ersetzen“ ersetzt nie die Haupt-Handschrift', { skip: site.skip }, async () => {
+  const drive = fakeDrive();
+  const { page, errors, context } = await site.newPage('desktop');
+  await drive.install(context);
+  await openApp(page, `${site.url}app/`);
+  await twoHands(page, 'Oma');
+  await signIn(page);
+  await until(() => drive.cells().length === 3, 'Haupt-Handschrift hochgeladen');
+  await until(async () => (await page.getAttribute('#cloud-btn', 'data-state')) === 'cloud', 'abgeglichen');
+  const inDrive = drive.text();
+  const mainRaw = (await storage(page))['handschrift.profile.v1'];
+
+  await page.goto(await foreignLink(page, 6));
+  await page.waitForSelector('#goodnotes-result[data-state="ask"]');
+  assert.deepEqual(await buttons(page, '#goodnotes-result'), ['Als neue Handschrift speichern', '„Oma“ ersetzen', 'Meine behalten', 'Nur ansehen']);
+  const stale = await page.$('#goodnotes-result button:has-text("„Oma“ ersetzen")');
+  // Während die Frage steht, „Lena“ wählen: Die Frage gilt jetzt ihr, Text und Knopf nennen sie
+  await page.click('label:has(input[name="hand"][value="own"])');
+  assert.match(await page.textContent('#goodnotes-result'), /Gewählt ist hier „Lena“ mit 3\. .*oder „Lena“ ersetzen\?/);
+  assert.deepEqual(await buttons(page, '#goodnotes-result'), ['Als neue Handschrift speichern', '„Lena“ ersetzen', 'Meine behalten', 'Nur ansehen']);
+  // Eine neue, leere Handschrift: Die Frage sagt, dass sie leer ist
+  await page.click('#hand-new');
+  await nameHand(page, 'Emil');
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  await page.click('a.step[data-view="setzen"]');
+  assert.match(await page.textContent('#goodnotes-result'), /Gewählt ist hier „Emil“, sie ist noch leer\./);
+  await page.click('#empty-other');
+  assert.match(await page.textContent('#goodnotes-result'), /Gewählt ist hier „Lena“ mit 3\./);
+  // Ein Knopf, der noch „„Oma“ ersetzen“ sagte (etwa im selben Moment getroffen), ersetzt „Oma“
+  await stale.evaluate((b) => b.click());
+  await page.waitForFunction(() => document.getElementById('goodnotes-result').dataset.state === 'ok');
+  assert.equal((await handCells(page, 'Oma')).length, 6, '„Oma“ ist ersetzt');
+  assert.deepEqual(await tiles(page), ['Lena', 'Oma*', 'Emil'], '„Oma“ ist wieder gewählt');
+  assert.equal((await storage(page))['handschrift.profile.v1'], mainRaw, 'die Haupt-Handschrift bleibt');
+  await sleep(3000); // länger als die Pause vor dem Abgleich
+  assert.equal(drive.text(), inDrive, 'Drive bleibt, wie es war');
+  // Rückgängig holt „Oma“ und die vorher gewählte
+  await page.click('#toast button:has-text("Rückgängig")');
+  await until(async () => (await handCells(page, 'Oma')).length === 2, '„Oma“ zurück');
+  assert.deepEqual(await tiles(page), ['Lena*', 'Oma', 'Emil']);
+  await sleep(2500);
+  assert.equal(drive.text(), inDrive);
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -7,9 +7,9 @@
 // Mit mehreren Handschriften (R49) hat jede ihre eigene vorige und ihren eigenen Sicherungsstand:
 // die Haupt-Handschrift unter den alten Schlüsseln, jede weitere unter ihrem Präfix (store.js).
 
-import { encodeStrokes, packProfile, unpackProfile, MAIN, handPrefix } from './store.js?v=99c944e2';
-import { filledCount } from './profile.js?v=9f8eca4f';
-import { sameRounded } from './handoff.js?v=c28e5831';
+import { encodeStrokes, packProfile, unpackProfile, MAIN, handPrefix } from './store.js?v=34e87fb9';
+import { filledCount } from './profile.js?v=6265aa09';
+import { sameRounded } from './handoff.js?v=f4b50f72';
 
 const PREFIX = 'handschrift.'; // alle Schlüssel der App im localStorage
 const PREV_KEY = 'handschrift.profile.prev.v1';

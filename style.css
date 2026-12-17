@@ -368,6 +368,10 @@ kbd {
 .btn-danger:not(.btn-text) { background: rgba(255, 122, 125, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 122, 125, 0.4), -4px 8px 16px -10px rgba(0, 0, 0, 0.9); }
 /* Paare: Exportleiste, leere Ansicht, Rückfragen beim GoodNotes-Export, Dialogzeilen */
 :is(.export, .empty-actions, .gn-choices, .dialog-actions) .btn:not(.btn-text) { border-radius: var(--r-pill); }
+/* Knöpfe, die den Namen einer Handschrift tragen (bis 40 Zeichen, R49): Ein langer Name bricht im
+   Knopf um, statt die Seite breiter als den Bildschirm zu machen. Kurze Knöpfe bleiben eine Zeile. */
+:is(.hand-tools, .empty-actions, .gn-choices, .dialog-actions) .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.hand-tools .btn { justify-content: flex-start; text-align: left; } /* bündig mit dem Satz darüber */
 .page-num { font: 400 var(--fs-sm)/1.2 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: var(--r-xs); font-size: var(--fs-sm); color: var(--muted);

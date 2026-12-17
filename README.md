@@ -301,7 +301,9 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   Daten stehen komprimiert hinter dem `#`; diesen Teil schickt der Browser nie an den Server, und
   die Seite nimmt ihn nach dem Laden aus der Adresszeile. Der Link ersetzt die Handschrift auf
   dem Zielgerät. Liegt dort schon eine andere, fragt die App erst: **als neue Handschrift
-  speichern** (mit Namen, siehe unten), die gewählte ersetzen, die eigene behalten oder **nur
+  speichern** (mit Namen, siehe unten), die gewählte ersetzen (der Knopf nennt sie, etwa
+  „„Oma“ ersetzen“; wählt man eine andere, während die Frage steht, fragt sie neu für diese, und
+  jeder Knopf ersetzt nur die Handschrift, die er nennt), die eigene behalten oder **nur
   ansehen** (die Vorschau zeigt den Text in der Schrift aus dem Link, nichts wird gespeichert,
   dazu „Eigene Handschrift schreiben“). Steckt eine andere eigene Handschrift dieses Geräts ganz
   im Link (er bringt nur dazu), kommt er ohne Frage zu ihr, und sie wird gewählt. „Rückgängig“ in der Meldung danach holt
@@ -417,7 +419,9 @@ Rückgängig holt ihn), ein Tipp auf ein Wort der Vorschau (`wuerfeln.test.mjs`:
 Rückgängig und Mitnehmen-Link, Form neu schreiben, Form nicht mehr verwenden), mehrere
 Handschriften (`handschriften.test.mjs`: anlegen, wechseln, umbenennen, löschen, aus Link und
 Datei als neue speichern; mit der Google-Attrappe, auch mitten im Abgleich, kommt nie eine weitere
-nach Drive), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
+nach Drive; die Frage zum Link folgt der Wahl, und „„Oma“ ersetzen“ ersetzt nie die
+Haupt-Handschrift; beim Ansehen zieht der Knopf mit, wenn ein zweiter Tab wechselt; ein Name mit
+40 Zeichen passt aufs Handy), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
