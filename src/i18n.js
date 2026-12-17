@@ -114,7 +114,7 @@ const EN = {
   'Mit allen Kästchen hätte der Link {n} Zeichen. So lange Links kommen in manchen Apps nicht ganz an.': 'With all your boxes, the link would have {n} characters. Some apps cut links that long short.',
   'Teile die Handschrift darum als Datei, etwa per AirDrop oder Nachricht. Auf dem anderen Gerät tippst du unten auf „Laden“ und wählst die Datei.': 'So share your handwriting as a file instead, for example via AirDrop or a message. On your other device, tap “Load” at the bottom and pick the file.',
   'Sichere die Handschrift darum als Datei und bring sie auf das andere Gerät. Dort tippst du unten auf „Laden“ und wählst die Datei.': 'So back up your handwriting as a file instead and move it to your other device. There, tap “Load” at the bottom and pick the file.',
-  'Text und Einstellungen kommen dabei nicht mit.': 'Your text and settings stay here.',
+  'Der Text kommt dabei nicht mit, und das andere Gerät behält seine Einstellungen.': 'Your text stays here, and your other device keeps its own settings.',
   'Du bist mit Google angemeldet. Meldest du dich auf dem anderen Gerät auch an, kommt die Handschrift ohne Datei dorthin.': 'You are signed in with Google. Sign in on your other device too, and your handwriting gets there without a file.',
   'Ohne Datei geht es mit Google: Meldest du dich auf beiden Geräten an, kommt die Handschrift von selbst hinüber, auch jede Änderung.': 'Google works without a file: sign in on both devices, and your handwriting moves across by itself, with every change.',
   'Als Datei teilen': 'Share as a file',

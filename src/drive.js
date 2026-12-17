@@ -4,7 +4,7 @@
 // "drive.appdata" sieht nur den eigenen Ordner der App, keine anderen Dateien.
 // Neue Tokens gibt Google nur nach einem Tipp heraus (Anmeldefenster).
 
-import { tr } from './i18n.js?v=5f432ac2';
+import { tr } from './i18n.js?v=b85a9c79';
 
 // OAuth-Client-ID aus der Google Cloud Console, Projekt "siebwrite" (öffentlich, kein Geheimnis).
 // Erlaubte Adressen dort: https://siebwrite.de, https://www.siebwrite.de, http://localhost:5190.

@@ -3,7 +3,7 @@
 // liegen unter `custom`, mit dem Zeichen selbst als Schlüssel.
 
 import { CELL_CHARS, BASE_CELLS, SITS_ON_BASELINE, X_HEIGHT_CHARS, GUIDES, isCustomChar } from './charset.js?v=21abbf36';
-import { tr } from './i18n.js?v=5f432ac2';
+import { tr } from './i18n.js?v=b85a9c79';
 import { vary } from './presets.js?v=eb2da8f7';
 
 const PROFILE_VERSION = 1;
@@ -55,7 +55,10 @@ function parseProfile(json) {
     const clean = isCustomChar(char) ? cleanStrokes(strokes) : [];
     if (clean.length) custom[char] = clean;
   }
-  return { ...createProfile(), created: data.created ?? null, cells, custom };
+  // Einstellungen der App beim Sichern (Größe, Papier, Stift …). Geprüft wird beim Benutzen
+  // (cleanSettings in compose.js, agent/make.mjs); ältere Dateien haben keine.
+  const settings = data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) ? { ...data.settings } : null;
+  return { ...createProfile(), created: data.created ?? null, cells, custom, ...(settings ? { settings } : {}) };
 }
 
 const filledCount = (profile) => Object.keys(profile.cells).length + Object.keys(profile.custom ?? {}).length;

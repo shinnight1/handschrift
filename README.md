@@ -274,8 +274,9 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   Ansehen, auf die Antwort danach), damit Tastatur und Screenreader nicht am Seitenanfang landen.
   Würde der Link länger als 30 000 Zeichen (mit vielen Zusatz-Durchgängen), sagt ein Fenster das
   und bietet die Profildatei an, auf iPad und Handy übers Teilen-Menü, dazu den Weg über Google.
-- **Sichern / Laden:** dasselbe als Datei `Handschrift-Profil.json`. Laden fragt wie der Link,
-  bevor es eine andere Handschrift ersetzt.
+- **Sichern / Laden:** die Handschrift als Datei `Handschrift-Profil.json`, dazu die Einstellungen
+  der App (Feld `settings`; das Agenten-Paket nimmt sie als Grundlage, „Laden“ übernimmt nur die
+  Handschrift). Laden fragt wie der Link, bevor es eine andere Handschrift ersetzt.
 
 Ginge beim Ersetzen etwas verloren (Datei, Link, Löschen, Stand aus Google Drive), bleibt die
 bisherige als vorige Handschrift im Browser (`handschrift.profile.prev.v1`, `src/backup.js`), bis
@@ -349,7 +350,8 @@ das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arb
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
 `tests/sheetlist.test.mjs`), die englische Fassung und
-den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser. Den Abgleich
+den Weg für KI-Agenten (Text-Link, Kommandozeile mit Einstellungen aus der Profildatei, MCP-Server
+samt ping und Abbruch während eines langen Aufrufs, ZIP) ohne Browser. Den Abgleich
 spielt `tests/sync.test.mjs` mit mehreren Geräten über die echte `src/drive.js` durch; Google bildet
 `tests/fake-google.mjs` nach (Drive-API mit Versionen, Anmeldeskript, mehrere Konten), dieselbe
 Attrappe nehmen die Browser-Tests.
@@ -516,10 +518,17 @@ eigenen Server:
   ein Canvas malt, rastert `agent/thumbnail.mjs` selbst und speichert es als JPEG). Nur Node.js ab 18,
   keine Pakete: `node agent/siebwrite.mjs --help`. Anleitung für Agenten: `agent/SKILL.md`. Markdown
   räumt es auf wie die App; `--keep-markdown` (MCP: `keep_markdown`) schreibt `#` und `*` wörtlich,
-  im Link dann mit `&markdown=keep`.
+  im Link dann mit `&markdown=keep`. Eine Profildatei aus „Sichern“ bringt die Einstellungen der App
+  mit (Papier, Farbe, Format, Größe, Stift, Mischung): Sie sind die Grundlage, genannte Schalter
+  gelten davor, dazu `--size`, `--pen` und `--spacing` (Zeilenabstand, nur kariert und leer) mit den
+  Grenzen der Regler. Ältere Dateien ohne Einstellungen nehmen die Standardwerte. `--json` gibt den
+  Text-Link nur bis 2000 Zeichen aus, sonst `link: null` und `linkOmitted`; `--link` gibt ihn immer.
 - **MCP-Server:** `node agent/siebwrite.mjs mcp` (stdio) mit den Werkzeugen `create_handwriting`
   und `handwriting_link`. `SIEBWRITE_PROFILE` zeigt auf eine `Handschrift-Profil.json`,
-  `SIEBWRITE_OUT` auf den Zielordner (sonst Downloads).
+  `SIEBWRITE_OUT` auf den Zielordner (sonst Downloads). Werkzeug-Aufrufe laufen nacheinander und
+  Seite für Seite mit einer Pause (`setImmediate`): Derweil beantwortet der Server `ping`, und
+  `notifications/cancelled` bricht ab, ohne Antwort und ohne Dateien (schon geschriebene dieses
+  Aufrufs löscht er wieder).
 
 Zum Herunterladen liegt alles als `agent/siebwrite-skill.zip` bereit (Claude-Skill, entpackt auch
 Kommandozeile und MCP). Nach jeder Änderung an `agent/` oder an einem Modul, das es nutzt:

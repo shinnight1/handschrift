@@ -145,11 +145,17 @@ test('Sichern und Laden als Datei; eine falsche Datei gibt eine verständliche M
   const a = await site.newPage('desktop');
   await openApp(a.page, `${site.url}app/`);
   await writeCells(a.page, 4);
+  await a.page.click('a.step[data-view="setzen"]');
+  await a.page.click('label:has(#paper-grid)');
   const file = await download(a.page, '#export-profile');
   assert.equal(file.name, 'Handschrift-Profil.json');
   const json = JSON.parse(new TextDecoder().decode(file.bytes));
   assert.equal(json.app, 'handschrift');
   assert.equal(Object.keys(json.cells).length, 4);
+  // Die Einstellungen der App kommen mit (für das Agenten-Paket)
+  const stored = await a.page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.settings.v1')));
+  assert.deepEqual(json.settings, stored);
+  assert.equal(json.settings.paper, 'grid');
 
   const b = await site.newPage('desktop');
   await openApp(b.page, `${site.url}app/`);
@@ -247,7 +253,7 @@ for (const device of ['desktop', 'phone']) {
     const chars = Number(/hätte der Link ([\d.]+) Zeichen/.exec(texts[0])[1].replace(/\./g, ''));
     assert.ok(chars > MAX_LINK, texts[0]);
     assert.match(texts[1], touch ? /als Datei, etwa per AirDrop/ : /als Datei und bring sie/);
-    assert.equal(texts[2], 'Text und Einstellungen kommen dabei nicht mit.');
+    assert.equal(texts[2], 'Der Text kommt dabei nicht mit, und das andere Gerät behält seine Einstellungen.');
     assert.match(texts[3], /Ohne Datei geht es mit Google/);
     const buttons = await page.$$eval('#ask-actions button', (bs) => bs.map((b) => b.textContent));
     assert.deepEqual(buttons, [touch ? 'Als Datei teilen' : 'Als Datei sichern', 'Mit Google anmelden', 'Abbrechen']);

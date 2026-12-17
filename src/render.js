@@ -116,18 +116,22 @@ function addPaper(doc, pdfPage, page, paper, layout) {
   for (const l of lines) pdfPage.line(...l);
 }
 
-function pagesToPdf(pages, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
-  const doc = new PdfDoc();
-  for (const page of pages) {
-    const p = doc.addPage(page.width, page.height);
-    addPaper(doc, p, page, paper, layout);
-    p.strokeColor(...ink).round();
-    let width = null;
-    for (const st of page.strokes) {
-      if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
-      p.polyline(simplify(st.points, PDF_TOLERANCE));
-    }
+// Eine Seite an das PDF `doc` hängen. Einzeln, damit agent/ zwischen den Seiten anderes
+// erledigen kann (Abbruch, ping im MCP-Server).
+function addPdfPage(doc, page, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
+  const p = doc.addPage(page.width, page.height);
+  addPaper(doc, p, page, paper, layout);
+  p.strokeColor(...ink).round();
+  let width = null;
+  for (const st of page.strokes) {
+    if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
+    p.polyline(simplify(st.points, PDF_TOLERANCE));
   }
+}
+
+function pagesToPdf(pages, options) {
+  const doc = new PdfDoc();
+  for (const page of pages) addPdfPage(doc, page, options);
   return doc.toBytes();
 }
 
@@ -151,4 +155,4 @@ function pagesToGoodNotes(pages, options = {}) {
   return pages.map((page) => pageToGoodNotes(page, options));
 }
 
-export { INKS, PAPERS, RULINGS, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };
+export { INKS, PAPERS, RULINGS, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawPage, addPdfPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };

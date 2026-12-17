@@ -5,14 +5,15 @@
 
 import { layoutText } from '../src/layout.js';
 import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
-import { pagesToGoodNotes, pagesToPdf, inkRgb } from '../src/render.js';
+import { pageToGoodNotes, addPdfPage, inkRgb, RULINGS } from '../src/render.js';
+import { PdfDoc } from '../src/pdf.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
-import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
+import { DEFAULT_SETTINGS, RANGES, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
 import { textLink, readSeed } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
+import { thumbnailJpeg } from './thumbnail.mjs';
 
 const MAX_TEXT = 200000;
-import { thumbnailJpeg } from './thumbnail.mjs';
 
 const HANDS = ['own', ...PRESETS.map((p) => p.id)];
 const CHOICES = {
@@ -22,7 +23,33 @@ const CHOICES = {
   format: 'a4, a5, a3, standard (GoodNotes page size)',
 };
 
+// Zahlen wie die Regler der App (compose.js RANGES): Name der Option → Einstellung, Bedeutung
+const NUMBERS = {
+  size: ['size', 'x-height in mm'],
+  pen: ['pen', 'pen width in mm'],
+  spacing: ['lines', 'line spacing in mm on grid and blank paper'],
+};
+
 class UsageError extends Error {}
+
+// Abgebrochen (MCP: notifications/cancelled). Nicht als Fehler melden: Der Client wartet nicht mehr.
+class Cancelled extends Error {
+  constructor() { super('Cancelled.'); }
+}
+
+// Pause zwischen den Seiten: Node liest derweil stdin weiter und beantwortet ping und Abbruch.
+const pause = () => new Promise((resolve) => (globalThis.setImmediate ?? setTimeout)(resolve));
+
+// Zahl von außen ("3.5", "3,5" oder 3.5) im Bereich des Reglers, sonst ein verständlicher Fehler.
+function readNumber(o, name) {
+  const raw = o[name];
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const [key, what] = NUMBERS[name];
+  const [lo, hi] = RANGES[key];
+  const n = typeof raw === 'number' ? raw : /^\s*\d+(?:[.,]\d+)?\s*$/.test(String(raw)) ? Number(String(raw).trim().replace(',', '.')) : NaN;
+  if (!(n >= lo && n <= hi)) throw new UsageError(`${name} must be a number from ${lo} to ${hi} (${what}).`);
+  return n;
+}
 
 /**
  * @param {object} o
@@ -38,7 +65,13 @@ class UsageError extends Error {}
  * @param {'de'|'en'} [o.lang] Sprache von Dateinamen und Link
  * @param {number} [o.maxPages] höchstens so viele .goodnotes-Dateien (Standard 30)
  * @param {boolean} [o.keepMarkdown] # * usw. wörtlich schreiben statt Markdown aufzuräumen
- * @returns {Promise<{files: {name: string, bytes: Uint8Array}[], pages: number, missing: string[], approx: string[], markdownRemoved: boolean, settings: object, link: string}>}  settings.size: x-Höhe in mm
+ * @param {number|string} [o.size]     x-Höhe in mm (2 bis 6)
+ * @param {number|string} [o.pen]      Stiftbreite in mm (0,15 bis 0,9)
+ * @param {number|string} [o.spacing]  Zeilenabstand in mm auf kariertem und leerem Papier (6 bis 14)
+ * @param {AbortSignal} [o.signal]     bricht zwischen den Seiten ab (wirft Cancelled)
+ * Grundlage sind die Einstellungen, die die App beim Sichern in die Profildatei schreibt
+ * (außer der Handschrift); was hier genannt ist, gilt davor.
+ * @returns {Promise<{files: {name: string, bytes: Uint8Array}[], pages: number, missing: string[], approx: string[], markdownRemoved: boolean, settings: object, link: string}>}  settings.size, pen, spacing in mm
  */
 async function makeHandwriting(o) {
   if (o.text !== undefined && o.text !== null && typeof o.text !== 'string') throw new UsageError('text must be a string.');
@@ -57,6 +90,10 @@ async function makeHandwriting(o) {
   if (invalid.length) {
     throw new UsageError(invalid.map((k) => `Unknown ${k} "${o[k]}". Use ${CHOICES[k]}.`).join(' '));
   }
+  const size = readNumber(o, 'size');
+  const pen = readNumber(o, 'pen');
+  const spacing = readNumber(o, 'spacing');
+  const stop = () => { if (o.signal?.aborted) throw new Cancelled(); };
   let profile = null;
   if (o.profile) {
     try {
@@ -68,16 +105,25 @@ async function makeHandwriting(o) {
   }
   const hand = picked.hand ?? (profile ? 'own' : 'cursive');
   if (hand === 'own' && !profile) {
-    throw new UsageError(`hand "own" needs the user's handwriting file (Handschrift-Profil.json, or Handwriting-Profile.json from the English app, saved with "Sichern"/"Save" in the Siebwrite app). Without it use a ready-made one: ${PRESETS.map((p) => p.id).join(', ')}.`);
+    throw new UsageError(`hand "own" needs the user's handwriting file (Handschrift-Profil.json, or Handwriting-Profile.json from the English app, saved with "Sichern"/"Back up" in the Siebwrite app). Without it use a ready-made one: ${PRESETS.map((p) => p.id).join(', ')}.`);
   }
+  // Grundlage: was die App beim Sichern eingestellt hatte (Papier, Farbe, Größe, Stift, Mischung …)
+  const base = { ...DEFAULT_SETTINGS, ...cleanSettings(profile?.settings), hand };
   // Dieselbe Regel wie im Text-Link (readSeed): „1e3“ oder „0x10“ gelten nicht, sonst zeigten
   // Datei und Link verschiedene Mischungen.
-  const seed = o.seed === undefined || o.seed === null || o.seed === '' ? DEFAULT_SETTINGS.seed : readSeed(o.seed);
+  const seed = o.seed === undefined || o.seed === null || o.seed === '' ? base.seed : readSeed(o.seed);
   if (seed === null) throw new UsageError('seed must be a number like 42.');
-  const settings = { ...DEFAULT_SETTINGS, ...picked, hand, seed };
-  // Wie in der App: auf schmal liniertem Papier schreibt man kleiner, sonst überlappen die Zeilen
-  settings.size = sizeForSpacing(DEFAULT_SETTINGS.size, lineSpacing(DEFAULT_SETTINGS), lineSpacing(settings));
+  const settings = { ...base, ...picked, hand, seed };
+  if (spacing !== undefined) {
+    if (Object.hasOwn(RULINGS, settings.paper)) throw new UsageError(`spacing only works on grid and blank paper; ${settings.paper} paper has its own line spacing (${RULINGS[settings.paper]} mm). Choose paper grid or blank, or leave spacing out.`);
+    settings.lines = spacing;
+  }
+  if (pen !== undefined) settings.pen = pen;
+  // Wie in der App: Anderes Papier, anderer Zeilenabstand, und die Schrift wächst oder schrumpft
+  // mit (auf schmal liniertem Papier schreibt man kleiner). Ein eigener Zeilenabstand nicht.
+  settings.size = size ?? sizeForSpacing(base.size, lineSpacing(base), lineSpacing({ ...settings, lines: base.lines }));
 
+  stop();
   const preset = presetById(hand);
   const table = preset
     ? glyphTable(presetProfile(preset.id, await loadFonts()), { snap: 0 })
@@ -93,16 +139,30 @@ async function makeHandwriting(o) {
 
   // Eigener Name: ohne Pfadtrenner und Zeichen, die Windows nicht erlaubt; nicht mit Punkt beginnen
   const own = String(o.name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s-]+|[.\s]+$/g, '').slice(0, 120).trim();
-  const base = own || fileBase(text, lang === 'en' ? 'Handwriting' : 'Handschrift');
+  const name = own || fileBase(text, lang === 'en' ? 'Handwriting' : 'Handschrift');
+  // Seite für Seite, mit einer Pause dazwischen: Ein langer Text braucht Sekunden, und der
+  // MCP-Server soll derweil ping beantworten und einen Abbruch bemerken.
   let files;
   if (output === 'pdf') {
-    files = [{ name: `${base}.pdf`, bytes: pagesToPdf(layout.pages, { paper: settings.paper, ink, layout }) }];
+    const doc = new PdfDoc();
+    for (const page of layout.pages) {
+      await pause();
+      stop();
+      addPdfPage(doc, page, { paper: settings.paper, ink, layout });
+    }
+    files = [{ name: `${name}.pdf`, bytes: doc.toBytes() }];
   } else {
     const pageWord = lang === 'en' ? 'Page' : 'Seite';
     const thumbnail = (page) => thumbnailJpeg(page, { paper: settings.paper, ink, layout });
-    const all = pagesToGoodNotes(layout.pages, { paper: settings.paper, ink, layout, thumbnail });
-    files = all.map((bytes, i) => ({ name: all.length > 1 ? `${base} (${pageWord} ${i + 1}).goodnotes` : `${base}.goodnotes`, bytes }));
+    const all = [];
+    for (const page of layout.pages) {
+      await pause();
+      stop();
+      all.push(pageToGoodNotes(page, { paper: settings.paper, ink, layout, thumbnail }));
+    }
+    files = all.map((bytes, i) => ({ name: all.length > 1 ? `${name} (${pageWord} ${i + 1}).goodnotes` : `${name}.goodnotes`, bytes }));
   }
+  stop();
   const { hand: h, paper, ink: inkName, format } = settings;
   return {
     files,
@@ -110,10 +170,10 @@ async function makeHandwriting(o) {
     missing: layout.missing,
     approx: layout.approx,
     markdownRemoved: md.changed,
-    settings: { hand: h, paper, ink: inkName, format, seed, size: settings.size },
+    settings: { hand: h, paper, ink: inkName, format, seed, size: settings.size, pen: settings.pen, spacing: lineSpacing(settings) },
     // Mit der Mischung: Die App zeigt dann dieselben Varianten wie die Datei
     link: textLink({ text, hand: h, paper, ink: inkName, format, seed, lang, keepMarkdown: Boolean(o.keepMarkdown) }),
   };
 }
 
-export { makeHandwriting, UsageError, HANDS, CHOICES };
+export { makeHandwriting, UsageError, Cancelled, HANDS, CHOICES };

@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=1c01f2d1';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=2319295a';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=bdb9fe42';
-import { layoutText, missingChars, fillTable } from './layout.js?v=b45afe03';
-import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=5d67003c';
+import { DrawingGrid } from './draw.js?v=002915ce';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=a51ce7de';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=07cb7139';
+import { layoutText, missingChars, fillTable } from './layout.js?v=ca03c05a';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=d74fcdae';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=508020f3';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=c7c46a4e';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=375126d3';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=d35762e2';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=6c561dc2';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=60be0528';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=cacb885a';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=54e7d440';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=9264ee8c';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=04bdca3a';
+import { fingerprint, changes, contains } from './sync.js?v=fb0c813a';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=6894d5cb';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=96f7f055';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0cb53711';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=3e6c6e22';
+import { createCloud } from './cloud.js?v=bbdb32df';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=5f432ac2';
+import { lang, tr } from './i18n.js?v=b85a9c79';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=89c8fabf';
+} from './backup.js?v=0c0208c0';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -574,9 +574,12 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Sichern als Datei. Auch für „Mitnehmen“, wenn der Link zu lang würde (askLongLink).
+// Sichern als Datei. Auch für „Mitnehmen“, wenn der Link zu lang würde (askLongLink). Die
+// Einstellungen (Größe, Papier, Stift …) kommen mit: Das Agenten-Paket (agent/make.mjs) nimmt sie
+// als Grundlage, damit eine Datei vom KI-Agenten aussieht wie aus der App. „Laden“ übernimmt nur
+// die Handschrift.
 async function exportProfile() {
-  const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom });
+  const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom, settings });
   const print = fingerprint(store.profile);
   const basisDone = basisReady; // für den Stand in der Datei, nicht den nach dem Teilen-Menü
   try {
@@ -803,7 +806,7 @@ function askLongLink(length) {
       touch
         ? tr('Teile die Handschrift darum als Datei, etwa per AirDrop oder Nachricht. Auf dem anderen Gerät tippst du unten auf „Laden“ und wählst die Datei.')
         : tr('Sichere die Handschrift darum als Datei und bring sie auf das andere Gerät. Dort tippst du unten auf „Laden“ und wählst die Datei.'),
-      tr('Text und Einstellungen kommen dabei nicht mit.'),
+      tr('Der Text kommt dabei nicht mit, und das andere Gerät behält seine Einstellungen.'),
       cloud.on
         ? tr('Du bist mit Google angemeldet. Meldest du dich auf dem anderen Gerät auch an, kommt die Handschrift ohne Datei dorthin.')
         : google ? tr('Ohne Datei geht es mit Google: Meldest du dich auf beiden Geräten an, kommt die Handschrift von selbst hinüber, auch jede Änderung.') : null,
