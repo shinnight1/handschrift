@@ -19,9 +19,10 @@
 // Vor dem Schreiben prüft die Kopie, ob sie sich seit dem Lesen geändert hat (drive.js wirft
 // dann code 'conflict'). Dann wird neu gelesen und neu zusammengelegt.
 
-import { createProfile, parseProfile } from './profile.js?v=3859a515';
-import { encodeStrokes, decodeStrokes } from './store.js?v=ac0e9fe8';
-import { tr } from './i18n.js?v=3f9885c9';
+import { createProfile, parseProfile } from './profile.js?v=bdb9fe42';
+import { encodeStrokes, decodeStrokes } from './store.js?v=2319295a';
+import { tr } from './i18n.js?v=5f432ac2';
+import { keepFiner } from './handoff.js?v=c7c46a4e';
 
 const byNumber = (a, b) => Number(a) - Number(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -187,7 +188,9 @@ async function syncOnce({ local, base = null, basePrint = null, prefer = null, r
   else if (prefer === 'remote') merged = theirs;
   else if (prefer === 'local') merged = local;
   else if (prefer === 'merge') merged = mergeProfiles(local, theirs);
-  else if (contains(theirs, local)) merged = theirs; // hier leer oder nur ein Teil der Kopie
+  // Hier leer oder nur ein Teil der Kopie. Auch, wenn die Handschrift per Mitnehmen-Link herkam
+  // (auf Tausendstel gerundet, handoff.js): Dann ist es dieselbe wie in der Kopie, nur ungenauer.
+  else if (contains(theirs, keepFiner(local, theirs))) merged = theirs;
   else return { action: 'ask', profile: null, base: null, text: null, theirs }; // auch: Kopie leer oder ein Teil von hier
 
   const both = fingerprint(merged);

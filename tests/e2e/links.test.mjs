@@ -2,9 +2,12 @@
 // Sichern und Laden als Datei. Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, writeCells, download, lastCopied, storedCells, latin1, textOf } from './harness.mjs';
+import { openSite, openApp, reloadApp, writeCells, download, lastCopied, storedCells, latin1, textOf } from './harness.mjs';
 import { fileBase } from '../../src/compose.js';
-import { handoffLink } from '../../src/handoff.js';
+import { handoffLink, MAX_LINK } from '../../src/handoff.js';
+import { CELL_CHARS } from '../../src/charset.js';
+import { round4 } from '../../src/geometry.js';
+import { packProfile } from '../../src/store.js';
 import { makeHandwriting } from '../../agent/make.mjs';
 
 const site = await openSite();
@@ -201,3 +204,78 @@ test('Unbekannte Adresse: 404 in beiden Sprachen; abgeschnittene Links mit #text
   assert.deepEqual(errors.filter((e) => !expected.includes(e)), []);
   await context.close();
 });
+
+// Alle 631 Kästchen mit krummen Strichen wie geschrieben: Der Mitnehmen-Link würde zu lang.
+function allCells() {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  return Object.fromEntries(CELL_CHARS.map((_, i) => [i, Array.from({ length: 3 }, () => {
+    let x = 0.1 + rnd() * 0.3;
+    let y = -0.1 - rnd() * 0.4;
+    return Array.from({ length: 40 }, () => [round4((x += (rnd() - 0.3) * 0.03)), round4((y += (rnd() - 0.5) * 0.03))]);
+  })]));
+}
+
+for (const device of ['desktop', 'phone']) {
+  test(`Mitnehmen mit sehr vielen Kästchen (${device}): Datei statt Link, Hinweis auf Google`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    const touch = device !== 'desktop';
+    if (touch) {
+      // Teilen-Menü als Attrappe (wie share.test.mjs): nimmt nur Dateien
+      await page.addInitScript(() => {
+        window.__shared = [];
+        navigator.canShare = (data) => Array.isArray(data?.files) && data.files.length > 0;
+        navigator.share = async (data) => {
+          window.__shared.push(await Promise.all(data.files.map(async (f) => ({ name: f.name, text: await f.text(), activated: navigator.userActivation?.isActive ?? true }))));
+        };
+      });
+    }
+    await openApp(page, `${site.url}app/`);
+    const cells = allCells();
+    await page.evaluate(([profile, backup]) => {
+      localStorage.setItem('handschrift.profile.v1', profile);
+      localStorage.setItem('handschrift.backup.v1', backup); // keine Erinnerung ans Sichern beim Start
+    }, [JSON.stringify(packProfile({ cells, custom: {} })), JSON.stringify({ reminded: Date.now() })]);
+    await reloadApp(page);
+    await page.click('a.step[data-view="setzen"]');
+    await page.fill('#text', 'Langer Weg');
+    if (touch) await page.tap('#share-profile');
+    else await page.click('#share-profile');
+    await page.waitForSelector('#ask-dialog[open]');
+    assert.equal(await page.textContent('#ask-title'), 'Der Link wäre zu lang');
+    const texts = await page.$$eval('#ask-text p', (ps) => ps.map((p) => p.textContent));
+    const chars = Number(/hätte der Link ([\d.]+) Zeichen/.exec(texts[0])[1].replace(/\./g, ''));
+    assert.ok(chars > MAX_LINK, texts[0]);
+    assert.match(texts[1], touch ? /als Datei, etwa per AirDrop/ : /als Datei und bring sie/);
+    assert.equal(texts[2], 'Text und Einstellungen kommen dabei nicht mit.');
+    assert.match(texts[3], /Ohne Datei geht es mit Google/);
+    const buttons = await page.$$eval('#ask-actions button', (bs) => bs.map((b) => b.textContent));
+    assert.deepEqual(buttons, [touch ? 'Als Datei teilen' : 'Als Datei sichern', 'Mit Google anmelden', 'Abbrechen']);
+    assert.deepEqual(await page.evaluate(() => window.__copied), [], 'kein Link in der Zwischenablage');
+
+    let file;
+    if (touch) {
+      await page.tap('#ask-actions button >> nth=0');
+      await page.waitForFunction(() => window.__shared.length > 0);
+      const [shared] = await page.evaluate(() => window.__shared[0]);
+      assert.equal(shared.name, 'Handschrift-Profil.json');
+      assert.equal(shared.activated, true, 'Teilen-Menü direkt nach dem Tipp');
+      file = JSON.parse(shared.text);
+    } else {
+      const saved = await download(page, '#ask-actions button >> nth=0');
+      assert.equal(saved.name, 'Handschrift-Profil.json');
+      file = JSON.parse(new TextDecoder().decode(saved.bytes));
+    }
+    assert.equal(Object.keys(file.cells).length, CELL_CHARS.length);
+    await page.waitForSelector('#toast:not([hidden]):has-text("Gesichert")');
+
+    // „Mit Google anmelden“ öffnet das Fenster zum Verbinden; Google lädt erst danach
+    if (touch) await page.tap('#share-profile');
+    else await page.click('#share-profile');
+    await page.waitForSelector('#ask-dialog[open]');
+    await page.click('#ask-actions button:has-text("Mit Google anmelden")');
+    await page.waitForSelector('#cloud-dialog[open]');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}

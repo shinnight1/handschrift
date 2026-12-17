@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=06a9a1a4';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=ac0e9fe8';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=3859a515';
-import { layoutText, missingChars, fillTable } from './layout.js?v=1bfd4b7f';
+import { DrawingGrid } from './draw.js?v=1c01f2d1';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=2319295a';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=bdb9fe42';
+import { layoutText, missingChars, fillTable } from './layout.js?v=b45afe03';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=5d67003c';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=dae2ebef';
-import { handoffLink, readHandoff } from './handoff.js?v=fce0a2be';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=fb7ff39c';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=508020f3';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=c7c46a4e';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=375126d3';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=0f0a28e8';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=b896e255';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=88a69e04';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=b07bc0ee';
+import { fingerprint, changes, contains } from './sync.js?v=cacb885a';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=54e7d440';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=9264ee8c';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=04bdca3a';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=ce8f9c3a';
+import { createCloud } from './cloud.js?v=3e6c6e22';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=3f9885c9';
+import { lang, tr } from './i18n.js?v=5f432ac2';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=907e9b25';
+} from './backup.js?v=89c8fabf';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -574,7 +574,8 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-$('export-profile').addEventListener('click', async () => {
+// Sichern als Datei. Auch für „Mitnehmen“, wenn der Link zu lang würde (askLongLink).
+async function exportProfile() {
   const json = JSON.stringify({ ...createProfile(), cells: store.profile.cells, custom: store.profile.custom });
   const print = fingerprint(store.profile);
   const basisDone = basisReady; // für den Stand in der Datei, nicht den nach dem Teilen-Menü
@@ -586,7 +587,8 @@ $('export-profile').addEventListener('click', async () => {
   } catch (e) {
     if (e?.code !== 'declined') toast(e?.message ?? tr('Sichern fehlgeschlagen'));
   }
-});
+}
+$('export-profile').addEventListener('click', exportProfile);
 
 // Laden: Liegt hier schon eine andere Handschrift, erst fragen, wie beim Mitnehmen-Link.
 $('import-profile').addEventListener('change', async (e) => {
@@ -775,6 +777,7 @@ $('share-profile').addEventListener('click', async () => {
   if (!filledCount(store.profile)) { toast(tr('Noch nichts geschrieben')); return; }
   try {
     const url = shareLink ?? await currentShareLink();
+    if (url.length > MAX_LINK) { askLongLink(url.length); return; }
     if (isTouch() && navigator.share) {
       await navigator.share({ title: tr('Meine Handschrift'), url });
       return;
@@ -785,6 +788,33 @@ $('share-profile').addEventListener('click', async () => {
     if (e?.name !== 'AbortError') toast(tr('Link ging nicht, „Sichern“ geht immer'));
   }
 });
+
+// Mit vielen Kästchen (Zusatz-Durchgänge) wird der Link so lang, dass Messenger und Mail ihn
+// kürzen oder ablehnen (MAX_LINK, handoff.js). Dann die Profildatei übers Teilen-Menü (am
+// Rechner als Download); mit Google kommt die Handschrift ohne Datei hinüber. Der Knopf im
+// Fenster ist ein neuer Tipp: Erst damit öffnet Safari das Teilen-Menü sicher.
+function askLongLink(length) {
+  const touch = isTouch();
+  const google = cloud.available && !cloud.on;
+  askDialog({
+    title: tr('Der Link wäre zu lang'),
+    text: [
+      tr('Mit allen Kästchen hätte der Link {n} Zeichen. So lange Links kommen in manchen Apps nicht ganz an.', { n: length.toLocaleString(lang) }),
+      touch
+        ? tr('Teile die Handschrift darum als Datei, etwa per AirDrop oder Nachricht. Auf dem anderen Gerät tippst du unten auf „Laden“ und wählst die Datei.')
+        : tr('Sichere die Handschrift darum als Datei und bring sie auf das andere Gerät. Dort tippst du unten auf „Laden“ und wählst die Datei.'),
+      tr('Text und Einstellungen kommen dabei nicht mit.'),
+      cloud.on
+        ? tr('Du bist mit Google angemeldet. Meldest du dich auf dem anderen Gerät auch an, kommt die Handschrift ohne Datei dorthin.')
+        : google ? tr('Ohne Datei geht es mit Google: Meldest du dich auf beiden Geräten an, kommt die Handschrift von selbst hinüber, auch jede Änderung.') : null,
+    ],
+    choices: [
+      { label: touch ? tr('Als Datei teilen') : tr('Als Datei sichern'), kind: 'primary', run: exportProfile },
+      google ? { label: tr('Mit Google anmelden'), run: () => cloud.open() } : null,
+      { label: tr('Abbrechen'), kind: 'text' },
+    ].filter(Boolean),
+  });
+}
 
 // Zweiter Tab (etwa ein Text-Link aus dem Chatbot): Schreibt der andere Tab, dessen Stand
 // übernehmen. Sonst überschriebe der nächste Strich hier alles, was dort dazukam.
@@ -2158,7 +2188,8 @@ async function receiveHandoff() {
     if (!data) throw new Error(tr('Der Link ist unvollständig. Am besten neu erzeugen und ganz kopieren.'));
     // Ein Link ohne Kästchen (leer, neuere Version, nur Text) lässt die Handschrift stehen.
     const strokes = Object.keys(data.cells).length + Object.keys(data.custom).length > 0;
-    const linked = { ...createProfile(), cells: data.cells, custom: data.custom };
+    // Gerundet gleiche Kästchen behalten die genaueren Striche von hier (Format v2, handoff.js)
+    const linked = keepFiner({ ...createProfile(), cells: data.cells, custom: data.custom }, store.profile);
     const mine = filledCount(store.profile);
     const cut = data.cut ? ` ${cutNote()}` : '';
     // Gibt es hier schon eine andere Handschrift, erst fragen: Ein alter oder fremder Link würde

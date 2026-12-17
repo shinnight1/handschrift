@@ -272,6 +272,8 @@ Im Browser des Geräts (localStorage). Auf ein anderes Gerät kommt sie so:
   wird gespeichert, dazu „Eigene Handschrift schreiben“). „Rückgängig“ in der Meldung danach holt
   Handschrift, Text und Einstellungen zurück. Der Fokus folgt der Wahl (aufs Bedienfeld beim
   Ansehen, auf die Antwort danach), damit Tastatur und Screenreader nicht am Seitenanfang landen.
+  Würde der Link länger als 30 000 Zeichen (mit vielen Zusatz-Durchgängen), sagt ein Fenster das
+  und bietet die Profildatei an, auf iPad und Handy übers Teilen-Menü, dazu den Weg über Google.
 - **Sichern / Laden:** dasselbe als Datei `Handschrift-Profil.json`. Laden fragt wie der Link,
   bevor es eine andere Handschrift ersetzt.
 
@@ -313,9 +315,17 @@ nicht, solange der Stand als Datei gesichert ist. Laden einer Datei zählt als g
 Datum der Datei. Sichern, Laden oder Link mit unfertiger Basis erledigen die Erinnerung nicht: Sie
 kommt, sobald die Basis fertig ist. Gemerkt in `handschrift.backup.v1`, Regeln in `src/backup.js`.
 
-Das Handschrift-Artifact auf claude.ai erzeugt dieselben Links (Format `v1` in `src/handoff.js`).
-Eigene Zeichen stehen im zusätzlichen Feld `u`, die Zusatz-Durchgänge hinter den bisherigen
-Kästchen (ab Index 196). Ältere Leser wie das Artifact übergehen beides.
+Die App erzeugt Links im Format `v2` (`#gn2=`, `src/handoff.js`): Koordinaten in Tausendsteln
+einer Kästchenhöhe, alle Zahlen als Varints binär, dann deflate; ohne `CompressionStream`
+(iPadOS 15) dieselben Bytes in Deflate-Blöcken ohne Kompression. Das ist etwa halb so lang wie
+`v1`: mit allen 631 Kästchen rund 46 000 statt 90 000 Zeichen, mit der Basis rund 15 000. Gerundet
+wird auf etwa 0,01 mm; kommt dieselbe Handschrift zurück (Link hin und zurück), behält das Gerät
+seine genaueren Striche und fragt nicht (`keepFiner`); auch der erste Abgleich mit Google
+(`src/sync.js`) und die vorige Handschrift (`loses` in `src/backup.js`) sehen gerundet gleiche
+Striche als dieselben an. Links im Format `v1` (`#gn1=`, `#gn0=`)
+bleiben lesbar; `tests/handoff.test.mjs` prüft das an festen alten Links. Das Handschrift-Artifact
+auf claude.ai erzeugt `v1`. Darin stehen eigene Zeichen im zusätzlichen Feld `u`, die
+Zusatz-Durchgänge hinter den bisherigen Kästchen (ab Index 196); ältere Leser übergehen beides.
 
 Die Handschrift hängt an der Adresse der Seite. Was unter `shinnight1.github.io` gespeichert war,
 ist unter `siebwrite.de` nicht zu sehen: dort per „Sichern“ und „Laden“ umziehen.
@@ -350,7 +360,8 @@ wird gemeldet), Text aus dem Chat einfügen (Markdown fällt weg,
 Rückgängig holt ihn), Setzen und Speichern als GoodNotes und PDF (Download
 abgefangen), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
-ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
+ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage (mit allen
+Kästchen statt Link die Datei, am Handy übers Teilen-Menü), Sichern
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
 beide Arten zu löschen, „Zuletzt gesichert“ und die Erinnerung ans Sichern samt dauerhaftem
 Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem
@@ -560,7 +571,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `vendor/pdfjs-6.4.299/` | PDF.js von Mozilla (Apache 2.0), unverändert aus `pdfjs-dist`; neue Fassung: Ordner mit neuer Nummer, Pfad in `src/sheet.js` |
 | `src/presets.js`, `src/presets-data.js` | Fertige Handschriften: Daten aus `tools/build-presets.mjs`, Varianten, Profil wie das eigene |
 | `src/i18n.js` | Sprache der Seite und Übersetzungen (`tr()`) |
-| `src/handoff.js` | Mitnehmen-Link |
+| `src/handoff.js` | Mitnehmen-Link: schreibt Format v2 (binär), liest v2 und v1 |
 | `src/backup.js` | Schutz vor Verlust: vorige Handschrift nach jedem Ersetzen, Vergleich „ginge etwas verloren?“, zuletzt gesichert und Erinnerung ans Sichern, alle Daten im localStorage löschen |
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
 | `src/plaintext.js` | Text aus Chatbots aufräumen (Markdown, Aufzählungszeichen): beim Einfügen, im Text-Link, auf Arbeitsblättern und in `agent/` dieselben Regeln |
