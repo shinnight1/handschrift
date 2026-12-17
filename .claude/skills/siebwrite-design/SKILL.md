@@ -117,7 +117,7 @@ Stimme: Du-Form, kurze ganze Sätze mit Subjekt und Verb. Beschreiben, was passi
 
 Eine Ausnahme ist erlaubt, wenn sie einen Inhalt trägt. Kennzeichne sie in der CSS-Zeile mit `/* erlaubt: <Grund> */` (wirkt bei G02, G05, G13) und schreib sie ins Entscheidungsprotokoll in `ds/README.md` (Abschnitt „Entscheidungen“). Der Grund ist ein echter Satz, kein Platzhalter. Wortlisten änderst du mit Begründung im Commit; die Prüfung schaltest du nicht ab.
 
-Ausnahmen im Repo (Stand 16.12.2026): nur das Farbrad im „+“-Farbfeld der App (`style.css`, `conic-gradient`, G02). Weitere Ausnahmen, die nicht über das Zeichen laufen: Pfeile in Tastenkürzeln und Menüpfaden (T06), Endlos-Animationen in Wartezuständen mit `pending`, `loading` oder `busy` im Selektor (G05).
+Ausnahmen im Repo (Stand 16.12.2026): nur das Farbrad im „+“-Farbfeld der App (`style.css`, `conic-gradient`, G02). Weitere Ausnahmen, die nicht über das Zeichen laufen: Pfeile in Tastenkürzeln und Menüpfaden (T06), Endlos-Animationen in Wartezuständen mit `pending`, `loading` oder `busy` im Selektor (G05). Diese Namen stehen nur für echtes Warten, das von selbst endet; ein Ruhezustand bekommt einen eigenen Namen und steht still (Abgleich: `stale`, `ask`).
 
 `pruefen.mjs` liest HTML, CSS, JS und SVG der Seite, CSS auch aus `<style>`-Blöcken und `style="…"` der HTML-Seiten. Die Wortlisten gelten groß und klein geschrieben (am Satzanfang stehen solche Wörter am häufigsten). `tests/design-rules.test.mjs` prüft die Prüfung an kleinen Proben. Es überspringt `.claude/`, `agent/`, `ds/`, `fonts/`, `licenses/`, `tests/`, `tools/` und `vendor/`, prüft aber `agent/SKILL.md` und `llms.txt` auf die Textregeln für Agenten.
 

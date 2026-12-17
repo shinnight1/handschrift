@@ -754,7 +754,8 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   margin: 0; padding: 14px 18px; border-radius: var(--r-md); font-size: var(--fs-sm); color: var(--muted);
   background: var(--surface); box-shadow: var(--glass-rim); animation: rise .5s var(--ease);
 }
-.gn-result[data-state="ok"], .gn-result[data-state="ask"] { color: var(--bright); box-shadow: var(--glass-rim), 0 0 0 1px rgba(var(--moon-rgb), 0.5); }
+/* Gold heißt „Hauptaktion, Auswahl, Fokus“ (G22): Antwort und Frage bekommen einen hellen, keinen goldenen Rand */
+.gn-result[data-state="ok"], .gn-result[data-state="ask"] { color: var(--bright); box-shadow: var(--glass-rim), 0 0 0 1px var(--edge-hi); }
 .gn-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .gn-choices .btn { min-height: 44px; padding: 6px 18px; font-size: var(--fs-sm); }
 /* Tippziele in Fragen, im Fuß und in Leerzuständen: mindestens 44 px */

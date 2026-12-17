@@ -1595,6 +1595,14 @@ function focusQuietly(el) {
   el?.focus({ preventScroll: true });
 }
 
+// Ein Hauptknopf je Ansicht (G31): Steht die Frage zum Link offen, ist ihre Antwort der
+// Hauptknopf, und „Als GoodNotes importieren“ tritt so lange zurück. Wer die Frage beantwortet
+// oder wegnimmt, ist egal: Es zählt, was im Element steht.
+new MutationObserver(() => {
+  const el = $('goodnotes-result');
+  $('save-goodnotes').classList.toggle('btn-primary', el.hidden || el.dataset.state !== 'ask');
+}).observe($('goodnotes-result'), { attributes: true, attributeFilter: ['hidden', 'data-state'] });
+
 // Frage mit Knöpfen an derselben Stelle; bleibt stehen, bis gewählt ist (anders als eine Meldung).
 function showChoice(message, choices) {
   const el = $('goodnotes-result');
