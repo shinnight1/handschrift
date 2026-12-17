@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=1ae5bb20';
-import { ProfileStore, PROFILE_KEY, HANDS_KEY, HAND_PREFIX, MAIN, MAX_HANDS, handKey } from './store.js?v=34e87fb9';
-import { parseProfile, glyphTable, filledCount, createProfile, cleanName } from './profile.js?v=6265aa09';
-import { layoutText, missingChars, fillTable } from './layout.js?v=0283d15a';
+import { DrawingGrid } from './draw.js?v=d2cdc71f';
+import { ProfileStore, PROFILE_KEY, HANDS_KEY, HAND_PREFIX, MAIN, MAX_HANDS, handKey } from './store.js?v=6ed00e1b';
+import { parseProfile, glyphTable, filledCount, createProfile, cleanName } from './profile.js?v=c15dcb85';
+import { layoutText, missingChars, fillTable } from './layout.js?v=1d0c40ea';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=7acef310';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=6022b2fa';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls } from './handoff.js?v=f4b50f72';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=bcda45b7';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4a332e59';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner, cleanRolls, MAX_ROLL_KEY } from './handoff.js?v=ba81d92c';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=ffc9b4fa';
 import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { fingerprint, changes, contains } from './sync.js?v=b909416f';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=1b36c352';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=6c4d8697';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=15d7d1bd';
+import { fingerprint, changes, contains } from './sync.js?v=f66e051b';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=ba81872e';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=0cf39964';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=3694b04a';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=0132d795';
+import { createCloud } from './cloud.js?v=3a438b94';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=d78b261a';
+import { lang, tr } from './i18n.js?v=35149c44';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=145d3a31';
+} from './backup.js?v=a9a4c999';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1720,6 +1720,10 @@ function renderSheet() {
   $('preview').hidden = waiting;
   $('sheet-layer').hidden = !isSheet || !sheet;
   $('preview-help').hidden = isSheet || Boolean(guest) || !currentLayout;
+  // Vorschau antippen (R32): mit der Tastatur erreichbar, solange es das Menü gibt
+  if (wordMenuOn()) $('preview').tabIndex = 0;
+  else $('preview').removeAttribute('tabindex');
+  $('preview-help').textContent = previewHelp();
   // Nur ansehen: nichts speichern, auch keine Datei
   $('save-goodnotes').disabled = !currentLayout || Boolean(guest);
   $('save-pdf').disabled = !currentLayout || Boolean(guest);
@@ -1752,6 +1756,16 @@ function renderSheet() {
   $('page-prev').disabled = sheetPage === 0;
   $('page-next').disabled = sheetPage >= pages.length - 1;
   squeezeBar();
+}
+
+// Was ein Tipp auf die Vorschau bietet: Mit einer fertigen Handschrift gibt es nur „Wort neu
+// würfeln“. Ohne Touch steht dabei, wie es mit der Tastatur geht.
+function previewHelp() {
+  return [
+    settings.hand === 'own' ? tr('Tippst du in der Vorschau auf ein Wort, kannst du es neu würfeln oder einen Buchstaben neu schreiben.')
+      : tr('Tippst du in der Vorschau auf ein Wort, kannst du es neu würfeln.'),
+    isTouch() ? '' : tr('Mit der Tastatur gehst du mit Tab in die Vorschau und wählst mit den Pfeiltasten einen Buchstaben.'),
+  ].filter(Boolean).join(' ');
 }
 
 // Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt.
@@ -2121,7 +2135,9 @@ function closeWordMenu() {
   picked = null;
   $('word-menu').hidden = true;
   $('word-mark').hidden = true;
-  if (inside) focusQuietly($('reshuffle'));
+  $('word-live').textContent = '';
+  // Zurück an die Vorschau, von der das Menü kam (ist sie gerade nicht erreichbar: Neu mischen)
+  if (inside) focusQuietly($('preview').tabIndex >= 0 ? $('preview') : $('reshuffle'));
 }
 
 // Rahmen und Menü an das Wort; nach dem Neusetzen (gewürfelt, anderer Umbruch) dort, wo es jetzt
@@ -2161,6 +2177,13 @@ $('word-roll').addEventListener('click', () => {
   const before = rolls;
   const key = picked.key;
   setRolls({ ...rolls, [key]: (rolls[key] ?? 0) + 1 });
+  // Sehr lange Wörter (etwa eine Adresse) und mehr als 500 gewürfelte Wörter hebt handoff.js nicht
+  // auf: dann ehrlich sagen, dass sich nichts geändert hat
+  if (rolls[key] !== (before[key] ?? 0) + 1) {
+    toast(key.length > MAX_ROLL_KEY ? tr('Dieses Wort ist zu lang, um es allein neu zu würfeln. „Neu mischen“ würfelt alle Wörter neu.')
+      : tr('Dieses Wort lässt sich nicht allein neu würfeln. „Neu mischen“ würfelt alle Wörter neu.'));
+    return;
+  }
   scheduleCompose();
   toast(tr('Wort neu gewürfelt'), { label: tr('Rückgängig'), run: () => { setRolls(before); scheduleCompose(); } });
 });
@@ -2228,10 +2251,70 @@ function formsReplaced() {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && picked && !document.querySelector('dialog[open]')) { e.preventDefault(); closeWordMenu(); }
 });
-// Tipp daneben, anderer Schritt, andere Seite: Das Menü geht zu
+// Tipp daneben, anderer Schritt, andere Seite: Das Menü geht zu. Ebenso, wenn der Fokus woandershin
+// geht (Tab aus dem Menü hinaus).
 document.addEventListener('pointerdown', (e) => {
   if (picked && !e.target.closest('#word-menu, #preview, #toast')) closeWordMenu();
 });
+document.addEventListener('focusin', (e) => {
+  if (picked && !e.target.closest('#word-menu, #preview, #toast')) closeWordMenu();
+});
+
+// Mit der Tastatur: Ist die Vorschau fokussiert, wählen die Pfeile links und rechts Buchstabe für
+// Buchstabe, mit Strg oder Alt Wort für Wort, hoch und runter die Zeile darüber oder darunter, Pos1
+// und Ende den ersten und letzten Buchstaben der Seite. Rahmen und Menü kommen mit wie nach einem
+// Tipp, ein Screenreader hört Buchstabe und Wort (#word-live). Enter oder Leertaste führt ins
+// Menü, Esc wieder heraus.
+$('preview').addEventListener('keydown', (e) => {
+  if (!wordMenuOn() || e.metaKey) return;
+  const page = currentLayout.pages[sheetPage];
+  const spots = (page.words ?? []).flatMap((word) => word.glyphs.map((glyph) => ({ word, glyph })));
+  if (!spots.length) return;
+  let i = picked ? spots.findIndex((s) => s.glyph === picked.cell) : -1;
+  if (picked && i < 0) i = 0;
+  const jump = e.ctrlKey || e.altKey;
+  const firstOf = (k) => spots.findIndex((s) => s.word === spots[k].word);
+  let next;
+  if (e.key === 'ArrowRight') next = i < 0 ? 0 : jump ? spots.findIndex((s, k) => k > i && s.word !== spots[i].word) : i + 1;
+  else if (e.key === 'ArrowLeft') next = i < 0 ? 0 : !jump ? i - 1 : firstOf(i) < i ? firstOf(i) : i > 0 ? firstOf(i - 1) : 0;
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') next = i < 0 ? 0 : lineStep(spots, i, e.key === 'ArrowDown' ? 1 : -1);
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = spots.length - 1;
+  else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (i < 0) pickSpot(spots[0]);
+    $('word-menu').querySelector('.btn:not([hidden])')?.focus();
+    return;
+  } else return;
+  e.preventDefault(); // nicht scrollen
+  if (next < 0 || next >= spots.length) return; // am Rand bleibt es stehen
+  pickSpot(spots[next]);
+});
+function pickSpot({ word, glyph }) {
+  picked = { key: word.key, cell: glyph, at: [glyph.x + glyph.w / 2, glyph.y + glyph.h / 2] };
+  openWordMenu(word);
+  const char = /[\p{L}\p{N}]/u.test(glyph.char) ? glyph.char : tr('„{char}“', { char: glyph.char });
+  $('word-live').textContent = tr('{char} im Wort „{word}“', { char, word: word.key.split('\u00ad')[0] });
+}
+// Zeilen der Seite: Ein Wort beginnt eine neue, wenn es links vom vorigen steht oder unter ihm.
+// Gewählt wird in der Nachbarzeile das Wort und darin der Buchstabe, der waagerecht am nächsten ist.
+function lineStep(spots, i, dir) {
+  const words = [...new Set(spots.map((s) => s.word))];
+  const lines = [];
+  words.forEach((w, k) => {
+    const prev = words[k - 1];
+    if (!prev || w.x < prev.x || w.y + w.h / 2 > prev.y + prev.h) lines.push([]);
+    lines.at(-1).push(w);
+  });
+  const { word, glyph } = spots[i];
+  const target = lines[lines.findIndex((line) => line.includes(word)) + dir];
+  if (!target) return i;
+  const x = glyph.x + glyph.w / 2;
+  const dist = (w) => Math.max(w.x - x, 0, x - (w.x + w.w));
+  const near = target.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+  const g = glyphAt(near, x);
+  return spots.findIndex((s) => s.glyph === g);
+}
 
 // Fehlen Zeichen, stehen auf der Seite Lücken. Vor dem Speichern einmal fragen, damit niemand aus
 // Versehen eine lückenhafte Seite abgibt: jetzt schreiben, aus der Druckschrift ergänzen oder
@@ -3084,7 +3167,10 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     if (!$('view-schreiben').hidden) layoutGrid();
-    else renderSheet();
+    else {
+      renderSheet();
+      placeWordMenu(); // iPad gedreht: Rahmen und Menü an die neue Stelle des Worts
+    }
   }, 120);
 });
 

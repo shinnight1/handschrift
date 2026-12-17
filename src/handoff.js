@@ -12,9 +12,9 @@
 
 import { CELL_CHARS, isCustomChar } from './charset.js?v=21abbf36';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { tr } from './i18n.js?v=d78b261a';
-import { cleanStrokes, cleanName } from './profile.js?v=6265aa09';
-import { capText, MAX_LINK_TEXT } from './textlink.js?v=bcda45b7';
+import { tr } from './i18n.js?v=35149c44';
+import { cleanStrokes, cleanName } from './profile.js?v=c15dcb85';
+import { capText, MAX_LINK_TEXT } from './textlink.js?v=ffc9b4fa';
 import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // v1: Koordinaten in Zehntausendsteln, so genau wie gespeichert
@@ -245,12 +245,13 @@ function readStrokes(r) {
 // MAX_ROLLS Wörtern; Schlüssel sind Text.
 const MAX_ROLLS = 500;
 const MAX_ROLL = 9999;
+const MAX_ROLL_KEY = 200; // Zeichen je Wort (samt Nummer); längere Wörter würfelt nur „Neu mischen“
 function cleanRolls(rolls) {
   const out = {};
   if (!rolls || typeof rolls !== 'object' || Array.isArray(rolls)) return out;
   for (const [key, n] of Object.entries(rolls)) {
     if (Object.keys(out).length >= MAX_ROLLS) break;
-    if (key.length <= 200 && key !== '__proto__' && Number.isInteger(n) && n > 0 && n <= MAX_ROLL) out[key] = n;
+    if (key.length <= MAX_ROLL_KEY && key !== '__proto__' && Number.isInteger(n) && n > 0 && n <= MAX_ROLL) out[key] = n;
   }
   return out;
 }
@@ -378,4 +379,4 @@ function keepFiner(incoming, local) {
   return { ...incoming, cells: part(incoming.cells, local.cells), custom: part(incoming.custom, local.custom) };
 }
 
-export { MAX_LINK, packCells, unpackCells, handoffLink, readHandoff, sameRounded, keepFiner, cleanRolls };
+export { MAX_LINK, packCells, unpackCells, handoffLink, readHandoff, sameRounded, keepFiner, cleanRolls, MAX_ROLL_KEY };

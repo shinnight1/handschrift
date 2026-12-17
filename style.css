@@ -935,8 +935,12 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .sbox-se { right: -14px; bottom: -14px; cursor: nwse-resize; }
 /* Vorschau antippen (R32): Rahmen um das Wort in Tinte (Gold auf Papier ist verboten), daneben
    die Wahl als dunkle Fläche über dem Papier, ohne Glas. Knöpfe 44 px, untereinander. */
-#preview { cursor: pointer; }
+#preview { cursor: pointer; -webkit-tap-highlight-color: transparent; } /* kein Aufblitzen der ganzen Seite beim Tipp */
 .compose:has(#mode-sheet:checked) #preview { cursor: auto; }
+/* Mit der Tastatur: Fokusring in Gold um das Blatt (auf dem Papier wäre Gold zu schwach, und
+   .page-frame schneidet einen Ring am Canvas ab) */
+#preview:focus-visible { outline: none; }
+.page-frame:has(#preview:focus-visible) { outline: 2px solid var(--focus); outline-offset: var(--focus-gap); }
 .word-mark { position: absolute; z-index: 2; border: 1.5px solid var(--paper-ink); border-radius: 4px; pointer-events: none; }
 .word-menu {
   position: absolute; z-index: 3; display: grid; gap: 4px; padding: 6px; border-radius: var(--r-md); max-width: calc(100% - 16px);

@@ -95,7 +95,11 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    eigenen Handschrift „Dieses g neu schreiben“ (zum Kästchen der getippten Form, es wird dafür
    geleert, die Meldung holt sie zurück; war es eine verzogene Kopie, zum leeren Platz) und
    „Form nicht mehr verwenden“, wenn es vom Zeichen eine andere Form gibt (ihr Kästchen wird leer,
-   beim ersten Kästchen rückt die nächste Form nach, damit die Basis bleibt). Steht oben
+   beim ersten Kästchen rückt die nächste Form nach, damit die Basis bleibt). Mit der Tastatur ist
+   die Vorschau ein Tab-Ziel: Pfeile links und rechts wählen Buchstabe für Buchstabe, Strg oder Alt
+   dazu Wort für Wort, hoch und runter die Nachbarzeile; Enter führt ins Menü, Esc zurück, ein
+   Screenreader hört Buchstabe und Wort. Ein Wort über 200 Zeichen (etwa eine lange Adresse)
+   würfelt nur „Mischen“, die Meldung sagt das. Steht oben
    „Fehlt: *“, führt ein Tipp darauf direkt zum Kästchen für das Zeichen. Zeichen, die nicht in
    der Liste sind (z. B. `*`, `#`, `§`), bekommen dabei ein eigenes Kästchen unter „Eigene Zeichen“.
    „Ohne Akzent: é“ führt zum Kästchen für ´ unter „Akzente“; nur Akzente, die es dort nicht gibt
@@ -416,7 +420,8 @@ Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium d
 Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbwörtern, Unbekanntes
 wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
 Rückgängig holt ihn), ein Tipp auf ein Wort der Vorschau (`wuerfeln.test.mjs`: neu würfeln samt
-Rückgängig und Mitnehmen-Link, Form neu schreiben, Form nicht mehr verwenden), mehrere
+Rückgängig und Mitnehmen-Link, Form neu schreiben, Form nicht mehr verwenden; dasselbe mit der
+Tastatur, Rahmen und Menü nach dem Drehen am Wort, ein zu langes Wort meldet das ehrlich), mehrere
 Handschriften (`handschriften.test.mjs`: anlegen, wechseln, umbenennen, löschen, aus Link und
 Datei als neue speichern; mit der Google-Attrappe, auch mitten im Abgleich, kommt nie eine weitere
 nach Drive; die Frage zum Link folgt der Wahl, und „„Oma“ ersetzen“ ersetzt nie die

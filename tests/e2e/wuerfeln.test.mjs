@@ -33,8 +33,10 @@ function layout(rolls = {}) {
   const table = glyphTable({ cells, custom: {} }, ownTableOptions(DEFAULT_SETTINGS));
   return layoutText(TEXT, table, layoutOptions(DEFAULT_SETTINGS, null, { rolls }));
 }
-// Klick auf eine Stelle der Seite (Punkte) in der Vorschau
+// Klick auf eine Stelle der Seite (Punkte) in der Vorschau; das Blatt steht dafür in der Mitte
+// des Fensters (sonst läge die erste Zeile womöglich unter dem Kopf)
 async function tapAt(page, x, y) {
+  await page.locator('#preview').evaluate((c) => c.scrollIntoView({ block: 'center' }));
   const box = await page.locator('#preview').boundingBox();
   const k = box.width / layout().pages[0].width;
   await page.mouse.click(box.x + x * k, box.y + y * k);
@@ -151,12 +153,110 @@ for (const device of ['desktop', 'phone']) {
     await tapAt(page, 120, 100);
     await page.waitForSelector('#word-menu:not([hidden])');
     assert.deepEqual(await menu(page), ['Wort neu würfeln']);
+    // Der Hinweis verspricht nur, was das Menü hier kann
+    assert.match(await page.textContent('#preview-help'), /^Tippst du in der Vorschau auf ein Wort, kannst du es neu würfeln\.( Mit der Tastatur|$)/);
+    // Ein Tipp lässt nicht die ganze Seite aufblitzen (Tipp-Hervorhebung des Browsers)
+    assert.equal(await page.$eval('#preview', (c) => getComputedStyle(c).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
 
     // Arbeitsblatt: ein Tipp gehört den Feldern, kein Menü
     await page.click('label:has(#mode-sheet)');
     assert.equal(await page.isVisible('#word-menu'), false);
-    assert.equal(await page.isVisible('#preview-help'), false);
+    await page.waitForSelector('#preview-help', { state: 'hidden' }); // mit dem nächsten Satz
+    assert.equal(await page.getAttribute('#preview', 'tabindex'), null, 'die Vorschau ist dann kein Tab-Ziel');
     assert.deepEqual(errors, []);
     await context.close();
   });
 }
+
+test('Vorschau mit der Tastatur: Tab, Pfeile, Enter ins Menü, Esc zurück; Drehen; zu lange Wörter', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/`);
+  await page.setInputFiles('#import-profile', upload);
+  await toast(page, 'Kästchen geladen');
+  await page.evaluate(() => { location.hash = '#setzen'; });
+  await page.click('label:has(input[name="hand"][value="own"])');
+  await page.fill('#text', TEXT);
+  await settle(page);
+  assert.match(await page.textContent('#preview-help'), /Mit der Tastatur gehst du mit Tab in die Vorschau und wählst mit den Pfeiltasten einen Buchstaben\./);
+  const live = () => page.textContent('#word-live');
+  const active = () => page.evaluate(() => document.activeElement.id);
+
+  // Vom Text aus mit Tab erreichbar, der Fokusring liegt sichtbar um das Blatt
+  await page.focus('#text');
+  for (let i = 0; i < 10 && (await active()) !== 'preview'; i++) await page.keyboard.press('Tab');
+  assert.equal(await active(), 'preview', 'die Vorschau bekommt den Fokus');
+  assert.equal(await page.$eval('#page-frame', (f) => getComputedStyle(f).outlineStyle), 'solid');
+  assert.equal(await page.getAttribute('#preview', 'aria-describedby'), 'preview-help');
+
+  // Pfeil rechts: erster Buchstabe, Rahmen und Menü wie nach einem Tipp
+  const words = layout().pages[0].words;
+  const spots = words.flatMap((w) => w.glyphs.map((g) => ({ w, g })));
+  await page.keyboard.press('ArrowRight');
+  await page.waitForSelector('#word-menu:not([hidden])');
+  assert.equal(await live(), `${spots[0].g.char} im Wort „${words[0].key.split('\u00ad')[0]}“`);
+  assert.equal(await active(), 'preview', 'der Fokus bleibt auf der Vorschau');
+  // Bis zum ersten „a“ der ersten Form: „Dieses a neu schreiben“ ist erreichbar
+  const a = spots.findIndex((s) => s.g.cell === 0);
+  for (let i = 0; i < a; i++) await page.keyboard.press('ArrowRight');
+  assert.equal(await live(), `a im Wort „${spots[a].w.key.split('\u00ad')[0]}“`);
+  assert.deepEqual(await menu(page), ['Wort neu würfeln', 'Dieses a neu schreiben', 'Form nicht mehr verwenden']);
+  // Strg+Pfeil: nächstes Wort; Pfeil runter: Wort in der nächsten Zeile
+  await page.keyboard.press('Control+ArrowRight');
+  const next = words[words.indexOf(spots[a].w) + 1];
+  assert.equal(await live(), `${next.glyphs[0].char} im Wort „${next.key.split('\u00ad')[0]}“`);
+  const markY = (await page.locator('#word-mark').boundingBox()).y;
+  await page.keyboard.press('ArrowDown');
+  assert.ok((await page.locator('#word-mark').boundingBox()).y > markY + 5, 'Rahmen eine Zeile tiefer');
+  // In der zweiten Zeile das Wort, das waagerecht am nächsten am „K“ liegt
+  const x = next.glyphs[0].x + next.glyphs[0].w / 2;
+  const below = words.filter((w) => w.y > next.y + next.h / 2);
+  const dist = (w) => Math.max(w.x - x, 0, x - (w.x + w.w));
+  const under = below.filter((w) => w.y < Math.min(...below.map((b) => b.y)) + 5).reduce((p, w) => (dist(w) < dist(p) ? w : p));
+  assert.match(await live(), new RegExp(`im Wort „${under.key.split('\u00ad')[0]}“$`));
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await live(), `${next.glyphs[0].char} im Wort „${next.key.split('\u00ad')[0]}“`);
+
+  // Enter führt ins Menü, Enter würfelt, Esc schließt und gibt den Fokus an die Vorschau zurück
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  assert.equal(await active(), 'word-roll');
+  await page.keyboard.press('Enter');
+  await toast(page, 'Wort neu gewürfelt');
+  assert.deepEqual(await rollsOf(page), { [words[0].key]: 1 });
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#word-menu'), false);
+  assert.equal(await active(), 'preview');
+  // Mit Tab aus dem Menü hinaus: Es geht zu
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  assert.equal(await page.isVisible('#word-menu'), false, 'Menü zu, wenn der Fokus woanders ist');
+
+  // Fenster ändert die Größe (iPad gedreht): Rahmen und Menü gehen mit dem Wort
+  await page.focus('#preview');
+  await page.keyboard.press('ArrowRight');
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.waitForTimeout(400);
+  await settle(page);
+  const frame = await page.locator('#page-frame').boundingBox();
+  const k = frame.width / layout().pages[0].width;
+  const mark = await page.locator('#word-mark').boundingBox();
+  const w0 = layout({ [words[0].key]: 1 }).pages[0].words[0];
+  assert.ok(Math.abs(mark.x - (frame.x + w0.x * k - 3)) < 2 && Math.abs(mark.y - (frame.y + w0.y * k - 3)) < 2, 'Rahmen am Wort nach dem Drehen');
+  const box = await page.locator('#word-menu').boundingBox();
+  assert.ok(box.x + box.width <= frame.x + frame.width + 0.5, 'Menü ganz auf dem Blatt');
+
+  // Ein Wort über 200 Zeichen würfelt nur „Neu mischen“: ehrlich sagen statt „neu gewürfelt“
+  await page.keyboard.press('Escape');
+  await page.fill('#text', `https://example.org/${'abcdefghij'.repeat(25)}`);
+  await settle(page);
+  const kept = await rollsOf(page);
+  await page.focus('#preview');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await toast(page, 'Dieses Wort ist zu lang, um es allein neu zu würfeln. „Neu mischen“ würfelt alle Wörter neu.');
+  assert.deepEqual(await rollsOf(page), kept, 'nichts gewürfelt');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

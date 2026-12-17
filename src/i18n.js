@@ -367,6 +367,12 @@ const EN = {
   'Schreib das {char} hier neu.': 'Write the {char} again here.',
   'Schreib hier eine eigene Form für {char}. Bisher stand dafür eine leicht veränderte Kopie deiner ersten.': 'Write your own shape for {char} here. Until now, a slightly changed copy of your first one stood in for it.',
   'Diese Form von {char} kommt nicht mehr vor.': 'This shape of {char} is no longer used.',
+  'Tippst du in der Vorschau auf ein Wort, kannst du es neu würfeln oder einen Buchstaben neu schreiben.': 'Tap a word in the preview to shuffle it or rewrite a letter.',
+  'Tippst du in der Vorschau auf ein Wort, kannst du es neu würfeln.': 'Tap a word in the preview to shuffle it.',
+  'Mit der Tastatur gehst du mit Tab in die Vorschau und wählst mit den Pfeiltasten einen Buchstaben.': 'With a keyboard, press Tab to reach the preview and pick a letter with the arrow keys.',
+  '{char} im Wort „{word}“': '{char} in the word “{word}”',
+  'Dieses Wort ist zu lang, um es allein neu zu würfeln. „Neu mischen“ würfelt alle Wörter neu.': 'This word is too long to shuffle on its own. “Shuffle” shuffles all words.',
+  'Dieses Wort lässt sich nicht allein neu würfeln. „Neu mischen“ würfelt alle Wörter neu.': "This word can't be shuffled on its own. “Shuffle” shuffles all words.",
   // Mehrere Handschriften (R49)
   '„{name}“ hat einen neuen Stand aus Google Drive.': '“{name}” has a new version from Google Drive.',
   'Mit Google abgeglichen wird nur „{name}“. Deine anderen Handschriften liegen nur auf diesem Gerät.': 'Only “{name}” is synced with Google. The others are only on this device.',
