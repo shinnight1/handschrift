@@ -4,7 +4,7 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=c60dbe5e';
+import { estimateSkew, findSheet, insetQuad, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=1cccfaf6';
 import { tr } from './i18n.js?v=aea9f325';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
@@ -37,12 +37,14 @@ const canvasBlob = (canvas, type, quality) => new Promise((resolve, reject) => {
   canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr('Das Blatt ist zu groß für diesen Browser.')))), type, quality);
 });
 
-// Graustufen-Kopie eines Canvas in der Größe w × h.
-function grayOf(canvas, w, h) {
+// Graustufen-Kopie eines Canvas in der Größe w × h. smooth: stark verkleinert mit dem besseren
+// Filter (sonst zerfallen Kanten und Rauschen in Treppen).
+function grayOf(canvas, w, h, { smooth = false } = {}) {
   const small = document.createElement('canvas');
   small.width = w;
   small.height = h;
   const ctx = small.getContext('2d', { willReadFrequently: true });
+  if (smooth) ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(canvas, 0, 0, w, h);
   const rgba = ctx.getImageData(0, 0, w, h).data;
   small.width = small.height = 0;
@@ -51,32 +53,78 @@ function grayOf(canvas, w, h) {
   return gray;
 }
 
-// Schief fotografiertes oder gescanntes Blatt gerade drehen (estimateSkew), damit Linien
-// waagerecht liegen: für die Erkennung und fürs Ergebnis.
-function straighten(canvas, width) {
-  const k = Math.min(1, 100 / 72 / (canvas.width / width)); // 100 dpi reichen
+// Handyfoto mit Tisch: das Blatt finden (findSheet, auf einer Kopie mit 400 Pixeln Länge) und das
+// Foto auf sein Rechteck zuschneiden. Der Tisch in den Ecken bleibt bis straighten(), das alles
+// außerhalb des Vierecks weiß macht; so gleicht flatten() die Ränder des Blatts nicht gegen Weiß aus.
+// Liefert {canvas, quad} (Ecken im neuen Canvas, ein halbes Pixel der Kopie nach innen) oder null.
+function cutSheet(canvas) {
+  const k = Math.min(1, 400 / Math.max(canvas.width, canvas.height));
   const w = Math.max(1, Math.round(canvas.width * k));
   const h = Math.max(1, Math.round(canvas.height * k));
-  const angle = estimateSkew(grayOf(canvas, w, h), w, h);
-  if (!angle) return canvas;
+  const found = findSheet(grayOf(canvas, w, h, { smooth: true }), w, h);
+  if (!found) return null;
+  const quad = insetQuad(found, 0.5).map(([x, y]) => [x / k, y / k]);
+  const x0 = Math.max(0, Math.floor(Math.min(...quad.map((p) => p[0]))));
+  const y0 = Math.max(0, Math.floor(Math.min(...quad.map((p) => p[1]))));
+  const x1 = Math.min(canvas.width, Math.ceil(Math.max(...quad.map((p) => p[0]))));
+  const y1 = Math.min(canvas.height, Math.ceil(Math.max(...quad.map((p) => p[1]))));
   const out = document.createElement('canvas');
-  out.width = canvas.width;
-  out.height = canvas.height;
+  out.width = Math.max(1, x1 - x0);
+  out.height = Math.max(1, y1 - y0);
+  out.getContext('2d', { willReadFrequently: true }).drawImage(canvas, -x0, -y0);
+  return { canvas: out, quad: quad.map(([x, y]) => [x - x0, y - y0]) };
+}
+
+// Schief fotografiertes oder gescanntes Blatt gerade drehen (estimateSkew, auf einer Kopie im
+// Maßstab k), damit Linien waagerecht liegen: für die Erkennung und fürs Ergebnis. Mit Viereck
+// (Foto mit Tisch, cutSheet) zählt für die Schräglage nur, was darin liegt; danach ist das Bild
+// so groß wie das gedrehte Viereck und außerhalb weiß.
+function straighten(canvas, k, quad = null) {
+  const w = Math.max(1, Math.round(canvas.width * k));
+  const h = Math.max(1, Math.round(canvas.height * k));
+  const angle = estimateSkew(grayOf(canvas, w, h), w, h, { quad: quad && quad.map(([x, y]) => [x * k, y * k]) });
+  if (!angle && !quad) return canvas;
+  const rad = (-angle * Math.PI) / 180;
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  let box = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+  if (quad) {
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const turned = quad.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]);
+    const x0 = Math.floor(Math.min(...turned.map((p) => p[0])));
+    const y0 = Math.floor(Math.min(...turned.map((p) => p[1])));
+    box = {
+      x: x0, y: y0,
+      w: Math.max(1, Math.ceil(Math.max(...turned.map((p) => p[0]))) - x0),
+      h: Math.max(1, Math.ceil(Math.max(...turned.map((p) => p[1]))) - y0),
+    };
+  }
+  const out = document.createElement('canvas');
+  out.width = box.w;
+  out.height = box.h;
   const ctx = out.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, out.width, out.height);
-  ctx.translate(out.width / 2, out.height / 2);
-  ctx.rotate((-angle * Math.PI) / 180);
-  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  ctx.translate(cx - box.x, cy - box.y);
+  ctx.rotate(rad);
+  ctx.translate(-cx, -cy);
+  if (quad) {
+    ctx.beginPath();
+    quad.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.clip();
+  }
+  ctx.drawImage(canvas, 0, 0);
   canvas.width = canvas.height = 0;
   return out;
 }
 
-// Seite aus einem fertig gemalten Canvas: gerade gerückt, als JPEG zum Speichern und
-// Ausgeben, dazu die gedruckten Linien, gesucht auf einer kleineren Graustufen-Kopie. Fotos
-// sind schon ausgeglichen (flatten), dort darf die Erkennung blassere Punkte mitnehmen.
-async function canvasToPage(source, width, height, { photo = false } = {}) {
-  const canvas = straighten(source, width);
+// Seite aus einem fertig gemalten Canvas: gerade gerückt (straight: ist es schon), als JPEG zum
+// Speichern und Ausgeben, dazu die gedruckten Linien, gesucht auf einer kleineren Graustufen-Kopie.
+// Fotos sind schon ausgeglichen (flatten), dort darf die Erkennung blassere Punkte mitnehmen.
+async function canvasToPage(source, width, height, { photo = false, straight = false } = {}) {
+  const canvas = straight ? source : straighten(source, Math.min(1, 100 / 72 / (source.width / width)));
   const jpeg = new Uint8Array(await (await canvasBlob(canvas, 'image/jpeg', 0.85)).arrayBuffer());
   const scale = Math.min(ANALYSIS_DPI / 72, canvas.width / width);
   const aw = Math.max(1, Math.round(width * scale));
@@ -197,19 +245,30 @@ async function imageToPages(file) {
     }
     const w = img.naturalWidth;
     const h = img.naturalHeight;
-    // Seitengröße: lange Seite wie A4 (297 mm), die kurze im Verhältnis des Bilds
-    const long = 841.89;
-    const [width, height] = w >= h ? [long, (long * h) / w] : [(long * w) / h, long];
     const k = Math.min(1, Math.sqrt(maxPixels(1) / (w * h)));
-    const canvas = document.createElement('canvas');
+    let canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * k));
     canvas.height = Math.max(1, Math.round(h * k));
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff'; // durchsichtige PNGs auf Weiß
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    // Liegt das Blatt auf einem Tisch, nur das Blatt: zuschneiden, ausgleichen, gerade drehen
+    // (perspektivisch entzerrt wird noch nicht; das Blatt behält die Form aus dem Foto)
+    const cut = cutSheet(canvas);
+    if (cut) {
+      canvas.width = canvas.height = 0;
+      canvas = cut.canvas;
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    }
     flatten(ctx, canvas.width, canvas.height);
-    const page = await canvasToPage(canvas, width, height, { photo: true });
+    canvas = straighten(canvas, Math.min(1, 1169 / Math.max(canvas.width, canvas.height)), cut?.quad); // ~100 dpi bei A4
+    // Seitengröße: lange Seite wie A4 (297 mm), die kurze im Verhältnis des Blatts
+    const long = 841.89;
+    const [width, height] = canvas.width >= canvas.height
+      ? [long, (long * canvas.height) / canvas.width]
+      : [(long * canvas.width) / canvas.height, long];
+    const page = await canvasToPage(canvas, width, height, { photo: true, straight: true });
     canvas.width = canvas.height = 0;
     return { pages: [page], skipped: 0 };
   } finally {

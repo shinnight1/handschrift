@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { openSite, openApp, reloadApp, download, latin1, settle, fakeViewport } from './harness.mjs';
 import { PdfDoc, MM } from '../../src/pdf.js';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
+import { photoSheet, deskJpeg } from '../desk-photo.mjs';
 
 const site = await openSite();
 
@@ -500,6 +501,68 @@ for (const [lang, path, labels] of [['de', 'app/', ['Breite einpassen', 'Seite e
     await page.click('label:has(#mode-text)');
     await page.waitForFunction(() => document.getElementById('fit').hidden);
     assert.ok(Math.abs((await width()) - whole.width) < 3, 'Leeres Blatt: ganze Seite im Fenster');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// R02: Handyfoto eines Blatts auf dem Tisch, um 3,2° gedreht. Vorher richtete sich die Schräglage
+// nach den Tischkanten, es fanden sich kaum Linien, und der Tisch kam mit ins PDF.
+const DESK = deskJpeg(photoSheet(), { W: 1200, H: 1600, noise: 3 });
+// Das Blatt im Speicher (IndexedDB) und am Rand seines Bilds: wie viele Pixel sind dunkel?
+const storedPhoto = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const req = indexedDB.open('siebwrite');
+  req.onerror = () => reject(req.error);
+  req.onsuccess = () => {
+    const all = req.result.transaction('sheet').objectStore('sheet').getAll();
+    all.onsuccess = async () => {
+      req.result.close();
+      const sheet = all.result.find((x) => x?.pages?.length);
+      const p = sheet.pages[0];
+      const img = new Image();
+      img.src = URL.createObjectURL(new Blob([p.jpeg], { type: 'image/jpeg' }));
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const { data } = ctx.getImageData(0, 0, c.width, c.height);
+      let dark = 0;
+      let edge = 0;
+      for (let y = 0; y < c.height; y++) {
+        for (let x = 0; x < c.width; x++) {
+          if (x > 2 && y > 2 && x < c.width - 3 && y < c.height - 3) continue;
+          edge++;
+          if (data[(y * c.width + x) * 4 + 1] < 150) dark++;
+        }
+      }
+      resolve({ width: p.width, height: p.height, rules: p.rules.filter((r) => r.x1 - r.x0 > 340).length, all: p.rules.map((r) => [Math.round(r.y), Math.round(r.x0), Math.round(r.x1)]), dark: dark / edge });
+    };
+  };
+}));
+
+for (const device of ['desktop', 'phone']) {
+  test(`Arbeitsblatt aus einem Handyfoto mit Tisch (${device}): zugeschnitten, gerade, alle Linien`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'IMG_2041.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(DESK.jpeg) });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 30000 });
+    const stored = await storedPhoto(page);
+    assert.ok(Math.abs(stored.height / stored.width - 841.89 / 595.28) < 0.03, `aufs Blatt zugeschnitten (A4 hochkant): ${stored.width} × ${stored.height}`);
+    assert.equal(stored.rules, 18, `alle 18 Antwortlinien gefunden: ${JSON.stringify(stored.all)}`);
+    assert.ok(stored.dark < 0.02, `kein Tisch am Rand: ${stored.dark}`);
+    // Ein Tipp knapp über die erste Linie: ein Feld so breit wie die Linien (20 bis 190 mm)
+    await tapSheet(page, 100, 47, device !== 'desktop');
+    await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+    const box = await page.evaluate(() => {
+      const el = document.querySelector('#sheet-layer .sbox:not(.is-band)');
+      const layer = document.getElementById('sheet-layer').getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { left: (r.left - layer.left) / layer.width, right: (r.right - layer.left) / layer.width };
+    });
+    assert.ok(Math.abs(box.left * 210 - 20) < 3 && Math.abs(box.right * 210 - 190) < 3, `Feld auf der Linie: ${JSON.stringify(box)}`);
     assert.deepEqual(errors, []);
     await context.close();
   });

@@ -88,9 +88,15 @@ Graustufenbild der Seite (150 dpi). Eine Linie ist eine Pixelzeile, die in Fenst
 dunkel genug ist, während 0,8 und 1,2 mm darüber und darunter fast nichts gedruckt ist; daran fällt
 Text heraus. Punkt- und Strichlinien halten Lücken bis 3 mm aus, im Foto zerfallene Punktlinien
 werden über leere Lücken wieder verbunden. Senkrechte Linien (dieselbe Suche auf dem gedrehten Bild)
-grenzen Tabellenzellen ab. Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Schatten und
-graues Papier je Bildblock auf Weiß gezogen, Schräglage geschätzt (Projektionsprofil, ±5°) und
-gerade gedreht. PDFs liest PDF.js (Mozilla) aus `vendor/pdfjs-6.4.299/`; es lädt erst beim ersten
+grenzen Tabellenzellen ab. Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Liegt das
+Blatt auf einem Tisch, sucht `findSheet()` es zuerst auf einer Kopie mit 400 Pixeln Länge als
+hellste zusammenhängende Fläche (an Kanten springt die Helligkeit, Schatten verlaufen weich), legt
+Geraden durch ihre Ränder und schneidet auf dieses Viereck zu; außerhalb wird es weiß. Hebt sich
+nichts sicher ab (Scan, weißer Tisch, harter Schatten quer übers Blatt, Helles oder Gedrucktes
+außerhalb), bleibt das ganze Bild. Dann Schatten und graues Papier je Bildblock auf Weiß gezogen,
+Schräglage geschätzt (Projektionsprofil, ±5°, nur im Viereck: Tischkanten ergäben sonst die
+schärfsten Spitzen) und gerade gedreht. Perspektivisch entzerrt wird noch nicht: Ein schräg von
+oben fotografiertes Blatt behält seine Trapezform, die Ecken werden weiß. PDFs liest PDF.js (Mozilla) aus `vendor/pdfjs-6.4.299/`; es lädt erst beim ersten
 PDF. Höchstens 20 Seiten, je Seite höchstens 6 Megapixel (220 dpi bei A4), ab fünf Seiten 4.
 
 Das Blatt bleibt im Browser: Seiten als JPEG in IndexedDB (`siebwrite` → `sheet`), die Felder im
@@ -227,7 +233,8 @@ node --test
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
 (Markdown), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
 das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arbeitsblätter
-(Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt), die englische Fassung und
+(Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
+Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`), die englische Fassung und
 den Weg für KI-Agenten (Text-Link, Kommandozeile, MCP-Server, ZIP) ohne Browser. Den Abgleich
 spielt `tests/sync.test.mjs` mit mehreren Geräten über die echte `src/drive.js` durch; Google bildet
 `tests/fake-google.mjs` nach (Drive-API mit Versionen, Anmeldeskript, mehrere Konten), dieselbe
@@ -248,7 +255,8 @@ doppeltes Feld, nach dem Verkleinern auf eine Linie je Linie ein Feld, Eingabe e
 unter dem Feld, am Handy als Leiste über der Tastatur, die Speichern-Leiste kommt nach dem Entfernen
 des Blatts wieder, mehrzeiliger Text bleibt ganz zu sehen; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
 Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px eine Zeile, und
-„Speichern“ steht mit „Seite einpassen“ im Fenster), Handschrift und
+„Speichern“ steht mit „Seite einpassen“ im Fenster; ein Handyfoto mit Tisch wird aufs Blatt
+zugeschnitten und gerade gedreht, alle Linien sind gefunden), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst
@@ -423,8 +431,8 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen, Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
-| `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
-| `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos ausgleichen und gerade drehen, Speichern in IndexedDB, Felder über der Vorschau |
+| `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
+| `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB, Felder über der Vorschau |
 | `vendor/pdfjs-6.4.299/` | PDF.js von Mozilla (Apache 2.0), unverändert aus `pdfjs-dist`; neue Fassung: Ordner mit neuer Nummer, Pfad in `src/sheet.js` |
 | `src/presets.js`, `src/presets-data.js` | Fertige Handschriften: Daten aus `tools/build-presets.mjs`, Varianten, Profil wie das eigene |
 | `src/i18n.js` | Sprache der Seite und Übersetzungen (`tr()`) |
