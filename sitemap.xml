@@ -94,4 +94,46 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/fill-in-worksheet-handwriting/"/>
   </url>
+  <url>
+    <loc>https://siebwrite.de/text-in-handschrift-umwandeln/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/text-in-handschrift-umwandeln/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/text-to-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/text-to-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/text-to-handwriting/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/text-in-handschrift-umwandeln/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/text-to-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/text-to-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/lernzettel-karteikarten-handschrift/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/lernzettel-karteikarten-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/study-notes-flashcards-handwriting/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/lernzettel-karteikarten-handschrift/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/study-notes-flashcards-handwriting/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/handschrift-ohne-schreiben/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/handschrift-ohne-schreiben/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
+  </url>
+  <url>
+    <loc>https://siebwrite.de/en/handwriting-when-writing-is-hard/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/handschrift-ohne-schreiben/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/handwriting-when-writing-is-hard/"/>
+  </url>
 </urlset>

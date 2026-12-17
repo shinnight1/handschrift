@@ -538,6 +538,9 @@ test('Impressum: von jeder Seite aus verlinkt, vollständig und nicht in Suchmas
     'en/goodnotes-text-to-handwriting/index.html': 'href="../legal/"', 'en/handwriting-font/index.html': 'href="../legal/"',
     'ki/index.html': 'href="../impressum/"', 'en/ai/index.html': 'href="../legal/"',
     'arbeitsblatt-ausfuellen-handschrift/index.html': 'href="../impressum/"', 'en/fill-in-worksheet-handwriting/index.html': 'href="../legal/"',
+    'text-in-handschrift-umwandeln/index.html': 'href="../impressum/"', 'en/text-to-handwriting/index.html': 'href="../legal/"',
+    'lernzettel-karteikarten-handschrift/index.html': 'href="../impressum/"', 'en/study-notes-flashcards-handwriting/index.html': 'href="../legal/"',
+    'handschrift-ohne-schreiben/index.html': 'href="../impressum/"', 'en/handwriting-when-writing-is-hard/index.html': 'href="../legal/"',
   };
   for (const [page, needle] of Object.entries(links)) assert.ok(read(page).includes(needle), `${page}: Link zum Impressum`);
   for (const page of ['impressum/index.html', 'en/legal/index.html']) {

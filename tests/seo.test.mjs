@@ -220,3 +220,32 @@ test('Arbeitsblatt: Ratgeber DE/EN mit vier Schritten, Vorher-Nachher-Bild, Beta
     assert.ok(homeFaq.some(([, , a]) => a.includes(`href="${guideHref}"`)), `${landing}: eine Frage verweist auf den Ratgeber`);
   }
 });
+
+// Jeder Ratgeber ist auffindbar: in Sitemap und llms.txt, mit FAQ in den strukturierten Daten und
+// von der Startseite seiner Sprache aus verlinkt (Fuß). Die neuen nennen ihre Grenzen.
+test('Ratgeber: in Sitemap, llms.txt und FAQ_PAGES, von der Startseite verlinkt; neue nennen ihre Grenzen', async () => {
+  const llms = read('llms.txt');
+  const guides = (await pageList()).filter((p) => read(p).includes('<main class="guide">'));
+  assert.ok(guides.length >= 14, `nur ${guides.length} Ratgeber gefunden`);
+  for (const page of guides) {
+    const html = read(page);
+    const url = `${ORIGIN}${page.replace(/index\.html$/, '')}`;
+    assert.ok(LOCS.includes(url), `${url} fehlt in der Sitemap`);
+    assert.ok(llms.includes(`(${url})`), `${url} fehlt in llms.txt`);
+    if (html.includes('<details')) assert.ok(FAQ_PAGES.includes(page), `${page} fehlt in FAQ_PAGES`);
+    const home = page.startsWith('en/') ? 'en/index.html' : 'index.html';
+    const href = page.replace(/^en\//, '').replace(/index\.html$/, '');
+    assert.ok(read(home).match(/<footer class="foot">[\s\S]*?<\/footer>/)[0].includes(`href="${href}"`), `${home}: Fuß verlinkt ${href} nicht`);
+  }
+  for (const [page, needles] of [
+    ['text-in-handschrift-umwandeln/index.html', ['Word-Dateien, Bilder oder Schriftarten macht es nicht', 'Jeder Strich ist gleich dick']],
+    ['en/text-to-handwriting/index.html', ['It doesn’t make Word files, images or fonts', 'Every stroke has the same width']],
+    ['lernzettel-karteikarten-handschrift/index.html', ['Ein eigenes Format für Karteikarten hat Siebwrite noch nicht', 'Formeln über mehrere Zeilen setzt Siebwrite nicht', 'Zählt ein Lernzettel aus Siebwrite als handgeschrieben?']],
+    ['en/study-notes-flashcards-handwriting/index.html', ['Siebwrite doesn’t have its own flashcard format yet', 'formulas over several lines', 'Does a study sheet from Siebwrite count as handwritten?']],
+    ['handschrift-ohne-schreiben/index.html', ['Eine Therapie oder einen Nachteilsausgleich ersetzt Siebwrite aber nicht', 'Ein Text aus Siebwrite ist nicht von Hand geschrieben', 'Ist Siebwrite ein anerkanntes Hilfsmittel?']],
+    ['en/handwriting-when-writing-is-hard/index.html', ['Siebwrite doesn’t replace therapy or school accommodations', 'A text from Siebwrite isn’t handwritten', 'Is Siebwrite an approved aid?']],
+  ]) {
+    const html = read(page);
+    for (const needle of needles) assert.ok(html.includes(needle), `${page}: „${needle}“ fehlt`);
+  }
+});

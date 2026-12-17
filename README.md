@@ -409,6 +409,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `.claude/skills/siebwrite-design/` | Regeln gegen den KI-Einheitslook (`SKILL.md`, `regeln.md`) und die Prüfung `pruefen.mjs` |
 | `goodnotes-text-in-handschrift/`, `handschrift-als-schriftart/` (englisch unter `en/goodnotes-text-to-handwriting/`, `en/handwriting-font/`) | Ratgeber für die häufigsten Suchanfragen: Anleitung mit Vergleich der Wege, Schriftart oder echte Striche. Fakten zu fremden Angeboten mit Stand und Quelle |
 | `arbeitsblatt-ausfuellen-handschrift/` (englisch `en/fill-in-worksheet-handwriting/`) | Ratgeber Arbeitsblatt: vier Schritte, Vorher und nachher, Grenzen (GoodNotes Beta, 20 Seiten, nur Zeichen aus dem Alphabet), Schulfrage. Die Bilder (`vorher.jpg`, `nachher.jpg`, englisch `before.jpg`, `after.jpg`, je 740 × 580) sind die Vorschau `#preview` der App: ein mit `PdfDoc` (`src/pdf.js`) gebautes Übungsblatt, vier Felder per Tipp, Schreibschrift, oben 1122 × 880 Pixel ausgeschnitten. Die Startseiten zeigen dieselben Bilder im Abschnitt `#arbeitsblatt` |
+| `text-in-handschrift-umwandeln/`, `lernzettel-karteikarten-handschrift/`, `handschrift-ohne-schreiben/` (englisch `en/text-to-handwriting/`, `en/study-notes-flashcards-handwriting/`, `en/handwriting-when-writing-is-hard/`) | Ratgeber ohne GoodNotes-Bezug: Text zu Handschrift mit PDF und Druck; Lernzettel und Karteikarten (ein Kartenformat und Formeln gibt es noch nicht, die Seite sagt das); Handschrift bei Dysgrafie, Tremor oder verletzter Hand (Alphabet in Etappen, „Ein Zeichen groß“, Nachteilsausgleich klärt die Schule). Jede Seite nennt ihre Grenzen. Kommen Karteikarten oder Formeln dazu, die Lernzettel-Seite samt Stand, `dateModified` und `lastmod` nachziehen |
 | `llms.txt`, `sitemap.xml`, `robots.txt` | Für Suchmaschinen und KI-Crawler. Neue Seiten in die Sitemap (mit `hreflang`) eintragen; `tools/version.mjs` findet sie selbst |
 | `tools/structured-data.mjs` | Zieht die FAQ in den strukturierten Daten (JSON-LD) aus den sichtbaren Fragen nach: nach jeder geänderten Frage `node tools/structured-data.mjs`. `tests/seo.test.mjs` prüft das, dazu Canonical, Sitemap und hreflang |
 | `impressum/index.html`, `en/legal/index.html` | Impressum nach § 5 DDG und § 18 Abs. 1 MStV; von jeder Seite klein im Footer verlinkt (Pflicht: „leicht erkennbar“), `noindex` und nicht in der Sitemap, damit die Anschrift nicht in Suchergebnissen steht. Der Test prüft die Links. |
@@ -459,7 +460,9 @@ sind deshalb nicht eingebaut:
   verlangt; dann `https://siebwrite.de/sitemap.xml` einreichen. Bing Webmaster Tools kann die
   bestätigte Seite aus der Search Console übernehmen. Auf der Seite selbst ändert sich dafür nichts:
   kein Skript, kein Meta-Tag. Danach zeigen beide, mit welchen Suchbegriffen Besucher kommen; nach
-  diesen Daten richtet sich die Reihenfolge weiterer Ratgeber.
+  diesen Daten richtet sich, welche Ratgeber ausgebaut, weiter oben verlinkt oder neu geschrieben
+  werden. Die drei Ratgeber vom Dezember 2026 (Text umwandeln, Lernzettel, Schreiben fällt schwer)
+  sind ohne diese Daten entstanden.
 - **Unterstützen:** Ein Link „Unterstützen“ (GitHub Sponsors oder Ko-fi) braucht ein Konto des
   Besitzers. Ist es eingerichtet, kommt er neben „Quellcode auf GitHub“ in den Fuß aller Seiten (DE
   und EN), als einfacher Link ohne Skript oder Knopf des Dienstes. Verarbeitet der Dienst Daten von
