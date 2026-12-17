@@ -51,6 +51,12 @@ for (const [device, viewport] of [['ipad', { width: 820, height: 1180 }], ['ipad
       assert.ok(b['.export'].bottom <= viewport.height, 'Speichern im ersten Bildschirm');
       // Einstellungen links unter dem Text
       assert.ok(b['#settings-panel'].top > b['.panel-text'].bottom && b['#settings-panel'].right <= b['#preview'].left);
+      // Tab-Reihenfolge wie im Markenbuch beschrieben: nach dem Text rechts die Vorschau mit
+      // Speichern, dann zurück nach links unten zu den Einstellungen
+      const tabOrder = await page.evaluate(() => [...document.querySelectorAll('#compose button, #compose textarea, #compose input')]
+        .filter((el) => el.getClientRects().length && !el.disabled && el.tabIndex >= 0).map((el) => el.id).filter(Boolean));
+      const at = (id) => tabOrder.indexOf(id);
+      assert.ok(at('text') < at('reshuffle') && at('reshuffle') < at('save-goodnotes') && at('save-pdf') < at('format-a4'), `Tab-Reihenfolge: ${tabOrder.join(' ')}`);
 
       // Tippen: Text ganz unten im Feld, die Vorschau bleibt im Fenster und zeigt ihn
       await page.click('#text');

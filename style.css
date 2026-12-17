@@ -511,7 +511,10 @@ html:not([data-ready]) .foot { visibility: hidden; }
 /* Ab 700 px (also auch iPad hochkant) zwei Spalten: links Text und Einstellungen, rechts die
    Vorschau, die beim Tippen stehen bleibt. Schmaler eine Spalte in der Reihenfolge des HTML:
    Handschrift und Text, gleich danach die Vorschau mit Fehlt-Hinweis und Speichern, dann Format,
-   Papier und Farbe (R09). Die Tab-Reihenfolge folgt so dem, was man sieht. */
+   Papier und Farbe (R09). Schmal folgt die Tab-Reihenfolge so dem Bild. Zweispaltig springt sie
+   nach dem Text nach rechts in die Vorschau (Fehlt-Hinweis, Neu mischen, Speichern) und dann
+   zurück nach links unten zu Format, Papier und Farbe: Zeile für Zeile, in der Reihenfolge der
+   Arbeit, aber nicht erst die ganze linke Spalte. */
 .compose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 14px; }
 @media (min-width: 700px) {
   /* Zeile 2 nimmt, was die Vorschau länger ist: Die Einstellungen stehen direkt unter dem Text */
