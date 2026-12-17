@@ -925,7 +925,7 @@ $('share-profile').addEventListener('click', async () => {
 async function askLongLink(length) {
   const touch = isTouch();
   const google = cloud.available && !cloud.on;
-  const bare = await handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: '', settings });
+  const bare = await handoffLink({ cells: store.profile.cells, custom: store.profile.custom, text: '', settings, name: store.nameOf(store.activeId) });
   const n = length.toLocaleString(lang);
   askDialog({
     title: tr('Der Link wäre zu lang'),
@@ -1802,7 +1802,8 @@ function renderSheet() {
   $('sheet-drop').hidden = !waiting;
   $('preview').hidden = waiting;
   $('sheet-layer').hidden = !isSheet || !sheet;
-  $('preview-help').hidden = isSheet || Boolean(guest) || !currentLayout;
+  // Der Hinweis nur, wo ein Tipp das Wortmenü öffnet (nicht bei Arbeitsblatt und Karteikarten)
+  $('preview-help').hidden = !wordMenuOn();
   // Vorschau antippen (R32): mit der Tastatur erreichbar, solange es das Menü gibt
   if (wordMenuOn()) $('preview').tabIndex = 0;
   else $('preview').removeAttribute('tabindex');

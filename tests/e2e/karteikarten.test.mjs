@@ -59,6 +59,8 @@ for (const device of ['desktop', 'phone']) {
     assert.equal(await info(page), '2/4');
     assert.ok(await inkBox(page), 'Rückseite beschrieben');
     assert.match(await page.textContent('#goodnotes-note'), /A6 quer ist Beta/);
+    // Ein Tipp auf die Vorschau öffnet hier kein Wortmenü (R32): dann auch kein Hinweis darauf
+    assert.equal(await page.isVisible('#preview-help'), false);
 
     // PDF: je Karte zwei Seiten A6 quer
     const pdf = await download(page, '#save-pdf');
