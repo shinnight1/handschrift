@@ -6,9 +6,9 @@
 
 import { CELL_CHARS, isCustomChar } from './charset.js?v=8188ef8f';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { tr } from './i18n.js?v=9bd9ea91';
-import { cleanStrokes } from './profile.js?v=ef27cbec';
-import { capText } from './textlink.js?v=da2c6dc8';
+import { tr } from './i18n.js?v=f6768808';
+import { cleanStrokes } from './profile.js?v=5f84578e';
+import { capText } from './textlink.js?v=2ad1492d';
 import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // Koordinaten in Zehntausendsteln, so genau wie gespeichert

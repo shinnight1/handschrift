@@ -454,6 +454,8 @@ test('Finger auf dem Kästchen: schnell und gerade über den Rand ist ein Wische
   // Strich: im Kästchen, knapp über den Rand, langsam, krumm, schräg oder zu kurz
   assert.equal(swipeOf(path([100, 420], [100, 530], 120), small), null, 'schnelles l im Kästchen');
   assert.equal(swipeOf(path([100, 430], [100, 542], 150), small), null, '5 px über den Rand');
+  assert.equal(swipeOf(path([100, 463], [100, 547], 120), small), null, 'schneller p-Stamm, 10 px unter das Kästchen');
+  assert.equal(swipeOf(path([100, 430], [100, 560], 150), small), 'scroll', 'schnell 23 px über den Rand');
   assert.equal(swipeOf(path([100, 430], [100, 555], 700), small), null, 'langsam, 18 px über den Rand');
   assert.equal(swipeOf(path([100, 520], [100, 360], 150, 40), small), null, 'Bogen');
   assert.equal(swipeOf(path([40, 520], [170, 380], 150), small), null, 'schräg');
@@ -462,17 +464,22 @@ test('Finger auf dem Kästchen: schnell und gerade über den Rand ist ein Wische
   const arc = Array.from({ length: 9 }, (_, i) => [big.left + (0.2 + 0.5 * i / 8) * 342, big.top + (0.58 + 0.2 * Math.sin(Math.PI * i / 8)) * 297, 1000 + i]);
   assert.equal(swipeOf(arc, big), null);
   assert.equal(swipeOf(arc, big, { sides: true }), null);
-  // Waagerecht blättert nur mit sides (ein Kästchen groß): nach links über den Rand oder bis nah daran
+  // Waagerecht blättert nur mit sides (ein Kästchen groß): schnell nach links über den Rand. Am
+  // Handy sind daneben 24 px bis zum Bildschirmrand, 8 px darüber hinaus reichen.
   const left = path([330, 550], [10, 560], 180);
   assert.equal(swipeOf(left, big), null);
   assert.equal(swipeOf(left, big, { sides: true }), 'next');
-  assert.equal(swipeOf(path([300, 550], [60, 545], 160), big, { sides: true }), 'next', 'bis nah an den Rand');
   assert.equal(swipeOf(path([60, 550], [380, 550], 200), big, { sides: true }), 'prev');
+  assert.equal(swipeOf(path([300, 550], [20, 550], 160), big, { sides: true }), null, 'nur 4 px über den Rand');
   // Querstrich eines T mitten im Kästchen, auch schnell: ein Strich
   assert.equal(swipeOf(path([110, 500], [280, 500], 120), big, { sides: true }), null);
   assert.equal(swipeOf(path([280, 500], [110, 500], 120), big, { sides: true }), null);
-  // Langsam bis nah an den Rand: ein Strich
-  assert.equal(swipeOf(path([300, 550], [60, 545], 800), big, { sides: true }), null);
+  // Schnell bis nah an den Rand, aber in der Schreibfläche (Bindestrich, Gleichheitszeichen): ein Strich
+  assert.equal(swipeOf(path([300, 550], [60, 545], 160), big, { sides: true }), null, 'bis nah an den linken Rand');
+  assert.equal(swipeOf(path([92, 560], [322, 562], 380), big, { sides: true }), null, 'von 20 % bis 87 % der Breite');
+  assert.equal(swipeOf(path([75, 560], [360, 560], 250), big, { sides: true }), null, 'von 15 % bis 2 px vor den rechten Rand');
+  // Langsam über den Rand: ein Strich (abgeschnitten)
+  assert.equal(swipeOf(path([300, 550], [10, 545], 900), big, { sides: true }), null);
 });
 
 test('Eigene Farben: #rrggbb geht in Vorschau, PDF und GoodNotes, Unsinn fällt auf Schwarz', () => {

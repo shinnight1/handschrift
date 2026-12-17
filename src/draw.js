@@ -6,7 +6,7 @@
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
 import { simplify, smooth, round4, clipToRect } from './geometry.js?v=0028a34f';
-import { tr } from './i18n.js?v=9bd9ea91';
+import { tr } from './i18n.js?v=f6768808';
 
 const SIMPLIFY_EPS = 0.002;
 // Pause nach dem letzten Strich (ms): Erst dann wandert die Markierung weiter und nimmt das ×
@@ -15,10 +15,14 @@ const PAUSE = 1200;
 // „Ein Zeichen groß“: so lange nach dem letzten Strich, bis das nächste Zeichen kommt (ms)
 const BIG_PAUSE = 1500;
 // Wischer mit dem Finger statt Strich (swipeOf): Mindestlänge in px und als Anteil der
-// Schreibfläche, mindestens so schnell (px/ms, im Schnitt), so weit über den Rand hinaus (px).
+// Schreibfläche, mindestens so schnell (px/ms, im Schnitt), so weit über den Rand hinaus (px):
+// senkrecht 20 px, denn ein schneller Abstrich (p, q, j) rutscht oft ein Stück unter das Kästchen;
+// zur Seite 8 px, denn am Handy ist neben dem großen Kästchen nur 24 px Platz bis zum Bildschirmrand.
 // Auch langsam zählt ein Wischer, der weit über den Rand hinausgeht (far, auch als Anteil).
-// Waagerecht reicht es, bis nah an den Rand zu kommen (near, Anteil der Breite).
-const SWIPE = { min: 60, share: 0.35, speed: 0.5, out: 8, far: 48, farShare: 0.3, near: 0.15 };
+const SWIPE = { min: 60, share: 0.35, speed: 0.5, out: 20, side: 8, far: 48, farShare: 0.3 };
+// Nachgleiten nach einem Scroll-Wischer (glide): Die Seite wird mit dieser Zeitkonstante (ms)
+// langsamer und kommt so v · reach weit; höchstens max px/ms, also höchstens 900 px.
+const GLIDE = { reach: 250, max: 3.6 };
 
 /**
  * Ist ein Fingerstrich auf einer Schreibfläche ein Wischer? Beim Schreiben bleibt man im Kästchen;
@@ -45,18 +49,24 @@ function swipeOf(track, box, { sides = false } = {}) {
   for (const [x, y] of track) {
     if (Math.abs((x - x0) * dy - (y - y0) * dx) / len > Math.max(10, 0.12 * len)) return null;
   }
+  // Wie weit über den Rand hinaus. Ein Strich, der in der Schreibfläche bleibt, ist nie ein Wischer,
+  // auch wenn er schnell und gerade ist (Bindestrich, Querstrich eines T).
   const outside = vertical ? Math.max(box.top - y1, y1 - box.bottom)
     : dx < 0 ? box.left - x1 : x1 - box.right;
   const fast = along / Math.max(1, t1 - t0) >= SWIPE.speed;
   const far = outside >= Math.max(SWIPE.far, SWIPE.farShare * size);
-  // Waagerecht reicht schnell bis nah an den Rand: Am Handy ist das Kästchen so breit wie der Schirm
-  const near = !vertical && outside >= -SWIPE.near * size;
-  if (!far && !(fast && (outside >= SWIPE.out || near))) return null;
+  if (!far && !(fast && outside >= (vertical ? SWIPE.out : SWIPE.side))) return null;
   if (vertical) return 'scroll';
   return dx < 0 ? 'next' : 'prev';
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Kann die Seite um dy px weiter scrollen (dy > 0: nach unten)?
+function canScroll(dy) {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  return dy > 0 ? window.scrollY < max - 1 : window.scrollY > 0;
+}
 
 class DrawingGrid {
   /**
@@ -420,8 +430,10 @@ class DrawingGrid {
         if (active.type === 'touch') active.track.push([ev.clientX, ev.clientY, ev.timeStamp || e.timeStamp]);
       }
       // Schnell und gerade senkrecht über den Rand: kein Strich, sondern Scrollen. Was der Finger
-      // bis hier zurückgelegt hat, holt die Seite auf einmal nach.
-      if (active.type === 'touch' && swipeOf(active.track, active.box) === 'scroll') {
+      // bis hier zurückgelegt hat, holt die Seite auf einmal nach. Kann die Seite in diese Richtung
+      // nicht scrollen (sie steht schon oben oder unten), bleibt es ein Strich: Sonst verschwände
+      // er, und sonst geschähe nichts.
+      if (active.type === 'touch' && swipeOf(active.track, active.box) === 'scroll' && canScroll(active.track[0][1] - e.clientY)) {
         active.scroll = true;
         active.points = [];
         window.scrollBy(0, active.track[0][1] - e.clientY);

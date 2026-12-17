@@ -281,6 +281,45 @@ test('Handy: schneller Wisch über den Rand scrollt, zeichnet nicht; langsam im 
   await context.close();
 });
 
+test('Handy: ein schneller Abstrich knapp unter das Kästchen bleibt ein Strich, ebenso ein Wisch, für den die Seite nicht scrollen kann', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}app/`);
+  await roomBelow(page);
+  // Stamm eines p: von der Mittellinie in 120 ms 10 px unter das Kästchen
+  const b0 = await canvasBox(page, 0);
+  const x = b0.x + b0.width * 0.4;
+  await swipe(page, [x, b0.y + b0.height * 0.46], [x, b0.y + b0.height + 10]);
+  assert.equal(await textOf(page, '#count', '1'), '1', 'p-Stamm');
+  // Die Seite steht oben und kann nicht weiter hinauf: Ein schneller Zug 60 px unter das Kästchen
+  // scrollt nicht, also ist er ein Strich (abgeschnitten), statt spurlos zu verschwinden
+  const b1 = await canvasBox(page, 1);
+  await swipe(page, [b1.x + b1.width / 2, b1.y + b1.height * 0.2], [b1.x + b1.width / 2, b1.y + b1.height + 60]);
+  assert.equal(await textOf(page, '#count', '2'), '2');
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Handy, Ein Zeichen groß: ein schneller, gerader Strich zur Seite blättert nur, wenn er über den Rand geht', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}app/`);
+  await page.tap('#big-mode');
+  await page.tap('#next');
+  assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 196');
+  const box = await canvasBox(page);
+  const y = box.y + box.height * 0.55;
+  // Bindestrich von 20 % bis 87 % der Breite, 0,6 px/ms, nach rechts und zurück nach links
+  await swipe(page, [box.x + box.width * 0.2, y], [box.x + box.width * 0.87, y + 2], { steps: 12, ms: 32 });
+  await swipe(page, [box.x + box.width * 0.85, y + 20], [box.x + box.width * 0.13, y + 20], { steps: 12, ms: 32 });
+  await settle(page);
+  assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 196', 'nicht geblättert');
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.profile.v1')).cells['1'])).split('|').length, 2, 'beide Striche gespeichert');
+  assert.equal(await page.textContent('#toast'), 'Nach einer kurzen Pause kommt das nächste Zeichen. Zum Blättern wischst du mit dem Finger seitlich über den Rand des Kästchens.');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 for (const device of ['phone', 'ipad']) {
   test(`${device}: Ein Zeichen groß: ein Kästchen über die Breite, nach der Pause das nächste, Wischen blättert, die Wahl bleibt`, { skip: site.skip }, async () => {
     const { page, errors, context } = await site.newPage(device);

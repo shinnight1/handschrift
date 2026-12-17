@@ -71,7 +71,7 @@ const EN = {
   'Noch fünfmal alles, freiwillig': 'Five more rounds of everything, if you like',
   'Nichts rückgängig zu machen': 'Nothing to undo',
   'Nach einer kurzen Pause kommt das nächste Zeichen.': 'After a short pause, the next character comes up.',
-  'Zum Blättern wischst du mit dem Finger zur Seite.': 'To move back or forward, swipe sideways with your finger.',
+  'Zum Blättern wischst du mit dem Finger seitlich über den Rand des Kästchens.': 'To move back or forward, swipe your finger sideways off the edge of the box.',
   'Mit den Pfeiltasten blätterst du.': 'The arrow keys move back and forward.',
   'Kleinbuchstaben': 'Lowercase',
   'Großbuchstaben': 'Uppercase',

@@ -236,8 +236,10 @@ nimmt erst nach einer Pause Tipps an und hat 44 px Fläche, die nicht in die Sch
 der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß genug, die
 Farbfelder stehen auch auf dem iPad quer in einer Zeile; am Handy
 zwei Spalten im ersten Bildschirm; ein schneller, gerader Fingerwisch über den Rand scrollt statt zu
-zeichnen, ein langsamer Strich im Kästchen bleibt ein Strich; „Ein Zeichen groß“ (ein Kästchen über
-die Breite, nach der Pause das nächste, Wischen blättert, die Wahl bleibt nach dem Neuladen); mit
+zeichnen, ein langsamer Strich im Kästchen bleibt ein Strich, ein schneller Abstrich knapp unter
+das Kästchen und ein Wisch, für den die Seite nicht scrollen kann, auch; „Ein Zeichen groß“ (ein Kästchen über
+die Breite, nach der Pause das nächste, Wischen über den Rand blättert, ein schneller Strich in der
+Schreibfläche nicht, die Wahl bleibt nach dem Neuladen); mit
 dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert
 nicht. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
