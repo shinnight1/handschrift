@@ -4,7 +4,7 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=07cff0cb';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=c6cd635e';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
 } from './sheetlist.js?v=05edd9d8';

@@ -455,10 +455,21 @@ function scanLines(dark, width, height, mm, { minLen, cover, gaps }) {
  *   (findBoxes), außen gemessen.
  */
 function detectLines(gray, width, height, scale, { level = 0.8 } = {}) {
-  const mm = MM * scale;
-  const thr = paperWhite(gray) * level;
-  const dark = new Uint8Array(width * height);
+  const dark = darkMask(gray, level);
+  return { ...linesIn(dark, width, height, scale), boxes: findBoxes(dark, width, height, scale) };
+}
+
+// Dunkle Pixel (1) eines Graustufenbilds: dunkler als level mal Papierweiß
+function darkMask(gray, level, white = paperWhite(gray)) {
+  const thr = white * level;
+  const dark = new Uint8Array(gray.length);
   for (let i = 0; i < dark.length; i++) dark[i] = gray[i] < thr ? 1 : 0;
+  return dark;
+}
+
+// Linien in den dunklen Pixeln einer Seite (detectLines ohne die Kästchen)
+function linesIn(dark, width, height, scale) {
+  const mm = MM * scale;
 
   // Waagerecht auch Punkt- und Strichlinien: wenig Deckung, Lücken bis 3 mm. Eine Pixelzeile
   // dazugenommen, damit leicht schräge Linien (Foto, Scan) nicht in Stücke zerfallen. Kurze
@@ -573,7 +584,66 @@ function detectLines(gray, width, height, scale, { level = 0.8 } = {}) {
   const down = scanLines(turned, height, width, mm, { minLen: 8 * mm, cover: 0.25, gaps: 1 });
   const columns = down.groups.map((g) => ({ x: g.y0 / scale, t: (g.y1 + 1 - g.y0) / scale, y0: g.x0 / scale, y1: g.x1 / scale }))
     .sort((p, q) => p.x - q.x || p.y0 - q.y0);
-  return { rules, columns, boxes: findBoxes(dark, width, height, scale) };
+  return { rules, columns };
+}
+
+// Zusammenhängende dunkle Flächen (auch über Ecken), als umschließende Rechtecke in Pixeln:
+// [x0, y0, x1, y1] je Fläche. Zeile für Zeile über Läufe dunkler Pixel; ein Lauf, der einen Lauf
+// der Zeile darüber berührt, gehört zu dessen Fläche (Union-Find). Das sieht jedes Pixel einmal
+// an, statt jedes dunkle mit acht Nachbarn: Auf einem dunklen Foto ist das ein Vielfaches schneller.
+function darkAreas(dark, width, height) {
+  let size = 1 << 14;
+  let parent = new Int32Array(size);
+  let box = new Int32Array(4 * size); // je Lauf x0, y0, x1, y1; gültig an der Wurzel
+  let runX0 = new Int32Array(size);
+  let runX1 = new Int32Array(size);
+  const grow = () => {
+    size *= 2;
+    const more = (a, n) => { const b = new Int32Array(n); b.set(a); return b; };
+    [parent, runX0, runX1, box] = [more(parent, size), more(runX0, size), more(runX1, size), more(box, 4 * size)];
+  };
+  const root = (i) => {
+    while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+    return i;
+  };
+  let runs = 0;
+  let prev = 0; // erster Lauf der Zeile darüber
+  for (let y = 0; y < height; y++) {
+    const first = runs;
+    const base = y * width;
+    let k = prev;
+    let x = 0;
+    while (x < width) {
+      if (!dark[base + x]) { x++; continue; }
+      const a = x;
+      while (x < width && dark[base + x]) x++;
+      const b = x - 1;
+      if (runs === size) grow();
+      const id = runs++;
+      runX0[id] = a;
+      runX1[id] = b;
+      parent[id] = id;
+      box[4 * id] = a;
+      box[4 * id + 1] = y;
+      box[4 * id + 2] = b;
+      box[4 * id + 3] = y;
+      while (k < first && runX1[k] < a - 1) k++;
+      for (let j = k; j < first && runX0[j] <= b + 1; j++) {
+        const p = root(j);
+        const q = root(id);
+        if (p === q) continue;
+        parent[q] = p;
+        if (box[4 * q] < box[4 * p]) box[4 * p] = box[4 * q];
+        if (box[4 * q + 1] < box[4 * p + 1]) box[4 * p + 1] = box[4 * q + 1];
+        if (box[4 * q + 2] > box[4 * p + 2]) box[4 * p + 2] = box[4 * q + 2];
+        if (box[4 * q + 3] > box[4 * p + 3]) box[4 * p + 3] = box[4 * q + 3];
+      }
+    }
+    prev = first;
+  }
+  const out = [];
+  for (let i = 0; i < runs; i++) if (parent[i] === i) out.push([box[4 * i], box[4 * i + 1], box[4 * i + 2], box[4 * i + 3]]);
+  return out;
 }
 
 // Ankreuzkästchen (R48): kleine, geschlossene, leere Quadrate von etwa 3 bis 8 mm („☐ ja ☐ nein“).
@@ -586,35 +656,8 @@ function findBoxes(dark, width, height, scale) {
   const mm = MM * scale;
   const min = BOX_MM.min * mm;
   const max = BOX_MM.max * mm;
-  const seen = new Uint8Array(width * height);
-  const stack = [];
   const boxes = [];
-  for (let start = 0; start < dark.length; start++) {
-    if (!dark[start] || seen[start]) continue;
-    let x0 = width;
-    let x1 = -1;
-    let y0 = height;
-    let y1 = -1;
-    seen[start] = 1;
-    stack.push(start);
-    while (stack.length) {
-      const i = stack.pop();
-      const x = i % width;
-      const y = (i - x) / width;
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= height) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx;
-          const j = ny * width + nx;
-          if (nx >= 0 && nx < width && dark[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
-        }
-      }
-    }
+  for (const [x0, y0, x1, y1] of darkAreas(dark, width, height)) {
     const w = x1 - x0 + 1;
     const h = y1 - y0 + 1;
     if (w < min || h < min || w > max || h > max || Math.abs(w - h) > 0.2 * Math.max(w, h)) continue;
@@ -788,12 +831,18 @@ function freeField(page, x, y, taken) {
 // Linien einer Seite, wie die App sie sucht. Fotos vertragen nach dem Ausgleich eine höhere Schwelle.
 // Sehr helle Linien (Word „Grau 15 %“, #D9D9D9) liegen bei PDFs über der üblichen Schwelle: Findet der
 // erste Durchlauf kaum etwas, noch einmal heller suchen. Die Prüfung „darüber und darunter hell“
-// hält Text dabei weiter heraus.
+// hält Text dabei weiter heraus. Ankreuzkästchen sucht sie danach nur einmal, in den dunklen Pixeln
+// des Durchlaufs, der gilt.
 function findLines(gray, width, height, scale, { photo = false } = {}) {
-  const found = detectLines(gray, width, height, scale, { level: photo ? 0.86 : 0.8 });
-  if (photo || found.rules.length >= 3) return found;
-  const light = detectLines(gray, width, height, scale, { level: 0.93 });
-  return light.rules.length > found.rules.length ? light : found;
+  const white = paperWhite(gray);
+  let dark = darkMask(gray, photo ? 0.86 : 0.8, white);
+  let found = linesIn(dark, width, height, scale);
+  if (!photo && found.rules.length < 3) {
+    const pale = darkMask(gray, 0.93, white);
+    const light = linesIn(pale, width, height, scale);
+    if (light.rules.length > found.rules.length) [found, dark] = [light, pale];
+  }
+  return { ...found, boxes: findBoxes(dark, width, height, scale) };
 }
 
 /**

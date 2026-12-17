@@ -140,7 +140,9 @@ Text heraus. Punkt- und Strichlinien halten Lücken bis 3 mm aus, im Foto zerfal
 werden über leere Lücken wieder verbunden. Senkrechte Linien (dieselbe Suche auf dem gedrehten Bild)
 grenzen Tabellenzellen ab. Ankreuzkästchen sind zusammenhängende dunkle Flächen von 2,5 bis 8,5 mm,
 fast quadratisch, auf allen vier Seiten geschlossen und innen leer (`findBoxes()`); Buchstaben wie O
-fallen an den Seiten heraus, Tabellen und Kästchenpapier an der Größe. Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Liegt das
+fallen an den Seiten heraus, Tabellen und Kästchenpapier an der Größe. Gesucht wird einmal je Seite,
+Zeile für Zeile über Läufe dunkler Pixel; das Öffnen kostet so je A4-Seite etwa 10 bis 15 ms mehr
+(Laptop, vorher mit zwei Durchläufen und Nachbarsuche je Pixel 25 bis 40 ms). Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Liegt das
 Blatt auf einem Tisch, sucht `findSheet()` es zuerst auf einer Kopie mit 400 Pixeln Länge als
 hellste zusammenhängende Fläche (an Kanten springt die Helligkeit, Schatten verlaufen weich), legt
 Geraden durch ihre Ränder und schneidet auf dieses Viereck zu; außerhalb wird es weiß. Hebt sich
