@@ -86,6 +86,8 @@ test('Mehr Formate (Rechner): SVG und PNG mit 300 dpi, zwei Seiten als ZIP, kein
   assert.deepEqual([info.width, info.height], [2480, 3508], 'A4 mit 300 dpi');
   assert.deepEqual(info.ppm, [11811, 11811, 1]);
   assert.equal(info.chunks[1], 'pHYs');
+  // A3 bekommt 287 dpi (pngSize, tests/bildformate.test.mjs): Der Hinweis sagt das
+  assert.match(await page.textContent('#save-png-help'), /300 dpi.*Sehr große Seiten wie A3 bekommen etwas weniger\./);
   await noteSays(page, 'PNG gespeichert');
 
   // Schließen mit dem Knopf, dann zwei Seiten: je Format ein ZIP mit „(Seite 1 von 2)“
