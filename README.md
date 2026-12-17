@@ -364,7 +364,10 @@ eigenen Server:
   dem Lesen aus der Adresszeile, „Rückgängig“ in der Meldung holt den vorigen Text zurück. Leser und
   Bauer: `src/textlink.js`; er verzeiht vergessene `&`-Kodierung und Namen wie `blue`, `kariert`,
   `schreibschrift` oder Farbwörter wie `rot` und `grün` (`src/compose.js`, als eigene Farbe), auch die
-  Teile selbst deutsch (`handschrift=`, `papier=`, `farbe=`, `format=`). Was er nicht kennt, meldet
+  Teile selbst deutsch (`handschrift=`, `papier=`, `farbe=`, `format=`). `&seed=42` ist die Mischung
+  („Neu mischen“, `--seed` im Agenten-Paket, dessen `link` sie immer trägt): Die App setzt dann
+  dieselben Varianten wie die Datei des Agenten. Ohne `seed` bleibt die Mischung des Geräts; ältere
+  Links und Mitnehmen-Links von vor dem Zufall je Wort setzen deshalb anders, gehen aber. Was er nicht kennt, meldet
   die App („Unbekannt im Link: …“) und lässt die eigene Einstellung; ein unbekannter Teil wie
   `&stift=rot` landet dabei nicht im Text. Ein Satzzeichen
   am Ende des Texts steht kodiert im Link (`%2E`, `%21` …), sonst schneiden Chat-Programme es ab;
@@ -423,7 +426,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
 | `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
-| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen, Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
+| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos ausgleichen und gerade drehen, Speichern in IndexedDB, Felder über der Vorschau |

@@ -46,7 +46,7 @@ Options:
   --pdf                     write a PDF instead of .goodnotes files
   --out, -o folder          where to save (default: current folder)
   --name "…"                file name without extension
-  --seed 1                  another number gives other letter variants
+  --seed 1                  another number gives other letter variants (also in --link)
   --lang de                 de or en: file names and link language
   --max-pages 30            stop if the text needs more .goodnotes files than this
   --keep-markdown           write # * | literally instead of cleaning up Markdown
@@ -188,8 +188,9 @@ async function cli(argv) {
   if (v.link) {
     const { invalid } = pickSettings(v);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${v[k]}". Use ${CHOICES[k]}.`).join(' '));
+    if (v.seed !== undefined && !Number.isFinite(Number(v.seed))) throw new UsageError('seed must be a number.');
     const keepMarkdown = Boolean(v['keep-markdown']);
-    const link = textLink({ text: keepMarkdown ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, lang: v.lang, keepMarkdown });
+    const link = textLink({ text: keepMarkdown ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, seed: v.seed, lang: v.lang, keepMarkdown });
     console.log(v.json ? JSON.stringify({ ok: true, link }) : link);
     return;
   }
@@ -255,6 +256,7 @@ const TOOLS = [
         text: TEXT_PROP,
         hand: { ...HAND_PROP, description: "Ready-made handwriting (cursive, elegant, quill, print, playful) or 'own' for the handwriting saved in the user's browser. Default: whatever the user picked last in the app." },
         ...STYLE_PROPS,
+        seed: { type: 'number', description: 'Another number gives other letter variants. Same number as in create_handwriting gives the same variants. Default: the user\'s last choice in the app.' },
         lang: { type: 'string', enum: ['de', 'en'], description: 'Language of the app page. Default: de.' },
         keep_markdown: KEEP_MD_PROP,
       },
@@ -280,6 +282,7 @@ async function callTool(name, args = {}) {
     if (typeof args.text !== 'string' || !args.text.trim()) throw new UsageError('The text is empty.');
     const { invalid } = pickSettings(args);
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${args[k]}". Use ${CHOICES[k]}.`).join(' '));
+    if (args.seed !== undefined && args.seed !== null && !Number.isFinite(Number(args.seed))) throw new UsageError('seed must be a number.');
     const keepMarkdown = args.keep_markdown === true;
     return textLink({ ...args, text: keepMarkdown ? args.text : plainText(args.text), keepMarkdown });
   }

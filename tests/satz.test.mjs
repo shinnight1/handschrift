@@ -44,6 +44,8 @@ function watchVariants(table, char) {
 }
 
 const OPTIONS = layoutOptions(DEFAULT_SETTINGS, null);
+// Gleich, ohne dass ein Fehlschlag tausende Punkte vergleicht und ausgibt
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 test('Auto-Varianten: leere Plätze bekommen verzogene Kopien der ersten Form, gespeichert wird nichts', () => {
   const cells = basisCells();
@@ -111,6 +113,66 @@ test('Agent: eigene Handschrift bekommt dieselben Auto-Varianten wie die App', a
     const layout = layoutText(text, table, layoutOptions(settings, null));
     return pagesToPdf(layout.pages, { paper: settings.paper, ink: inkRgb(settings.ink), layout });
   };
-  assert.deepEqual(r.files[0].bytes, pdf(glyphTable({ cells }, ownTableOptions(settings))));
-  assert.notDeepEqual(r.files[0].bytes, pdf(glyphTable({ cells })));
+  assert.ok(Buffer.from(r.files[0].bytes).equals(Buffer.from(pdf(glyphTable({ cells }, ownTableOptions(settings))))), 'dieselbe Datei');
+  assert.ok(!Buffer.from(r.files[0].bytes).equals(Buffer.from(pdf(glyphTable({ cells })))), 'nicht die ohne Auto-Varianten');
+});
+
+// ---------- Zufall je Wort (R21) ----------
+
+const PARAGRAPHS = [
+  'Liebe Oma, vielen Dank für das schöne Paket. Die Plätzchen waren schon am ersten Abend weg.',
+  'Ich hoffe, euch geht es gut und der Garten übersteht den Herbst mit allen Blumen.',
+  'In der Schule schreiben wir bald eine Arbeit in Mathe, und ich übe jeden Tag ein wenig.',
+  'Bis bald und ganz liebe Grüße, auch an den Opa und an die Katze. Deine Lena und Tom',
+];
+const ownTable = () => glyphTable({ cells: basisCells() }, ownTableOptions(DEFAULT_SETTINGS));
+const strokesOf = (text, table, options = OPTIONS) => layoutText(text, table, options).pages.flatMap((p) => p.strokes);
+
+test('Zufall je Wort: eine Einfügung in Absatz 1 lässt Absatz 4 gleich', () => {
+  const table = ownTable();
+  const text = PARAGRAPHS.join('\n');
+  const head = strokesOf(PARAGRAPHS.slice(0, 3).join('\n'), table);
+  const all = strokesOf(text, table);
+  // Absatz 4 sind die Striche nach den ersten drei: Der Anfang ist ohne ihn genauso
+  assert.ok(same(all.slice(0, head.length), head), 'Absatz 1–3 hängen nicht am Rest');
+  const tail = all.slice(head.length);
+  assert.ok(tail.length > 50);
+  // Komma und ein Wort in Absatz 1, der Umbruch bleibt
+  const edited = [PARAGRAPHS[0].replace('Liebe Oma,', 'Liebe, liebe Oma,'), ...PARAGRAPHS.slice(1)].join('\n');
+  const after = strokesOf(edited, table);
+  assert.ok(!same(after.slice(0, head.length), head), 'Absatz 1 hat sich geändert');
+  assert.ok(same(after.slice(-tail.length), tail), 'Absatz 4 ist Strich für Strich gleich');
+  // Auch Absatz 2 und 3 und die Wörter in Absatz 1 hinter der Einfügung behalten ihre Formen
+  const fixed = strokesOf(PARAGRAPHS.slice(1, 3).join('\n'), table).length;
+  assert.ok(same(after.slice(-(tail.length + fixed)), all.slice(-(tail.length + fixed))), 'Absatz 2 und 3 auch');
+});
+
+test('Zufall je Wort: rutscht der Umbruch, behält Absatz 4 seine Varianten', () => {
+  const table = ownTable();
+  const all = strokesOf(PARAGRAPHS.join('\n'), table);
+  const tail = all.slice(strokesOf(PARAGRAPHS.slice(0, 3).join('\n'), table).length);
+  // So viel mehr Text, dass Absatz 1 eine Zeile länger wird: andere Zeilennummern für Absatz 4
+  const longer = [`${PARAGRAPHS[0]} Und noch ein ganzer Satz mehr, damit es eine Zeile mehr wird.`, ...PARAGRAPHS.slice(1)];
+  const after = strokesOf(longer.join('\n'), table);
+  const moved = after.slice(-tail.length);
+  // Dieselben Varianten (Punktzahl je Strich) und dieselbe Form, nur Lage, Welle und Einzug neu
+  assert.ok(same(moved.map((s) => s.points.length), tail.map((s) => s.points.length)), 'dieselben Varianten');
+  const shape = (s) => s.points.map(([x, y]) => [x - s.points[0][0], y - s.points[0][1]]);
+  const worst = Math.max(...moved.map((s, i) => Math.max(...shape(s).map(([x, y], k) => Math.hypot(x - shape(tail[i])[k][0], y - shape(tail[i])[k][1])))));
+  assert.ok(worst < 0.3, `Form bis auf ${worst.toFixed(3)} pt gleich`);
+  // Absatz 4 steht ganze Zeilen tiefer
+  const { lineHeight } = layoutText(PARAGRAPHS[0], table, OPTIONS);
+  const meanY = (strokes) => strokes.reduce((sum, s) => sum + s.points[0][1], 0) / strokes.length;
+  const down = (meanY(moved) - meanY(tail)) / lineHeight;
+  assert.ok(Math.round(down) >= 1 && Math.abs(down - Math.round(down)) < 0.3, `${down.toFixed(2)} Zeilen tiefer`);
+});
+
+test('Zufall je Wort: dasselbe Wort zweimal im Absatz sieht verschieden aus, gleicher Startwert gleich', () => {
+  const table = ownTable();
+  const twice = strokesOf('und und', table);
+  const half = twice.length / 2;
+  const shape = (s) => s.points.map(([x, y]) => [x - s.points[0][0], y - s.points[0][1]]);
+  assert.ok(!same(twice.slice(0, half).map(shape), twice.slice(half).map(shape)), 'zweites „und“ anders');
+  assert.ok(same(strokesOf(PARAGRAPHS.join('\n'), table), strokesOf(PARAGRAPHS.join('\n'), table)), 'gleicher Startwert, gleiche Seite');
+  assert.ok(!same(strokesOf(PARAGRAPHS[0], table, { ...OPTIONS, seed: 2 }), strokesOf(PARAGRAPHS[0], table)), 'anderer Startwert, andere Seite');
 });

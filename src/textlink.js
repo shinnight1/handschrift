@@ -1,15 +1,17 @@
-// Text per Link: siebwrite.de/app/#text=…&hand=cursive&paper=lined&ink=blau&format=a4
+// Text per Link: siebwrite.de/app/#text=…&hand=cursive&paper=lined&ink=blau&format=a4&seed=1
 // So schicken Chatbots und KI-Agenten Text in die App (Seite /ki/). Gesetzt wird mit der
 // Handschrift, die auf dem Gerät gespeichert ist, oder mit der genannten fertigen. Alles
-// steht hinter dem "#": diesen Teil schickt der Browser nie an den Server.
+// steht hinter dem "#": diesen Teil schickt der Browser nie an den Server. seed ist die Mischung
+// („Neu mischen“, agent/ --seed): Mit ihr zeigt die App dieselben Varianten wie die Datei des
+// Agenten. Ohne seed bleibt die eigene Mischung; ältere Links setzen deshalb anders, gehen aber.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=80ead825';
+import { pickSettings } from './compose.js?v=793ccfa9';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 
 const SITE = 'https://siebwrite.de/';
 
-const KEYS = new Set(['text', 'hand', 'paper', 'ink', 'format', 'markdown']);
+const KEYS = new Set(['text', 'hand', 'paper', 'ink', 'format', 'markdown', 'seed']);
 
 // markdown=keep: # * usw. stehen lassen (agent/ mit keep_markdown). Sonst räumt die App auf.
 const KEEP_MARKDOWN = /^(?:keep|behalten|raw|roh|literal|wörtlich|woertlich|1|true|yes|ja|on)$/i;
@@ -37,6 +39,12 @@ const KEY_ALIASES = {
   papier: 'paper', lineatur: 'paper', ruling: 'paper',
   farbe: 'ink', tinte: 'ink', stiftfarbe: 'ink', color: 'ink', colour: 'ink',
   seitenformat: 'format', papierformat: 'format', 'page-size': 'format', pagesize: 'format',
+};
+
+// Mischung als ganze Zahl wie in compose.js (cleanSettings rundet), sonst null
+const readSeed = (v) => {
+  const t = String(v ?? '').trim();
+  return /^[+-]?\d+(?:\.\d+)?$/.test(t) && Number.isFinite(Number(t)) ? Math.round(Number(t)) : null;
 };
 const keyOf = (name) => {
   const k = name.trim().toLowerCase().replace(/[\s_]+/g, '-');
@@ -92,6 +100,11 @@ function readTextLink(hash) {
   const md = KEEP_MARKDOWN.test(mdWish) ? { text, changed: false } : stripMarkdown(text);
   const { settings, invalid } = pickSettings(parts);
   if (mdWish && !KEEP_MARKDOWN.test(mdWish) && !STRIP_MARKDOWN.test(mdWish)) invalid.push('markdown');
+  if (parts.seed !== undefined && parts.seed.trim() !== '') {
+    const seed = readSeed(parts.seed);
+    if (seed === null) invalid.push('seed');
+    else settings.seed = seed;
+  }
   return {
     text: md.text,
     ...(md.changed ? { raw: text } : {}),
@@ -109,12 +122,13 @@ const keepEnd = (query) => query.replace(/[.*_]+$/, (m) => [...m].map((c) => `%$
 
 /**
  * Link auf die App mit Text und Einstellungen.
- * @param {object} o  text, dazu wahlweise hand, paper, ink, format; lang 'de' oder 'en';
- *   keepMarkdown: Markdown im Text soll stehen bleiben (sonst räumt die App es auf)
+ * @param {object} o  text, dazu wahlweise hand, paper, ink, format, seed (Mischung, ganze Zahl);
+ *   lang 'de' oder 'en'; keepMarkdown: Markdown im Text soll stehen bleiben (sonst räumt die App es auf)
  */
-function textLink({ text, lang = 'de', keepMarkdown = false, ...choices }, site = SITE) {
+function textLink({ text, lang = 'de', keepMarkdown = false, seed, ...choices }, site = SITE) {
   const params = new URLSearchParams({ text: String(text) });
   for (const [k, v] of Object.entries(pickSettings(choices).settings)) params.set(k, v);
+  if (readSeed(seed) !== null) params.set('seed', readSeed(seed));
   if (keepMarkdown && stripMarkdown(String(text)).changed) params.set('markdown', 'keep');
   // Leerzeichen als %20 statt "+": so liest jeder den Link richtig, auch von Hand gebaut.
   return `${site}${lang === 'en' ? 'en/app/' : 'app/'}#${keepEnd(params.toString().replace(/\+/g, '%20'))}`;

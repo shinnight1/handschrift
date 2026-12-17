@@ -1,13 +1,14 @@
 // Textsatz: Text → Seiten mit Strichen in PDF-Punkten (Ursprung oben links).
 // Jedes Zeichen bekommt eine Variante und kleine Schwankungen in Größe, Lage
-// und Neigung, damit kein Wort wie gestempelt aussieht.
+// und Neigung, damit kein Wort wie gestempelt aussieht. Der Zufall hängt am Wort und
+// an der Zeile, nicht an allem, was davor steht: Eine Korrektur ändert nur ihr Wort.
 // layoutText() füllt ganze Seiten, layoutBox() ein Feld auf einem Arbeitsblatt
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=c0d7b997';
+import { measureXHeight } from './profile.js?v=f9b23583';
 import { densify } from './geometry.js?v=0028a34f';
-import { rng } from './random.js?v=313e80d9';
+import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar } from './charset.js?v=8188ef8f';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
@@ -107,30 +108,36 @@ function resolve(char, table, depth = 0) {
   return null;
 }
 
+// Zufall einer Zeile (Welle, Schräge, Einzug) aus Startwert und Zeilennummer. „\n“ und „\t“
+// stehen nie in einem Wort, so kommt keine Zeile auf den Zufall eines Worts.
+const lineRng = (seed, i, part) => rng(hash(seed, part, i));
+
 // Wo die Zeilen anfangen, als Anteil 0–1 des größten Einzugs. Von Hand trifft man den linken
 // Rand nie genau: Der Anfang wandert über ein paar Zeilen langsam nach rechts oder links und
-// springt dazu von Zeile zu Zeile ein wenig. Eigener Zufall, damit Buchstaben und Wortabstände
-// bei gleichem Startwert gleich bleiben; gemerkt, weil der Umbruch schon vorher wissen muss,
-// wie viel Platz jede Zeile hat.
+// springt dazu von Zeile zu Zeile ein wenig. Jede Zeile würfelt aus ihrer Nummer; die Wanderung
+// ist die abklingende Summe der Würfe der Zeilen davor (je Zeile 0,75-mal, nach 16 Zeilen
+// vergessen). Gemerkt, weil der Umbruch schon vorher wissen muss, wie viel Platz jede Zeile hat.
 function lineStarts(seed) {
-  const r = rng((seed ^ 0x5bd1e995) >>> 0);
+  const throws = [];
+  const roll = (i) => (throws[i] ??= (() => { const r = lineRng(seed, i, '\t'); return [r.gauss(), r.gauss()]; })());
   const starts = [];
-  let drift = 0;
   return (i) => {
-    while (starts.length <= i) {
-      drift = 0.75 * drift + 0.66 * r.gauss(); // langsame Wanderung, Streuung etwa 1
-      const z = 0.75 * drift + 0.66 * r.gauss(); // plus Sprung je Zeile, Streuung etwa 1
-      starts.push(Math.max(0, Math.min(1, 0.5 + z / 4)));
+    if (starts[i] === undefined) {
+      let drift = 0;
+      for (let k = Math.max(0, i - 16); k <= i; k++) drift = 0.75 * drift + 0.66 * roll(k)[0]; // langsame Wanderung, Streuung etwa 1
+      const z = 0.75 * drift + 0.66 * roll(i)[1]; // plus Sprung je Zeile, Streuung etwa 1
+      starts[i] = Math.max(0, Math.min(1, 0.5 + z / 4));
     }
     return starts[i];
   };
 }
 
-// Setzer für eine Schriftgröße: macht aus Text Zeilen und aus Zeilen Striche. Der Zufall läuft
-// in fester Reihenfolge (erst alle Zeichen eines Absatzes, dann seine Wortabstände, dann je
-// Zeile die Welle), damit gleiche Einstellungen immer dieselbe Handschrift ergeben.
+// Setzer für eine Schriftgröße: macht aus Text Zeilen und aus Zeilen Striche. Jedes Wort würfelt
+// mit eigenem Startwert aus Startwert, Wort und dem wievielten Vorkommen im Absatz (Varianten,
+// Größe, Neigung, Abstände, der Wortabstand davor), jede Zeile aus ihrer Nummer (Welle, Einzug).
+// Gleiche Einstellungen ergeben so dieselbe Handschrift, und eine Korrektur in Absatz 1 lässt
+// Absatz 4 stehen, solange sich der Umbruch nicht verschiebt.
 function typesetter(table, o) {
-  const r = rng(o.seed);
   const n = Math.max(0, Math.min(1, o.natural));
   const xh = measureXHeight(table);
   const xhPt = o.xHeightMm * MM;
@@ -144,7 +151,6 @@ function typesetter(table, o) {
 
   const missing = new Set();
   const approx = new Set(); // ohne Akzent gesetzt (é als e): lässt sich als eigenes Zeichen nachschreiben
-  const lastVariant = new Map();
   const dense = new Map();
   const denseStrokes = (v) => {
     if (!dense.has(v)) dense.set(v, v.strokes.map((st) => densify(st, 0.5 / s)));
@@ -162,15 +168,21 @@ function typesetter(table, o) {
     return [{ blank: char, width: k * xhPt, f: 1, rot: 0, dy: 0, gap: xhPt * Math.max(o.minGap, o.letterSpacing) }];
   }
 
-  // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück
-  function unit(u) {
-    const p = plan(u, table);
-    if (p.missing) return blank(p.missing);
-    if (p.approx) approx.add(u);
-    return p.chars.flatMap(instance);
+  // Ein Wort mit seinem Zufall r. Im selben Wort kommt dieselbe Variante nicht zweimal
+  // hintereinander („Kaffee“), über Wörter hinweg darf sie: Sonst hinge jedes Wort am vorigen.
+  function wordGlyphs(w, r) {
+    const lastVariant = new Map();
+    // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück
+    const unit = (u) => {
+      const p = plan(u, table);
+      if (p.missing) return blank(p.missing);
+      if (p.approx) approx.add(u);
+      return p.chars.flatMap((c) => instance(c, r, lastVariant));
+    };
+    return units(w).flatMap(unit);
   }
 
-  function instance(char) {
+  function instance(char, r, lastVariant) {
     const seq = resolve(char, table);
     if (!seq) return blank(char);
     if (!table.has(char) && !SUBSTITUTES[char] && char.normalize('NFD') !== char && isCustomChar(char)) approx.add(char);
@@ -203,11 +215,19 @@ function typesetter(table, o) {
       const lead = Math.min(paragraph.match(/^ */)[0].length * LEAD * xhPt, 0.4 * widthFor(lines.length));
       const room = (i) => Math.max(xhPt, widthFor(i) - lead);
       const push = (l) => { l.lead = lead; lines.push(l); };
-      const words = paragraph.split(/ +/).filter(Boolean).map((w) => units(w).flatMap(unit)).filter((g) => g.length);
+      // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
+      // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt.
+      const seen = new Map();
+      const words = paragraph.split(/ +/).filter(Boolean).map((text) => {
+        const k = seen.get(text) ?? 0;
+        seen.set(text, k + 1);
+        const r = rng(hash(o.seed, text, k));
+        const glyphs = wordGlyphs(text, r);
+        return { glyphs, space: xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss()) };
+      }).filter((w) => w.glyphs.length);
       let line = [];
       let used = 0;
-      const spaceW = () => xhPt * Math.max(0.3, o.wordSpacing + n * 0.12 * r.gauss());
-      for (let word of words) {
+      for (let { glyphs: word, space: wordSpace } of words) {
         let w = wordWidth(word);
         while (w > room(lines.length + (line.length ? 1 : 0))) {
           if (line.length) { push(line); line = []; used = 0; }
@@ -219,7 +239,7 @@ function typesetter(table, o) {
           w = wordWidth(word);
         }
         if (!word.length) continue;
-        const space = line.length ? spaceW() : 0;
+        const space = line.length ? wordSpace : 0;
         if (line.length && used + space + w > room(lines.length)) {
           push(line);
           line = [];
@@ -234,10 +254,11 @@ function typesetter(table, o) {
     return lines;
   }
 
-  // Eine Zeile ab left auf die Grundlinie; Striche landen in sink, Lücken für fehlende Zeichen
+  // Zeile index ab left auf die Grundlinie; Striche landen in sink, Lücken für fehlende Zeichen
   // in blanks ({x, y, w, h, char}, Punkte). Jede Zeile schwingt ein wenig (Welle, leichte
-  // Schräge). Den Einzug (indent) rechnet der Aufrufer in left ein.
-  function placeLine(sink, line, left, baseline, blanks) {
+  // Schräge), mit dem Zufall ihrer Nummer. Den Einzug (indent) rechnet der Aufrufer in left ein.
+  function placeLine(sink, line, left, baseline, blanks, index) {
+    const r = lineRng(o.seed, index, '\n');
     const phase = r.range(0, Math.PI * 2);
     const wavelength = r.range(70, 150) * MM;
     const amp = n * 0.1 * xhPt;
@@ -307,7 +328,7 @@ function layoutText(text, table, options = {}) {
     const pageIndex = Math.floor(i / linesPerPage);
     if (!pages[pageIndex]) pages[pageIndex] = { width: format.width, height: format.height, strokes: [], blanks: [] };
     const baseline = top + ((i % linesPerPage) + 1) * lineH;
-    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, pages[pageIndex].blanks);
+    t.placeLine(pages[pageIndex].strokes, line, left + t.indent(i, maxWidth) + line.lead, baseline, pages[pageIndex].blanks, i);
   });
   if (!pages.length) pages.push({ width: format.width, height: format.height, strokes: [], blanks: [] });
 
@@ -395,7 +416,7 @@ function layoutBox(text, table, box, options = {}) {
       const single = !rules.length && lines.length === 1 && geo.capacity <= 2;
       const middle = box.y + (box.h - (ASCENT + DESCENT) * xh * MM) / 2 + ASCENT * xh * MM;
       const baseline = (i) => (single ? Math.max(geo.first, middle) : geo.baseline(i));
-      lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)) + line.lead, baseline(i), blanks));
+      lines.forEach((line, i) => t.placeLine(strokes, line, geo.extent(i)[0] + t.indent(i, room(i)) + line.lead, baseline(i), blanks, i));
       return { strokes, blanks, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
     }
     xh = Math.max(minXh, xh * 0.9);

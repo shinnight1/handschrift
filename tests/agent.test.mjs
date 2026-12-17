@@ -68,6 +68,25 @@ test('Text-Link: von Hand gebaut, mit anderen Namen, und was kein Text-Link ist'
   }
 });
 
+test('Text-Link trägt die Mischung (seed); ohne seed oder mit Unsinn darin geht er trotzdem', async () => {
+  const link = textLink({ text: 'Hallo', hand: 'print', seed: 42 });
+  assert.equal(link, 'https://siebwrite.de/app/#text=Hallo&hand=print&seed=42');
+  assert.deepEqual(readTextLink(link.slice(link.indexOf('#'))).settings, { hand: 'print', seed: 42 });
+  assert.equal(textLink({ text: 'x', seed: 2.6 }), 'https://siebwrite.de/app/#text=x&seed=3', 'ganze Zahl wie cleanSettings');
+  assert.equal(textLink({ text: 'x', seed: 'viel' }), 'https://siebwrite.de/app/#text=x', 'Unsinn fällt weg');
+  // Ältere Links ohne seed: die eigene Mischung bleibt
+  assert.deepEqual(readTextLink('#text=a&hand=print'), { text: 'a', settings: { hand: 'print' } });
+  assert.deepEqual(readTextLink('#text=a&seed=-7').settings, { seed: -7 });
+  assert.deepEqual(readTextLink('#text=a&seed=').settings, {});
+  const bad = readTextLink('#text=a&seed=abc');
+  assert.deepEqual(bad.settings, {});
+  assert.deepEqual(bad.invalid, { seed: 'abc' }, 'gemeldet wie andere Werte');
+  // Der Agent schreibt die Mischung seiner Datei in den Link
+  const r = await makeHandwriting({ text: 'Hallo', hand: 'print', seed: 5, output: 'pdf' });
+  assert.equal(readTextLink(r.link.slice(r.link.indexOf('#'))).settings.seed, 5);
+  assert.match((await makeHandwriting({ text: 'Hallo', hand: 'print', output: 'pdf' })).link, /&seed=1$/);
+});
+
 test('Einstellungen: pickSettings meldet Unbrauchbares, cleanSettings wie bisher', () => {
   assert.deepEqual(pickSettings({ hand: 'own', ink: 'BLACK', paper: 'lined' }),
     { settings: { hand: 'own', ink: 'schwarz', paper: 'lined' }, invalid: [] });
@@ -199,6 +218,8 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
     assert.ok(existsSync(r.files[0]) && r.files[0].startsWith(dir));
     assert.equal(execFileSync(process.execPath, [CLI, '--link', '-t', 'Hallo Welt', '--hand', 'print'], { encoding: 'utf8' }).trim(),
       'https://siebwrite.de/app/#text=Hallo%20Welt&hand=print');
+    assert.equal(execFileSync(process.execPath, [CLI, '--link', '-t', 'Hallo', '--seed', '9'], { encoding: 'utf8' }).trim(),
+      'https://siebwrite.de/app/#text=Hallo&seed=9');
     assert.match(execFileSync(process.execPath, [CLI, '--text-file', '-', '--link'], { encoding: 'utf8', input: 'Von stdin' }), /#text=Von%20stdin/);
     writeFileSync(join(dir, 'p.json'), PROFILE);
     const own = JSON.parse(execFileSync(process.execPath, [CLI, '-t', 'Hallo', '-p', join(dir, 'p.json'), '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
@@ -234,7 +255,7 @@ test('MCP-Server: Handshake, Werkzeuge, Aufrufe und Fehler nach Protokoll', asyn
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } },
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       { jsonrpc: '2.0', id: 2, method: 'tools/list' },
-      call(3, 'handwriting_link', { text: 'Hallo Welt', hand: 'print', lang: 'en' }),
+      call(3, 'handwriting_link', { text: 'Hallo Welt', hand: 'print', lang: 'en', seed: 4 }),
       call(4, 'create_handwriting', { text: 'Hallo Welt', hand: 'elegant', out_dir: dir }),
       call(5, 'create_handwriting', { text: 'Hallo', out_dir: dir }),
       call(6, 'create_handwriting', { text: 'x', ink: 'glitzer', out_dir: dir }),
@@ -250,7 +271,7 @@ test('MCP-Server: Handshake, Werkzeuge, Aufrufe und Fehler nach Protokoll', asyn
     assert.ok(r[1].result.capabilities.tools);
     assert.deepEqual(r[2].result.tools.map((t) => t.name), ['create_handwriting', 'handwriting_link']);
     for (const t of r[2].result.tools) assert.deepEqual(t.inputSchema.required, ['text']);
-    assert.equal(r[3].result.content[0].text, 'https://siebwrite.de/en/app/#text=Hallo%20Welt&hand=print');
+    assert.equal(r[3].result.content[0].text, 'https://siebwrite.de/en/app/#text=Hallo%20Welt&hand=print&seed=4');
     const saved = r[4].result.content[0].text.split('\n').find((l) => l.endsWith('.goodnotes'));
     assert.ok(saved.startsWith(dir) && existsSync(saved), saved);
     assert.match(r[5].result.content[0].text, /handwriting own/, 'SIEBWRITE_PROFILE gilt, wenn keine Handschrift genannt ist');

@@ -110,6 +110,7 @@ const EN = {
   'Papier': 'Paper',
   'Farbe': 'Color',
   'Format': 'Format',
+  'Mischung': 'Shuffle',
   'Der Link ließ sich nicht lesen.': 'The link could not be read.',
   'Das ist keine Handschrift-Profildatei.': 'This is not a handwriting profile file.',
   'Die Profildatei ist von einer neueren Version.': 'The profile file is from a newer version.',

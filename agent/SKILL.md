@@ -30,7 +30,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 | `--ink` | `blau` blue ballpoint (default), `schwarz` black, `dunkelblau` ink, `grau` pencil, a colour word (`rot`/`red`, `grün`/`green`, `lila`/`purple`, `orange`, `pink`, `braun`, `türkis`), or `#rrggbb` |
 | `--format` | `a4` (default), `a5`, `a3` or `standard` (GoodNotes' own page size) |
 | `--pdf` | a PDF instead of `.goodnotes` files |
-| `--seed <n>` | other letter variants, if the user wants it to look different |
+| `--seed <n>` | other letter variants, if the user wants it to look different. The `link` carries it as `&seed=<n>`, so the app shows the same variants |
 | `--lang en` | English file names and link (default `de`) |
 | `--keep-markdown` | write `#` and `*` literally instead of cleaning up Markdown (with `--link`, the link gets `&markdown=keep`) |
 
