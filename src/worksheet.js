@@ -8,8 +8,8 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=7c6399df';
-import { layoutBox } from './layout.js?v=83368132';
-import { plainText } from './plaintext.js?v=2cc8939a';
+import { layoutBox } from './layout.js?v=90ca578f';
+import { plainText } from './plaintext.js?v=d492b4c6';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
 // leer. Bei Fotos ist das Weiß grauer, Schwellen wandern damit mit.

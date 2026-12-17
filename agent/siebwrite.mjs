@@ -42,7 +42,9 @@ Options:
   --paper lined             lined (wide ruled, default), narrow (narrow ruled), grid, blank
   --ink blau                blau (default), schwarz, dunkelblau, grau, a colour word
                             (rot/red, grün/green, lila/purple …) or #rrggbb
-  --format a4               a4 (default), a5, a3 or standard (GoodNotes' own page size)
+  --format a4               a4 (default), a5, a3, letter (US Letter), standard (GoodNotes'
+                            own page size), a6, a6-landscape (postcard), a7-landscape,
+                            dl or c6 (envelopes)
   --pdf                     write a PDF instead of .goodnotes files
   --out, -o folder          where to save (default: current folder)
   --name "…"                file name without extension
@@ -57,7 +59,8 @@ GoodNotes gets one .goodnotes file per page. Existing files are never overwritte
 second run gets " (2)" etc. Markdown from a chat is cleaned up: **bold** loses its stars,
 links keep their text, bullets become "–". Drawn as in a notebook: "# " headings (bigger,
 underlined), lists with a hanging indent, indentation, ==highlight==, ~~strike~~ and
-!!red!! (for corrections). A "\\" before # = ~ ! writes it literally. Characters the
+!!red!! (for corrections), ->centred<- and ->right-aligned-> lines. A "\\" before
+# = ~ ! writes it literally. Characters the
 handwriting does not have leave a gap of their width and are listed as "missing".`;
 
 const expandHome = (p) => (typeof p === 'string' && /^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
@@ -216,11 +219,11 @@ const HAND_PROP = {
 const STYLE_PROPS = {
   paper: { type: 'string', enum: ['lined', 'narrow', 'grid', 'blank'], description: 'Paper: lined (wide ruled, default), narrow (narrow ruled), grid (squared), blank. Ruled paper sets the line spacing.' },
   ink: { type: 'string', description: 'blau (blue ballpoint, default), schwarz (black), dunkelblau (ink), grau (pencil), a colour word (rot/red, grün/green, lila/purple, orange, pink, braun/brown, türkis/turquoise), or a colour as #rrggbb.' },
-  format: { type: 'string', enum: ['a4', 'a5', 'a3', 'standard'], description: "Page size: a4 (default), a5, a3 or standard (GoodNotes' own page size)." },
+  format: { type: 'string', enum: ['a4', 'a5', 'a3', 'letter', 'standard', 'a6', 'a6-landscape', 'a7-landscape', 'dl', 'c6'], description: "Page size: a4 (default), a5, a3, letter (US Letter), standard (GoodNotes' own page size), a6, a6-landscape (A6 postcard, 148 × 105 mm), a7-landscape (105 × 74 mm), dl (envelope 220 × 110 mm) or c6 (envelope 162 × 114 mm)." },
 };
 const TEXT_PROP = {
   type: 'string',
-  description: 'Text to write by hand. Line breaks and blank lines are kept. Markdown is cleaned up: **bold** loses its stars, bullets become "–", links keep their text, table rows become "cell – cell". Drawn like in a notebook: "# " headings (bigger, underlined; ## and ### smaller), "- " and "1. " lists with a hanging indent, leading spaces indent, ==highlight== in yellow, ~~strike through~~, !!red!! for corrections. A backslash before # = ~ ! writes it literally.',
+  description: 'Text to write by hand. Line breaks and blank lines are kept. Markdown is cleaned up: **bold** loses its stars, bullets become "–", links keep their text, table rows become "cell – cell". Drawn like in a notebook: "# " headings (bigger, underlined; ## and ### smaller), "- " and "1. " lists with a hanging indent, leading spaces indent, ==highlight== in yellow, ~~strike through~~, !!red!! for corrections. A line written as ->text<- is centred, ->text-> aligned right. A backslash before # = ~ ! writes it literally.',
 };
 const KEEP_MD_PROP = { type: 'boolean', description: 'Write # * | == ~~ !! and other Markdown characters literally instead of cleaning them up or drawing them. Default: false.' };
 

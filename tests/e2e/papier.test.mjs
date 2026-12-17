@@ -26,13 +26,13 @@ for (const device of ['desktop', 'phone']) {
 
     // Farbe und Format auf Karo ändern den Abstand für leeres Papier nicht: zurück bei 9 mm und
     // der Schrift von vorher
-    await page.click('label:has(input[name="format"][value="a5"])');
+    await page.selectOption('#format', 'a5');
     await page.click('label:has(input[name="ink"]:not(:checked))');
     assert.deepEqual(await stored(), ['grid', 9, size]);
     await page.click('label:has(#paper-blank)');
     assert.deepEqual(await slider(page), { min: '6', max: '14', step: '0.05', value: '9', disabled: false, out: '9,0 mm' });
     assert.deepEqual(await stored(), ['blank', 9, blankSize]);
-    await page.click('label:has(input[name="format"][value="a4"])');
+    await page.selectOption('#format', 'a4');
     await page.click('label:has(#paper-grid)');
 
     // Mit der Tastatur: ein Schritt sind 5 mm, die Schrift rastet mit ein, damit die Zeilen nicht

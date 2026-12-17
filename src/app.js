@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=eb099efb';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=2e14f2d3';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ad15d3e6';
-import { layoutText, missingChars, fillTable } from './layout.js?v=83368132';
-import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=afc7a4c5';
-import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
+import { DrawingGrid } from './draw.js?v=893af3f7';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=65d03485';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=66652c01';
+import { layoutText, missingChars, fillTable } from './layout.js?v=90ca578f';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=55ab27f4';
+import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=da2d82d2';
-import { handoffLink, readHandoff } from './handoff.js?v=9637cbe5';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=8f0179d9';
-import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { fingerprint, changes, contains } from './sync.js?v=6f7143a5';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=e919a629';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=439ee131';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=9ac3c5a0';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=b284d518';
+import { handoffLink, readHandoff } from './handoff.js?v=77446635';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=45941ca7';
+import { stripMarkdown } from './plaintext.js?v=d492b4c6';
+import { fingerprint, changes, contains } from './sync.js?v=b968ce14';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=3dc48f05';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=36316b13';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0214e357';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=58b407a9';
+import { createCloud } from './cloud.js?v=83e90bd2';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=c9e76fdd';
+import { lang, tr } from './i18n.js?v=0da10fb7';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=9789fa0f';
+} from './backup.js?v=50fe9aeb';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -883,7 +883,10 @@ $('clear-all').addEventListener('click', askClear);
 
 // Standardwerte und Prüfung der Einstellungen: compose.js (teilt sich die App mit agent/). Karo
 // von vor dem Einrasten mit Schrift, die jetzt überlappte: einmal passend machen (settleGrid).
-const settings = settleGrid({ ...DEFAULT_SETTINGS, ...cleanSettings(readJson(SETTINGS_KEY)) });
+// In den USA und Kanada ist Letter das Papier: Auf der englischen Seite steht es dort vorn, bis
+// jemand selbst ein Format wählt. Eine gespeicherte Wahl bleibt, wie sie ist (R45).
+const localDefaults = () => (lang === 'en' && /^en-(us|ca)\b/i.test(navigator.language ?? '') ? { format: 'letter' } : {});
+const settings = settleGrid({ ...DEFAULT_SETTINGS, ...localDefaults(), ...cleanSettings(readJson(SETTINGS_KEY)) });
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
@@ -1203,10 +1206,9 @@ function syncControls() {
   for (const key of Object.keys(RANGE_FORMAT)) $(key).value = settings[key];
   syncLines();
   for (const key of Object.keys(RANGE_FORMAT)) showRange(key);
-  for (const name of ['format', 'paper']) {
-    const input = document.querySelector(`input[name="${name}"][value="${settings[name]}"]`);
-    if (input) input.checked = true;
-  }
+  $('format').value = settings.format;
+  const paper = document.querySelector(`input[name="paper"][value="${settings.paper}"]`);
+  if (paper) paper.checked = true;
   renderInks();
   renderHands();
   $('ink-name').textContent = inkLabel(settings.ink);
@@ -1222,7 +1224,8 @@ function readControls(target) {
     if (key === 'lines' && gridLines() && target !== $('lines')) continue;
     settings[key] = Number($(key).value);
   }
-  for (const name of ['format', 'paper', 'ink']) {
+  if ($('format').value) settings.format = $('format').value;
+  for (const name of ['paper', 'ink']) {
     const input = document.querySelector(`input[name="${name}"]:checked`);
     if (input) settings[name] = input.value;
   }
@@ -1389,13 +1392,16 @@ function renderSheet() {
   squeezeBar();
 }
 
+// Name eines Formats in der Sprache der Seite (PAGE_FORMATS nennt es auf Deutsch)
+const formatName = (key) => ({ 'a6-landscape': tr('A6 quer'), 'a7-landscape': tr('A7 quer') })[key] ?? PAGE_FORMATS[key].label;
+
 // Ein Satz unter den Knöpfen: wie die Datei in GoodNotes kommt.
 function updateGoodNotesNote() {
   if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: Speichern geht erst, wenn du die Handschrift übernimmst.'); return; }
   const parts = [isTouch() ? tr('Im Teilen-Menü GoodNotes wählen.') : tr('Lädt die .goodnotes-Datei herunter.')];
   if (currentLayout?.pages.length > 1) parts.push(tr('Eine Datei pro Seite.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
-  else if (!PAGE_FORMATS[settings.format].tested) parts.push(tr('{format} ist Beta.', { format: PAGE_FORMATS[settings.format].label }));
+  else if (!PAGE_FORMATS[settings.format].tested) parts.push(tr('{format} ist Beta.', { format: formatName(settings.format) }));
   $('goodnotes-note').textContent = parts.join(' ');
 }
 
@@ -1628,6 +1634,8 @@ document.addEventListener('paste', (e) => {
   });
 });
 document.querySelector('.settings').addEventListener('input', (e) => { readControls(e.target); scheduleCompose(); });
+// Eine Auswahl meldet in älteren Browsern nur „change“
+$('format').addEventListener('change', (e) => { readControls(e.target); scheduleCompose(); });
 $('reshuffle').addEventListener('click', () => {
   settings.seed = (settings.seed % 100000) + 1 + Math.floor(Math.random() * 1000);
   writeJson(SETTINGS_KEY, settings);

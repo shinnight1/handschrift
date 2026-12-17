@@ -15,7 +15,7 @@
 // Keine Regex mit Lookbehind („(?<!…)“): Safari kennt sie erst ab 16.4, auf iPadOS 15 bräche
 // sonst die ganze App beim Laden ab (tests/robust.test.mjs prüft das).
 
-import { escapeMarkup } from './markup.js?v=2b9b1444';
+import { escapeMarkup } from './markup.js?v=c9b90ca6';
 
 const BULLET = '–';
 

@@ -6,9 +6,9 @@
 // Agenten. Ohne seed bleibt die eigene Mischung; ältere Links setzen deshalb anders, gehen aber.
 // Werte wie in compose.js pickSettings(), dazu gängige andere Namen (blue, squared …).
 
-import { pickSettings } from './compose.js?v=e919a629';
-import { stripMarkdown } from './plaintext.js?v=2cc8939a';
-import { escapeMarkup } from './markup.js?v=2b9b1444';
+import { pickSettings } from './compose.js?v=3dc48f05';
+import { stripMarkdown } from './plaintext.js?v=d492b4c6';
+import { escapeMarkup } from './markup.js?v=c9b90ca6';
 
 const SITE = 'https://siebwrite.de/';
 

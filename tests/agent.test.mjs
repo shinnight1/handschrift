@@ -99,7 +99,7 @@ test('Text-Link trägt die Mischung (seed); ohne seed oder mit Unsinn darin geht
 test('Einstellungen: pickSettings meldet Unbrauchbares, cleanSettings wie bisher', () => {
   assert.deepEqual(pickSettings({ hand: 'own', ink: 'BLACK', paper: 'lined' }),
     { settings: { hand: 'own', ink: 'schwarz', paper: 'lined' }, invalid: [] });
-  assert.deepEqual(pickSettings({ ink: 'magenta-glitzer', format: 'letter', paper: ' ' }).invalid, ['ink', 'format']);
+  assert.deepEqual(pickSettings({ ink: 'magenta-glitzer', format: 'legal', paper: ' ' }).invalid, ['ink', 'format']);
   const { size, hand, ...rest } = DEFAULT_SETTINGS;
   assert.deepEqual(cleanSettings({ ...DEFAULT_SETTINGS, size: 'x', hand: 'gibtsnicht', extra: 1 }), rest);
 });
@@ -203,7 +203,7 @@ test('Agent: eigene Handschrift aus der Profildatei, fehlende Zeichen werden gem
   await assert.rejects(makeHandwriting({ text: 'x', profile: '{"app":"anders"}' }), /not a Siebwrite handwriting file/);
   await assert.rejects(makeHandwriting({ text: 'x', profile: { app: 'handschrift', version: 1, cells: {} } }), /empty/);
   await assert.rejects(makeHandwriting({ text: '  \n' }), /empty/);
-  await assert.rejects(makeHandwriting({ text: 'x', ink: 'glitzer', format: 'letter' }), /Unknown ink "glitzer".*Unknown format "letter"/);
+  await assert.rejects(makeHandwriting({ text: 'x', ink: 'glitzer', format: 'legal' }), /Unknown ink "glitzer".*Unknown format "legal"/);
   await assert.rejects(makeHandwriting({ text: 'x', output: 'docx' }), /goodnotes or pdf/);
 });
 

@@ -3,14 +3,15 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=83368132';
-import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=afc7a4c5';
-import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
+import { FORMATS } from './layout.js?v=90ca578f';
+import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=55ab27f4';
+import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { presetById } from './presets.js?v=eb2da8f7';
 
 // hand: 'own' = eigene Handschrift, sonst die Id einer fertigen (presets.js).
 // ink: Name aus INKS oder eine eigene Farbe als "#rrggbb".
-// format: a3, a4, a5 oder standard (GoodNotes' eigene Seitengröße).
+// format: a3, a4, a5, letter, standard (GoodNotes' eigene Seitengröße), a6, Karten quer
+// (a6-landscape: Postkarte, a7-landscape) oder Umschläge (dl, c6), siehe FORMATS in layout.js.
 // paper: lined (liniert breit), narrow (liniert schmal), grid, blank. Bei liniertem Papier
 // gibt das Papier den Zeilenabstand vor; lines gilt für kariert und leer.
 const DEFAULT_SETTINGS = {
@@ -73,7 +74,14 @@ const ALIASES = {
     braun: BROWN, brown: BROWN,
     türkis: TEAL, tuerkis: TEAL, turquoise: TEAL, petrol: TEAL, teal: TEAL,
   },
-  format: { goodnotes: 'standard', 'din-a3': 'a3', 'din-a4': 'a4', 'din-a5': 'a5', dina3: 'a3', dina4: 'a4', dina5: 'a5' },
+  format: {
+    goodnotes: 'standard', 'din-a3': 'a3', 'din-a4': 'a4', 'din-a5': 'a5', dina3: 'a3', dina4: 'a4', dina5: 'a5', 'din-a6': 'a6', dina6: 'a6',
+    'us-letter': 'letter', 'letter-size': 'letter', '8.5x11': 'letter', '8.5-x-11': 'letter', '8,5x11': 'letter', '8,5-x-11': 'letter',
+    postkarte: 'a6-landscape', postcard: 'a6-landscape', 'a6-quer': 'a6-landscape', 'a6-querformat': 'a6-landscape', 'din-a6-quer': 'a6-landscape', a6q: 'a6-landscape', karteikarte: 'a6-landscape', flashcard: 'a6-landscape',
+    a7: 'a7-landscape', 'a7-quer': 'a7-landscape', 'a7-querformat': 'a7-landscape', 'din-a7': 'a7-landscape', 'din-a7-quer': 'a7-landscape', a7q: 'a7-landscape',
+    'umschlag-dl': 'dl', 'dl-umschlag': 'dl', 'envelope-dl': 'dl', 'dl-envelope': 'dl', 'din-lang': 'dl',
+    'umschlag-c6': 'c6', 'c6-umschlag': 'c6', 'envelope-c6': 'c6', 'c6-envelope': 'c6',
+  },
   hand: {
     mine: 'own', meine: 'own', eigene: 'own', my: 'own', 'my-handwriting': 'own', 'own-handwriting': 'own', 'meine-handschrift': 'own', 'eigene-handschrift': 'own',
     schreibschrift: 'cursive', script: 'cursive', kursiv: 'cursive',

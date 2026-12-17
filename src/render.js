@@ -3,7 +3,7 @@
 // {jpeg} (das Blatt als Bild, worksheet.js), das unter der Handschrift liegt.
 
 import { PdfDoc, MM } from './pdf.js?v=7c6399df';
-import { writeGoodNotes } from './goodnotes/writer.js?v=fcb09758';
+import { writeGoodNotes } from './goodnotes/writer.js?v=f16fc91f';
 import { simplify } from './geometry.js?v=fb287a83';
 
 // Der Satz verdichtet Striche auf 0,5-pt-Schritte (für GoodNotes' Glättung). Im PDF liegen die

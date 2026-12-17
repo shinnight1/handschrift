@@ -602,6 +602,12 @@ textarea::placeholder { color: var(--muted); }
   border: 0; background: rgba(0, 0, 0, 0.5); color: var(--bright); font-size: 16px; box-shadow: var(--well);
   transition: box-shadow .4s var(--ease), background-color var(--t-2);
 }
+/* Auswahl (Format, R45): wie ein Eingabefeld, rechts ein Pfeil nach unten. Die Liste malt das
+   Betriebssystem, dunkel wie die Seite (color-scheme). */
+.select { position: relative; display: block; width: min(100%, 320px); }
+.select select { appearance: none; -webkit-appearance: none; margin-top: 0; padding-right: 44px; cursor: pointer; font: 500 16px/1.25 var(--sans); } /* 16 px: Safari zoomt sonst beim Tippen */
+.select option, .select optgroup { background-color: var(--raise-2); color: var(--bright); }
+.select svg { position: absolute; right: 14px; top: 50%; translate: 0 -50%; pointer-events: none; color: var(--text); }
 /* Ankreuzen (Antworten einfügen: nur leere Felder): die ganze Zeile ist das Ziel */
 .check {
   display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 10px; cursor: pointer;

@@ -9,6 +9,9 @@ const EN = {
   // Allgemein
   'Handschrift': 'Handwriting',
   'Handschrift-Profil': 'Handwriting-Profile',
+  // Formate (R45, R31), wie PAGE_FORMATS in goodnotes/writer.js sie nennt
+  'A6 quer': 'A6 landscape',
+  'A7 quer': 'A7 landscape',
   'Meine Handschrift': 'My handwriting',
   'Rückgängig': 'Undo',
   'Zurückgeholt': 'Restored',

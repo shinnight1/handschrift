@@ -46,7 +46,7 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    Fokus vom Regler, damit Strg+Z und die Pfeile danach wieder an die Kästchen gehen.
    „Stift erkannt“ steht rechts neben dem Fortschritt; so verschiebt der erste Stiftstrich nichts.
 2. **Setzen:** Oben die Handschrift wählen: „Meine“ oder eine der fünf fertigen (Schreibschrift,
-   Elegant, Feder, Druckschrift, Verspielt). Text eintippen, Format (A3, A4, A5, GoodNotes), Papier
+   Elegant, Feder, Druckschrift, Verspielt). Text eintippen, Format (Seiten A4, A5, A3, Letter und GoodNotes, Karten A6, A6 quer und A7 quer, Umschläge DL und C6; eine Auswahl statt Knöpfen, R45), Papier
    (liniert breit, liniert schmal, kariert, leer), Farbe und Abstände einstellen. Liniertes Papier gibt
    den Zeilenabstand vor (breit 8,7 mm, schmal 6,35 mm; Goodnotes nennt keine Maße, das sind die
    amerikanischen Linierungen, die zu Messungen von Nutzern passen, nicht an Goodnotes nachgemessen);
@@ -88,6 +88,22 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    geteilt, mindestens drei Buchstaben je Teil; Zahlen und Rechnungen (eine IBAN, „1+2+3“) ohne
    Trennstrich, er läse sich dort als Minus. Hinter der Marke eines Listenpunkts wird das erste Wort
    gleich geteilt, damit „1.“ nicht allein steht. Deutsche Silbentrennung kennt der Satz noch nicht.
+   Karten und Briefe (R45, `src/markup.js`, `lineStart()` in `src/layout.js`): `->Frohe Weihnachten<-`
+   steht mittig, `->Berlin, 24.12.2026->` rechts, je Absatz; eine lange Zeile bricht um, und jede
+   Zeile steht für sich in der Mitte oder am Rand. Mit Schwankung wandert auch hier die Kante ein
+   wenig, nie über den Rand. Nur mit beiden Marken, „-> siehe oben“ bleibt Text; `\->` schreibt sie
+   wörtlich, `-># Titel<-` und `# ->Titel<-` sind eine mittige Überschrift. Eine Zeile nur aus `---`
+   beginnt eine neue Seite. Ist die Seite davor gerade voll, kommt keine leere dazwischen; steht
+   `---` ganz am Anfang oder zweimal hintereinander, bleibt eine Seite leer (Vorderseite einer
+   Klappkarte). Aus dem Chat eingefügte Trennlinien `---` fallen weiter weg (`src/plaintext.js`),
+   sonst bekäme jeder Abschnitt einer Chat-Antwort eine eigene Seite; im Text-Link und für Agenten
+   geht der Seitenumbruch darum nicht, die Ausrichtung schon. In Feldern eines Arbeitsblatts bleibt
+   beides Text. Formate: US Letter (612 × 792 pt), A6 (105 × 148 mm), A6 quer als Postkarte und
+   Karteikarte (148 × 105 mm), A7 quer (105 × 74 mm), Umschläge DL (220 × 110 mm) und C6
+   (162 × 114 mm), alle auch in GoodNotes (Beta) und mit Namen in Link und Agenten-Paket
+   (`letter`, `us-letter`, `postkarte`, `a6-quer`, `a7`, `dl`, `umschlag-c6` …, `src/compose.js`).
+   Auf der englischen Seite steht Letter vorn, wenn der Browser `en-US` oder `en-CA` meldet und noch
+   kein Format gespeichert ist; eine gespeicherte Wahl bleibt.
    Das `+` hinter den Farben öffnet das Farbfeld des Browsers für jede andere Farbe
    (gespeichert werden die letzten sechs). „Mischen“ würfelt die Varianten neu. Steht oben
    „Fehlt: *“, führt ein Tipp darauf direkt zum Kästchen für das Zeichen. Zeichen, die nicht in
@@ -360,7 +376,7 @@ node --test
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
 (Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
-das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Arbeitsblätter
+das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
 `tests/sheetlist.test.mjs`), die englische Fassung und
@@ -374,7 +390,7 @@ Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbw�
 wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
 Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
-abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
+abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern (`karten.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
@@ -580,7 +596,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden, freiwillige Gruppen (Akzente, Mathe) und welche Akzente ein Buchstabe braucht |
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`); beim Blättern nehmen die Kästchen die Leinwände der vorigen Seite, übrige werden 0 × 0 (R38: zehnmal Blättern machte 176 neue Canvas, jetzt keine) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
-| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung zwischen Buchstaben, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Überschriften, Listen mit hängendem Einzug, Unterstreichen, Durchstreichen, Textmarker und Rot von Hand gezogen, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
+| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder; Umbruch nach -, – und /, am weichen Trennstrich und mit Trennstrich bei Zwangsteilung zwischen Buchstaben, `breakText` zeigt die Zeilen als Text), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Überschriften, Listen mit hängendem Einzug, Unterstreichen, Durchstreichen, Textmarker und Rot von Hand gezogen, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Ausrichtung je Absatz und Seitenumbruch (R45), Formate A3/A4/A5/Letter/GoodNotes, A6, Karten quer, Umschläge DL und C6 |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`; Rot und Textmarker je Strich, der Textmarker multipliziert) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB (je Blatt, Umzug vom einen Blatt von früher), Felder über der Vorschau |
@@ -661,7 +677,7 @@ in `src/i18n.js`. Der Test sucht alle `tr('…')` in `src/` und `landing/` und s
 Übersetzung fehlt. Die englischen HTML-Seiten sind übersetzte Kopien der deutschen; ein Test prüft,
 dass beide dieselben Element-Ids haben. Wer also die deutsche Seite ändert, ändert die englische
 mit. Auf Englisch sind die Umlaut-Kästchen (ä ö ü ß Ä Ö Ü) freiwillig: 80 statt 87 Zeichen, die
-Schritte heißen `#write` und `#compose`. Beide Seiten verweisen per `hreflang` aufeinander.
+Schritte heißen `#write` und `#compose`, und bei `en-US` und `en-CA` steht Letter vorn (R45). Beide Seiten verweisen per `hreflang` aufeinander.
 
 ## Das .goodnotes-Format
 
@@ -683,7 +699,7 @@ Nicht dokumentiert; der Aufbau folgt InkLift (siehe `THIRD_PARTY_NOTICES.md`).
 
 ### Am echten iPad prüfen (offen)
 
-Geprüft ist nur „GoodNotes-Standard“. A3, A4 (voreingestellt) und A5 stehen in `PAGE_FORMATS`
+Geprüft ist nur „GoodNotes-Standard“. A3, A4 (voreingestellt), A5, Letter, A6, A6 quer, A7 quer, DL und C6 stehen in `PAGE_FORMATS`
 (`src/goodnotes/writer.js`) auf `tested: false` und heißen in der App „Beta“. Außerdem tragen alle
 erzeugten Dateien dieselbe Seiten-UUID (`PAGE_UUID`). Ob GoodNotes daran beim Zusammenführen oder
 beim Abgleich über iCloud scheitert, ist offen. Stand 17.12.2026: noch nicht geprüft, es stand kein
@@ -697,7 +713,8 @@ iPad zur Verfügung. Ablauf für die Prüfung:
    Zur Gegenprobe dasselbe mit „GoodNotes“. Je Format prüfen:
    - Die Datei öffnet sich ohne Fehlermeldung.
    - Die Seite hat das richtige Format (A4 hochkant 210 × 297 mm, A3 und A5 entsprechend), nichts ist
-     abgeschnitten oder verzerrt.
+     abgeschnitten oder verzerrt. Für die Querformate (A6 und A7 quer, DL, C6) zusätzlich: Die Seite
+     liegt quer, und GoodNotes dreht sie nicht.
    - Unter der Schrift liegen unsere Linien, nicht das Punktraster von GoodNotes.
    - Die Schrift steht auf den Linien und an derselben Stelle wie in der Vorschau.
    - Der Radierer nimmt einzelne Striche weg, das Lasso verschiebt Wörter, mit dem Stift lässt sich
