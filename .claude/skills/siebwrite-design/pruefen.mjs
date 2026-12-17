@@ -24,7 +24,29 @@ function walk(dir, out = []) {
 }
 const files = walk(ROOT).map((p) => ({ path: p, rel: relative(ROOT, p).split(sep).join('/'), text: readFileSync(p, 'utf8') }));
 const html = files.filter((f) => f.rel.endsWith('.html'));
-const css = files.filter((f) => f.rel.endsWith('.css'));
+// CSS steht auch in HTML: in <style>-Blöcken (404, Rechtliches) und in style="…". Beides wird als
+// eigenes Stylesheet mitgeprüft, mit den Zeilen der HTML-Datei; alles andere ist dort Leerraum.
+const blank = (s) => s.replace(/[^\n]/g, ' ');
+function cssInHtml(f) {
+  const out = [];
+  let text = '', last = 0;
+  for (const m of f.text.matchAll(/(<style\b[^>]*>)([\s\S]*?)<\/style>/gi)) {
+    const start = m.index + m[1].length;
+    text += blank(f.text.slice(last, start)) + m[2];
+    last = start + m[2].length;
+  }
+  if (text) out.push({ ...f, rel: f.rel, text: text + blank(f.text.slice(last)), inHtml: 'style' });
+  text = ''; last = 0;
+  for (const m of f.text.matchAll(/\sstyle="([^"]*)"/g)) {
+    const start = m.index + m[0].indexOf('"') + 1;
+    text += blank(f.text.slice(last, start - 1)) + `[style]{${m[1]}}`;
+    last = start + m[1].length + 1;
+  }
+  if (text) out.push({ ...f, rel: f.rel, text: text + blank(f.text.slice(last)), inHtml: 'attr' });
+  return out;
+}
+const css = [...files.filter((f) => f.rel.endsWith('.css')), ...html.flatMap(cssInHtml)];
+const sheets = css.filter((f) => !f.inHtml); // ganze Stylesheets (Fokus, reduzierte Bewegung)
 const js = files.filter((f) => /\.(m?js)$/.test(f.rel));
 const landingJs = js.filter((f) => f.rel.startsWith('landing/'));
 const textJs = js.filter((f) => f.rel.startsWith('landing/') || /(^|\/)i18n\.js$/.test(f.rel));
@@ -273,8 +295,9 @@ function textScan(id, level, title, list, re, { legal = true, chrome = false } =
   }
   report(id, level, title, finds, 0);
 }
-const DE_WORDS = /\b(nahtlos\w*|mühelos\w*|im Handumdrehen|kinderleicht|ganz einfach|[Ee]ntdecke\b|[Ee]gal ob|revolution\w*|nächste[ns]? Level|maßgeschneidert\w*|ganzheitlich\w*|lebendig(er)?|spannend\w*|facettenreich\w*|vielschichtig\w*|eintauchen|unterstreicht|entfessel\w*|[Mm]eilenstein|[Zz]usammenspiel|In der heutigen|Am Ende des Tages|Ehrlich gesagt|Spoiler:|Ja, wirklich|Genau das|nicht nur\b[^.]{1,60}\bsondern auch|Fehlanzeige|perfekt für|ultimativ\w*|[Mm]agie|magisch\w*)/g;
-const EN_WORDS = /\b(seamless(ly)?|effortless(ly)?|unlock\w*|unleash\w*|elevate[sd]?|empower\w*|supercharge\w*|game-?changer|revolutioni[sz]\w*|delve\w*|tapestry|testament to|showcas\w*|underscore[sd]?|robust|leverag\w*|streamlin\w*|cutting-edge|next-gen\w*|world-class|magic(al)?|this matters|why [\w\s]{1,30} matters|[Ww]hether you'?re|[Ss]ay goodbye|reimagined|[Tt]ransform your|crucial|pivotal|in today's|Yes, really|That's exactly)\b/g;
+const DE_WORDS = /\b(nahtlos\w*|mühelos\w*|im Handumdrehen|kinderleicht|ganz einfach|[Ee]ntdecke\b|[Ee]gal ob|revolution(är|ier)\w*|nächste[ns]? Level|maßgeschneidert\w*|ganzheitlich\w*|lebendig(er)?|spannend\w*|facettenreich\w*|vielschichtig\w*|eintauchen|unterstreicht|entfessel\w*|[Mm]eilenstein|[Zz]usammenspiel|In der heutigen|Am Ende des Tages|Ehrlich gesagt|Spoiler:|Ja, wirklich|Genau das|nicht nur\b[^.]{1,60}\bsondern auch|Fehlanzeige|perfekt für|ultimativ\w*|[Mm]agie|magisch\w*)/gi;
+const EN_WORDS = /\b(seamless(ly)?|effortless(ly)?|unlock\w*|unleash\w*|elevate[sd]?|empower\w*|supercharge\w*|game-?changer|revolutioni[sz]\w*|delve\w*|tapestry|testament to|showcas\w*|underscore[sd]?|robust|leverag\w*|streamlin\w*|cutting-edge|next-gen\w*|world-class|magic(al)?|this matters|why [\w\s]{1,30} matters|[Ww]hether you'?re|[Ss]ay goodbye|reimagined|[Tt]ransform your|crucial|pivotal|in today's|Yes, really|That's exactly)\b/gi;
+// Groß und klein: Am Satzanfang („Nahtlos …“, „Seamless.“) stehen solche Wörter am häufigsten
 textScan('T01', 'FEHLER', 'Werbe- und Markerwörter (DE)', [...pagesDe, ...textJs], DE_WORDS);
 textScan('T02', 'FEHLER', 'Werbe- und Markerwörter (EN)', [...pagesEn, ...textJs], EN_WORDS);
 textScan('T03', 'FEHLER', 'Gedankenstrich als Satzzeichen ( – / — )', [...html, ...textJs], / [–—] /g);
@@ -334,7 +357,11 @@ textScan('T07', 'FEHLER', 'Bekannte Fehlformulierungen (Glossar, Befunde T10/T13
   const finds = [];
   for (const f of pagesDe) { const v = visible(f); v.split('\n').forEach((l, i) => { for (const m of l.matchAll(/„[^“”"\n]{0,80}[”"]/g)) finds.push(loc(f, i + 1, `falsches Schlusszeichen: ${cut(m[0], 40)}`)); }); }
   for (const f of pagesEn) { const v = visible(f); v.split('\n').forEach((l, i) => { if (/„/.test(l)) finds.push(loc(f, i + 1, 'deutsches „ im englischen Text')); }); }
-  report('T12', 'FEHLER', 'Anführungszeichen: DE „…“, EN “…”', finds, 0);
+  // Gerade Anführungszeichen um Wörter, in beiden Sprachen (Code steht in <code> und zählt nicht)
+  const straight = /(^|[\s(\[„“])"[^"\n]{1,80}"(?=[\s.,:;!?)\]]|$)/g;
+  for (const f of html) { const v = visible(f); v.split('\n').forEach((l, i) => { for (const m of l.matchAll(straight)) finds.push(loc(f, i + 1, `gerade Anführungszeichen: ${cut(m[0].trim(), 40)}`)); }); }
+  for (const f of textJs.filter((x) => /(^|\/)i18n\.js$/.test(x.rel))) for (const st of jsStrings(f)) for (const m of st.text.matchAll(straight)) finds.push(loc(f, st.line, `gerade Anführungszeichen: ${cut(m[0].trim(), 40)}`));
+  report('T12', 'FEHLER', 'Anführungszeichen: DE „…“, EN “…”, keine geraden', finds, 0);
 }
 { // T13 Title Case in englischen Überschriften
   const finds = [];
@@ -342,7 +369,8 @@ textScan('T07', 'FEHLER', 'Bekannte Fehlformulierungen (Glossar, Befunde T10/T13
   for (const f of pagesEn) for (const m of f.text.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/g)) {
     const words = decode(m[2].replace(/<[^>]*>/g, ' ')).replace(/[^\p{L}\s'-]/gu, ' ').split(/\s+/).filter(Boolean).slice(1).filter((w) => w.length > 3 && !keep.test(w));
     const caps = words.filter((w) => /^\p{Lu}/u.test(w));
-    if (words.length >= 3 && caps.length / words.length > 0.5) finds.push(loc(f, lineOf(f.text, m.index), `h${m[1]} in Title Case`));
+    // Auch kurze Überschriften („Transfer and Save“): jedes längere Wort nach dem ersten groß
+    if ((words.length >= 3 && caps.length / words.length > 0.5) || (words.length && caps.length === words.length)) finds.push(loc(f, lineOf(f.text, m.index), `h${m[1]} in Title Case: „${cut(decode(m[2].replace(/<[^>]*>/g, ' ')), 40)}“`));
   }
   report('T13', finds.length ? 'PRÜFEN' : 'OK', 'Englische Überschriften in Satzschreibung', finds, 0);
 }
@@ -363,7 +391,7 @@ textScan('T07', 'FEHLER', 'Bekannte Fehlformulierungen (Glossar, Befunde T10/T13
 { // Q02 Fokus sichtbar
   const finds = [];
   for (const f of css) {
-    if (!/:focus-visible/.test(f.text)) finds.push(`${f.rel}  keine :focus-visible-Regel`);
+    if (!f.inHtml && !/:focus-visible/.test(f.text)) finds.push(`${f.rel}  keine :focus-visible-Regel`);
     for (const r of cssRules(f)) { const off = r.decls.find((d) => d.prop === 'outline' && /^(none|0|0px)\s*(!important)?$/.test(d.value)); const base = r.sel.split(':focus')[0].trim(); const replaced = r.decls.some((d) => /box-shadow|border/.test(d.prop)) || cssRules(f).some((o) => o !== r && o.sel.includes(base) && /focus/.test(o.sel) && o.decls.some((d) => (d.prop === 'box-shadow' || d.prop === 'outline') && !/^(none|0|0px)\s*(!important)?$/.test(d.value)));
       if (off && /:focus(?!-within)/.test(r.sel) && !replaced) finds.push(loc(f, off.line, `${r.sel.split('\n').pop().trim()}: outline ohne Ersatz`)); }
   }
@@ -371,7 +399,7 @@ textScan('T07', 'FEHLER', 'Bekannte Fehlformulierungen (Glossar, Befunde T10/T13
 }
 { // Q03 Reduzierte Bewegung
   const finds = [];
-  for (const f of css) if (/@keyframes|animation\s*:|transition\s*:/.test(f.text) && !/prefers-reduced-motion/.test(f.text)) finds.push(`${f.rel}  Bewegung ohne prefers-reduced-motion`);
+  for (const f of css) if (/@keyframes|animation\s*:|transition\s*:/.test(f.text) && !/prefers-reduced-motion/.test(f.text)) finds.push(`${f.rel}${f.inHtml ? ' (<style> bzw. style="")' : ''}  Bewegung ohne prefers-reduced-motion`);
   for (const f of landingJs) if (/requestAnimationFrame|\.animate\(|setInterval/.test(f.text) && !/reduced-motion|reduceMotion|reducedMotion|prefersReduced|\bstill\b/.test(f.text)) finds.push(`${f.rel}  animiert, prüft aber keine reduzierte Bewegung`);
   report('Q03', finds.length ? 'FEHLER' : 'OK', 'prefers-reduced-motion in jeder animierenden Datei', finds, 0);
 }

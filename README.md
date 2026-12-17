@@ -294,9 +294,11 @@ node .claude/skills/siebwrite-design/pruefen.mjs          # --alle zeigt jede Fu
 Das Skript liest nur und braucht keine Pakete. Ein FEHLER (etwa farbiger Schein, Endlos-Animation,
 Versalien, Werbewörter, Pfeil am Linktext) beendet es mit Exit-Code 1, PRÜFEN heißt: Ein Mensch
 schaut hin. In CI ist es Pflicht (Schritt „Gestaltungsregeln“ im Job „node --test“). Eine Ausnahme
-steht mit `/* erlaubt: Grund */` in der CSS-Zeile und im Markenbuch. Was das Skript nicht sieht,
-prüfen die Browser-Tests (`tests/e2e/design.test.mjs`: Überschrift ohne JavaScript, Stillstand nach
-5 s, keine Anfrage nach draußen) oder die Prüfliste in `regeln.md` (Kontrast im Bild, 44-px-Ziele).
+steht mit `/* erlaubt: Grund */` in der CSS-Zeile und im Markenbuch. Es liest auch CSS in
+`<style>` und `style="…"` der Seiten; ob es findet, was es soll, prüft `tests/design-rules.test.mjs`
+an kleinen Proben. Was das Skript nicht sieht, prüfen die Browser-Tests
+(`tests/e2e/design.test.mjs`: Überschrift ohne JavaScript, Stillstand nach 5 s, keine Anfrage nach
+draußen) oder die Prüfliste in `regeln.md` (Kontrast im Bild, 44-px-Ziele).
 
 ## KI-Assistenten und Agenten
 

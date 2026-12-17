@@ -119,7 +119,7 @@ Eine Ausnahme ist erlaubt, wenn sie einen Inhalt trägt. Kennzeichne sie in der 
 
 Ausnahmen im Repo (Stand 16.12.2026): nur das Farbrad im „+“-Farbfeld der App (`style.css`, `conic-gradient`, G02). Weitere Ausnahmen, die nicht über das Zeichen laufen: Pfeile in Tastenkürzeln und Menüpfaden (T06), Endlos-Animationen in Wartezuständen mit `pending`, `loading` oder `busy` im Selektor (G05).
 
-`pruefen.mjs` liest HTML, CSS, JS und SVG der Seite. Es überspringt `.claude/`, `agent/`, `ds/`, `fonts/`, `licenses/`, `tests/`, `tools/` und `vendor/`, prüft aber `agent/SKILL.md` und `llms.txt` auf die Textregeln für Agenten.
+`pruefen.mjs` liest HTML, CSS, JS und SVG der Seite, CSS auch aus `<style>`-Blöcken und `style="…"` der HTML-Seiten. Die Wortlisten gelten groß und klein geschrieben (am Satzanfang stehen solche Wörter am häufigsten). `tests/design-rules.test.mjs` prüft die Prüfung an kleinen Proben. Es überspringt `.claude/`, `agent/`, `ds/`, `fonts/`, `licenses/`, `tests/`, `tools/` und `vendor/`, prüft aber `agent/SKILL.md` und `llms.txt` auf die Textregeln für Agenten.
 
 ## Übernommene Regeln und Herkunft
 

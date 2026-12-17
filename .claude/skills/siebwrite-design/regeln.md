@@ -154,8 +154,8 @@ Spalte „Stand“: Fundstellen in Mondlicht / Live laut `pruefen.mjs` vor der �
 | T09 | Höchstens eine Verneinungsreihe je Sprache (≥ 3 „kein/ohne/no“ in einem Satz). | Verneinungsreihen sind ein schwaches Signal [Einschätzung, Gutachten T05]; wiederholt auf jeder Seite werden sie Schablone. | T09 FEHLER, 6 / 6 |
 | T10 | Kein gleicher Satz auf drei oder mehr Seiten. Jede Seite hat einen eigenen Schluss oder keinen. | Hallmark Regel 85 [Beleg: H]; Gutachten T07. | T10 PRÜFEN, 2 / 2 |
 | T11 | Je Seite höchstens eine H2 als Merksatz mit Punkt und höchstens eine H2 mit Doppelpunkt. | humanizer-de M54 (ab zwei pro Seite auffällig) [Beleg: HD]; Impeccable `aphoristic-cadence` meint nur „X. No Y.“ [Beleg: I]. | T11 PRÜFEN, 4 / 4 |
-| T12 | Anführungszeichen: DE „…“, EN “…”. Ellipse als ein Zeichen „…“, Ladezustände enden auf „…“, geschütztes Leerzeichen in „10 MB“. | Vercel [Beleg: V]. | T12 OK, 0 / 0 |
-| T13 | Englische H1–H3 in Satzschreibung. Titel dürfen Title Case haben, aber keinen Köder („For GoodNotes, Do This“). | avoid-ai-design CP5 (P2) [Beleg: AV]; Gutachten T22. | T13 OK, 0 / 0 |
+| T12 | Anführungszeichen: DE „…“, EN “…”, nie gerade "…" (die Prüfung sucht sie im sichtbaren Text beider Sprachen und in `src/i18n.js`). Ellipse als ein Zeichen „…“, Ladezustände enden auf „…“, geschütztes Leerzeichen in „10 MB“. | Vercel [Beleg: V]. | T12 OK, 0 / 0 |
+| T13 | Englische H1–H3 in Satzschreibung, auch kurze („Links and backup files“, nicht „Transfer and Save“). Titel dürfen Title Case haben, aber keinen Köder („For GoodNotes, Do This“). | avoid-ai-design CP5 (P2) [Beleg: AV]; Gutachten T22. | T13 OK, 0 / 0 |
 | T14 | Kein „nicht X, sondern Y“ / „not X, but Y“ als Pointe, keine konstruierten Gegensätze am Absatzende. | blader §1, humanizer-de M8 [Beleg: BH, HD]. | manuell: `grep -rn "sondern\|, you want\| but " --include=*.html` |
 | T15 | Keine inszenierte Betonung und kein Stakkato: „Genau das macht Siebwrite.“, „Ja, wirklich.“, „Radieren? Fehlanzeige.“ | Gutachten T06, T08. | T01/T02 (in der Liste) |
 | T16 | Fehlermeldungen sagen, was zu tun ist, ohne rhetorische Frage und ohne Entschuldigung. | Anthropic „Errors don't apologize, and they are never vague“ [Beleg: A]; avoid-ai-design A3 [Beleg: AV]. | manuell: `grep -n "?" src/i18n.js` bei Fehlertexten |
@@ -195,7 +195,7 @@ Behalten (kein Befund, gut so): H1-Wortlaut „Tippen, und es steht in deiner Ha
 
 ### 3.4 Wortlisten (genau so in `pruefen.mjs`)
 
-DE (T01): nahtlos, mühelos, im Handumdrehen, kinderleicht, ganz einfach, entdecke, egal ob, revolutionär, nächstes Level, maßgeschneidert, ganzheitlich, lebendig(er), spannend, facettenreich, vielschichtig, eintauchen, unterstreicht, entfesseln, Meilenstein, Zusammenspiel, „In der heutigen …“, „Am Ende des Tages“, „Ehrlich gesagt“, „Spoiler:“, „Ja, wirklich“, „Genau das“, „nicht nur … sondern auch“, Fehlanzeige, „perfekt für“, ultimativ, Magie, magisch.
+Groß und klein geschrieben, denn am Satzanfang stehen solche Wörter am häufigsten. DE (T01): nahtlos, mühelos, im Handumdrehen, kinderleicht, ganz einfach, entdecke, egal ob, revolutionär, nächstes Level, maßgeschneidert, ganzheitlich, lebendig(er), spannend, facettenreich, vielschichtig, eintauchen, unterstreicht, entfesseln, Meilenstein, Zusammenspiel, „In der heutigen …“, „Am Ende des Tages“, „Ehrlich gesagt“, „Spoiler:“, „Ja, wirklich“, „Genau das“, „nicht nur … sondern auch“, Fehlanzeige, „perfekt für“, ultimativ, Magie, magisch.
 
 EN (T02): seamless(ly), effortless(ly), unlock, unleash, elevate, empower, supercharge, game-changer, revolutionize, delve, tapestry, testament to, showcase, underscore, robust, leverage, streamline, cutting-edge, next-gen, world-class, magic(al), „this matters“, „why … matters“, „whether you're“, „say goodbye“, reimagined, „transform your“, crucial, pivotal, „in today's“, „Yes, really“, „That's exactly“.
 
