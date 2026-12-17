@@ -228,3 +228,39 @@ test('Mail merge (English): table from a spreadsheet, a long name, delete all da
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// Vorschau antippen (R32) im Serienbrief: „Wort neu würfeln“ wirkt auch hier, auf jeder Karte
+test('Serienbrief: Wort neu würfeln wirkt auf den Karten, Rückgängig holt sie zurück', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await ready(page);
+  await page.click('#series-row');
+  await page.fill('#text', TEXT);
+  await page.fill('#series-names', 'Anna\nBen');
+  await waitInfo(page, '1/2');
+  await settle(page);
+  const before = await previewPrint(page);
+  const active = () => page.evaluate(() => document.activeElement.id);
+  await page.focus('#text');
+  for (let i = 0; i < 12 && (await active()) !== 'preview'; i++) await page.keyboard.press('Tab');
+  assert.equal(await active(), 'preview', 'die Vorschau bekommt den Fokus');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForSelector('#word-menu:not([hidden])');
+  await page.click('#word-roll');
+  await page.waitForSelector('#toast:not([hidden]):has-text("Wort neu gewürfelt")');
+  const rolls = await stored(page, 'handschrift.rolls.v1');
+  assert.equal(Object.keys(rolls).length, 1);
+  await page.waitForFunction((b) => {
+    const c = document.getElementById('preview');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let h = 0;
+    for (let i = 0; i < d.length; i += 16) h = (h * 31 + d[i]) >>> 0;
+    return h !== b;
+  }, before);
+  await page.click('#toast button:has-text("Rückgängig")');
+  await page.waitForFunction(() => localStorage.getItem('handschrift.rolls.v1') === null);
+  await settle(page);
+  assert.equal(await previewPrint(page), before, 'Rückgängig holt die Karte zurück');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

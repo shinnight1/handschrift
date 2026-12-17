@@ -1720,11 +1720,12 @@ function seriesNames() {
 }
 
 // Noch keine Namen: eine Karte mit „Name“, damit die Vorschau zeigt, wo er hinkommt. Speichern
-// geht dann noch nicht (beforeSave).
+// geht dann noch nicht (beforeSave). Neu gewürfelte Wörter (R32) gelten auf jeder Karte, sonst
+// zeigte „Wort neu würfeln“ im Serienbrief eine Meldung ohne Wirkung.
 const seriesCache = {};
 function composeSeries(table, preset) {
   const { names } = seriesNames();
-  const layout = seriesLayout($('text').value, names.length ? names : [tr('Name')], table, layoutOptions(preset), seriesCache);
+  const layout = seriesLayout($('text').value, names.length ? names : [tr('Name')], table, layoutOptions(preset, { rolls }), seriesCache);
   return names.length ? layout : { ...layout, seriesEmpty: true };
 }
 
