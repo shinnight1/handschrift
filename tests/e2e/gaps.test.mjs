@@ -118,8 +118,8 @@ test('Fertige Handschrift ohne das Zeichen: Frage ohne Nachschreiben, Lücke ble
   // Der Hinweis lässt sich hier nicht nachschreiben und sagt das, in Einzahl und Mehrzahl
   await page.click('#missing');
   await toast(page, 'Diese Handschrift hat das Zeichen nicht');
-  await page.fill('#text', 'Frohes Fest 🎄 → 🎁');
-  await textOf(page, '#missing-chars', 'Fehlt: 🎄 → 🎁');
+  await page.fill('#text', 'Frohes Fest 🎄 ✓ 🎁');
+  await textOf(page, '#missing-chars', 'Fehlt: 🎄 ✓ 🎁');
   await page.click('#missing');
   await toast(page, 'Diese Handschrift hat diese Zeichen nicht');
   assert.equal(await page.getAttribute('#missing', 'title'), 'Diese Handschrift hat diese Zeichen nicht');

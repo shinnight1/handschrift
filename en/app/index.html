@@ -118,7 +118,11 @@
         <div class="intro-text">
           <h1 class="title">Write your alphabet</h1>
           <p class="sub" id="phase-hint">Every character once.</p>
-          <button class="btn btn-text btn-more" id="more-passes" type="button" hidden></button>
+          <div class="more-row">
+            <button class="btn btn-text btn-more" id="more-passes" type="button" hidden></button>
+            <button class="btn btn-text btn-more" id="group-accents" type="button" hidden></button>
+            <button class="btn btn-text btn-more" id="group-math" type="button" hidden></button>
+          </div>
         </div>
         <div class="progress" aria-live="polite">
           <div class="progress-head">
@@ -199,6 +203,7 @@
               <button class="btn btn-text btn-mini" id="text-clear" type="button" hidden>Clear</button>
             </div>
             <textarea id="text" spellcheck="true"></textarea>
+            <p class="hint" id="text-help">Write superscript and subscript as x^{2} and H_{2}O, fractions as {1}/{2}.</p>
           </div>
 
           <div class="field" id="sheet-field" hidden>

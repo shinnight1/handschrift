@@ -1,6 +1,6 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
-import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
+import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=8188ef8f';
 import { DrawingGrid } from './draw.js?v=6559149f';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=ee54250a';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=f45ca078';
@@ -288,15 +288,31 @@ function removeHandwriting() {
   toast(tr('Abgemeldet. Deine Handschrift ist nicht mehr auf diesem Gerät.'));
 }
 
-// Kästchen in Schreibreihenfolge: die feste Liste, dann eigene Zeichen (über „Fehlt“
-// dazugekommen), dann, wenn eingeschaltet, die Zusatz-Durchgänge. Zwei Abschnitte: die Basis
+// Kästchen in Schreibreihenfolge: die feste Liste, dann freiwillige Gruppen (Akzente, Mathe), eigene
+// Zeichen (über „Fehlt“ dazugekommen), dann, wenn eingeschaltet, die Zusatz-Durchgänge. Zwei Abschnitte: die Basis
 // (jedes Zeichen einmal) und alles Freiwillige danach. draw.js beginnt dort eine neue Seite.
 let extrasOn = false;
 let customChars = []; // eigene Zeichen mit Kästchen, auch gerade geleerte
 let shownOptional = new Set(); // freiwillige Kästchen (Umlaute auf Englisch), die trotzdem dastehen
+// Freiwillige Gruppen (Akzente, Mathe), die im Raster stehen: eingeschaltet, über „Fehlt“ dazugekommen
+// oder mit etwas darin. Gespeichert wird nur das Geschriebene: Nach dem Neuladen stehen die Gruppen
+// da, in denen etwas steht (resetSlots). Leere stehen nie ohne ihren Knopf zum Ausblenden da.
+const groupsOn = new Set();
+// Knopf zum Ein- und Ausblenden und der Hinweis beim Einschalten, je Gruppe. Die Knöpfe sind kurz,
+// damit alle drei in einer Zeile stehen (style.css, .more-row); was die Gruppe enthält, sagt der Hinweis.
+const GROUP_TEXT = {
+  accents: [tr('+ Akzente'), tr('Akzente ausblenden')],
+  math: [tr('+ Mathe-Zeichen'), tr('Mathe-Zeichen ausblenden')],
+};
+const GROUP_HINT = {
+  accents: tr('Schreib jeden Akzent einmal. Beim Setzen kommt er auf jeden passenden Buchstaben, ´ etwa auf é, á und ó.'),
+  math: tr('Schreib jedes Zeichen so hoch und so groß, wie es neben den Buchstaben stehen soll.'),
+};
 
 const hasExtraCells = () => Object.keys(store.profile.cells).some((k) => Number(k) >= BASE_CELLS);
 const showsCell = (i) => !OPTIONAL.has(CELL_CHARS[i]) || shownOptional.has(i) || Boolean(store.getCell(i));
+const groupFilled = (g) => g.chars.some((c) => store.getCell(c)?.length);
+const groupShown = (g) => groupsOn.has(g.id) || groupFilled(g);
 
 function buildSlots() {
   const fixed = (from, to) => CELL_CHARS.slice(from, to)
@@ -304,15 +320,22 @@ function buildSlots() {
     .filter(({ key }) => showsCell(key));
   return [
     ...fixed(0, BASE_CELLS),
+    ...GROUPS.filter(groupShown).flatMap((g) => g.chars.map((char) => ({ key: char, char, group: g.group, section: 'more' }))),
     ...customChars.map((char) => ({ key: char, char, group: 'Eigene Zeichen', section: 'more' })),
     ...(extrasOn ? fixed(BASE_CELLS, CELL_CHARS.length) : []),
   ];
 }
 
-// Nach Laden, Löschen oder Mitnehmen-Link: Kästchen neu aus dem Profil.
+// Nach Laden, Löschen oder Mitnehmen-Link: Kästchen neu aus dem Profil. Eine eingeschaltete, leere
+// Gruppe bleibt nur, wenn die Basis fertig ist: Nach „Handschrift löschen“ beginnt man von vorn.
 function resetSlots() {
-  customChars = Object.keys(store.profile.custom);
+  customChars = Object.keys(store.profile.custom).filter((c) => !groupOf(c));
   extrasOn = readJson(EXTRA_KEY) === true || hasExtraCells();
+  const basisDone = basisCount() === REQUIRED.length;
+  for (const g of GROUPS) {
+    if (groupFilled(g) || (basisDone && groupsOn.has(g.id))) groupsOn.add(g.id);
+    else groupsOn.delete(g.id);
+  }
   grid.setSlots(buildSlots());
 }
 
@@ -364,7 +387,13 @@ function updateProgress() {
   $('to-compose').textContent = basisDone ? tr('Fertig, jetzt Text setzen') : tr('Weiter zum Setzen');
   // Ausblenden nur, solange in den Zusatz-Durchgängen noch nichts steht.
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
-  $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge für mehr Abwechslung', { n: EXTRA_PASSES });
+  $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge', { n: EXTRA_PASSES });
+  // Freiwillige Gruppen ebenso: einschalten nach der Basis, ausblenden, solange darin nichts steht
+  // (auch vor dem Ende der Basis, wenn „Fehlt“ eine Gruppe dazugeholt hat)
+  for (const g of GROUPS) {
+    $(`group-${g.id}`).hidden = groupFilled(g) || (!basisDone && !groupsOn.has(g.id));
+    $(`group-${g.id}`).textContent = GROUP_TEXT[g.id][groupsOn.has(g.id) ? 1 : 0];
+  }
   $('undo').disabled = grid.undoStack.length === 0;
   updateTips(n);
 }
@@ -509,6 +538,20 @@ $('more-passes').addEventListener('click', () => {
   updateProgress();
   updatePageInfo();
 });
+for (const g of GROUPS) {
+  $(`group-${g.id}`).addEventListener('click', () => {
+    const on = !groupsOn.has(g.id);
+    if (on) groupsOn.add(g.id);
+    else groupsOn.delete(g.id);
+    grid.setSlots(buildSlots());
+    if (on) {
+      grid.goToKey(g.chars[0]);
+      toast(GROUP_HINT[g.id]);
+    }
+    updateProgress();
+    updatePageInfo();
+  });
+}
 // Wer gerade eben selbst geschrieben hat, will beim Setzen die eigene Schrift sehen.
 $('to-compose').addEventListener('click', () => {
   if (filledCount(store.profile) && settings.hand !== 'own') chooseHand('own');
@@ -1552,11 +1595,20 @@ $('missing').addEventListener('click', () => {
 });
 function writeMissing() {
   const targets = [];
-  for (const char of [...(currentLayout?.missing ?? []), ...(currentLayout?.approx ?? []), ...(currentLayout?.filled ?? [])]) {
-    if (CELL_CHARS.includes(char)) {
+  const approx = new Set(currentLayout?.approx ?? []);
+  for (const char of [...(currentLayout?.missing ?? []), ...approx, ...(currentLayout?.filled ?? [])]) {
+    // Ohne Akzent gesetzt (é als e): Es reicht, den Akzent einmal zu schreiben (R44)
+    const accents = approx.has(char) ? accentsOf(char)?.filter((a) => !store.getCell(a)?.length) : null;
+    if (accents?.length) {
+      groupsOn.add(groupOf(accents[0]).id);
+      targets.push(...accents);
+    } else if (CELL_CHARS.includes(char)) {
       const i = CELL_CHARS.indexOf(char);
       shownOptional.add(i); // auch ein freiwilliges Kästchen (Umlaut auf Englisch) bekommt Platz
       targets.push(i);
+    } else if (groupOf(char)) {
+      groupsOn.add(groupOf(char).id);
+      targets.push(char);
     } else if (isCustomChar(char)) {
       if (!customChars.includes(char)) customChars.push(char);
       targets.push(char);
@@ -1564,6 +1616,7 @@ function writeMissing() {
   }
   if (!targets.length) { toast(tr('Dieses Zeichen lässt sich nicht schreiben')); return; }
   grid.setSlots(buildSlots());
+  updateProgress(); // Knöpfe der Gruppen: eine dazugeholte lässt sich wieder ausblenden
   location.hash = `#${HASH.schreiben}`;
   showView();
   grid.goToKey(targets[0]);

@@ -195,9 +195,9 @@ test('Agent: .goodnotes wie aus der App, mit Vorschaubild, eine Datei pro Seite'
 });
 
 test('Agent: eigene Handschrift aus der Profildatei, fehlende Zeichen werden gemeldet, Fehler verständlich', async () => {
-  const r = await makeHandwriting({ text: 'Hallo → Welt', profile: PROFILE });
+  const r = await makeHandwriting({ text: 'Hallo ✓ Welt', profile: PROFILE });
   assert.equal(r.settings.hand, 'own');
-  assert.deepEqual(r.missing, ['→']);
+  assert.deepEqual(r.missing, ['✓']);
   assert.equal((await makeHandwriting({ text: 'Hallo', profile: PROFILE, hand: 'quill' })).settings.hand, 'quill', 'genannte fertige Handschrift gewinnt');
   await assert.rejects(makeHandwriting({ text: 'x', hand: 'own' }), /Handschrift-Profil\.json/);
   await assert.rejects(makeHandwriting({ text: 'x', profile: '{"app":"anders"}' }), /not a Siebwrite handwriting file/);

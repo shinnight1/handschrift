@@ -4,7 +4,7 @@
 // dem Blatt (sheet.js) und wandert beim Weg in die App als Kästchen mit, wenn dort
 // noch keins steht. Gleiche Hilfslinien wie die Schreibkästchen der App.
 
-import { GUIDES, CELL_CHARS } from '../src/charset.js?v=8188ef8f';
+import { GUIDES, CELL_CHARS } from '../src/charset.js?v=21abbf36';
 import { simplify, smooth, round4 } from '../src/geometry.js?v=fb287a83';
 import { encodeStrokes } from '../src/store.js?v=ee54250a';
 import { GLYPHS } from './hand-font.js?v=1629fd0b';

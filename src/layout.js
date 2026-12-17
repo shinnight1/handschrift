@@ -9,7 +9,7 @@ import { MM } from './pdf.js?v=2fd5bb24';
 import { measureXHeight } from './profile.js?v=f45ca078';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
-import { isCustomChar } from './charset.js?v=8188ef8f';
+import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.
@@ -77,6 +77,23 @@ const UNITS = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\p{M}*(?:\u200
 const units = (word) => word.match(UNITS) ?? [];
 const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
 
+// Formeln (R33): x^{2} hochgestellt, H_{2}O tiefgestellt, {a+b}/{2} als Bruch mit gezogenem
+// Strich. Nur mit geschweiften Klammern, damit Text bleibt, wie er ist: km/h, und/oder, 24/7,
+// 12/24/2026, max_muster@web.de, snake_case und x^2. Drinnen darf eine Ebene Klammern stehen
+// (e^{x_{1}}, {x^{2}}/{2}). Leerzeichen in einer Formel trennen keine Wörter, ein Bruch bricht
+// nicht um: Sie werden vor dem Teilen zu TIE (cleanText lässt kein solches Zeichen im Text). Nur
+// wenn eine Formel breiter ist als die Zeile, passt breakLines() sie ein (fitFormula).
+const INNER = String.raw`(?:[^{}\n]|\{[^{}\n]*\})+`;
+const FORMULA = new RegExp(String.raw`([\^_])\{(${INNER})\}|\{(${INNER})\}\/\{(${INNER})\}`, 'g');
+const TIE = '\u0000';
+const tieFormulas = (s) => s.replace(FORMULA, (m) => m.replaceAll(' ', TIE));
+// Was in den Formeln steht, ohne ihre Schreibweise (für missingChars)
+const formulaText = (s) => s.replace(FORMULA, (m, op, inner, num, den) => ` ${formulaText(op ? inner : `${num} ${den}`)} `);
+// Zähler und Nenner im Bruch, Anteil der Schriftgröße (hoch- und tiefgestellt: SMALL)
+const FRACTION = 0.7;
+// So weit wird ein Bruch, der breiter ist als die Zeile, höchstens verkleinert
+const MIN_FIT = 0.5;
+
 // Wie ein Zeichen aus mehreren Codepunkten gesetzt wird. chars: einzeln zu setzen (fehlt eins
 // davon, wird nur das zur Lücke); missing: das Ganze fehlt (ein Emoji); approx: ohne Akzent
 // gesetzt, den es nicht als ein Zeichen gibt („q̃“ als q, wie é als e).
@@ -85,27 +102,221 @@ function plan(unit, table) {
   const base = [...unit.replace(/[\p{M}\u200d]/gu, '')];
   if (!base.length) return { chars: [] }; // Akzent ohne Buchstaben: kein Platz, fehlt nicht
   if (base.length === 1 && base[0] === unit) return { chars: base };
+  if (built(unit, table)) return { chars: [unit] }; // „q̃“ aus q und ~ (R44)
   const all = base.every((c) => resolve(c, table));
   if (!all && EMOJI.test(unit)) return { missing: unit };
   return { chars: base, approx: all && /\p{M}/u.test(unit) && !EMOJI.test(unit) };
 }
 
-// Liefert eine Folge von {variants, scale} für ein Zeichen, oder null.
+// Liefert eine Folge von {variants, scale, rise} für ein Zeichen, oder null. rise: senkrechter
+// Versatz nach oben in x-Höhen (hochgestellt positiv, tiefgestellt negativ). Eigene Kästchen
+// haben Vorrang, dann gebaute Zeichen (built), dann Ersatz („ß“ als „ss“). approx: ohne Akzent.
 function resolve(char, table, depth = 0) {
   if (table.has(char)) return [{ variants: table.get(char), scale: 1 }];
   if (depth > 1) return null;
+  const made = built(char, table);
+  if (made) return made;
   const sub = SUBSTITUTES[char];
   if (sub) {
     const parts = [...sub].map((c) => resolve(c, table, depth + 1));
     if (parts.every(Boolean)) return parts.flat();
   }
   const plain = char.normalize('NFD').replace(/[̀-ͯ]/g, '');
-  if (plain !== char && plain.length === 1 && table.has(plain)) return [{ variants: table.get(plain), scale: 1 }];
+  if (plain !== char && plain.length === 1 && table.has(plain)) return [{ variants: table.get(plain), scale: 1, approx: true }];
   const lower = char.toLowerCase();
   const upper = char.toUpperCase();
   if (lower !== char && table.has(lower)) return [{ variants: table.get(lower), scale: 1.3 }];
   if (upper !== char && table.has(upper)) return [{ variants: table.get(upper), scale: 0.75 }];
   return null;
+}
+
+// ---- Gebaute Zeichen (R37, R44) ----
+// Zeichen, die eine Handschrift nicht als eigenes Kästchen hat, aus vorhandenen Strichen: ² und
+// ₂ aus Ziffern (kleiner, höher oder tiefer), • aus „.“, ° aus „o“, → aus „-“ mit Spitze, ½ aus
+// 1 / 2, Buchstaben mit Akzent aus Grundbuchstabe und Akzent. Je Handschrift gemerkt, damit
+// dieselben Varianten-Objekte wiederkommen (Varianten-Wechsel im Wort, verdichtete Striche).
+
+// Hoch- und tiefgestellt: 0,6-fach, höher oder tiefer, gemessen an der Höhe der Ziffern dieser
+// Handschrift. Auch für x^{2} und H_{2}O (R33).
+const SMALL = 0.6;
+const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const SUBSCRIPTS = '₀₁₂₃₄₅₆₇₈₉';
+
+// Die Cedille hängt unten, alle anderen Akzente (charset.js, MARKS) stehen oben.
+const BELOW = new Set(['¸']);
+
+const BUILT = new WeakMap(); // Tabelle → {memo: Map(Zeichen → Folge oder null), Maße}
+function builtOf(table) {
+  let b = BUILT.get(table);
+  if (!b) BUILT.set(table, (b = { memo: new Map(), metrics: null }));
+  return b;
+}
+function built(char, table) {
+  const { memo } = builtOf(table);
+  if (!memo.has(char)) memo.set(char, build(char, table));
+  return memo.get(char);
+}
+
+const middle = (values, fallback) => {
+  if (!values.length) return fallback;
+  const v = [...values].sort((a, b) => a - b);
+  return v[v.length >> 1];
+};
+
+// Maße einer Handschrift in x-Höhen: wie hoch Ziffern und Großbuchstaben sind und wie hoch
+// und tief gestellt wird. Hochgestelltes endet oben etwa dort, wo Großbuchstaben enden.
+function metrics(table) {
+  const b = builtOf(table);
+  if (b.metrics) return b.metrics;
+  const xh = measureXHeight(table);
+  const heights = (chars) => [...chars].flatMap((c) => (table.get(c) ?? []).map((v) => -(v.minY + v.shift) / xh)).filter((h) => h > 0.5);
+  const digit = middle(heights('0123456789'), 1.45);
+  const top = Math.max(digit, middle(heights('ABDEFHIKLMNPRTUVWXYZ'), digit));
+  b.metrics = { xh, digit, top, sup: top + 0.05 - SMALL * digit, sub: -0.2 * digit };
+  return b.metrics;
+}
+
+function build(char, table) {
+  const one = (c, scale, rise = 0) => (table.has(c) ? { variants: table.get(c), scale, rise } : null);
+  const all = (...parts) => (parts.every(Boolean) ? parts : null);
+  const m = metrics(table);
+  if (char.length === 1 && SUPERSCRIPTS.includes(char)) return all(one(String(SUPERSCRIPTS.indexOf(char)), SMALL, m.sup));
+  if (char.length === 1 && SUBSCRIPTS.includes(char)) return all(one(String(SUBSCRIPTS.indexOf(char)), SMALL, m.sub));
+  if (char === '•') return bullet(table);
+  if (char === '°') return all(one('o', 0.45, m.top - 0.45)); // klein, oben bündig mit den Ziffern
+  if (char === '½') return all(one('1', SMALL, m.top - SMALL * m.digit), one('/', 0.8), one('2', SMALL));
+  if (char === '→') return arrow(table);
+  return accented(char, table);
+}
+
+function inkBox(strokes) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const st of strokes) {
+    for (const [x, y] of st) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+// Neue Striche für eine Variante, ihr Vorschub wächst mit: Abstand links und rechts der Tinte
+// (bei fertigen Handschriften der Rand im Vorschub) bleibt, wie er war.
+function reshaped(v, char, strokes) {
+  const was = inkBox(v.strokes);
+  const now = inkBox(strokes);
+  return { ...v, char, strokes, minX: now.minX - (was.minX - v.minX), maxX: now.maxX + (v.maxX - was.maxX), minY: now.minY, maxY: now.maxY };
+}
+
+// → aus dem eigenen Bindestrich: auf gut anderthalb x-Höhen gestreckt, am rechten Ende eine
+// Spitze in einem Zug, je Variante ein wenig anders.
+function arrow(table) {
+  const dashes = table.get('-');
+  if (!dashes) return null;
+  const { xh } = metrics(table);
+  const variants = dashes.map((v, i) => {
+    const ink = inkBox(v.strokes);
+    const k = Math.min(4, Math.max(1, (1.5 * xh) / Math.max(ink.maxX - ink.minX, 1e-6)));
+    const line = v.strokes.map((st) => st.map(([x, y]) => [ink.minX + (x - ink.minX) * k, y]));
+    let tip = line[0][0];
+    for (const st of line) for (const p of st) if (p[0] > tip[0]) tip = p;
+    const r = rng(hash('→', i));
+    const len = 0.36 * xh * r.range(0.9, 1.1);
+    const up = r.range(0.42, 0.56);
+    const down = r.range(0.42, 0.56);
+    const head = [[tip[0] - len * Math.cos(up), tip[1] - len * Math.sin(up)], [...tip], [tip[0] - len * Math.cos(down), tip[1] + len * Math.sin(down)]];
+    return reshaped(v, '→', [...line, head]);
+  });
+  return [{ variants, scale: 1 }];
+}
+
+// • an der Stelle des eigenen Punkts, aber auf halber x-Höhe und gefüllt: ein Punkt ist von
+// Hand oft nur ein winziger Strich, vergrößert sähe er aus wie ein Bindestrich. Darum eine
+// kleine Spirale, wie man einen dicken Punkt malt, je Variante ein wenig anders.
+function bullet(table) {
+  const dots = table.get('.');
+  if (!dots) return null;
+  const { xh } = metrics(table);
+  const variants = dots.map((v, i) => {
+    const ink = inkBox(v.strokes);
+    const r = rng(hash('•', i));
+    const radius = 0.16 * xh * r.range(0.9, 1.1);
+    const cx = (ink.minX + ink.maxX) / 2;
+    const cy = -0.5 * xh - v.shift;
+    const start = r.range(0, 2 * Math.PI);
+    // erst ein Kreis, dann nach innen
+    const spiral = Array.from({ length: 31 }, (_, k) => {
+      const t = k / 30;
+      const a = start + t * 2.4 * 2 * Math.PI;
+      const rr = radius * Math.min(1, (1 - t) / 0.6);
+      return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+    });
+    return reshaped(v, '•', [spiral]);
+  });
+  return [{ variants, scale: 1 }];
+}
+
+// ˇ fehlt den fertigen Handschriften: dann ein ^ auf dem Kopf.
+function accentForms(table, accent) {
+  if (table.has(accent)) return table.get(accent);
+  if (accent !== 'ˇ' || !table.has('^')) return null;
+  return table.get('^').map((v) => {
+    const b = inkBox(v.strokes);
+    return { ...v, strokes: v.strokes.map((st) => st.map(([x, y]) => [x, b.minY + b.maxY - y])) };
+  });
+}
+
+// é aus e und ´ (R44): eigene Kästchen für é haben Vorrang (resolve). Der Akzent sitzt mittig
+// über dem oberen Teil des Buchstabens, mit etwas Luft, die Cedille unter dem unteren Teil. Wie
+// groß und wo er im Kästchen geschrieben wurde, zählt nicht; zu große werden kleiner. Unter
+// einem Akzent verliert i (und j) seinen Punkt. Mehrere Akzente stehen übereinander.
+function accented(char, table) {
+  const [base, ...marks] = char.normalize('NFD');
+  if (!marks.length || !table.has(base)) return null;
+  const accents = [];
+  for (const m of marks) {
+    const forms = MARKS[m] ? accentForms(table, MARKS[m]) : null;
+    if (!forms?.length) return null;
+    accents.push({ below: BELOW.has(MARKS[m]), forms });
+  }
+  const { xh } = metrics(table);
+  const variants = table.get(base).map((v, i) => {
+    const height = (y) => -(y + v.shift); // über der Grundlinie, in Glyphen-Einheiten
+    let strokes = v.strokes;
+    if ((base === 'i' || base === 'j') && accents.some((a) => !a.below)) {
+      const rest = strokes.filter((st) => Math.min(...st.map(([, y]) => height(y))) < 1.1 * xh);
+      if (rest.length) strokes = rest;
+    }
+    const pts = strokes.flat();
+    const top = Math.max(...pts.map(([, y]) => height(y)));
+    const bottom = Math.min(...pts.map(([, y]) => height(y)));
+    const centre = (lo, hi) => {
+      const xs = pts.filter(([, y]) => height(y) >= lo && height(y) <= hi).map(([x]) => x);
+      return xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : (v.minX + v.maxX) / 2;
+    };
+    const tall = top > 1.25 * xh; // Großbuchstabe oder Oberlänge: flacher, näher dran
+    const out = [...strokes];
+    let above = top;
+    for (const { below, forms } of accents) {
+      const form = forms[i % forms.length];
+      const b = inkBox(form.strokes);
+      const k = Math.min(1,
+        (0.8 * xh) / Math.max(b.maxX - b.minX, 1e-6),
+        ((below ? 0.5 : tall ? 0.36 : 0.45) * xh) / Math.max(b.maxY - b.minY, 1e-6));
+      const cx = below ? centre(bottom, bottom + 0.3 * xh) : centre(top - 0.3 * xh, top);
+      const mid = (b.minX + b.maxX) / 2;
+      // Höhe über der Grundlinie, auf der die Unterkante (oben) bzw. Oberkante (Cedille) liegt
+      const at = below ? bottom + 0.02 * xh : above + (tall ? 0.1 : 0.16) * xh;
+      const place = ([x, y]) => [cx + (x - mid) * k, -(below ? at - (y - b.minY) * k : at + (b.maxY - y) * k) - v.shift];
+      out.push(...form.strokes.map((st) => st.map(place)));
+      if (!below) above = at + (b.maxY - b.minY) * k;
+    }
+    const box = inkBox(out);
+    return { ...v, char, strokes: out, minY: box.minY, maxY: box.maxY };
+  });
+  return [{ variants, scale: 1 }];
 }
 
 // Zufall einer Zeile (Welle, Schräge, Einzug) aus Startwert und Zeilennummer. „\n“ und „\t“
@@ -170,8 +381,8 @@ function typesetter(table, o) {
 
   // Ein Wort mit seinem Zufall r. Im selben Wort kommt dieselbe Variante nicht zweimal
   // hintereinander („Kaffee“), über Wörter hinweg darf sie: Sonst hinge jedes Wort am vorigen.
-  function wordGlyphs(w, r) {
-    const lastVariant = new Map();
+  // Formeln darin (FORMULA) werden je eine Glyphe aus Teilen, ihr Inhalt ist wieder ein Wort.
+  function wordGlyphs(w, r, lastVariant = new Map()) {
     // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück
     const unit = (u) => {
       const p = plan(u, table);
@@ -179,14 +390,147 @@ function typesetter(table, o) {
       if (p.approx) approx.add(u);
       return p.chars.flatMap((c) => instance(c, r, lastVariant));
     };
-    return units(w).flatMap(unit);
+    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [spacer()] : []), ...units(part).flatMap(unit)]);
+    if (!w.includes('{')) return plain(w);
+    const out = [];
+    let at = 0;
+    for (const m of w.matchAll(FORMULA)) {
+      out.push(...plain(w.slice(at, m.index)), formula(m, r, lastVariant));
+      at = m.index + m[0].length;
+    }
+    return [...out, ...plain(w.slice(at))];
+  }
+
+  // ---- Formeln (R33) ----
+  // Eine Formel ist eine Glyphe aus Teilen {g, dx, dy} (Punkte, ab ihrer linken Kante und ihrer
+  // Grundlinie), mit ihrem Umriss top/bottom (über der Grundlinie positiv). So bricht sie nicht
+  // um, und placeLine() zeichnet die Teile mit Welle und Einzug der Zeile.
+  const letterGap = (r) => xhPt * Math.max(o.minGap, o.letterSpacing + n * 0.05 * r.gauss());
+  const spacer = () => ({ spacer: true, width: 0.5 * Math.max(0.3, o.wordSpacing) * xhPt, f: 1, rot: 0, dy: 0, gap: 0 });
+  // kind: 'row' (hoch- oder tiefgestellt) oder 'fraction'
+  const group = (kind, parts, width, gap, top, bottom) => ({ kind, parts, width, gap, top, bottom, f: 1, rot: 0, dy: 0 });
+
+  function formula([, op, inner, num, den], r, lastVariant) {
+    const m = metrics(table);
+    if (op) {
+      const b = row(wordGlyphs(inner, r, lastVariant), SMALL);
+      const rise = (op === '^' ? m.sup : m.sub) * xhPt;
+      return group('row', b.parts.map((p) => ({ ...p, dy: p.dy - rise })), b.width, letterGap(r), b.top + rise, b.bottom + rise);
+    }
+    // Bruch: Zähler und Nenner kleiner und mittig, dazwischen der Bruchstrich. Nenner aus Ziffern
+    // und aus kleinen Buchstaben stehen gleich tief.
+    const above = wordGlyphs(num, r, lastVariant);
+    const below = wordGlyphs(den, r, lastVariant);
+    const a = row(above, FRACTION);
+    const b = row(below, FRACTION);
+    const pad = 0.15 * xhPt;
+    const width = Math.max(a.width, b.width) + 2 * pad;
+    const bar = fractionBar(width - pad, r);
+    const clear = 0.2 * xhPt;
+    const up = bar.axis + clear - a.bottom;
+    const down = Math.max(b.top, FRACTION * m.digit * xhPt) + clear - bar.axis;
+    const centred = (p, w, dy) => ({ ...p, dx: p.dx + (width - w) / 2, dy: p.dy + dy });
+    const g = group('fraction', [
+      ...a.parts.map((p) => centred(p, a.width, -up)),
+      { g: bar.g, dx: pad / 2, dy: 0 },
+      ...b.parts.map((p) => centred(p, b.width, down)),
+    ], width, letterGap(r), up + a.top, b.bottom - down);
+    g.inline = () => inlineFraction(above, below, num, den);
+    return g;
+  }
+
+  // Ein Bruch, der auch halb so groß nicht in die Zeile passt, auf der Zeile als (Zähler)/(Nenner)
+  // in voller Größe: Das bricht um wie Text. Mit eigenem Zufall, damit die Zeichen davor und danach
+  // bleiben, wie sie sind. null, wenn der Handschrift „/“ oder eine Klammer fehlt.
+  function inlineFraction(above, below, num, den) {
+    if (![...'/()'].every((c) => resolve(c, table))) return null;
+    const r = rng(hash(o.seed, '/', num, den));
+    const last = new Map();
+    const mark = (c) => instance(c, r, last);
+    const wrap = (glyphs) => (glyphs.length > 1 ? [...mark('('), ...glyphs, ...mark(')')] : glyphs);
+    return [...wrap(above), ...mark('/'), ...wrap(below)];
+  }
+
+  // Eine Formel, die breiter ist als die Zeile (width), passend machen. Hoch- und Tiefgestelltes
+  // wird wieder zu einzelnen Glyphen an derselben Stelle und bricht dann um wie ein Wort. Ein Bruch
+  // wird kleiner, bis er passt, höchstens auf die Hälfte; danach steht er auf der Zeile (inline).
+  // Gibt die Glyphen zurück, die an die Stelle von g treten.
+  function fitFormula(g, width) {
+    if (g.kind === 'row') {
+      return g.parts.map((p, i) => {
+        const next = g.parts[i + 1];
+        return { ...p.g, dy: g.dy + p.dy + p.g.dy, gap: next ? next.dx - p.dx - p.g.width : g.gap };
+      });
+    }
+    const k = (width / g.width) * (1 - 1e-9); // knapp darunter, damit es sicher passt
+    const flat = k < MIN_FIT && g.inline ? g.inline() : null;
+    if (flat) return flat;
+    return [{ ...shrink(g, k), dy: g.dy, gap: g.gap }];
+  }
+
+  // Glyphen nebeneinander, um k verkleinert: Teile und Umriss (Punkte)
+  function row(glyphs, k) {
+    const parts = [];
+    let x = 0;
+    let top = 0;
+    let bottom = 0;
+    glyphs.forEach((g, i) => {
+      if (i) x += glyphs[i - 1].gap * k;
+      const small = shrink(g, k);
+      parts.push({ g: small, dx: x, dy: 0 });
+      const e = extent(small);
+      top = Math.max(top, e.top);
+      bottom = Math.min(bottom, e.bottom);
+      x += small.width;
+    });
+    return { parts, width: x, top, bottom };
+  }
+
+  function shrink(g, k) {
+    const out = { ...g, f: g.f * k, width: g.width * k, gap: g.gap * k, dy: g.dy * k };
+    if (g.parts) {
+      out.parts = g.parts.map((p) => ({ g: shrink(p.g, k), dx: p.dx * k, dy: p.dy * k }));
+      out.top = g.top * k;
+      out.bottom = g.bottom * k;
+      out.inline = null; // ein Bruch in einer Formel wird nur kleiner
+    }
+    return out;
+  }
+
+  // Umriss einer Glyphe über ihrer Grundlinie (Punkte, oben positiv), ohne Neigung
+  function extent(g) {
+    if (g.parts) return { top: g.top - g.dy, bottom: g.bottom - g.dy };
+    if (g.spacer) return { top: 0, bottom: 0 };
+    if (g.blank) return { top: 1.5 * xhPt * g.f - g.dy, bottom: -0.25 * xhPt * g.f - g.dy };
+    const v = g.variant;
+    return { top: -(g.dy + (v.minY + v.shift) * s * g.f), bottom: -(g.dy + (v.maxY + v.shift) * s * g.f) };
+  }
+
+  // Bruchstrich: der eigene Bindestrich, auf die Breite des Bruchs gezogen, auf der Höhe, auf der
+  // er als Minus steht (zwischen 0,3 und 0,8 x-Höhen). Ohne Bindestrich ein gerader Strich.
+  // axis: Höhe der Mitte über der Grundlinie (Punkte).
+  function fractionBar(length, r) {
+    const { xh } = metrics(table);
+    const len = length / s;
+    const dash = table.has('-') ? r.pick(table.get('-')) : null;
+    let strokes = [[[0, -0.5 * xh], [len / 2, -0.52 * xh], [len, -0.5 * xh]]];
+    if (dash) {
+      const ink = inkBox(dash.strokes);
+      const k = len / Math.max(ink.maxX - ink.minX, 1e-6);
+      const mid = -((ink.minY + ink.maxY) / 2 + dash.shift);
+      const lift = Math.min(0.8 * xh, Math.max(0.3 * xh, mid)) - mid;
+      strokes = dash.strokes.map((st) => st.map(([x, y]) => [(x - ink.minX) * k, y + dash.shift - lift]));
+    }
+    const b = inkBox(strokes);
+    const variant = { char: '-', strokes, minX: 0, maxX: len, minY: b.minY, maxY: b.maxY, shift: 0 };
+    return { g: { variant, f: 1, rot: 0, dy: 0, width: length, gap: 0 }, axis: -((b.minY + b.maxY) / 2) * s };
   }
 
   function instance(char, r, lastVariant) {
     const seq = resolve(char, table);
     if (!seq) return blank(char);
-    if (!table.has(char) && !SUBSTITUTES[char] && char.normalize('NFD') !== char && isCustomChar(char)) approx.add(char);
-    return seq.map(({ variants, scale }) => {
+    if (seq.some((p) => p.approx) && isCustomChar(char)) approx.add(char);
+    return seq.map(({ variants, scale, rise = 0 }) => {
       const last = lastVariant.get(variants);
       const pool = variants.length > 1 ? variants.filter((v) => v !== last) : variants;
       const variant = r.pick(pool);
@@ -196,7 +540,7 @@ function typesetter(table, o) {
         variant,
         f,
         rot: (n * 2.2 * r.gauss() * Math.PI) / 180,
-        dy: n * 0.05 * xhPt * r.gauss(),
+        dy: n * 0.05 * xhPt * r.gauss() - rise * xhPt,
         width: (variant.maxX - variant.minX) * s * f,
         gap: xhPt * Math.max(o.minGap, o.letterSpacing + n * 0.05 * r.gauss()),
       };
@@ -218,7 +562,7 @@ function typesetter(table, o) {
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
       // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt.
       const seen = new Map();
-      const words = paragraph.split(/ +/).filter(Boolean).map((text) => {
+      const words = tieFormulas(paragraph).split(/ +/).filter(Boolean).map((text) => {
         const k = seen.get(text) ?? 0;
         seen.set(text, k + 1);
         const r = rng(hash(o.seed, text, k));
@@ -232,10 +576,24 @@ function typesetter(table, o) {
         while (w > room(lines.length + (line.length ? 1 : 0))) {
           if (line.length) { push(line); line = []; used = 0; }
           const maxWidth = room(lines.length);
+          // Formeln, die so nicht auf die Zeile passen, passend machen (R33): Hoch- und
+          // Tiefgestelltes breiter als die Zeile überall im Wort, einen Bruch, wenn er vorn steht.
+          // Was ihm folgt, etwa ein Punkt, soll mit auf die Zeile, wenn es kurz ist.
+          const rest = wordWidth(word) - word[0].width;
+          const lead = rest < 0.25 * maxWidth ? maxWidth - rest : maxWidth;
+          const wide = (g, i) => (g.kind === 'row' ? g.width > maxWidth : g.kind === 'fraction' && i === 0 && g.width > lead);
+          if (word.some(wide)) {
+            word = word.flatMap((g, i) => (wide(g, i) ? fitFormula(g, lead) : [g]));
+            w = wordWidth(word);
+            continue;
+          }
           let k = 1;
           while (k < word.length && wordWidth(word.slice(0, k + 1)) <= maxWidth) k++;
+          // In einer Formel lieber an einem ihrer Leerzeichen, das dann wegfällt
+          if (k < word.length) for (let j = k; j > 0; j--) if (word[j].spacer) { k = j; break; }
           push([{ glyphs: word.slice(0, k), space: 0 }]);
           word = word.slice(k);
+          while (word[0]?.spacer) word = word.slice(1);
           w = wordWidth(word);
         }
         if (!word.length) continue;
@@ -265,32 +623,41 @@ function typesetter(table, o) {
     const slope = n * 0.005 * r.gauss();
     const wander = (x) => amp * Math.sin((2 * Math.PI * x) / wavelength + phase) + slope * x;
 
+    // Eine Glyphe ab x auf die Grundlinie base; eine Formel Teil für Teil
+    const draw = (g, x, base) => {
+      const by = base + g.dy;
+      if (g.parts) {
+        for (const p of g.parts) draw(p.g, x + p.dx, by + p.dy);
+        return;
+      }
+      if (g.spacer) return;
+      if (g.blank) {
+        // Von gut der Höhe eines Großbuchstabens bis knapp unter die Grundlinie
+        blanks?.push({ x, y: by - 1.5 * xhPt * g.f, w: g.width, h: 1.75 * xhPt * g.f, char: g.blank });
+        return;
+      }
+      const { variant, f, rot } = g;
+      const cos = Math.cos(rot);
+      const sin = Math.sin(rot);
+      const cx = g.width / 2;
+      for (const st of denseStrokes(variant)) {
+        sink.push({
+          width: penPt,
+          points: st.map(([u, v]) => {
+            const lx = (u - variant.minX) * s * f - cx;
+            const ly = (v + variant.shift) * s * f;
+            return [x + cx + lx * cos - ly * sin, by + lx * sin + ly * cos];
+          }),
+        });
+      }
+    };
+
     let x = left;
     for (const word of line) {
       x += word.space;
       word.glyphs.forEach((g, gi) => {
         if (gi) x += word.glyphs[gi - 1].gap;
-        const { variant, f, rot } = g;
-        const cos = Math.cos(rot);
-        const sin = Math.sin(rot);
-        const cx = g.width / 2;
-        const by = baseline + wander(x - left) + g.dy;
-        if (g.blank) {
-          // Von gut der Höhe eines Großbuchstabens bis knapp unter die Grundlinie
-          blanks?.push({ x, y: by - 1.5 * xhPt, w: g.width, h: 1.75 * xhPt, char: g.blank });
-          x += g.width;
-          return;
-        }
-        for (const st of denseStrokes(variant)) {
-          sink.push({
-            width: penPt,
-            points: st.map(([u, v]) => {
-              const lx = (u - variant.minX) * s * f - cx;
-              const ly = (v + variant.shift) * s * f;
-              return [x + cx + lx * cos - ly * sin, by + lx * sin + ly * cos];
-            }),
-          });
-        }
+        draw(g, x, baseline + wander(x - left));
         x += g.width;
       });
     }
@@ -429,7 +796,7 @@ function layoutBox(text, table, box, options = {}) {
  */
 function missingChars(text, table) {
   const out = new Set();
-  for (const u of new Set(cleanText(text).split(/\s+/).flatMap(units))) {
+  for (const u of new Set(formulaText(cleanText(text)).split(/\s+/).flatMap(units))) {
     const p = plan(u, table);
     if (p.missing) out.add(p.missing);
     else for (const c of p.chars) if (!resolve(c, table)) out.add(c);

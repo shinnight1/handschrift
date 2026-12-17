@@ -4,7 +4,7 @@
 // (Format v1), deshalb muss das Format zu ihm passen. Eigene Zeichen stehen
 // im zusätzlichen Feld "u", das ältere Leser übergehen.
 
-import { CELL_CHARS, isCustomChar } from './charset.js?v=8188ef8f';
+import { CELL_CHARS, isCustomChar } from './charset.js?v=21abbf36';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { tr } from './i18n.js?v=3a461eb3';
 import { cleanStrokes } from './profile.js?v=f45ca078';

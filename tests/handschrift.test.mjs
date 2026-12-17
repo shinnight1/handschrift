@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from '../src/charset.js';
+import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS } from '../src/charset.js';
 import { round4 } from '../src/geometry.js';
 import { glyphTable, parseProfile, createProfile } from '../src/profile.js';
 import { serialize, deserialize, fingerprint, mergeProfiles, syncProfile } from '../src/sync.js';
@@ -509,6 +509,7 @@ test('Englisch: jeder übersetzbare Text hat eine Übersetzung', () => {
   }
   // Texte, die erst zur Laufzeit gewählt werden
   for (const g of CELL_GROUPS) if (!/^Zusatz /.test(g)) keys.add(g);
+  for (const g of GROUPS) keys.add(g.group);
   for (const ink of Object.values(INKS)) keys.add(ink.label);
   for (const k of ['Schreibschrift', 'Elegant', 'Feder', 'Druckschrift', 'Verspielt', 'Eigene Zeichen']) keys.add(k);
   const missing = [...keys].filter((k) => !(k in EN));
