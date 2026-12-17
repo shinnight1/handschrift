@@ -336,6 +336,20 @@ test('Regler: Die leere Spur hebt sich mit mindestens 3:1 ab, auf der Nacht und 
   await context.close();
 });
 
+test('Ruhige Hand: unsichtbar, bis die Kästchen stehen (sonst rutschte sie beim Start nach unten)', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}app/`);
+  assert.equal(await page.isVisible('#steady'), true);
+  // Vor dem Start der App (ohne data-ready) stünde sie direkt unter der Leiste
+  const before = await page.evaluate(() => {
+    document.documentElement.removeAttribute('data-ready');
+    return ['.steady', '.foot'].map((s) => getComputedStyle(document.querySelector(s)).visibility);
+  });
+  assert.deepEqual(before, ['hidden', 'hidden']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 // Der erste Stiftstrich zeigt „Stift erkannt“. Weder dabei noch sonst darf die Werkzeugleiste
 // umbrechen oder wachsen: Sonst springen die Kästchen unter dem Stift nach unten.
 for (const [name, device, options] of [

@@ -476,9 +476,10 @@ kbd {
 
 /* ---------- Fuß ---------- */
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 16px; border-top: 1px solid var(--edge); }
-/* Bis app.js Hinweis und Kästchen eingefügt hat, stünde die Fußleiste direkt unter der Leiste und
-   rutschte dann weg: ein Tipp träfe womöglich „Alles löschen“. */
-html:not([data-ready]) .foot { visibility: hidden; }
+/* Bis app.js Hinweis und Kästchen eingefügt hat, stünden Fußleiste und „Ruhige Hand“ direkt unter
+   der Leiste und rutschten dann weg: ein Tipp träfe womöglich „Alles löschen“, und die Seite
+   spränge (CLS). */
+html:not([data-ready]) :is(.foot, .steady) { visibility: hidden; }
 .file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: -12px; }
 .status { display: inline-flex; align-items: center; gap: 8px; font: 400 var(--fs-xs)/1 var(--sans); color: var(--muted); }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--edge-hi); transition: background-color .4s, box-shadow .4s; }
