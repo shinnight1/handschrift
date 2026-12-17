@@ -218,7 +218,7 @@ node tools/serve.mjs
 ```
 
 Dann http://localhost:5190/ öffnen (die App: http://localhost:5190/app/). `file://` geht nicht, weil Browser ES-Module von dort
-blockieren.
+blockieren. Unbekannte Adressen bekommen wie bei GitHub Pages die `404.html` mit Status 404.
 
 ```
 node --test
@@ -402,7 +402,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `landing/scribble.js` | Handgeschriebene Wörter und kleine Zettel, sofort fertig, ohne Schreib-Animation |
 | `landing/film.js`, `landing/hand-font.js` | Film auf der Startseite: SVG-Szene, für jede Zeit berechnet; `Hand` schreibt Text in der Handschrift aus EMS Felix (`tools/build-hand-font.mjs`) |
 | `datenschutz/index.html` | Datenschutzerklärung (auch für den Google-Zustimmungsbildschirm) |
-| `404.html` | Seite für unbekannte Adressen, deutsch und englisch auf einer Seite, `noindex` |
+| `404.html` | Seite für unbekannte Adressen, deutsch und englisch auf einer Seite, `noindex`. Ein abgeschnittener Pfad mit `#gn…` oder `#text=` geht weiter in die App (unter `/en/` in die englische); den Teil hinter `#` sieht nur die Seite, nie der Server. `tools/serve.mjs` liefert sie wie GitHub Pages für jede unbekannte Adresse aus |
 | `fonts/` | Schriften der Seite (Brygada 1918 500, IBM Plex Sans), selbst gehostet, mit `LICENSE.txt` |
 | `icon.svg`, `apple-touch-icon.png` | Zeichen: ein handgeschriebenes „e“ auf der Linie |
 | `ds/README.md`, `ds/tokens.json` | Markenbuch: Farben, Schriften, Bausteine, Kontraste, verbotene Paare und das Protokoll der Gestaltungsentscheidungen; Tokens als Daten |
@@ -444,6 +444,25 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `tools/version.mjs` | Cache-Versionen: Inhalts-Hash an jedem Modul und Stylesheet, auch in den Importen |
 | `tools/is-main.mjs` | Für die Werkzeuge in `tools/`: als Programm gestartet oder nur importiert? Vergleicht echte Pfade, so laufen sie auch über einen Symlink |
 | `tests/e2e/*.test.mjs`, `tests/e2e/harness.mjs` | Browser-Tests mit Playwright, siehe „Lokal starten und testen“ |
+
+## Was Konten des Besitzers braucht
+
+Im Fuß jeder Seite steht „Quellcode auf GitHub“ (https://github.com/shinnight1/handschrift, englisch
+„Source code on GitHub“; `tests/seo.test.mjs` prüft das). Die App-Seiten haben wie Startseite und
+Ratgeber eine Linkvorschau (`og:title`, `og:description`, `og:image`, `twitter:card`), denn geteilte
+Links (Mitnehmen, Text-Link) führen nach `/app/`. Zwei Dinge gehen nur mit Konten des Besitzers und
+sind deshalb nicht eingebaut:
+
+- **Search Console und Bing Webmaster Tools:** In der Google Search Console die Domain `siebwrite.de`
+  als Domain-Property anlegen und über den TXT-Eintrag bestätigen, den Google beim Domain-Anbieter
+  verlangt; dann `https://siebwrite.de/sitemap.xml` einreichen. Bing Webmaster Tools kann die
+  bestätigte Seite aus der Search Console übernehmen. Auf der Seite selbst ändert sich dafür nichts:
+  kein Skript, kein Meta-Tag. Danach zeigen beide, mit welchen Suchbegriffen Besucher kommen; nach
+  diesen Daten richtet sich die Reihenfolge weiterer Ratgeber.
+- **Unterstützen:** Ein Link „Unterstützen“ (GitHub Sponsors oder Ko-fi) braucht ein Konto des
+  Besitzers. Ist es eingerichtet, kommt er neben „Quellcode auf GitHub“ in den Fuß aller Seiten (DE
+  und EN), als einfacher Link ohne Skript oder Knopf des Dienstes. Verarbeitet der Dienst Daten von
+  Besuchern der Seite, gehört er in beide Datenschutzseiten.
 
 ## Fertige Handschriften
 

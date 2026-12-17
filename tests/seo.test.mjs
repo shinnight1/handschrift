@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { withFaq, FAQ_PAGES } from '../tools/structured-data.mjs';
+import { pageList } from '../tools/version.mjs';
 
 const ORIGIN = 'https://siebwrite.de/';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -130,5 +131,33 @@ test('Vergleichstabelle im GoodNotes-Ratgeber: Spalte zum Text auf dem Gerät, G
     }
     for (const name of rows) assert.ok(table.includes(name), `${page}: Zeile „${name}“`);
     assert.match(read(page), /(Stand|As of) Dezember 2026|As of December 2026/, `${page}: Stand der Tabelle`);
+  }
+});
+
+test('Linkvorschau: App, Startseiten und Ratgeber haben og:title, og:description, og:image und twitter:card', () => {
+  const meta = (html, key) => html.match(new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)">`))?.[1];
+  // Geteilte Links (Mitnehmen, Text-Link) führen in die App; die Ratgeber teilt man auch
+  const pages = LOCS.filter((url) => !/datenschutz|privacy/.test(url));
+  assert.ok(pages.includes(`${ORIGIN}app/`) && pages.includes(`${ORIGIN}en/app/`));
+  for (const url of pages) {
+    const file = fileOf(url);
+    const html = read(file);
+    for (const key of ['og:title', 'og:description', 'og:image', 'twitter:card']) assert.ok(meta(html, key), `${file}: ${key} fehlt`);
+    assert.equal(meta(html, 'og:url'), url, `${file}: og:url`);
+    assert.equal(meta(html, 'twitter:card'), 'summary_large_image', `${file}: twitter:card`);
+    const image = meta(html, 'og:image');
+    assert.ok(image.startsWith(ORIGIN), `${file}: og:image braucht eine volle Adresse`);
+    assert.ok(existsSync(new URL(`../${image.slice(ORIGIN.length)}`, import.meta.url)), `${file}: ${image} gibt es nicht`);
+    assert.equal(image.endsWith('og-en.png'), file.startsWith('en/'), `${file}: Vorschaubild in der Sprache der Seite`);
+  }
+});
+
+test('Im Fuß jeder Seite steht der Link zum Quellcode auf GitHub, in der Sprache der Seite', async () => {
+  const pages = (await pageList()).filter((p) => p !== '404.html' && !p.startsWith('tools/'));
+  assert.ok(pages.length >= 14);
+  for (const page of pages) {
+    const foot = read(page).match(/<footer class="foot">[\s\S]*?<\/footer>/)?.[0] ?? '';
+    const label = page.startsWith('en/') ? 'Source code on GitHub' : 'Quellcode auf GitHub';
+    assert.match(foot, new RegExp(`<a (class="link" )?href="https://github\\.com/shinnight1/handschrift">${label}</a>`), `${page}: Link zum Quellcode im Fuß`);
   }
 });
