@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { openSite, openApp, reloadApp, download, latin1, settle, fakeViewport } from './harness.mjs';
 import { PdfDoc, MM } from '../../src/pdf.js';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
+import { photoSheet, deskJpeg } from '../desk-photo.mjs';
+import { lockedPdf } from '../locked-pdf.mjs';
 
 const site = await openSite();
 
@@ -34,7 +36,7 @@ async function onSheet(page, x, y) {
   return { x: box.x + x * k, y: box.y + y * k };
 }
 
-const storedFields = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields ?? []);
+const storedFields = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null') ?? []);
 
 for (const device of ['desktop', 'ipad', 'phone']) {
   const touch = device !== 'desktop';
@@ -55,7 +57,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     else await page.mouse.click(at.x, at.y);
     await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
     assert.equal(await page.locator('#sheet-fields li').count(), 1);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.length === 1);
     const [field] = await storedFields(page);
     assert.ok(Math.abs(field.x - LINE.x0) < 2 * MM && Math.abs(field.x + field.w - LINE.x1) < 2 * MM, `Feld so breit wie die Linien: ${JSON.stringify(field)}`);
     assert.ok(field.y < RULES[0] && field.y > RULES[0] - 10 * MM, 'Platz zum Schreiben über der ersten Linie');
@@ -65,7 +67,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     if (touch) await page.locator('#sheet-layer .sbox:not(.is-band)').first().tap();
     await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
     await page.keyboard.type('Pflanzen machen aus Licht Zucker.');
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.[0]?.text === 'Pflanzen machen aus Licht Zucker.');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.[0]?.text === 'Pflanzen machen aus Licht Zucker.');
     assert.equal(await page.inputValue('#sheet-fields li textarea'), 'Pflanzen machen aus Licht Zucker.');
     // Am Handy ist die Eingabe beim Tippen eine Leiste am unteren Rand, die Speichern-Leiste tritt
     // so lange zurück: erst „Fertig“
@@ -267,7 +269,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     }
     const long = 'Pflanzen machen aus Licht, Wasser und Kohlendioxid Zucker und Sauerstoff.';
     await page.keyboard.type(long);
-    await page.waitForFunction((t) => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.[0]?.text === t, long);
+    await page.waitForFunction((t) => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.[0]?.text === t, long);
     assert.ok((await rect(page, '.sedit')).height <= 56, 'langer Text: Eingabe bleibt eine Zeile');
     // Rollt er bis ans Ende, bleibt links und rechts Luft bis zum Fokusring: Das Textfeld (es rollt)
     // endet 12 px davor, die Hülle trägt Mulde und Ring
@@ -303,7 +305,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     await page.keyboard.press('Enter');
     await page.waitForSelector('.sedit', { state: 'hidden' });
     assert.equal(await page.locator('#sheet-layer .sbox.is-selected').count(), 0);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.some((f) => f.text === 'Chlorophyll'));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.some((f) => f.text === 'Chlorophyll'));
 
     // Aufgabe 3: darunter ist die Seite leer, die Eingabe steht unter dem Feld
     await tapAt(100, TASKS.lines[2][0] - 2);
@@ -357,7 +359,7 @@ for (const device of ['desktop', 'ipad']) {
     await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
     const [l1, l2, l3] = TASKS.lines[0];
     const fieldsMm = async () => (await storedFields(page)).map((f) => [f.y / MM, (f.y + f.h) / MM]).sort((a, b) => a[0] - b[0]);
-    const settled = (n) => page.waitForFunction((count) => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === count, n);
+    const settled = (n) => page.waitForFunction((count) => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.length === count, n);
 
     await tapSheet(page, 100, l1 - 2, touch);
     await settled(1);
@@ -374,7 +376,7 @@ for (const device of ['desktop', 'ipad']) {
     await page.mouse.up();
     await page.keyboard.press('Escape');
     await page.waitForFunction((bottom) => {
-      const [f] = JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields ?? [];
+      const [f] = JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null') ?? [];
       return f && Math.abs(f.y + f.h - bottom) < 1.5 * 2.8346;
     }, (l1 + 1) * MM);
 
@@ -437,12 +439,12 @@ test('Arbeitsblatt (phone): Blatt beim Tippen entfernt, Speichern-Leiste kommt w
     await page.waitForFunction(() => document.activeElement?.closest('.sedit'));
     await page.keyboard.type('x');
     assert.deepEqual(await state(), { typing: true, visibility: 'hidden' }, `${how}: Leiste steht`);
-    // Wie auf dem iPhone: Der Tipp auf „Entfernen“ nimmt der Eingabe den Fokus nicht immer
+    // Wie auf dem iPhone: Der Tipp auf „Löschen“ nimmt der Eingabe den Fokus nicht immer
     if (how === 'Fokus bleibt') await page.evaluate(() => document.getElementById('sheet-remove').click());
     else await page.locator('#sheet-remove').tap();
     await page.waitForSelector('#sheet-layer', { state: 'hidden' });
     await settle(page);
-    assert.deepEqual(await state(), { typing: false, visibility: 'visible' }, `${how}: nach dem Entfernen`);
+    assert.deepEqual(await state(), { typing: false, visibility: 'visible' }, `${how}: nach dem Löschen`);
     await page.locator('label:has(#mode-text)').tap();
     await settle(page);
     assert.deepEqual(await state(), { typing: false, visibility: 'visible' }, `${how}: Leeres Blatt`);
@@ -476,7 +478,7 @@ for (const [lang, path, labels] of [['de', 'app/', ['Breite einpassen', 'Seite e
     const layer = await page.locator('#sheet-layer').boundingBox();
     const k = layer.width / 595.28;
     await page.mouse.click(layer.x + 100 * MM * k, layer.y + (TASKS.lines[0][0] - 2) * MM * k);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.length === 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? 'null')?.length === 1);
     const [field] = await storedFields(page);
     assert.ok(Math.abs(field.y + field.h - TASKS.lines[0][2] * MM) < 2 * MM, `Feld bis zur dritten Linie: ${JSON.stringify(field)}`);
     await page.keyboard.press('Escape');
@@ -504,3 +506,580 @@ for (const [lang, path, labels] of [['de', 'app/', ['Breite einpassen', 'Seite e
     await context.close();
   });
 }
+
+// R02: Handyfoto eines Blatts auf dem Tisch, um 3,2° gedreht. Vorher richtete sich die Schräglage
+// nach den Tischkanten, es fanden sich kaum Linien, und der Tisch kam mit ins PDF.
+const DESK = deskJpeg(photoSheet(), { W: 1200, H: 1600, noise: 3 });
+// Das Blatt im Speicher (IndexedDB) und am Rand seines Bilds: wie viele Pixel sind dunkel?
+const storedPhoto = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const req = indexedDB.open('siebwrite');
+  req.onerror = () => reject(req.error);
+  req.onsuccess = () => {
+    const all = req.result.transaction('sheet').objectStore('sheet').getAll();
+    all.onsuccess = async () => {
+      req.result.close();
+      const sheet = all.result.find((x) => x?.pages?.length);
+      const p = sheet.pages[0];
+      const img = new Image();
+      img.src = URL.createObjectURL(new Blob([p.jpeg], { type: 'image/jpeg' }));
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const { data } = ctx.getImageData(0, 0, c.width, c.height);
+      let dark = 0;
+      let edge = 0;
+      for (let y = 0; y < c.height; y++) {
+        for (let x = 0; x < c.width; x++) {
+          if (x > 2 && y > 2 && x < c.width - 3 && y < c.height - 3) continue;
+          edge++;
+          if (data[(y * c.width + x) * 4 + 1] < 150) dark++;
+        }
+      }
+      resolve({ width: p.width, height: p.height, rules: p.rules.filter((r) => r.x1 - r.x0 > 340).length, all: p.rules.map((r) => [Math.round(r.y), Math.round(r.x0), Math.round(r.x1)]), dark: dark / edge });
+    };
+  };
+}));
+
+for (const device of ['desktop', 'phone']) {
+  test(`Arbeitsblatt aus einem Handyfoto mit Tisch (${device}): zugeschnitten, gerade, alle Linien`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'IMG_2041.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(DESK.jpeg) });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 30000 });
+    const stored = await storedPhoto(page);
+    assert.ok(Math.abs(stored.height / stored.width - 841.89 / 595.28) < 0.03, `aufs Blatt zugeschnitten (A4 hochkant): ${stored.width} × ${stored.height}`);
+    assert.equal(stored.rules, 18, `alle 18 Antwortlinien gefunden: ${JSON.stringify(stored.all)}`);
+    assert.ok(stored.dark < 0.02, `kein Tisch am Rand: ${stored.dark}`);
+    // Ein Tipp knapp über die erste Linie: ein Feld so breit wie die Linien (20 bis 190 mm)
+    await tapSheet(page, 100, 47, device !== 'desktop');
+    await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+    const box = await page.evaluate(() => {
+      const el = document.querySelector('#sheet-layer .sbox:not(.is-band)');
+      const layer = document.getElementById('sheet-layer').getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { left: (r.left - layer.left) / layer.width, right: (r.right - layer.left) / layer.width };
+    });
+    assert.ok(Math.abs(box.left * 210 - 20) < 3 && Math.abs(box.right * 210 - 190) < 3, `Feld auf der Linie: ${JSON.stringify(box)}`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// R27: Word-Datei, RTF, HEIC-Foto und PDF mit Passwort. Vorher hieß es bei allen „Das Bild ließ sich
+// nicht öffnen“, und das PDF ließ sich gar nicht öffnen.
+const LANG = {
+  de: {
+    path: 'app/', word: 'Word-Dateien kann Siebwrite nicht öffnen. Speichere das Blatt in Word als PDF und öffne das PDF.',
+    rtf: 'RTF-Dateien kann Siebwrite nicht öffnen. Speichere oder drucke das Blatt in deinem Textprogramm als PDF und öffne das PDF.',
+    heic: 'Dieser Browser kann HEIC-Fotos nicht öffnen. Speichere oder teile das Foto als JPG und öffne das JPG.',
+    title: 'PDF mit Passwort', asks: /„Englisch\.pdf“ ist mit einem Passwort geschützt/, wrong: 'Das Passwort stimmt nicht. Versuch es noch einmal.',
+    opened: 'Tippe auf eine Linie', none: 'Ohne Passwort lässt sich das PDF nicht öffnen.',
+  },
+  en: {
+    path: 'en/app/', word: "Siebwrite can't open Word files. Save the worksheet as a PDF in Word and open the PDF.",
+    rtf: "Siebwrite can't open RTF files. Save or print the worksheet as a PDF in your word processor and open the PDF.",
+    heic: "This browser can't open HEIC photos. Save or share the photo as a JPG and open the JPG.",
+    title: 'Password-protected PDF', asks: /“Englisch\.pdf” is password-protected/, wrong: "That password isn't right. Try again.",
+    opened: 'Tap a line', none: "The PDF can't be opened without its password.",
+  },
+};
+for (const [device, lang] of [['desktop', 'de'], ['phone', 'en']]) {
+  const L = LANG[lang];
+  test(`Falsche Datei fürs Arbeitsblatt und PDF mit Passwort (${device}, ${lang})`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}${L.path}?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    const toastIs = async (text) => {
+      await page.waitForSelector('#toast:not([hidden])', { timeout: 20000 });
+      await page.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), text, { timeout: 20000 })
+        .catch(async () => assert.fail(`Meldung „${text}“, da steht: ${await page.textContent('#toast')}`));
+    };
+
+    // Word: gleich ein Hinweis, ohne Versuch, die Datei als Bild zu lesen
+    await page.setInputFiles('#sheet-file', { name: 'Arbeitsblatt Englisch.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK\x03\x04 kein Bild') });
+    await toastIs(L.word);
+    // RTF (TextEdit, WordPad): kein Word-Hinweis, Word ist oft gar nicht da
+    await page.setInputFiles('#sheet-file', { name: 'Aufgabe.rtf', mimeType: 'application/rtf', buffer: Buffer.from('{\\rtf1 kein Bild}') });
+    await toastIs(L.rtf);
+    // HEIC vom iPhone: Chromium öffnet es nicht
+    await page.setInputFiles('#sheet-file', { name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('\0\0\0\x18ftypheic kein Bild') });
+    await toastIs(L.heic);
+
+    // PDF mit Passwort: erst falsch, dann richtig
+    await page.setInputFiles('#sheet-file', { name: 'Englisch.pdf', mimeType: 'application/pdf', buffer: lockedPdf('geheim') });
+    await page.waitForSelector('#pdf-password[open]', { timeout: 20000 });
+    assert.equal(await page.textContent('#pdf-password-title'), L.title);
+    assert.match(await page.textContent('#pdf-password-text'), L.asks);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'pdf-password-input', 'Fokus im Passwortfeld');
+    assert.equal(await page.textContent('#pdf-password-note'), '');
+    await page.fill('#pdf-password-input', 'falsch');
+    await page.press('#pdf-password-input', 'Enter');
+    await page.waitForFunction(() => document.getElementById('pdf-password-note').textContent !== '', null, { timeout: 20000 });
+    assert.equal(await page.textContent('#pdf-password-note'), L.wrong);
+    assert.equal(await page.inputValue('#pdf-password-input'), '', 'das falsche Passwort ist weg');
+    await page.fill('#pdf-password-input', 'geheim');
+    await page.click('#pdf-password button[type=submit]');
+    await toastIs(L.opened);
+    assert.equal(await page.isVisible('#pdf-password'), false);
+    await tapSheet(page, 100, 57, device !== 'desktop');
+    await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+
+    // Noch einmal öffnen und abbrechen (Knopf und Esc): das offene Blatt bleibt
+    for (const how of ['Knopf', 'Esc']) {
+      await page.setInputFiles('#sheet-file', { name: 'Englisch.pdf', mimeType: 'application/pdf', buffer: lockedPdf('geheim') });
+      await page.waitForSelector('#pdf-password[open]', { timeout: 20000 });
+      if (how === 'Knopf') await page.click('#pdf-password-cancel');
+      else await page.keyboard.press('Escape');
+      await toastIs(L.none);
+      assert.equal(await page.isVisible('#pdf-password'), false, how);
+      assert.equal(await page.locator('#sheet-layer .sbox:not(.is-band)').count(), 1, `${how}: das Blatt von vorher ist noch da`);
+    }
+
+    // Langer Name ohne Leerzeichen (Downloads, Scans): bricht im Fenster um, statt über den Rand zu laufen
+    const long = 'Arbeitsblatt_Biologie_Klasse_7b_Fotosynthese_und_Zellatmung_Wiederholung_2026.pdf';
+    await page.setInputFiles('#sheet-file', { name: long, mimeType: 'application/pdf', buffer: lockedPdf('geheim') });
+    await page.waitForSelector('#pdf-password[open]', { timeout: 20000 });
+    assert.ok((await page.textContent('#pdf-password-text')).includes(long));
+    const fits = await page.evaluate(() => {
+      const text = document.getElementById('pdf-password-text');
+      return { text: text.scrollWidth <= text.clientWidth, page: document.documentElement.scrollWidth <= innerWidth };
+    });
+    assert.deepEqual(fits, { text: true, page: true }, 'der Name bleibt im Fenster, die Seite wird nicht breiter');
+    await page.click('#pdf-password-cancel');
+    await toastIs(L.none);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// R15: „Antworten einfügen“ überschrieb eigene Antworten ohne Rückgängig, und Antworten ohne Feld
+// fielen ohne Hinweis weg. Jetzt: Schalter „Nur leere Felder füllen“, Hinweis im Dialog, Rückgängig.
+for (const device of ['desktop', 'phone']) {
+  const touch = device !== 'desktop';
+  test(`Antworten einfügen (${device}): nur leere Felder, ohne Feld, Rückgängig`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    // Drei Felder: Aufgabe 1 (drei Linien), 2 und 3
+    for (const [i, y] of [[1, 58], [2, 98], [3, 126]]) {
+      await tapSheet(page, 100, y, touch);
+      await page.waitForFunction((n) => document.querySelectorAll('#sheet-fields li').length === n, i);
+      await page.keyboard.press('Escape');
+    }
+    const texts = () => page.$$eval('#sheet-fields li textarea', (all) => all.map((a) => a.value));
+    await page.fill('#sheet-fields li:nth-child(2) textarea', 'Mein Chlorophyll');
+    const PASTE = '1. Licht wird zu Zucker\n2. Chlorophyll\n3. Im Chloroplasten\n4. Zusatz\n5. Noch einer';
+    const note = () => page.textContent('#paste-note');
+    const toastText = () => page.evaluate(() => [...document.getElementById('toast').childNodes].filter((n) => n.nodeName !== 'BUTTON').map((n) => n.textContent).join(''));
+
+    // Mit eigenem Text: Schalter da, der Dialog sagt, was wegfällt und was überschrieben wird
+    await page.locator('#sheet-paste').scrollIntoViewIfNeeded();
+    await page.click('#sheet-paste');
+    await page.waitForSelector('#paste-dialog[open]');
+    assert.equal(await page.isVisible('#paste-only-empty-row'), true, 'Schalter, weil ein Feld Text hat');
+    assert.equal(await page.isChecked('#paste-only-empty'), false);
+    assert.equal(await note(), '');
+    await page.fill('#paste-text', PASTE);
+    assert.equal(await note(), '2 Antworten bleiben ohne Feld. Ein Feld mit Text wird überschrieben.');
+    await page.check('#paste-only-empty');
+    assert.equal(await note(), '2 Antworten bleiben ohne Feld. Eine Antwort fällt weg, weil ihr Feld schon Text hat.');
+    const box = await page.locator('#paste-only-empty-row').boundingBox();
+    assert.ok(box.height >= 44, `Schalter mindestens 44 px hoch: ${box.height}`);
+    await page.click('#paste-apply');
+    await page.waitForSelector('#toast:not([hidden])');
+    assert.equal(await toastText(),
+      '2 Felder ausgefüllt. 2 Antworten bleiben ohne Feld. Eine Antwort fällt weg, weil ihr Feld schon Text hat.');
+    assert.deepEqual(await texts(), ['Licht wird zu Zucker', 'Mein Chlorophyll', 'Im Chloroplasten'], 'eigene Antwort bleibt');
+    // Rückgängig: wie vorher
+    await page.click('#toast button:has-text("Rückgängig")');
+    assert.deepEqual(await texts(), ['', 'Mein Chlorophyll', '']);
+
+    // Ohne Schalter überschreibt „Verteilen“; Rückgängig holt die eigene Antwort zurück, auch nach Neuladen
+    await page.click('#sheet-paste');
+    await page.waitForSelector('#paste-dialog[open]');
+    assert.equal(await page.isChecked('#paste-only-empty'), true, 'der Schalter bleibt, wie er war');
+    await page.uncheck('#paste-only-empty');
+    await page.fill('#paste-text', '1. Licht wird zu Zucker\n2. Chlorophyll\n3. Im Chloroplasten');
+    assert.equal(await note(), 'Ein Feld mit Text wird überschrieben.');
+    await page.click('#paste-apply');
+    await page.waitForSelector('#toast:not([hidden])');
+    assert.equal(await toastText(), '3 Felder ausgefüllt.');
+    assert.deepEqual(await texts(), ['Licht wird zu Zucker', 'Chlorophyll', 'Im Chloroplasten']);
+    await page.click('#toast button:has-text("Rückgängig")');
+    assert.deepEqual(await texts(), ['', 'Mein Chlorophyll', '']);
+    await reloadApp(page);
+    await page.waitForSelector('#sheet-layer:not([hidden])', { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-fields li').length === 3);
+    assert.deepEqual(await texts(), ['', 'Mein Chlorophyll', ''], 'Rückgängig ist gespeichert');
+
+    // Ohne Text in den Feldern gibt es keinen Schalter; nur Antworten ohne Feld füllen nichts
+    await page.fill('#sheet-fields li:nth-child(2) textarea', '');
+    await page.locator('#sheet-paste').scrollIntoViewIfNeeded();
+    await page.click('#sheet-paste');
+    await page.waitForSelector('#paste-dialog[open]');
+    assert.equal(await page.isVisible('#paste-only-empty-row'), false);
+    await page.fill('#paste-text', '5. Zu weit\n6. Auch zu weit');
+    assert.equal(await note(), '2 Antworten bleiben ohne Feld.');
+    await page.click('#paste-apply');
+    await page.waitForSelector('#toast:not([hidden])');
+    assert.equal(await toastText(), 'Kein Feld ausgefüllt. 2 Antworten bleiben ohne Feld.');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// R19: Mehrere Arbeitsblätter. Vorher gab es einen Platz; ein zweites Blatt überschrieb das erste
+// samt Antworten ohne Rückfrage, Rückgängig nur 8 s lang.
+function mathPdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Mathe: Brüche', true);
+  page.text(25 * MM, 45 * MM, 11, '1. Kürze 6/8.');
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  page.line(25 * MM, 60 * MM, 185 * MM, 60 * MM);
+  return Buffer.from(doc.toBytes());
+}
+// Was im Speicher liegt: Liste, Felder je Blatt, Schlüssel in IndexedDB, alles mit handschrift.
+const stored = (page) => page.evaluate(() => new Promise((resolve) => {
+  const list = JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? 'null');
+  const fields = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('handschrift.fields.v1.'))
+    .map((k) => [k.slice(22), JSON.parse(localStorage.getItem(k)).map((f) => f.text)]));
+  const keys = Object.keys(localStorage).filter((k) => k.startsWith('handschrift.'));
+  const req = indexedDB.open('siebwrite');
+  req.onsuccess = () => {
+    const all = req.result.transaction('sheet').objectStore('sheet').getAllKeys();
+    all.onsuccess = () => { req.result.close(); resolve({ list, fields, keys, db: all.result.map(String).sort() }); };
+  };
+}));
+const savedRows = (page) => page.$$eval('#sheet-saved-list li', (all) => all.map((li) => [li.querySelector('.ssheet-name').textContent, li.querySelector('.ssheet-meta').textContent]));
+const answerFirst = async (page, y, text, touch) => {
+  await tapSheet(page, 100, y, touch);
+  await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+  await page.keyboard.type(text);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction((t) => Object.keys(localStorage).some((k) => k.startsWith('handschrift.fields.v1.') && localStorage.getItem(k).includes(t)), text);
+};
+
+for (const device of ['desktop', 'phone']) {
+  const touch = device !== 'desktop';
+  test(`Mehrere Arbeitsblätter (${device}): zweites Blatt, Liste, wechseln, löschen, Alle Daten löschen`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    assert.equal(await page.isVisible('#sheet-saved'), false, 'noch keine Liste');
+    await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    await answerFirst(page, TASKS.lines[0][0] - 2, 'Licht wird zu Zucker', touch);
+
+    // Zweites Blatt: keine Rückfrage, das erste bleibt samt Antwort und steht in der Liste
+    await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Fotosynthese“ findest du unter „Weitere Blätter“.")', { timeout: 20000 });
+    assert.equal(await page.isVisible('#ask-dialog'), false);
+    assert.equal(await page.textContent('#sheet-name'), 'Mathe');
+    assert.equal(await page.textContent('#sheet-saved-title'), 'Weitere Blätter');
+    assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+    await answerFirst(page, 58, '3/4', touch);
+    let s = await stored(page);
+    assert.equal(s.list.list.length, 2);
+    assert.deepEqual(s.db, s.list.list.map((e) => e.id).sort(), 'beide Blätter in IndexedDB unter ihrer Id');
+    assert.deepEqual(Object.values(s.fields).sort(), [['3/4'], ['Licht wird zu Zucker']]);
+
+    // Wechseln: Fotosynthese mit ihrer Antwort, Mathe rückt in die Liste
+    await page.locator('#sheet-saved-list .ssheet-open').scrollIntoViewIfNeeded();
+    await page.click('#sheet-saved-list .ssheet-open');
+    await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese');
+    assert.deepEqual(await page.$$eval('#sheet-fields textarea', (a) => a.map((x) => x.value)), ['Licht wird zu Zucker']);
+    assert.deepEqual(await savedRows(page), [['Mathe', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+    // Nach dem Neuladen ist das zuletzt geöffnete offen
+    await reloadApp(page);
+    await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese', null, { timeout: 20000 });
+    assert.deepEqual(await savedRows(page), [['Mathe', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+
+    // Löschen aus der Liste, Rückgängig, wieder löschen
+    await page.locator('#sheet-saved-list .sfield-del').scrollIntoViewIfNeeded();
+    assert.equal(await page.getAttribute('#sheet-saved-list .sfield-del', 'aria-label'), '„Mathe“ löschen');
+    await page.click('#sheet-saved-list .sfield-del');
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Mathe“ gelöscht")');
+    assert.equal(await page.isVisible('#sheet-saved'), false);
+    assert.equal((await stored(page)).db.length, 1);
+    await page.click('#toast button:has-text("Rückgängig")');
+    await page.waitForSelector('#sheet-saved:not([hidden])');
+    s = await stored(page);
+    assert.equal(s.db.length, 2);
+    assert.deepEqual(Object.values(s.fields).sort(), [['3/4'], ['Licht wird zu Zucker']], 'mit Antwort zurück');
+    assert.equal(await page.textContent('#sheet-name'), 'Fotosynthese', 'das offene bleibt offen');
+    await page.click('#sheet-saved-list .sfield-del');
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Mathe“ gelöscht")');
+    s = await stored(page);
+    assert.equal(s.db.length, 1);
+    assert.equal(Object.keys(s.fields).length, 1, 'die Felder von Mathe sind mit weg');
+
+    // „Löschen“ löscht das offene Blatt, dasselbe Wort wie in der Liste; die Liste heißt dann „Deine Blätter“
+    await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("findest du unter")', { timeout: 20000 });
+    assert.equal(await page.textContent('#sheet-remove'), 'Löschen');
+    await page.click('#sheet-remove');
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Mathe“ gelöscht")');
+    assert.equal(await page.textContent('#sheet-saved-title'), 'Deine Blätter');
+    assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+
+    // Alle Daten löschen: alle Blätter, die Liste und alle Felder sind weg
+    await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    assert.equal((await stored(page)).db.length, 2);
+    await page.click('#clear-all');
+    await page.waitForSelector('#ask-dialog[open]');
+    assert.match(await page.textContent('#ask-text'), /alle Arbeitsblätter mit ihren Antworten/);
+    await Promise.all([page.waitForEvent('load'), page.click('#ask-actions button:has-text("Alle Daten löschen")')]);
+    await page.waitForSelector('html[data-ready]', { state: 'attached' });
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('handschrift.'))), []);
+    assert.equal(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'siebwrite')), false);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Prüfung R19: Ein Doppelklick oder Doppeltipp auf × löschte auch das Blatt, das danach unter den
+// Finger rückte, und nur eins ließ sich zurückholen. Jetzt nimmt die Liste nach dem Löschen kurz
+// keinen Tipp an, und „Rückgängig“ holt alles, was kurz nacheinander gelöscht wurde.
+for (const device of ['desktop', 'phone']) {
+  const touch = device !== 'desktop';
+  test(`Mehrere Arbeitsblätter (${device}): Doppeltipp auf × löscht eins, Rückgängig holt alle`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    for (const name of ['Alpha', 'Beta', 'Gamma']) {
+      await page.setInputFiles('#sheet-file', { name: `${name}.pdf`, mimeType: 'application/pdf', buffer: mathPdf() });
+      await page.waitForFunction((n) => document.getElementById('sheet-name').textContent === n, name, { timeout: 20000 });
+      await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+      await answerFirst(page, 58, `Antwort ${name}`, touch);
+    }
+    const answers = async () => Object.values((await stored(page)).fields).map(([t]) => t).sort();
+    assert.deepEqual((await savedRows(page)).map(([n]) => n), ['Beta', 'Alpha']);
+
+    // Doppelt auf das × von Beta: Danach steht Alpha an seiner Stelle und bleibt
+    // Die Liste in die Mitte, damit die Meldung unten sie nicht verdeckt
+    const center = () => page.evaluate(() => document.getElementById('sheet-saved').scrollIntoView({ block: 'center' }));
+    await center();
+    const box = await page.locator('#sheet-saved-list li:first-child .sfield-del').boundingBox();
+    const at = [box.x + box.width / 2, box.y + box.height / 2];
+    if (touch) {
+      await page.touchscreen.tap(...at);
+      await page.waitForTimeout(250);
+      await page.touchscreen.tap(...at);
+    } else {
+      await page.mouse.dblclick(...at);
+    }
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Beta“ gelöscht")');
+    await page.waitForTimeout(800); // Zeit für einen zweiten Löschvorgang, falls es einen gäbe
+    assert.deepEqual((await savedRows(page)).map(([n]) => n), ['Alpha'], 'nur Beta ist gelöscht');
+    assert.equal((await stored(page)).db.length, 2);
+    assert.match(await page.textContent('#toast'), /„Beta“ gelöscht/, 'die Meldung mit Rückgängig steht noch');
+
+    // Nach der Pause ein zweites mit Absicht: Rückgängig holt beide samt Antworten
+    await center();
+    if (touch) await page.locator('#sheet-saved-list .sfield-del').tap();
+    else await page.click('#sheet-saved-list .sfield-del');
+    await page.waitForSelector('#toast:not([hidden]):has-text("2 Blätter gelöscht")');
+    assert.equal(await page.isVisible('#sheet-saved'), false);
+    assert.deepEqual(await answers(), ['Antwort Gamma']);
+    await page.click('#toast button:has-text("Rückgängig")');
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-saved-list li').length === 2);
+    assert.deepEqual((await savedRows(page)).map(([n]) => n), ['Beta', 'Alpha'], 'in der alten Reihenfolge');
+    assert.deepEqual(await answers(), ['Antwort Alpha', 'Antwort Beta', 'Antwort Gamma']);
+    assert.equal((await stored(page)).db.length, 3);
+
+    // „Löschen“ am offenen Blatt und gleich danach × in der Liste: Rückgängig holt beide, das offene ist wieder offen
+    await page.locator('#sheet-remove').scrollIntoViewIfNeeded();
+    await page.click('#sheet-remove');
+    await page.waitForSelector('#toast:not([hidden]):has-text("„Gamma“ gelöscht")');
+    await center();
+    await page.click('#sheet-saved-list li:first-child .sfield-del');
+    await page.waitForSelector('#toast:not([hidden]):has-text("2 Blätter gelöscht")');
+    assert.deepEqual((await savedRows(page)).map(([n]) => n), ['Alpha']);
+    await page.click('#toast button:has-text("Rückgängig")');
+    await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Gamma');
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-saved-list li').length === 2);
+    assert.deepEqual(await page.$$eval('#sheet-fields textarea', (a) => a.map((x) => x.value)), ['Antwort Gamma']);
+    assert.deepEqual(await answers(), ['Antwort Alpha', 'Antwort Beta', 'Antwort Gamma']);
+    const s = await stored(page);
+    assert.equal(s.db.length, 3);
+    assert.equal(s.list.list.find((e) => e.id === s.list.current)?.name, 'Gamma');
+
+    if (!touch) {
+      // Mit der Tastatur: Nach Öffnen und Löschen bleibt der Fokus in der Liste
+      await page.focus('#sheet-saved-list li:first-child .ssheet-open');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Beta');
+      assert.equal(await page.evaluate(() => document.activeElement?.closest('#sheet-saved-list li')?.dataset.id != null), true, 'Fokus nach dem Öffnen');
+      await page.focus('#sheet-saved-list li:first-child .sfield-del');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('#toast:not([hidden]):has-text("gelöscht")');
+      assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ssheet-open')), true, 'Fokus nach dem Löschen');
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Prüfung R19: Die Liste stand erst da, wenn IndexedDB das offene Blatt geliefert hatte, und schob
+// dann die Einstellungen nach unten. Sie kommt aus dem localStorage und steht gleich beim Start.
+test('Mehrere Arbeitsblätter: Liste steht beim Start, bevor das Blatt geladen ist', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("findest du unter")', { timeout: 20000 });
+  // IndexedDB antwortet nicht: Das Blatt kommt nie, die Liste muss trotzdem stimmen
+  await page.addInitScript(() => { IDBFactory.prototype.open = () => ({}); });
+  await reloadApp(page);
+  assert.equal(await page.isVisible('#sheet-saved'), true);
+  assert.equal(await page.textContent('#sheet-saved-title'), 'Weitere Blätter');
+  assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, noch keine Felder']], 'ohne das offene Blatt');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Ähnliche Namen: Abgeschnitten sahen zwei Zeilen am Handy und iPad hochkant gleich aus.
+for (const device of ['ipad', 'phone']) {
+  test(`Mehrere Arbeitsblätter (${device}): lange Namen stehen ganz in der Liste`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    const names = ['Arbeitsblatt Biologie Klasse 7b Fotosynthese', 'Arbeitsblatt Biologie Klasse 7b Zellatmung', 'Kurz'];
+    for (const [i, name] of names.entries()) {
+      await page.setInputFiles('#sheet-file', { name: `${name}.pdf`, mimeType: 'application/pdf', buffer: mathPdf() });
+      await page.waitForFunction((n) => document.querySelectorAll('#sheet-saved-list li').length === n, i, { timeout: 20000 });
+      await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    }
+    const rows = await page.$$eval('#sheet-saved-list .ssheet-name', (all) => all.map((el) => ({ text: el.textContent, cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight })));
+    assert.deepEqual(rows, names.slice(0, 2).reverse().map((text) => ({ text, cut: false })));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'die Seite wird nicht breiter');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// Das eine Blatt von früher (IndexedDB-Schlüssel 'current', Felder unter handschrift.sheet.v1)
+// wird beim ersten Start übernommen, samt Antwort.
+test('Mehrere Arbeitsblätter: das Blatt von früher wird samt Antworten übernommen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  await answerFirst(page, TASKS.lines[0][0] - 2, 'Alte Antwort', false);
+  // Speicher ins alte Format bringen, wie ihn die Version mit einem Blatt hinterließ
+  const id = await page.evaluate(() => new Promise((resolve) => {
+    const { current } = JSON.parse(localStorage.getItem('handschrift.sheets.v1'));
+    const fields = JSON.parse(localStorage.getItem(`handschrift.fields.v1.${current}`));
+    localStorage.removeItem('handschrift.sheets.v1');
+    localStorage.removeItem(`handschrift.fields.v1.${current}`);
+    localStorage.setItem('handschrift.sheet.v1', JSON.stringify({ id: current, fields }));
+    const req = indexedDB.open('siebwrite');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('sheet', 'readwrite');
+      const store = tx.objectStore('sheet');
+      store.get(current).onsuccess = (e) => { store.put(e.target.result, 'current'); store.delete(current); };
+      tx.oncomplete = () => { req.result.close(); resolve(current); };
+    };
+  }));
+  await reloadApp(page);
+  await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese', null, { timeout: 20000 });
+  assert.deepEqual(await page.$$eval('#sheet-fields textarea', (a) => a.map((x) => x.value)), ['Alte Antwort']);
+  const s = await stored(page);
+  assert.deepEqual(s.db, [id], 'unter der Id, nicht mehr unter current');
+  assert.equal(s.list.current, id);
+  assert.deepEqual(s.fields, { [id]: ['Alte Antwort'] });
+  assert.equal(s.keys.includes('handschrift.sheet.v1'), false, 'der alte Schlüssel ist weg');
+  // Danach ein zweites Blatt: das übernommene bleibt in der Liste
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("findest du unter")', { timeout: 20000 });
+  assert.deepEqual(await savedRows(page), [['Fotosynthese', '1 Seite, 1 von 1 Feld ausgefüllt']]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Speichert der Browser keine Blätter (hier: Speicher voll), geht das offene beim Wechsel
+// verloren. Dann fragt die App, bevor es ersetzt wird, wenn Felder Text haben. Die Meldung
+// schickt nur zu „Weitere Blätter“, wenn es die Liste gibt; lange Namen bleiben im Fenster.
+test('Mehrere Arbeitsblätter: Speicher voll, Rückfrage vor dem Ersetzen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await page.addInitScript(() => {
+    window.full = true;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (window.full) throw new DOMException('voll', 'QuotaExceededError');
+      return put.apply(this, args);
+    };
+  });
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  const long = 'Arbeitsblatt_Biologie_Klasse_7b_Fotosynthese_und_Zellatmung_Wiederholung_2026';
+  await page.setInputFiles('#sheet-file', { name: `${long}.pdf`, mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Der Speicher im Browser ist voll")', { timeout: 20000 });
+  assert.equal(await page.textContent('#toast'), 'Der Speicher im Browser ist voll, das Blatt bleibt nur bis zum Neuladen.', 'ohne Liste kein Hinweis auf „Weitere Blätter“');
+  assert.equal(await page.isVisible('#sheet-saved'), false);
+  await tapSheet(page, 100, TASKS.lines[0][0] - 2, false);
+  await page.keyboard.type('Nicht gespeichert');
+  await page.keyboard.press('Escape');
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 20000 });
+  assert.equal(await page.textContent('#ask-title'), 'Anderes Blatt öffnen?');
+  assert.match(await page.textContent('#ask-text'), new RegExp(`„${long}“ ist nicht gespeichert`));
+  assert.equal(await page.$eval('#ask-text p', (p) => p.scrollWidth <= p.clientWidth), true, 'der lange Name bricht im Fenster um');
+  await page.click('#ask-actions button:has-text("Abbrechen")');
+  assert.equal(await page.textContent('#sheet-name'), long, 'abgebrochen: das Blatt bleibt');
+  assert.deepEqual(await page.$$eval('#sheet-fields textarea', (a) => a.map((x) => x.value)), ['Nicht gespeichert']);
+  await page.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#ask-dialog[open]', { timeout: 20000 });
+  await page.click('#ask-actions button:has-text("Anderes Blatt öffnen")');
+  await page.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Mathe');
+  assert.equal(await page.isVisible('#sheet-saved'), false, 'nichts gespeichert, keine Liste');
+
+  // Liegt ein anderes Blatt im Speicher, nennt die Meldung die Liste, wo man Platz machen kann
+  await page.evaluate(() => { window.full = false; });
+  await page.setInputFiles('#sheet-file', { name: 'Deutsch.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  await page.evaluate(() => { window.full = true; });
+  await page.setInputFiles('#sheet-file', { name: 'Englisch.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Der Speicher im Browser ist voll")', { timeout: 20000 });
+  assert.match(await page.textContent('#toast'), /Lösch unter „Weitere Blätter“, was du nicht mehr brauchst\./);
+  assert.deepEqual(await savedRows(page), [['Deutsch', '1 Seite, noch keine Felder']]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Zwei Tabs: Wird das offene Blatt im anderen Tab gelöscht, geht es hier zu, und die Liste folgt.
+test('Mehrere Arbeitsblätter: zwei Tabs', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.click('label:has(#mode-sheet)');
+  await page.setInputFiles('#sheet-file', { name: 'Fotosynthese.pdf', mimeType: 'application/pdf', buffer: tightPdf() });
+  await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+  const other = await context.newPage();
+  const otherErrors = [];
+  other.on('pageerror', (e) => otherErrors.push(String(e)));
+  await openApp(other, `${site.url}app/?hand=print#setzen`);
+  await other.waitForFunction(() => document.getElementById('sheet-name').textContent === 'Fotosynthese', null, { timeout: 20000 });
+  await other.setInputFiles('#sheet-file', { name: 'Mathe.pdf', mimeType: 'application/pdf', buffer: mathPdf() });
+  await other.waitForSelector('#toast:not([hidden]):has-text("findest du unter")', { timeout: 20000 });
+  // Der erste Tab sieht Mathe in der Liste
+  await page.waitForFunction(() => document.querySelector('#sheet-saved-list .ssheet-name')?.textContent === 'Mathe');
+  // Im anderen Tab Fotosynthese löschen: Hier geht sie zu
+  await other.click('#sheet-saved-list .sfield-del');
+  await page.waitForSelector('#toast:not([hidden]):has-text("in einem anderen Tab gelöscht")');
+  assert.equal(await page.textContent('#sheet-name'), '');
+  assert.deepEqual(await savedRows(page), [['Mathe', '1 Seite, noch keine Felder']]);
+  assert.deepEqual([...errors, ...otherErrors], []);
+  await context.close();
+});

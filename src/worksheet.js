@@ -24,6 +24,34 @@ function paperWhite(gray) {
   return 255;
 }
 
+// Für jede Pixelzeile, welcher Teil in einem konvexen Viereck liegt: [von, bis) je Zeile.
+// Ohne Viereck die ganze Zeile.
+function quadSpans(quad, width, height) {
+  const from = new Int32Array(height);
+  const to = new Int32Array(height).fill(width);
+  if (!quad) return { from, to };
+  to.fill(0);
+  for (let y = 0; y < height; y++) {
+    const yc = y + 0.5;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      const [ax, ay] = quad[i];
+      const [bx, by] = quad[(i + 1) % 4];
+      if ((ay <= yc && by > yc) || (by <= yc && ay > yc)) {
+        const x = ax + ((yc - ay) / (by - ay)) * (bx - ax);
+        lo = Math.min(lo, x);
+        hi = Math.max(hi, x);
+      }
+    }
+    if (hi > lo) {
+      from[y] = Math.max(0, Math.ceil(lo - 0.5));
+      to[y] = Math.min(width, Math.floor(hi - 0.5) + 1);
+    }
+  }
+  return { from, to };
+}
+
 /**
  * Schräglage eines fotografierten oder gescannten Blatts in Grad (positiv: Zeilen fallen nach
  * rechts ab, im Uhrzeigersinn gedreht). Gesucht wird der Winkel, bei dem die dunklen Pixel,
@@ -31,14 +59,28 @@ function paperWhite(gray) {
  * waagerecht. Die Spitze ist schmal (bei 800 Pixeln Breite etwa 0,15°), deshalb grob in
  * Zehntelgrad bis ±5°, dann fein in Fünfzigsteln.
  * @param {Uint8Array|Uint8ClampedArray} gray  zeilenweise, 0 schwarz … 255 weiß
+ * @param {{quad?: number[][]}} [o]  nur Pixel in diesem Viereck zählen (das Blatt aus findSheet):
+ *   Kanten eines Tischs im Foto ergäben sonst die schärfsten Spitzen
  */
-function estimateSkew(gray, width, height) {
-  const thr = paperWhite(gray) * 0.75;
+function estimateSkew(gray, width, height, { quad = null } = {}) {
+  const rows = quadSpans(quad, width, height);
+  let thr;
+  if (quad) {
+    const hist = new Uint32Array(256);
+    let n = 0;
+    for (let y = 0; y < height; y++) for (let x = rows.from[y]; x < rows.to[y]; x++, n++) hist[gray[y * width + x]]++;
+    let acc = 0;
+    let v = 0;
+    while (v < 255 && (acc += hist[v]) < n / 2) v++;
+    thr = v * 0.75;
+  } else {
+    thr = paperWhite(gray) * 0.75;
+  }
   const xs = [];
   const ys = [];
   const step = Math.max(1, Math.round(Math.sqrt((width * height) / 400000))); // höchstens ~400 000 Pixel ansehen
   for (let y = 0; y < height; y += step) {
-    for (let x = 0; x < width; x += step) {
+    for (let x = Math.ceil(rows.from[y] / step) * step; x < rows.to[y]; x += step) {
       if (gray[y * width + x] < thr) { xs.push(x); ys.push(y); }
     }
   }
@@ -67,6 +109,251 @@ function estimateSkew(gray, width, height) {
   const coarse = best(-5, 5, 0.1);
   const fine = best(coarse - 0.1, coarse + 0.1, 0.02);
   return Math.abs(fine) < 0.1 ? 0 : Math.round(fine * 100) / 100;
+}
+
+// Viereck (Ecken im Uhrzeigersinn) um d Pixel nach innen verkleinern, mit negativem d vergrößern:
+// jede Kante parallel verschieben, neue Ecken dort, wo sich die verschobenen Kanten schneiden.
+function insetQuad(quad, d) {
+  const cx = quad.reduce((a, p) => a + p[0], 0) / 4;
+  const cy = quad.reduce((a, p) => a + p[1], 0) / 4;
+  const lines = quad.map((a, i) => {
+    const b = quad[(i + 1) % 4];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let nx = -(b[1] - a[1]) / len;
+    let ny = (b[0] - a[0]) / len;
+    if ((cx - a[0]) * nx + (cy - a[1]) * ny < 0) { nx = -nx; ny = -ny; } // Normale nach innen
+    return { x: a[0] + nx * d, y: a[1] + ny * d, dx: b[0] - a[0], dy: b[1] - a[1] };
+  });
+  return quad.map((p, i) => {
+    const l1 = lines[(i + 3) % 4];
+    const l2 = lines[i];
+    const den = l1.dx * l2.dy - l1.dy * l2.dx;
+    if (Math.abs(den) < 1e-9) return [l2.x, l2.y];
+    const t = ((l2.x - l1.x) * l2.dy - (l2.y - l1.y) * l2.dx) / den;
+    return [l1.x + l1.dx * t, l1.y + l1.dy * t];
+  });
+}
+
+// Dunkelstes und Hellstes im Fenster (2r + 1) × (2r + 1) um jedes Pixel, getrennt nach Zeilen und
+// Spalten gerechnet. Am Bildrand zählt nur, was im Bild liegt.
+function minMax(img, width, height, r) {
+  const rowLo = new Uint8Array(width * height);
+  const rowHi = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let a = 255;
+      let b = 0;
+      for (let u = Math.max(0, x - r); u <= Math.min(width - 1, x + r); u++) {
+        const g = img[y * width + u];
+        if (g < a) a = g;
+        if (g > b) b = g;
+      }
+      rowLo[y * width + x] = a;
+      rowHi[y * width + x] = b;
+    }
+  }
+  const lo = new Uint8Array(width * height);
+  const hi = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let a = 255;
+      let b = 0;
+      for (let v = Math.max(0, y - r); v <= Math.min(height - 1, y + r); v++) {
+        const i = v * width + x;
+        if (rowLo[i] < a) a = rowLo[i];
+        if (rowHi[i] > b) b = rowHi[i];
+      }
+      lo[y * width + x] = a;
+      hi[y * width + x] = b;
+    }
+  }
+  return { lo, hi };
+}
+
+const quadArea = (q) => Math.abs(q.reduce((a, p, i) => a + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2;
+
+/**
+ * Das Blatt in einem Handyfoto finden: die hellste zusammenhängende Fläche, die sich vom Tisch
+ * abhebt, als Viereck. Nachbarpixel gehören zusammen, solange keins an einer Kante liegt: Dort
+ * springt die Helligkeit (zum Tisch, an Gedrucktem), Schatten und ungleiches Licht verlaufen
+ * weich. Löcher (Gedrucktes) zählen mit. Die Seiten sind Geraden durch die äußersten Pixel der
+ * Fläche, die Ecken ihre Schnittpunkte.
+ * Ist das Bild schon nur Blatt (Scan, Bildschirmfoto), hebt sich nichts sicher ab, ist die
+ * Fläche kein Viereck oder steht draußen etwas so Helles wie das Blatt oder Gedrucktes (Teil
+ * des Blatts im Schatten, ein Balken oben auf dem Blatt): null, dann bleibt das ganze Bild.
+ * @param {Uint8Array|Uint8ClampedArray} gray  zeilenweise, klein (etwa 400 Pixel lange Seite)
+ * @returns {number[][]|null}  Ecken oben links, oben rechts, unten rechts, unten links (Pixel)
+ */
+function findSheet(gray, width, height) {
+  const n = width * height;
+  if (width < 32 || height < 32) return null;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) hist[gray[i]]++;
+  let acc = 0;
+  let p95 = 255;
+  for (let v = 255; v >= 0; v--) if ((acc += hist[v]) >= n * 0.05) { p95 = v; break; }
+  // Kante: Pixel, an denen die Helligkeit springt: Im Fenster 3 × 3 ändert sie sich fast so stark
+  // wie im Fenster 7 × 7. Über Kanten wächst keine Fläche, auch nicht in kleinen Schritten an einer
+  // fast geraden Kante entlang (Kantenglättung). Schatten verlaufen weicher und trennen nicht.
+  const EDGE = Math.max(12, Math.round(p95 * 0.08));
+  const m3 = minMax(gray, width, height, 1);
+  const m7 = minMax(gray, width, height, 3);
+  const edge = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const r3 = m3.hi[i] - m3.lo[i];
+    edge[i] = r3 > EDGE && r3 >= 0.6 * (m7.hi[i] - m7.lo[i]) ? 1 : 0;
+  }
+
+  // Zusammenhängende Flächen; die hellste ab einem Achtel des Bilds ist das Blatt
+  const label = new Int32Array(n).fill(-1);
+  const queue = new Int32Array(n);
+  let pick = -1;
+  let pickMean = -1;
+  let count = 0;
+  for (let s = 0; s < n; s++) {
+    if (label[s] >= 0) continue;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = s;
+    label[s] = count;
+    let sum = 0;
+    while (head < tail) {
+      const i = queue[head++];
+      sum += gray[i];
+      const x = i % width;
+      for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) {
+        if (j < 0 || j >= n || label[j] >= 0 || edge[i] || edge[j]) continue;
+        label[j] = count;
+        queue[tail++] = j;
+      }
+    }
+    if (tail >= n / 8 && sum / tail > pickMean) { pick = count; pickMean = sum / tail; }
+    count++;
+  }
+  if (pick < 0) return null;
+
+  // Löcher füllen: alles, was nicht von außen (vom Bildrand) erreichbar ist, gehört zum Blatt.
+  // Vorher schmale Lücken schließen (Linien und Zeilen, die ein angeschnittenes Blatt bis an den
+  // Bildrand führt): erst um 3 Pixel wachsen lassen, dann wieder schrumpfen.
+  let sheet = new Uint8Array(n);
+  for (let i = 0; i < n; i++) sheet[i] = label[i] === pick ? 1 : 0;
+  sheet = minMax(minMax(sheet, width, height, 3).hi, width, height, 3).lo;
+  const outer = new Uint8Array(n);
+  let head = 0;
+  let tail = 0;
+  for (let i = 0; i < n; i++) {
+    const x = i % width;
+    const y = (i - x) / width;
+    if ((x === 0 || y === 0 || x === width - 1 || y === height - 1) && !sheet[i]) { outer[i] = 1; queue[tail++] = i; }
+  }
+  while (head < tail) {
+    const i = queue[head++];
+    const x = i % width;
+    for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) {
+      if (j < 0 || j >= n || outer[j] || sheet[j]) continue;
+      outer[j] = 1;
+      queue[tail++] = j;
+    }
+  }
+  let area = 0;
+  let tl = null; let tr = null; let br = null; let bl = null;
+  const left = new Int32Array(height).fill(-1);
+  const right = new Int32Array(height).fill(-1);
+  const top = new Int32Array(width).fill(-1);
+  const bottom = new Int32Array(width).fill(-1);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (outer[y * width + x]) continue;
+      area++;
+      if (left[y] < 0) left[y] = x;
+      right[y] = x + 1;
+      if (top[x] < 0) top[x] = y;
+      bottom[x] = y + 1;
+      if (!tl || x + y < tl[0] + tl[1]) tl = [x, y];
+      if (!br || x + y > br[0] + br[1]) br = [x, y];
+      if (!tr || x - y > tr[0] - tr[1]) tr = [x, y];
+      if (!bl || x - y < bl[0] - bl[1]) bl = [x, y];
+    }
+  }
+  if (area < n / 8) return null;
+  // Jede Seite als Gerade durch die äußersten Pixel zwischen den Ecken. Gedrucktes am Rand und
+  // Schatten nagen die Fläche nur von innen an: Punkte, die weiter innen liegen, fallen beim
+  // zweiten und dritten Durchgang weg.
+  const side = (edgeOf, from, to, out) => {
+    const pts = [];
+    const cut = Math.round((to - from) * 0.1);
+    for (let t = from + cut; t <= to - cut; t++) if (edgeOf[t] >= 0) pts.push([t, edgeOf[t]]);
+    let line = null;
+    for (let round = 0; round < 4; round++) {
+      const use = line ? pts.filter(([t, v]) => out * (v - (line.a * t + line.b)) >= -1.5) : pts;
+      if (use.length < 8) return null;
+      let st = 0; let sv = 0; let stt = 0; let stv = 0;
+      for (const [t, v] of use) { st += t; sv += v; stt += t * t; stv += t * v; }
+      const den = use.length * stt - st * st;
+      const a = den ? (use.length * stv - st * sv) / den : 0;
+      line = { a, b: (sv - a * st) / use.length };
+    }
+    return line;
+  };
+  const L = side(left, tl[1], bl[1], -1); // x = a·y + b
+  const R = side(right, tr[1], br[1], 1);
+  const T = side(top, tl[0], tr[0], -1); // y = a·x + b
+  const B = side(bottom, bl[0], br[0], 1);
+  if (!L || !R || !T || !B) return null;
+  const meet = (h, v) => {
+    const x = (v.a * h.b + v.b) / (1 - h.a * v.a);
+    return [Math.min(width, Math.max(0, x)), Math.min(height, Math.max(0, h.a * x + h.b))];
+  };
+  const quad = [meet(T, L), meet(T, R), meet(B, R), meet(B, L)];
+  const qa = quadArea(quad);
+  if (qa < n / 8) return null;
+
+  // Viereck und Fläche decken sich fast ganz (sonst ist es kein Blatt, etwa ein Fleck Licht)
+  const rows = quadSpans(quad, width, height);
+  let both = 0;
+  for (let y = 0; y < height; y++) for (let x = rows.from[y]; x < rows.to[y]; x++) if (!outer[y * width + x]) both++;
+  if (both / (area + qa - both) < 0.9) return null;
+
+  // Draußen, mit etwas Abstand zur Kante: genug Tisch, nichts so hell wie das Blatt, nichts Gedrucktes
+  const level = (() => {
+    const h = new Uint32Array(256);
+    let m = 0;
+    for (let i = 0; i < n; i++) if (label[i] === pick) { h[gray[i]]++; m++; }
+    let a = 0;
+    for (let v = 0; v < 256; v++) if ((a += h[v]) >= m / 2) return v;
+    return 255;
+  })();
+  const band = Math.max(6, Math.round(Math.max(width, height) / 50));
+  const wide = quadSpans(insetQuad(quad, -band), width, height);
+  let out = 0;
+  let bright = 0;
+  let ink = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (x >= wide.from[y] && x < wide.to[y]) continue;
+      const i = y * width + x;
+      out++;
+      if (gray[i] >= level * 0.9) bright++;
+      // Gedrucktes: viel dunkler als das Hellste ringsum (3 Pixel), auf etwas Hellem
+      let top = 0;
+      for (let v = Math.max(0, y - 3); v <= Math.min(height - 1, y + 3); v++) {
+        for (let u = Math.max(0, x - 3); u <= Math.min(width - 1, x + 3); u++) top = Math.max(top, gray[v * width + u]);
+      }
+      if (gray[i] < top * 0.6 && top > level * 0.4) ink++;
+    }
+  }
+  if (out < n * 0.02 || bright > out * 0.05 || ink > out * 0.01) return null;
+  // Ganz zu sehen (berührt keinen Bildrand): Seiten im Verhältnis eines Blatts (A4, Letter,
+  // auch etwas schräg von oben fotografiert)
+  const touches = quad.some(([x, y]) => x <= 1 || y <= 1 || x >= width - 1 || y >= height - 1);
+  if (!touches) {
+    const side = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const w = (side(quad[0], quad[1]) + side(quad[3], quad[2])) / 2;
+    const h = (side(quad[0], quad[3]) + side(quad[1], quad[2])) / 2;
+    const ratio = Math.max(w, h) / Math.min(w, h);
+    if (ratio < 1.1 || ratio > 1.8) return null;
+  }
+  return quad;
 }
 
 // Linien einer Richtung im Pixelraster: Abschnitte einer Zeile, die dunkel sind, während es
@@ -408,6 +695,32 @@ function inkIn(ink, box) {
   return n;
 }
 
+// Dateien, die kein PDF und kein Bild sind, aber oft fürs Arbeitsblatt gewählt werden: aus welchem
+// Programm sie kommen (dort lässt sich das Blatt als PDF speichern). RTF schreiben viele Programme
+// (TextEdit, WordPad, Word), es bekommt einen eigenen Hinweis. Dazu Bildarten, die nicht jeder
+// Browser öffnet (HEIC vom iPhone, TIFF vom Scanner).
+const OFFICE = {
+  doc: 'Word', docx: 'Word', docm: 'Word', dotx: 'Word',
+  odt: 'LibreOffice', ods: 'LibreOffice', odp: 'LibreOffice',
+  pages: 'Pages', numbers: 'Numbers', key: 'Keynote',
+  ppt: 'PowerPoint', pptx: 'PowerPoint', xls: 'Excel', xlsx: 'Excel',
+  goodnotes: 'GoodNotes',
+};
+
+/**
+ * Welche Art Datei das ist, nach Endung und Typ.
+ * @returns {{kind: 'office', app: string} | {kind: 'rtf'} | {kind: 'heic'} | {kind: 'tiff'} | null}  null: PDF,
+ *   Bild oder unbekannt (dann entscheidet der Versuch, sie zu öffnen)
+ */
+function fileKind(name, type = '') {
+  const ext = /\.([a-z0-9]+)$/i.exec(String(name))?.[1]?.toLowerCase() ?? '';
+  if (OFFICE[ext]) return { kind: 'office', app: OFFICE[ext] };
+  if (ext === 'rtf') return { kind: 'rtf' };
+  if (/^(heic|heif)$/.test(ext) || /image\/hei[cf]/i.test(type)) return { kind: 'heic' };
+  if (/^tiff?$/.test(ext) || /image\/tiff/i.test(type)) return { kind: 'tiff' };
+  return null;
+}
+
 // Lesereihenfolge: Seite, dann von oben nach unten; was etwa auf einer Höhe liegt, von links.
 // Nach der Oberkante, nicht der Mitte: Stehen nebeneinander Felder mit verschieden vielen Linien,
 // käme sonst das kürzere rechte vor das linke.
@@ -458,15 +771,18 @@ function layoutSheet(pages, fields, table, options = {}) {
  * nach; ein einzelner Absatz mit mehreren Zeilen zeilenweise, wenn es mehrere Felder gibt.
  * @param {string} text
  * @param {number} count  Zahl der Felder
- * @returns {(string|undefined)[]}  Index = Feld (in Lesereihenfolge); undefined = Feld bleibt, wie es ist
+ * @returns {{answers: (string|undefined)[], unplaced: number}}  answers: Index = Feld (in
+ *   Lesereihenfolge), undefined = Feld bleibt, wie es ist; unplaced: Antworten ohne Feld (eine
+ *   Nummer über der Zahl der Felder, mehr Absätze als Felder)
  */
-function splitAnswers(text, count) {
+function placeAnswers(text, count) {
   // Markdown aus Chatbots fällt weg, bevor nach Nummern gesucht wird (plaintext.js, wie beim
   // Textfeld): sonst wird „**1.**“ nicht erkannt und alles rutscht ein Feld weiter. Lücken
   // („____“) bleiben, Spiegelstriche werden zu „– “.
   const clean = plainText(text).trim();
-  if (!clean || count < 1) return [];
-  if (count === 1) return [clean];
+  if (!clean) return { answers: [], unplaced: 0 };
+  if (count < 1) return { answers: [], unplaced: 1 };
+  if (count === 1) return { answers: [clean], unplaced: 0 };
   // Marken: „1.“ „1)“ „1:“, „a)“ „(a)“, Aufzählungszeichen, auch „Aufgabe 1:“, „Frage 2“, „Task 3)“
   // als eigene Zeile oder vor der Antwort.
   const all = [...clean.matchAll(/^([ \t]*)(?:(?:(\d{1,2})[.):]|\(?([a-z])\)|([-*•–]))[ \t]+|(?:aufgabe|frage|nr\.?|nummer|task|question|exercise)[ \t]*(\d{1,2})[.):]?(?:[ \t]+|(?=\n|$)))/gim)];
@@ -493,16 +809,50 @@ function splitAnswers(text, count) {
   if (marks.length >= 2) {
     // Was vor der Liste steht („Hier die Antworten:“), fällt weg.
     const out = [];
+    let unplaced = 0;
     marks.forEach((m, i) => {
       const text = clean.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : clean.length).trim();
       const at = key ? key(m) - 1 : i;
       if (at < count) out[at] = text;
+      else unplaced++;
     });
-    return out;
+    return { answers: out, unplaced };
   }
   let parts = clean.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean);
   if (parts.length === 1) parts = clean.split('\n').map((p) => p.trim()).filter(Boolean);
-  return parts.slice(0, count);
+  return { answers: parts.slice(0, count), unplaced: Math.max(0, parts.length - count) };
 }
 
-export { estimateSkew, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, splitAnswers };
+/** Wie placeAnswers(), nur die Antworten je Feld. */
+function splitAnswers(text, count) {
+  return placeAnswers(text, count).answers;
+}
+
+/**
+ * Was „Verteilen“ mit den Feldern macht.
+ * @param {(string|undefined)[]} answers  aus placeAnswers(), Index = Feld in Lesereihenfolge
+ * @param {string[]} texts  bisheriger Text der Felder, in Lesereihenfolge
+ * @param {{onlyEmpty?: boolean}} [o]  onlyEmpty: Felder mit Text behalten ihn
+ * @returns {{texts: (string|undefined)[], filled: number, kept: number, replaced: number}}
+ *   texts: neuer Text je Feld (undefined = bleibt); filled: Felder, die eine Antwort bekommen;
+ *   kept: Antworten, die wegfallen, weil ihr Feld schon Text hat; replaced: Felder, deren Text
+ *   durch einen anderen ersetzt wird
+ */
+function fillPlan(answers, texts, { onlyEmpty = false } = {}) {
+  const out = [];
+  let filled = 0;
+  let kept = 0;
+  let replaced = 0;
+  texts.forEach((old, i) => {
+    const answer = answers[i];
+    if (typeof answer !== 'string') return;
+    const has = Boolean(old?.trim());
+    if (has && onlyEmpty) { kept++; return; }
+    if (has && old !== answer) replaced++;
+    out[i] = answer;
+    filled++;
+  });
+  return { texts: out, filled, kept, replaced };
+}
+
+export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, placeAnswers, splitAnswers, fillPlan };

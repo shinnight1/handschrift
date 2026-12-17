@@ -205,7 +205,7 @@
               <span class="label">Arbeitsblatt <span class="label-value" id="sheet-name"></span></span>
               <span class="field-actions">
                 <label class="btn btn-text btn-mini" for="sheet-file" id="sheet-pick">Öffnen</label>
-                <button class="btn btn-text btn-mini btn-danger" id="sheet-remove" type="button" hidden>Entfernen</button>
+                <button class="btn btn-text btn-mini btn-danger" id="sheet-remove" type="button" hidden>Löschen</button>
               </span>
             </div>
             <input class="sr-only" type="file" id="sheet-file" accept="application/pdf,.pdf,image/*">
@@ -214,6 +214,10 @@
             <p class="hint hint-warn" id="sheet-over" role="status" hidden></p>
             <div class="sheet-actions">
               <button class="btn" id="sheet-paste" type="button" hidden>Antworten einfügen</button>
+            </div>
+            <div class="ssheets" id="sheet-saved" hidden>
+              <span class="label" id="sheet-saved-title">Deine Blätter</span>
+              <ul class="ssheet-list" id="sheet-saved-list" aria-labelledby="sheet-saved-title"></ul>
             </div>
           </div>
         </div>
@@ -353,12 +357,29 @@
     <dialog class="dialog" id="paste-dialog" aria-labelledby="paste-title">
       <h2 id="paste-title">Antworten einfügen</h2>
       <p>Alle Antworten auf einmal, etwa aus deinen Notizen. Nummeriert (1. 2. 3. oder a) b) c)) kommen sie in die Felder mit dieser Nummer, sonst der Reihe nach, getrennt durch Leerzeilen. Feld 1 ist das oberste.</p>
-      <textarea id="paste-text" spellcheck="true"></textarea>
+      <textarea id="paste-text" spellcheck="true" aria-describedby="paste-note"></textarea>
+      <label class="check" id="paste-only-empty-row"><input type="checkbox" id="paste-only-empty"> Nur leere Felder füllen</label>
+      <p class="dialog-note" id="paste-note" role="status"></p>
       <div class="dialog-actions">
         <button class="btn btn-primary" id="paste-apply" type="button">Verteilen</button>
         <span class="spacer"></span>
         <button class="btn btn-text" id="paste-close" type="button">Abbrechen</button>
       </div>
+    </dialog>
+
+    <dialog class="dialog" id="pdf-password" aria-labelledby="pdf-password-title" aria-describedby="pdf-password-text">
+      <form id="pdf-password-form">
+        <h2 id="pdf-password-title">PDF mit Passwort</h2>
+        <p id="pdf-password-text"></p>
+        <label class="label" for="pdf-password-input">Passwort</label>
+        <input class="input" type="password" id="pdf-password-input" autocomplete="off" required>
+        <p class="dialog-note is-error" id="pdf-password-note" role="status"></p>
+        <div class="dialog-actions">
+          <button class="btn btn-primary" type="submit">Öffnen</button>
+          <span class="spacer"></span>
+          <button class="btn btn-text" id="pdf-password-cancel" type="button">Abbrechen</button>
+        </div>
+      </form>
     </dialog>
 
     <dialog class="dialog" id="ask-dialog" aria-labelledby="ask-title" aria-describedby="ask-text">

@@ -4,8 +4,11 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=fdcdb134';
-import { tr } from './i18n.js?v=dacd48e3';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=20977ab7';
+import {
+  validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
+} from './sheetlist.js?v=58afe2ef';
+import { tr } from './i18n.js?v=4ff51a09';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -37,12 +40,14 @@ const canvasBlob = (canvas, type, quality) => new Promise((resolve, reject) => {
   canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr('Das Blatt ist zu groß für diesen Browser.')))), type, quality);
 });
 
-// Graustufen-Kopie eines Canvas in der Größe w × h.
-function grayOf(canvas, w, h) {
+// Graustufen-Kopie eines Canvas in der Größe w × h. smooth: stark verkleinert mit dem besseren
+// Filter (sonst zerfallen Kanten und Rauschen in Treppen).
+function grayOf(canvas, w, h, { smooth = false } = {}) {
   const small = document.createElement('canvas');
   small.width = w;
   small.height = h;
   const ctx = small.getContext('2d', { willReadFrequently: true });
+  if (smooth) ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(canvas, 0, 0, w, h);
   const rgba = ctx.getImageData(0, 0, w, h).data;
   small.width = small.height = 0;
@@ -51,32 +56,78 @@ function grayOf(canvas, w, h) {
   return gray;
 }
 
-// Schief fotografiertes oder gescanntes Blatt gerade drehen (estimateSkew), damit Linien
-// waagerecht liegen: für die Erkennung und fürs Ergebnis.
-function straighten(canvas, width) {
-  const k = Math.min(1, 100 / 72 / (canvas.width / width)); // 100 dpi reichen
+// Handyfoto mit Tisch: das Blatt finden (findSheet, auf einer Kopie mit 400 Pixeln Länge) und das
+// Foto auf sein Rechteck zuschneiden. Der Tisch in den Ecken bleibt bis straighten(), das alles
+// außerhalb des Vierecks weiß macht; so gleicht flatten() die Ränder des Blatts nicht gegen Weiß aus.
+// Liefert {canvas, quad} (Ecken im neuen Canvas, ein halbes Pixel der Kopie nach innen) oder null.
+function cutSheet(canvas) {
+  const k = Math.min(1, 400 / Math.max(canvas.width, canvas.height));
   const w = Math.max(1, Math.round(canvas.width * k));
   const h = Math.max(1, Math.round(canvas.height * k));
-  const angle = estimateSkew(grayOf(canvas, w, h), w, h);
-  if (!angle) return canvas;
+  const found = findSheet(grayOf(canvas, w, h, { smooth: true }), w, h);
+  if (!found) return null;
+  const quad = insetQuad(found, 0.5).map(([x, y]) => [x / k, y / k]);
+  const x0 = Math.max(0, Math.floor(Math.min(...quad.map((p) => p[0]))));
+  const y0 = Math.max(0, Math.floor(Math.min(...quad.map((p) => p[1]))));
+  const x1 = Math.min(canvas.width, Math.ceil(Math.max(...quad.map((p) => p[0]))));
+  const y1 = Math.min(canvas.height, Math.ceil(Math.max(...quad.map((p) => p[1]))));
   const out = document.createElement('canvas');
-  out.width = canvas.width;
-  out.height = canvas.height;
+  out.width = Math.max(1, x1 - x0);
+  out.height = Math.max(1, y1 - y0);
+  out.getContext('2d', { willReadFrequently: true }).drawImage(canvas, -x0, -y0);
+  return { canvas: out, quad: quad.map(([x, y]) => [x - x0, y - y0]) };
+}
+
+// Schief fotografiertes oder gescanntes Blatt gerade drehen (estimateSkew, auf einer Kopie im
+// Maßstab k), damit Linien waagerecht liegen: für die Erkennung und fürs Ergebnis. Mit Viereck
+// (Foto mit Tisch, cutSheet) zählt für die Schräglage nur, was darin liegt; danach ist das Bild
+// so groß wie das gedrehte Viereck und außerhalb weiß.
+function straighten(canvas, k, quad = null) {
+  const w = Math.max(1, Math.round(canvas.width * k));
+  const h = Math.max(1, Math.round(canvas.height * k));
+  const angle = estimateSkew(grayOf(canvas, w, h), w, h, { quad: quad && quad.map(([x, y]) => [x * k, y * k]) });
+  if (!angle && !quad) return canvas;
+  const rad = (-angle * Math.PI) / 180;
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  let box = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+  if (quad) {
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const turned = quad.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]);
+    const x0 = Math.floor(Math.min(...turned.map((p) => p[0])));
+    const y0 = Math.floor(Math.min(...turned.map((p) => p[1])));
+    box = {
+      x: x0, y: y0,
+      w: Math.max(1, Math.ceil(Math.max(...turned.map((p) => p[0]))) - x0),
+      h: Math.max(1, Math.ceil(Math.max(...turned.map((p) => p[1]))) - y0),
+    };
+  }
+  const out = document.createElement('canvas');
+  out.width = box.w;
+  out.height = box.h;
   const ctx = out.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, out.width, out.height);
-  ctx.translate(out.width / 2, out.height / 2);
-  ctx.rotate((-angle * Math.PI) / 180);
-  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  ctx.translate(cx - box.x, cy - box.y);
+  ctx.rotate(rad);
+  ctx.translate(-cx, -cy);
+  if (quad) {
+    ctx.beginPath();
+    quad.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.clip();
+  }
+  ctx.drawImage(canvas, 0, 0);
   canvas.width = canvas.height = 0;
   return out;
 }
 
-// Seite aus einem fertig gemalten Canvas: gerade gerückt, als JPEG zum Speichern und
-// Ausgeben, dazu die gedruckten Linien, gesucht auf einer kleineren Graustufen-Kopie. Fotos
-// sind schon ausgeglichen (flatten), dort darf die Erkennung blassere Punkte mitnehmen.
-async function canvasToPage(source, width, height, { photo = false } = {}) {
-  const canvas = straighten(source, width);
+// Seite aus einem fertig gemalten Canvas: gerade gerückt (straight: ist es schon), als JPEG zum
+// Speichern und Ausgeben, dazu die gedruckten Linien, gesucht auf einer kleineren Graustufen-Kopie.
+// Fotos sind schon ausgeglichen (flatten), dort darf die Erkennung blassere Punkte mitnehmen.
+async function canvasToPage(source, width, height, { photo = false, straight = false } = {}) {
+  const canvas = straight ? source : straighten(source, Math.min(1, 100 / 72 / (source.width / width)));
   const jpeg = new Uint8Array(await (await canvasBlob(canvas, 'image/jpeg', 0.85)).arrayBuffer());
   const scale = Math.min(ANALYSIS_DPI / 72, canvas.width / width);
   const aw = Math.max(1, Math.round(width * scale));
@@ -86,7 +137,9 @@ async function canvasToPage(source, width, height, { photo = false } = {}) {
   return { width, height, jpeg, rules, columns };
 }
 
-async function pdfToPages(bytes, onProgress) {
+// askPassword({again}): fragt nach dem Passwort eines geschützten PDFs (again: das letzte war
+// falsch) und liefert es, oder null für Abbrechen. Entschlüsselt wird im Browser (PDF.js).
+async function pdfToPages(bytes, onProgress, askPassword) {
   let lib;
   try {
     lib = await loadPdfjs();
@@ -94,11 +147,22 @@ async function pdfToPages(bytes, onProgress) {
     throw new Error(tr('Der PDF-Leser ließ sich nicht laden. Prüf die Internetverbindung und lade die Seite neu.'));
   }
   const task = lib.getDocument({ data: bytes, wasmUrl: `${PDFJS}wasm/`, isEvalSupported: false, enableXfa: false });
+  let cancelled = false;
+  if (askPassword) {
+    task.onPassword = (update, reason) => {
+      Promise.resolve(askPassword({ again: reason === lib.PasswordResponses.INCORRECT_PASSWORD })).then((password) => {
+        if (typeof password === 'string') { update(password); return; }
+        cancelled = true;
+        task.destroy();
+      });
+    };
+  }
   let doc;
   try {
     doc = await task.promise;
   } catch (e) {
     task.destroy();
+    if (cancelled) throw new Error(tr('Ohne Passwort lässt sich das PDF nicht öffnen.'));
     throw new Error(e?.name === 'PasswordException' ? tr('Das PDF ist mit einem Passwort geschützt.') : tr('Das PDF ließ sich nicht öffnen.'));
   }
   try {
@@ -193,23 +257,37 @@ async function imageToPages(file) {
     try {
       await img.decode();
     } catch {
+      const kind = fileKind(file.name, file.type)?.kind;
+      if (kind === 'heic') throw new Error(tr('Dieser Browser kann HEIC-Fotos nicht öffnen. Speichere oder teile das Foto als JPG und öffne das JPG.'));
+      if (kind === 'tiff') throw new Error(tr('Dieser Browser kann TIFF-Bilder nicht öffnen. Speichere den Scan als PDF oder JPG und öffne ihn dann.'));
       throw new Error(tr('Das Bild ließ sich nicht öffnen. PDF, JPG oder PNG gehen.'));
     }
     const w = img.naturalWidth;
     const h = img.naturalHeight;
-    // Seitengröße: lange Seite wie A4 (297 mm), die kurze im Verhältnis des Bilds
-    const long = 841.89;
-    const [width, height] = w >= h ? [long, (long * h) / w] : [(long * w) / h, long];
     const k = Math.min(1, Math.sqrt(maxPixels(1) / (w * h)));
-    const canvas = document.createElement('canvas');
+    let canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * k));
     canvas.height = Math.max(1, Math.round(h * k));
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff'; // durchsichtige PNGs auf Weiß
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    // Liegt das Blatt auf einem Tisch, nur das Blatt: zuschneiden, ausgleichen, gerade drehen
+    // (perspektivisch entzerrt wird noch nicht; das Blatt behält die Form aus dem Foto)
+    const cut = cutSheet(canvas);
+    if (cut) {
+      canvas.width = canvas.height = 0;
+      canvas = cut.canvas;
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    }
     flatten(ctx, canvas.width, canvas.height);
-    const page = await canvasToPage(canvas, width, height, { photo: true });
+    canvas = straighten(canvas, Math.min(1, 1169 / Math.max(canvas.width, canvas.height)), cut?.quad); // ~100 dpi bei A4
+    // Seitengröße: lange Seite wie A4 (297 mm), die kurze im Verhältnis des Blatts
+    const long = 841.89;
+    const [width, height] = canvas.width >= canvas.height
+      ? [long, (long * canvas.height) / canvas.width]
+      : [(long * canvas.width) / canvas.height, long];
+    const page = await canvasToPage(canvas, width, height, { photo: true, straight: true });
     canvas.width = canvas.height = 0;
     return { pages: [page], skipped: 0 };
   } finally {
@@ -220,14 +298,25 @@ async function imageToPages(file) {
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 /**
- * Arbeitsblatt aus einer Datei (PDF oder Bild).
+ * Arbeitsblatt aus einer Datei (PDF oder Bild). Word, Pages und Co. öffnet es nicht, sagt aber,
+ * wie es geht.
+ * @param {File} file
+ * @param {(page: number, count: number) => void} [onProgress]
+ * @param {({again}: {again: boolean}) => Promise<string|null>} [askPassword]  für geschützte PDFs
  * @returns {Promise<{sheet: {id: string, name: string, pages: Array}, skipped: number}>}
  */
-async function openSheetFile(file, onProgress) {
+async function openSheetFile(file, onProgress, askPassword) {
   const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
   const isPdf = String.fromCharCode(...head) === '%PDF-' || /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
+  const kind = fileKind(file.name, file.type);
+  if (!isPdf && kind?.kind === 'office') {
+    throw new Error(tr('{app}-Dateien kann Siebwrite nicht öffnen. Speichere das Blatt in {app} als PDF und öffne das PDF.', { app: kind.app }));
+  }
+  if (!isPdf && kind?.kind === 'rtf') {
+    throw new Error(tr('RTF-Dateien kann Siebwrite nicht öffnen. Speichere oder drucke das Blatt in deinem Textprogramm als PDF und öffne das PDF.'));
+  }
   const { pages, skipped } = isPdf
-    ? await pdfToPages(new Uint8Array(await file.arrayBuffer()), onProgress)
+    ? await pdfToPages(new Uint8Array(await file.arrayBuffer()), onProgress, askPassword)
     : await imageToPages(file);
   if (!pages.length) throw new Error(tr('Das PDF hat keine Seiten.'));
   const name = file.name.replace(/\.[^.]+$/, '') || tr('Arbeitsblatt');
@@ -236,11 +325,12 @@ async function openSheetFile(file, onProgress) {
 
 // ---------- Speichern im Browser ----------
 
-// Das Blatt (Bilder, einige MB) liegt in IndexedDB, die Felder (klein, ändern sich bei jedem
-// Tastendruck) im localStorage. Geht beides nicht (privates Fenster), bleibt es bis zum Neuladen.
+// Die Blätter (Bilder, einige MB je Blatt) liegen in IndexedDB unter ihrer Id, die Liste und die
+// Felder (klein, ändern sich bei jedem Tastendruck) im localStorage (sheetlist.js). Geht
+// IndexedDB nicht, bleibt das Blatt bis zum Neuladen.
 const DB_NAME = 'siebwrite';
 const STORE = 'sheet';
-const FIELDS_KEY = 'handschrift.sheet.v1';
+const OLD_KEY = 'current'; // bis Dezember 2026 der eine Platz für das eine Blatt
 
 // Nur zum Lesen wird die Datenbank nicht angelegt: Sonst stünde sie nach jedem Start wieder da,
 // auch nach „Alle Daten löschen“ und bei allen, die nie ein Arbeitsblatt öffnen.
@@ -271,13 +361,42 @@ async function idb(mode, run) {
   }
 }
 
-async function storeSheet(sheet) {
+/**
+ * Blatt in IndexedDB ablegen und in die Liste aufnehmen (current: als offenes).
+ * @returns {Promise<'ok'|'full'|'no'>}  full: kein Platz mehr; no: der Browser speichert nichts
+ */
+async function storeSheet(sheet, { at, current = true } = {}) {
   try {
-    if (sheet) await idb('readwrite', (s) => s.put(sheet, 'current'));
-    else await idb('readwrite', (s) => s.delete('current'));
+    await idb('readwrite', (s) => s.put(sheet, sheet.id));
+  } catch (e) {
+    return e?.name === 'QuotaExceededError' ? 'full' : 'no';
+  }
+  if (noteSheet(sheet, at === undefined ? { current } : { at, current })) return 'ok';
+  // Ohne Eintrag in der Liste fände es niemand wieder: die Seiten nicht liegen lassen
+  await deleteSheet(sheet.id);
+  return 'no';
+}
+
+/** Blatt aus IndexedDB löschen (die Liste: sheetlist.js, dropSheet). */
+async function deleteSheet(id) {
+  try {
+    await idb('readwrite', (s) => s.delete(id));
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Ein gespeichertes Blatt laden.
+ * @returns {Promise<object|null|undefined>}  undefined: liegt nicht (mehr) da; null: IndexedDB geht nicht
+ */
+async function loadSheet(id) {
+  try {
+    const sheet = await idb('readonly', (s) => s.get(id));
+    return sheet?.pages?.length ? sheet : undefined;
+  } catch {
+    return null;
   }
 }
 
@@ -297,14 +416,42 @@ function forgetSheets() {
   });
 }
 
-async function restoreSheet() {
+// Beim ersten Start mit mehreren Blättern: Das eine Blatt von früher wandert samt Antworten
+// unter seine Id. Erst Liste und Felder (localStorage), dann in einem Schritt in IndexedDB
+// umziehen; bricht etwas ab, läuft es beim nächsten Start noch einmal.
+async function migrateSheet() {
+  let old;
+  let known = true; // ob sicher ist, dass es kein Blatt von früher gibt (dann weg mit den Feldern)
   try {
-    const sheet = await idb('readonly', (s) => s.get('current'));
-    if (!sheet?.pages?.length) return null;
-    return sheet;
-  } catch {
-    return null;
+    old = await idb('readonly', (s) => s.get(OLD_KEY));
+  } catch (e) {
+    old = null;
+    known = e?.name === 'AbortError'; // keine Datenbank (openDb legt beim Lesen keine an)
   }
+  const oldFields = readOldFields();
+  if (old?.pages?.length) {
+    if (!validId(old.id)) old.id = newId();
+    if (oldFields?.id === old.id && !readFields(old.id)) writeFields(old.id, oldFields.fields);
+    const { current } = readList();
+    if (!noteSheet(old, { current: !current })) return;
+    try {
+      await idb('readwrite', (s) => { s.put(old, old.id); return s.delete(OLD_KEY); });
+    } catch {
+      return;
+    }
+  }
+  if (oldFields && known) dropOldFields();
+}
+
+/** Das offene Blatt vom letzten Mal, nach dem Umzug von früher. */
+async function restoreSheet() {
+  await migrateSheet();
+  dropOrphanFields();
+  const { current } = readList();
+  if (!current) return null;
+  const sheet = await loadSheet(current);
+  if (sheet === undefined) dropSheet(current); // die Seiten sind weg: Eintrag und Felder auch
+  return sheet ?? null;
 }
 
 // Felder nur prüfen und runden; was nicht passt, fällt weg.
@@ -319,20 +466,14 @@ function cleanFields(list, sheet) {
   })).filter((f) => sheet.pages[f.page] && [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0);
 }
 
+// Felder je Blatt; nur für Blätter in der Liste (ein anderer Tab kann es gelöscht haben)
 function storeFields(sheet, fields) {
-  try {
-    if (sheet) localStorage.setItem(FIELDS_KEY, JSON.stringify({ id: sheet.id, fields: cleanFields(fields, sheet) }));
-    else localStorage.removeItem(FIELDS_KEY);
-  } catch { /* egal */ }
+  if (!sheet || !isStored(sheet.id)) return;
+  writeFields(sheet.id, cleanFields(fields, sheet));
 }
 
 function restoreFields(sheet) {
-  try {
-    const data = JSON.parse(localStorage.getItem(FIELDS_KEY) ?? 'null');
-    return data?.id === sheet?.id ? cleanFields(data.fields, sheet) : [];
-  } catch {
-    return [];
-  }
+  return sheet ? cleanFields(readFields(sheet.id), sheet) : [];
 }
 
 // Bild einer Seite für die Vorschau (und das Vorschaubild der GoodNotes-Datei). Die Adresse
@@ -558,14 +699,28 @@ class SheetEditor {
     this.onChange('text');
   }
 
-  // Antworten aus splitAnswers(): Index = Feld in Lesereihenfolge
-  fill(answers) {
-    let n = 0;
-    orderFields(this.fields).forEach((f, i) => {
-      if (typeof answers[i] !== 'string') return;
-      f.text = answers[i];
-      n++;
-    });
+  // Antworten aus placeAnswers(): Index = Feld in Lesereihenfolge. onlyEmpty: Felder mit Text
+  // behalten ihn. Liefert fillPlan() (worksheet.js): wie viele Felder Text bekamen und mehr.
+  fill(answers, { onlyEmpty = false } = {}) {
+    const order = orderFields(this.fields);
+    const plan = fillPlan(answers, this.orderedTexts(), { onlyEmpty });
+    this.setTexts(new Map(order.flatMap((f, i) => (typeof plan.texts[i] === 'string' ? [[f.id, plan.texts[i]]] : []))));
+    return plan;
+  }
+
+  // Text der Felder in Lesereihenfolge
+  orderedTexts() {
+    return orderFields(this.fields).map((f) => f.text ?? '');
+  }
+
+  // Text aller Felder (Id → Text), etwa um „Verteilen“ rückgängig zu machen
+  texts() {
+    return new Map(this.fields.map((f) => [f.id, f.text ?? '']));
+  }
+
+  // Text mehrerer Felder auf einmal (Id → Text); Felder, die es nicht mehr gibt, fallen weg
+  setTexts(texts) {
+    for (const f of this.fields) if (texts.has(f.id)) f.text = texts.get(f.id);
     this.render();
     if (this.selected) {
       this.editorText.value = this.field(this.selected)?.text ?? '';
@@ -573,7 +728,6 @@ class SheetEditor {
     }
     for (const [id, li] of this.items) li.querySelector('textarea').value = this.field(id)?.text ?? '';
     this.onChange('text');
-    return n;
   }
 
   select(id, { focus = false } = {}) {
@@ -925,4 +1079,7 @@ class SheetEditor {
   }
 }
 
-export { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES };
+export {
+  SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields,
+  pageImage, dropImage, MAX_PAGES,
+};

@@ -15,9 +15,10 @@ import { ProtoWriter } from '../src/goodnotes/proto.js';
 import { DEFAULT_SETTINGS, pickSettings, cleanSettings, lineSpacing, layoutOptions } from '../src/compose.js';
 import { loadFonts, presetProfile, presetById } from '../src/presets.js';
 import {
-  estimateSkew, detectLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers,
+  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers, placeAnswers, fillPlan,
 } from '../src/worksheet.js';
 import { encodeJpeg } from '../agent/thumbnail.mjs';
+import { photoSheet, deskPhoto, shrink } from './desk-photo.mjs';
 
 const latin1 = (b) => new TextDecoder('latin1').decode(b);
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ${b} (±${tol})`);
@@ -337,6 +338,25 @@ test('Antworten aufteilen: Markdown, Unterpunkte, doppelte Nummern, Aufgabe/Frag
   assert.deepEqual(splitAnswers('1. Es wiegt\n2. Es hat\n-5 Grad', 2), ['Es wiegt', 'Es hat\n-5 Grad'], 'Zahlen mit Punkt oder Minus sind keine Marken');
 });
 
+// R15: Antworten ohne Feld zählen, und was „Verteilen“ mit Feldern macht, die schon Text haben
+test('Antworten einfügen: ohne Feld, nur leere Felder, überschrieben', () => {
+  assert.deepEqual(placeAnswers('1. a\n7. g\n9. i', 3), { answers: ['a'], unplaced: 2 }, 'Nummern über der Zahl der Felder');
+  assert.deepEqual(placeAnswers('- eins\n- zwei\n- drei', 2), { answers: ['eins', 'zwei'], unplaced: 1 }, 'mehr Striche als Felder');
+  assert.deepEqual(placeAnswers('eins\n\nzwei\n\ndrei\n\nvier', 2), { answers: ['eins', 'zwei'], unplaced: 2 }, 'mehr Absätze als Felder');
+  assert.deepEqual(placeAnswers('1. a\n2. b', 2), { answers: ['a', 'b'], unplaced: 0 });
+  assert.deepEqual(placeAnswers('1. a\n2. b', 1), { answers: ['1. a\n2. b'], unplaced: 0 }, 'ein Feld bekommt alles');
+  assert.deepEqual(placeAnswers('a', 0), { answers: [], unplaced: 1 }, 'kein Feld');
+  assert.deepEqual(placeAnswers('  ', 3), { answers: [], unplaced: 0 });
+
+  const answers = ['neu 1', undefined, 'neu 3', 'neu 4'];
+  const texts = ['eigene Antwort', '', '  ', 'neu 4'];
+  assert.deepEqual(fillPlan(answers, texts), { texts: ['neu 1', , 'neu 3', 'neu 4'], filled: 3, kept: 0, replaced: 1 },
+    'überschreibt, zählt aber nur Text, der sich ändert');
+  assert.deepEqual(fillPlan(answers, texts, { onlyEmpty: true }), { texts: [, , 'neu 3'], filled: 1, kept: 2, replaced: 0 },
+    'nur leere Felder: Felder mit Text (auch nur Leerzeichen zählen als leer) behalten ihn');
+  assert.deepEqual(fillPlan(['x', 'y', 'z'], ['', ''], {}).filled, 2, 'Antworten ohne Feld füllen nichts');
+});
+
 test('Felder: nebeneinander nach der Oberkante, nicht nach der Mitte', () => {
   const left = { id: 'links', page: 0, x: 20 * MM, y: 50 * MM, w: 80 * MM, h: 40 * MM };
   const right = { id: 'rechts', page: 0, x: 110 * MM, y: 50 * MM, w: 80 * MM, h: 8 * MM };
@@ -397,4 +417,131 @@ test('Arbeitsblatt: zwei Spalten und zwei Lücken in einem Satz bleiben getrennt
   }
   assert.equal(at(165).length, 1, 'blasse Stelle ohne etwas darüber: eine Linie');
   near(mm(at(165)[0].x1), 190, 0.6, 'Linie endet');
+});
+
+// ---------- Handyfotos: Blatt auf dem Tisch (R02) ----------
+
+// Wie straighten() in sheet.js: um -angle drehen, auf das gedrehte Viereck zuschneiden, außerhalb weiß
+function straightenCut({ gray, W, H }, angle, quad) {
+  const rad = (-angle * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const cx = W / 2;
+  const cy = H / 2;
+  const turned = quad.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]);
+  const x0 = Math.floor(Math.min(...turned.map((p) => p[0])));
+  const y0 = Math.floor(Math.min(...turned.map((p) => p[1])));
+  const w = Math.ceil(Math.max(...turned.map((p) => p[0]))) - x0;
+  const h = Math.ceil(Math.max(...turned.map((p) => p[1]))) - y0;
+  const rows = quadSpans(quad, W, H);
+  const out = new Uint8Array(w * h).fill(255);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const X = x + x0 + 0.5 - cx;
+      const Y = y + y0 + 0.5 - cy;
+      const sx = Math.floor(cx + X * c + Y * s);
+      const sy = Math.floor(cy - X * s + Y * c);
+      if (sy >= 0 && sy < H && sx >= rows.from[sy] && sx < rows.to[sy]) out[y * w + x] = gray[sy * W + sx];
+    }
+  }
+  return { gray: out, W: w, H: h };
+}
+
+const PHOTO_SHEET = photoSheet();
+const cornerError = (found, f, corners) => Math.max(...found.map(([x, y], i) => Math.hypot(x * f - corners[i][0], y * f - corners[i][1])));
+
+test('Handyfoto mit Tischrand: Blatt gefunden, Schräglage nur darin geschätzt', () => {
+  const cases = {
+    'dunkler Tisch': {},
+    'heller Holztisch': { table: 150 },
+    'fast so hell wie das Blatt': { table: 180, light: [1, 0.95] },
+    'Licht von links oben': { light: [1.05, 0.55] },
+    'weicher Schatten übers Blatt': { shadow: [0.7, 0.7, 650, 0.6, 40] },
+    'von schräg oben (oben schmaler)': { keystone: 0.12, angle: 2 },
+    'anders herum gedreht': { angle: -2.5 },
+  };
+  for (const [name, o] of Object.entries(cases)) {
+    const photo = deskPhoto(PHOTO_SHEET, o);
+    const small = shrink(photo);
+    const quad = findSheet(small.gray, small.w, small.h);
+    assert.ok(quad, `${name}: Blatt gefunden`);
+    assert.ok(cornerError(quad, small.f, photo.corners) < 4 * small.f, `${name}: Ecken ${JSON.stringify(quad)} statt ${JSON.stringify(photo.corners)}`);
+    const angle = estimateSkew(photo.gray, photo.W, photo.H, { quad: quad.map(([x, y]) => [x * small.f, y * small.f]) });
+    near(angle, o.angle ?? 3.2, 0.15, `${name}: Schräglage im Blatt`);
+  }
+});
+
+test('Handyfoto: kein Tisch, weißer Tisch, Balken oder harter Schatten: nichts wird abgeschnitten', () => {
+  const plain = shrink(PHOTO_SHEET);
+  assert.equal(findSheet(plain.gray, plain.w, plain.h), null, 'Scan ohne Tisch');
+  for (const [name, o] of Object.entries({
+    'weißer Tisch': { table: 238, light: [1, 1] },
+    'Blatt füllt das Foto': { frac: 1.25, angle: 0 },
+    'harter Schatten teilt das Blatt': { shadow: [1, 0, 450, 0.6, 1] },
+  })) {
+    const small = shrink(deskPhoto(PHOTO_SHEET, o));
+    assert.equal(findSheet(small.gray, small.w, small.h), null, name);
+  }
+  // Scan mit schwarzem Balken über die ganze Breite: Der Balken ist kein Tischrand, ob mit Rand
+  // darüber oder ganz oben mit weißer Überschrift darin
+  for (const [top, title] of [[40, false], [0, true]]) {
+    const bar = { ...PHOTO_SHEET, gray: PHOTO_SHEET.gray.slice() };
+    for (let y = top; y < top + 120; y++) bar.gray.fill(30, y * bar.W, (y + 1) * bar.W);
+    if (title) for (let y = 40; y < 80; y++) for (let x = 100; x < 700; x += 14) bar.gray.fill(250, y * bar.W + x, y * bar.W + x + 6);
+    const small = shrink(bar);
+    assert.equal(findSheet(small.gray, small.w, small.h), null, `Balken ${top ? 'mit Rand' : 'mit Überschrift'}`);
+  }
+  // Bildschirmfoto mit dunklem Rahmen: die Seite darin wird gefunden
+  const frame = { W: 1400, H: 2000, gray: new Uint8Array(1400 * 2000).fill(35) };
+  for (let y = 0; y < PHOTO_SHEET.H; y++) frame.gray.set(PHOTO_SHEET.gray.subarray(y * PHOTO_SHEET.W, (y + 1) * PHOTO_SHEET.W), (y + 120) * 1400 + 80);
+  const f2 = shrink(frame);
+  const quad = findSheet(f2.gray, f2.w, f2.h);
+  assert.ok(quad && cornerError(quad, f2.f, [[80, 120], [80 + PHOTO_SHEET.W, 120], [80 + PHOTO_SHEET.W, 120 + PHOTO_SHEET.H], [80, 120 + PHOTO_SHEET.H]]) < 4 * f2.f, 'Seite im Rahmen');
+  // Blatt rechts angeschnitten: Viereck bis zum Bildrand
+  const cut = deskPhoto(PHOTO_SHEET, { shift: [250, 0] });
+  const f3 = shrink(cut);
+  const right = findSheet(f3.gray, f3.w, f3.h);
+  assert.ok(right, 'angeschnittenes Blatt gefunden');
+  assert.ok(right[1][0] >= f3.w - 1 && right[2][0] >= f3.w - 1, 'rechte Seite am Bildrand');
+  near(right[0][0] * f3.f, cut.corners[0][0], 4 * f3.f, 'linke Ecke oben');
+});
+
+test('Handyfoto mit Tischrand: nach Drehen und Zuschneiden liegen alle Antwortlinien auf dem Blatt', () => {
+  const photo = deskPhoto(PHOTO_SHEET, { W: 1500, H: 2000, light: [1, 0.92] });
+  const lines = (img) => findLines(img.gray, img.W, img.H, img.H / 841.89, { photo: true }).rules.filter((r) => r.x1 - r.x0 > 120 * MM);
+  // vorher: ganzes Bild, die Tischkanten richten die Schätzung aus, kaum eine Linie bleibt
+  const before = { gray: photo.gray, W: photo.W, H: photo.H };
+  const whole = [[0, 0], [photo.W, 0], [photo.W, photo.H], [0, photo.H]];
+  const wrong = estimateSkew(photo.gray, photo.W, photo.H);
+  assert.ok(Math.abs(wrong - 3.2) > 1, `ohne Blatt-Suche falsche Schräglage: ${wrong}`);
+  const was = lines(straightenCut(before, wrong, whole)).length;
+  assert.ok(was <= 6, `ohne Blatt-Suche kaum Linien: ${was}`);
+  // jetzt
+  const small = shrink(photo);
+  const quad = findSheet(small.gray, small.w, small.h).map(([x, y]) => [x * small.f, y * small.f]);
+  const page = straightenCut(before, estimateSkew(photo.gray, photo.W, photo.H, { quad }), quad);
+  near(page.H / page.W, 841.89 / 595.28, 0.03, 'zugeschnitten auf das Blatt (A4 hochkant)');
+  assert.equal(lines(page).length, 18, 'alle 18 Antwortlinien');
+  // kein Tisch mehr am Rand: die äußersten Pixelreihen sind hell
+  const edge = [];
+  for (let x = 0; x < page.W; x++) edge.push(page.gray[x], page.gray[(page.H - 1) * page.W + x]);
+  for (let y = 0; y < page.H; y++) edge.push(page.gray[y * page.W], page.gray[y * page.W + page.W - 1]);
+  assert.ok(edge.filter((v) => v < 150).length < edge.length * 0.02, 'kein dunkler Tischrand');
+});
+
+// R27: Für Dateien, die kein PDF und kein Bild sind, sagt die App, aus welchem Programm sie kommen.
+test('fileKind: Word, Pages und Co., RTF, HEIC und TIFF, sonst nichts', () => {
+  assert.deepEqual(fileKind('Arbeitsblatt Englisch.docx'), { kind: 'office', app: 'Word' });
+  assert.deepEqual(fileKind('alt.DOC'), { kind: 'office', app: 'Word' });
+  assert.deepEqual(fileKind('Mathe.pages'), { kind: 'office', app: 'Pages' });
+  assert.deepEqual(fileKind('Tabelle.xlsx'), { kind: 'office', app: 'Excel' });
+  assert.deepEqual(fileKind('Folien.pptx'), { kind: 'office', app: 'PowerPoint' });
+  assert.deepEqual(fileKind('blatt.odt'), { kind: 'office', app: 'LibreOffice' });
+  assert.deepEqual(fileKind('Heft.goodnotes'), { kind: 'office', app: 'GoodNotes' });
+  // RTF kommt oft aus TextEdit oder WordPad, ohne Word: kein Word-Hinweis
+  assert.deepEqual(fileKind('Aufgabe.RTF'), { kind: 'rtf' });
+  assert.deepEqual(fileKind('IMG_0001.HEIC', 'image/heic'), { kind: 'heic' });
+  assert.deepEqual(fileKind('Foto', 'image/heif'), { kind: 'heic' }, 'nach dem Typ, auch ohne Endung');
+  assert.deepEqual(fileKind('scan.tif'), { kind: 'tiff' });
+  for (const name of ['blatt.pdf', 'foto.jpg', 'bild.PNG', 'ohne-endung', 'docx', '']) assert.equal(fileKind(name), null, name);
 });
