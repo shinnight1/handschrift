@@ -8,7 +8,7 @@ import { CELL_CHARS, isCustomChar } from './charset.js?v=21abbf36';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { tr } from './i18n.js?v=fa27a27e';
 import { cleanStrokes } from './profile.js?v=1f5c2dfc';
-import { capText } from './textlink.js?v=cc796343';
+import { capText } from './textlink.js?v=dae7d7e9';
 import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // Koordinaten in Zehntausendsteln, so genau wie gespeichert

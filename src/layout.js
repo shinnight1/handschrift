@@ -10,7 +10,7 @@ import { measureXHeight } from './profile.js?v=1f5c2dfc';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
-import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=9323a0eb';
+import { readLine, markupPlain, SIGNS, HEADING_SCALE } from './markup.js?v=2b9b1444';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.

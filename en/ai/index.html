@@ -91,11 +91,11 @@
       "../../landing/scribble.js": "../../landing/scribble.js?v=e70d6a18",
       "../../landing/sheet.js": "../../landing/sheet.js?v=dcaa9934",
       "../../landing/sky.js": "../../landing/sky.js?v=7682813a",
-      "../../src/app.js": "../../src/app.js?v=55256cfd",
+      "../../src/app.js": "../../src/app.js?v=72eb677b",
       "../../src/backup.js": "../../src/backup.js?v=72a57b01",
       "../../src/charset.js": "../../src/charset.js?v=21abbf36",
       "../../src/cloud.js": "../../src/cloud.js?v=572bd3fe",
-      "../../src/compose.js": "../../src/compose.js?v=58671958",
+      "../../src/compose.js": "../../src/compose.js?v=df91f5a6",
       "../../src/draw.js": "../../src/draw.js?v=11eb4c6f",
       "../../src/drive.js": "../../src/drive.js?v=b7234009",
       "../../src/geometry.js": "../../src/geometry.js?v=fb287a83",
@@ -106,25 +106,25 @@
       "../../src/goodnotes/tpl.js": "../../src/goodnotes/tpl.js?v=f179c92c",
       "../../src/goodnotes/writer.js": "../../src/goodnotes/writer.js?v=fcb09758",
       "../../src/goodnotes/zip.js": "../../src/goodnotes/zip.js?v=feb564bd",
-      "../../src/handoff.js": "../../src/handoff.js?v=a84d0629",
+      "../../src/handoff.js": "../../src/handoff.js?v=099f4ace",
       "../../src/i18n.js": "../../src/i18n.js?v=fa27a27e",
       "../../src/inflate.js": "../../src/inflate.js?v=4b96f3e0",
-      "../../src/layout.js": "../../src/layout.js?v=ebb6fa01",
-      "../../src/markup.js": "../../src/markup.js?v=9323a0eb",
+      "../../src/layout.js": "../../src/layout.js?v=ebf77045",
+      "../../src/markup.js": "../../src/markup.js?v=2b9b1444",
       "../../src/pdf.js": "../../src/pdf.js?v=7c6399df",
-      "../../src/plaintext.js": "../../src/plaintext.js?v=9fcdb6c6",
+      "../../src/plaintext.js": "../../src/plaintext.js?v=2cc8939a",
       "../../src/presets-data.js": "../../src/presets-data.js?v=169035bf",
       "../../src/presets.js": "../../src/presets.js?v=eb2da8f7",
       "../../src/profile.js": "../../src/profile.js?v=1f5c2dfc",
       "../../src/random.js": "../../src/random.js?v=100ea841",
       "../../src/render.js": "../../src/render.js?v=b4240d63",
       "../../src/save.js": "../../src/save.js?v=ac827703",
-      "../../src/sheet.js": "../../src/sheet.js?v=7f928eb5",
+      "../../src/sheet.js": "../../src/sheet.js?v=7021c626",
       "../../src/sheetlist.js": "../../src/sheetlist.js?v=58afe2ef",
       "../../src/store.js": "../../src/store.js?v=56cc6d8b",
       "../../src/sync.js": "../../src/sync.js?v=bdc419ba",
-      "../../src/textlink.js": "../../src/textlink.js?v=cc796343",
-      "../../src/worksheet.js": "../../src/worksheet.js?v=10f5e272"
+      "../../src/textlink.js": "../../src/textlink.js?v=dae7d7e9",
+      "../../src/worksheet.js": "../../src/worksheet.js?v=397ec7dc"
     }
   }</script>
   <script type="module">
@@ -155,7 +155,7 @@
     </div>
     <p>Open the link, ideally on your iPad. Siebwrite shows the text in the handwriting you wrote in that browser. Tap “Import into GoodNotes” and open the file in GoodNotes via the share sheet. There it erases like your own writing.</p>
     <p>For a particular look the chatbot adds a bit more: <code>&amp;hand=cursive</code> for a ready-made handwriting (or <code>elegant</code>, <code>quill</code>, <code>print</code>, <code>playful</code>), <code>&amp;paper=grid</code> for squared paper, <code>&amp;ink=black</code> for black ink or <code>&amp;ink=red</code> for corrections. If the app doesn't understand a value, it says so. The text sits behind the #, and your browser never sends that part to a server.</p>
-    <p>You can structure the text like Markdown, in the link and in the app: a line starting with <code>#</code> becomes a heading, one starting with <code>-</code> or <code>1.</code> a list item. <code>==this==</code> is highlighted in yellow, <code>~~this~~</code> struck through and <code>!!this!!</code> written in red, for a correction say. If you want the chatbot to do this, leave out “Plain text only, no Markdown.” above and tell it what to use.</p>
+    <p>You can structure the text like Markdown, in the link and in the app: a line starting with <code>#</code> and a space becomes a heading, one starting with <code>-</code> or <code>1.</code> a list item. <code>==this==</code> is highlighted in yellow, <code>~~this~~</code> struck through and <code>!!this!!</code> written in red, for a correction say. A backslash in front keeps a character as it is: <code>\# 1</code> is written as “# 1”. If you want the chatbot to do this, leave out “Plain text only, no Markdown.” above and tell it what to use.</p>
 
     <h2>With Claude, straight to a GoodNotes file</h2>
     <p>Claude can run its own tools through skills. With the Siebwrite skill, Claude turns its answer into a .goodnotes file or a PDF directly, no browser in between.</p>

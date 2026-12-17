@@ -61,8 +61,10 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    `•`, `*`, `1)`, `a)`) setzen eine Liste mit hängendem Einzug, Leerzeichen am Zeilenanfang rücken
    ein, `==so==` liegt unter einem gelben Textmarker, `~~so~~` ist durchgestrichen, `!!so!!` steht
    in Rot (dasselbe Rot wie die Farbe „rot“), etwa für Korrekturen. Ein `\` davor schreibt das
-   Zeichen wörtlich (`\#`, `\==`, `\~~`, `\!!`); „a == b“, „x==y“ und „Achtung!!“ bleiben ohnehin,
-   wie sie sind. Rot und Gelb stehen je Strich im PDF und in der GoodNotes-Datei (im Farbfeld, das
+   Zeichen wörtlich (`\#`, `\==`, `\~~`, `\!!`; so steht es auch im Hinweis unter dem Textfeld und
+   auf /ki/); in einem Pfad wie `C:\temp\!neu` bleibt jeder `\` stehen. „a == b“, „x==y“ und
+   „Achtung!!“ bleiben ohnehin, wie sie sind. „Markdown wörtlich“ (`markdown=keep`,
+   `--keep-markdown`) schreibt alles Zeichen für Zeichen, auch einen `\`, der schon dasteht. Rot und Gelb stehen je Strich im PDF und in der GoodNotes-Datei (im Farbfeld, das
    jeder Strich hat); der Textmarker liegt unter der Schrift, im PDF und in der Vorschau
    multipliziert, so bleiben Papierlinien darunter sichtbar. Text aus einem Chatbot
    kommt meist als Markdown: Beim Einfügen fallen `**`, Code-Zeichen und Link-Adressen weg,

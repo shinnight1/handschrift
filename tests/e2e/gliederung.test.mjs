@@ -12,8 +12,8 @@ const site = await openSite();
 
 const TEXT = '# Lernzettel\n– Das ist ==wichtig==\n– Das ist ~~falsch~~ !!richtig!!\n   eingerückt';
 const HELP = {
-  de: 'Eine Zeile mit # am Anfang wird eine Überschrift. ==So== markierst du gelb, ~~so~~ streichst du durch, und !!so!! schreibst du rot.',
-  en: 'A line starting with # becomes a heading. Write ==this== to highlight it in yellow, ~~this~~ to strike it through and !!this!! to write it in red.',
+  de: 'Eine Zeile, die mit # und Leerzeichen beginnt, wird eine Überschrift. ==So== markierst du gelb, ~~so~~ streichst du durch, und !!so!! schreibst du rot. Soll eins dieser Zeichen einfach stehen bleiben, schreib \\\u00a0davor, etwa \\#\u00a01.',
+  en: 'A line starting with # and a space becomes a heading. Write ==this== to highlight it in yellow, ~~this~~ to strike it through and !!this!! to write it in red. To keep one of these characters as it is, put \\\u00a0in front of it, as in \\#\u00a01.',
 };
 
 // Rote und gelbe Pixel in der Vorschau (das Papier ist weiß, die Schrift blau)
