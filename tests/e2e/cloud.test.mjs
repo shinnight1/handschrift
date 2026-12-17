@@ -419,7 +419,10 @@ test('Google Drive: Erstes Anmelden mit einer anderen Handschrift fragt; Abmelde
   await toastWith(page, 'Handschrift geladen');
   assert.deepEqual((await storedCells(page)).sort(), ['0', '1', '2', '3']);
   assert.equal(ben.text(), bens, 'Bens Drive unverändert');
+  // Nach dem Laden sieht die App noch einmal nach (bis zu 2 s „Wird abgeglichen …“)
+  await until(async () => (await buttonState(page)) === 'cloud', 'Ben abgeglichen');
   assert.equal(await page.getAttribute('#cloud-btn', 'title'), 'Ben: Auf allen Geräten');
+  assert.equal(ben.text(), bens, 'Bens Drive unverändert');
 
   assert.deepEqual(errors, []);
   await context.close();

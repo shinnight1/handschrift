@@ -36,7 +36,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 
 ## Whose handwriting
 
-- **The user's own:** they write each character once at https://siebwrite.de/app/ (about five minutes), then save it with "Sichern" (English app: "Save"). That gives `Handschrift-Profil.json` (English app: `Handwriting-Profile.json`); both are the same format. If they upload it, pass `--profile <path>`.
+- **The user's own:** they write each character once at https://siebwrite.de/app/ (about five minutes), then save it with "Sichern" (English app: "Back up"). That gives `Handschrift-Profil.json` (English app: `Handwriting-Profile.json`); both are the same format. If they upload it, pass `--profile <path>`.
 - **Ready-made:** without a profile, pick one of the five. Ask if the user cares; `cursive` is a good default.
 - **Handwriting only in their browser:** use the link instead of a file (below).
 
