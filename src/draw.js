@@ -2,11 +2,12 @@
 // ist ein Canvas mit Hilfslinien; Striche werden in Glyphen-Koordinaten
 // gespeichert (Einheit = Kästchenhöhe, y = 0 auf der Grundlinie).
 // Welche Kästchen es gibt, sagt setSlots(): je Platz ein Schlüssel für den
-// Speicher und das Zeichen, das hineingehört.
+// Speicher und das Zeichen, das hineingehört, dazu der Abschnitt (section, etwa Basis und
+// Varianten). Wo der Abschnitt wechselt, beginnt eine neue Seite.
 
 import { BOX_ASPECT, GUIDES, fromTop, toGlyphY } from './charset.js?v=8188ef8f';
 import { simplify, smooth, steady, round4, clipToRect } from './geometry.js?v=fb287a83';
-import { tr } from './i18n.js?v=b208c92d';
+import { tr } from './i18n.js?v=37dddee8';
 
 const SIMPLIFY_EPS = 0.002;
 // „Ruhige Hand“ (0 = aus … 1): glättet jeden neuen Strich beim Loslassen über die Zeit, Gauß mit
@@ -80,9 +81,10 @@ class DrawingGrid {
   constructor(root, hooks) {
     this.root = root;
     this.hooks = hooks;
-    this.first = 0;
+    this.first = 0; // erster Platz der Seite, immer ein Eintrag aus starts
     this.perPage = 12;
-    this.slots = []; // [{key, char}] in Schreibreihenfolge
+    this.slots = []; // [{key, char, group, section}] in Schreibreihenfolge
+    this.starts = [0]; // erster Platz jeder Seite (paginate)
     this.focus = null; // Kästchen, zu dem goToKey gesprungen ist: wird als nächstes markiert
     this.cells = new Map(); // Schlüssel → {canvas, ctx, el, char}
     this.penSeen = false;
@@ -137,23 +139,62 @@ class DrawingGrid {
       const next = this.slots.findIndex((s) => s.key === this.nextKey());
       this.cols = cols;
       this.perPage = perPage;
-      this.first = Math.floor((next >= 0 ? next : this.first) / perPage) * perPage;
+      this.paginate();
+      this.first = this.starts[this.pageOf(next >= 0 ? next : this.first)];
       this.render();
     }
   }
 
   setSlots(slots) {
     this.slots = slots;
-    this.first = Math.min(this.first, Math.max(0, this.pageCount - 1) * this.perPage);
+    this.paginate();
+    this.first = this.starts[this.pageOf(this.first)];
     this.render();
   }
 
-  get pageCount() { return Math.max(1, Math.ceil(this.slots.length / this.perPage)); }
-  get page() { return Math.floor(this.first / this.perPage); }
+  // Seiten einteilen: höchstens perPage Plätze, und wo der Abschnitt wechselt, beginnt eine neue
+  // Seite, auch wenn die alte nicht voll ist. So endet die Basis mit ihrer letzten Seite, und die
+  // Varianten zählen für sich.
+  paginate() {
+    const starts = [];
+    let count = 0;
+    this.slots.forEach((slot, i) => {
+      if (i === 0 || count === this.perPage || slot.section !== this.slots[i - 1].section) {
+        starts.push(i);
+        count = 0;
+      }
+      count++;
+    });
+    this.starts = starts.length ? starts : [0];
+  }
+
+  // Seite, auf der Platz index steht (dahinter: die letzte)
+  pageOf(index) {
+    let p = 0;
+    while (p + 1 < this.starts.length && this.starts[p + 1] <= index) p++;
+    return p;
+  }
+
+  get pageCount() { return this.starts.length; }
+  get page() { return this.pageOf(this.first); }
+  // Platz nach dem letzten der Seite
+  get pageEnd() { return this.starts[this.page + 1] ?? this.slots.length; }
+
+  // Die Seite innerhalb ihres Abschnitts: at zählt ab 0, of ist die Zahl der Seiten darin,
+  // last sagt, ob danach ein anderer Abschnitt (oder nichts) kommt.
+  get sectionPage() {
+    const p = this.page;
+    const section = (q) => this.slots[this.starts[q]]?.section;
+    let a = p;
+    while (a > 0 && section(a - 1) === section(p)) a--;
+    let b = p;
+    while (b + 1 < this.pageCount && section(b + 1) === section(p)) b++;
+    return { section: section(p), at: p - a, of: b - a + 1, last: p === b };
+  }
 
   goTo(page) {
     const p = Math.max(0, Math.min(this.pageCount - 1, page));
-    this.first = p * this.perPage;
+    this.first = this.starts[p];
     this.focus = null;
     this.stopAdvance();
     this.render();
@@ -175,7 +216,9 @@ class DrawingGrid {
   }
 
   // Ein Zeichen groß: Nach einer Pause kommt das nächste leere Kästchen (danach das erste leere
-  // überhaupt). Ein neuer Strich, Blättern oder Rückgängig in der Pause hält es an.
+  // überhaupt), aber nur im selben Abschnitt: Nach dem letzten Zeichen der Basis geht es nicht
+  // von selbst in die freiwilligen Varianten. Ein neuer Strich, Blättern oder Rückgängig in der
+  // Pause hält es an.
   advanceLater(key) {
     this.stopAdvance();
     this.advanceKey = key;
@@ -184,7 +227,8 @@ class DrawingGrid {
       this.advanceKey = null;
       if (this.active || !this.big || !this.cells.has(key) || !this.hooks.getCell(key)?.length) return;
       const at = this.slots.findIndex((s) => s.key === key);
-      const empty = (slot) => !this.hooks.getCell(slot.key)?.length;
+      const section = this.slots[at]?.section;
+      const empty = (slot) => slot.section === section && !this.hooks.getCell(slot.key)?.length;
       let to = this.slots.findIndex((slot, i) => i > at && empty(slot));
       if (to < 0) to = this.slots.findIndex(empty);
       if (to >= 0 && to !== at) this.goTo(to);
@@ -284,14 +328,14 @@ class DrawingGrid {
   // Springt zur Seite mit dem ersten leeren Kästchen.
   goToFirstEmpty() {
     const p = this.slots.findIndex(({ key }) => !this.hooks.getCell(key));
-    this.goTo(Math.floor((p < 0 ? 0 : p) / this.perPage));
+    this.goTo(this.pageOf(p < 0 ? 0 : p));
   }
 
   // Springt zur Seite eines Kästchens. false, wenn es das Kästchen gerade nicht gibt.
   goToKey(key) {
     const p = this.slots.findIndex((s) => s.key === key);
     if (p < 0) return false;
-    this.goTo(Math.floor(p / this.perPage));
+    this.goTo(this.pageOf(p));
     this.focus = key;
     return true;
   }
@@ -304,7 +348,7 @@ class DrawingGrid {
     this.root.style.setProperty('--cols', this.cols ?? 4);
     this.root.replaceChildren();
     this.cells.clear();
-    const last = Math.min(this.slots.length, this.first + this.perPage);
+    const last = this.pageEnd;
     for (let p = this.first; p < last; p++) {
       const { key, char } = this.slots[p];
       const el = document.createElement('div');

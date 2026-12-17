@@ -260,7 +260,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .of { color: var(--muted); }
 .bar { position: relative; height: 4px; border-radius: 2px; background: rgba(255, 246, 226, 0.1); overflow: hidden; }
 .bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 2px; background: var(--moon); transition: width 0.5s var(--ease); }
-.bar-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
 /* Schmal (Handy): Titel, Hinweis, Fortschritt und Anleitung rücken zusammen, damit die Kästchen
    im ersten Bildschirm stehen statt bei 552 von 664 px (R20) */
 @media (max-width: 560px) {
@@ -280,11 +279,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .tips p { margin: 0; flex: 1 1 380px; color: var(--text); }
 .tips .keys { flex-basis: 100%; order: 3; color: var(--muted); font-size: var(--fs-xs); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* Tastenkürzel nur, wo es eine Tastatur gibt (nicht auf iPad und Handy ohne Tastatur) */
-@media (hover: none) and (pointer: coarse) { .tips .keys { display: none; } }
+.tips .keys-touch { flex-basis: 100%; order: 3; color: var(--muted); font-size: var(--fs-xs); line-height: 1.25; display: none; }
+.tips .keys-touch svg { vertical-align: -2px; }
+/* Tastenkürzel nur, wo es eine Tastatur gibt (nicht auf iPad und Handy ohne Tastatur); dort steht
+   stattdessen ein Satz zum Rückgängig-Pfeil */
+@media (hover: none) and (pointer: coarse) {
+  .tips .keys { display: none; }
+  .tips .keys-touch { display: block; }
+}
+/* Ein Zeichen groß am Handy: Das Kästchen braucht jede Zeile bis zum unteren Rand (iPhone mit den
+   Leisten von Safari), der Satz steht in der normalen Ansicht. Der Pfeil selbst bleibt da. */
+@media (max-width: 560px) and (hover: none) and (pointer: coarse) { :root.is-big .tips .keys-touch { display: none; } }
 /* Handy: Text und „Verstanden“ in einer Reihe */
 @media (max-width: 560px) {
-  .tips { gap: 4px 12px; padding: 6px 6px 6px 16px; }
+  .tips { gap: 2px 12px; padding: 6px 6px 6px 16px; }
   .tips p { flex-basis: 180px; font-size: var(--fs-sm); }
 }
 .sep { width: 1px; height: 12px; background: var(--edge-hi); margin-inline: 6px; }
@@ -376,6 +384,23 @@ kbd {
 
 .pager { display: flex; align-items: center; gap: 12px; }
 .pager-label { display: grid; gap: 4px; min-width: 9.5em; }
+/* Wo die Zeile knapp ist, bricht der Seitenzähler („Seite 1 von 22. Danach ist alles
+   freiwillig.“) lieber in zwei Zeilen um, als Rückgängig und die Knöpfe nach unten zu schieben.
+   Am Handy rücken die Knöpfe etwas enger, damit „Ein Zeichen groß“ und „Fertig, jetzt Text
+   setzen“ nebeneinander passen. */
+.toolbar > .pager > .btn-icon { flex: none; }
+@media (max-width: 1099px) {
+  .toolbar > .pager { flex: 1 1 0; }
+  .toolbar > .spacer { display: none; }
+}
+/* Handy: Der zweizeilige Zähler, der Satz zum Rückgängig-Pfeil und die Zeilen der Leiste rücken
+   so eng, dass die Kästchen weiter im ersten Bildschirm beginnen (R20) */
+@media (max-width: 560px) {
+  .toolbar { row-gap: 6px; }
+  .toolbar > .btn:not(.btn-icon) { padding-inline: 14px; }
+  .toolbar .pager-label { gap: 2px; }
+  .toolbar .page-num { line-height: 1.15; }
+}
 #page-group { color: var(--bright); font: 600 18px/1.1 var(--sans); }
 /* Seite voll: der Pfeil nach rechts wird zur Hauptaktion (flaches Gold) und stupst dreimal nach vorn, dann ruht er (M04) */
 #next.nudge { background: var(--moon); color: var(--on-moon); box-shadow: var(--key-drop); }

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { openSite, openApp, reloadApp, writeCells, stroke, download, storedCells, latin1, textOf, settle } from './harness.mjs';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
 import { decodeRecords } from '../../src/goodnotes/proto.js';
-import { FIRST_PASS } from '../../src/charset.js';
+import { FIRST_PASS, BASE_CELLS } from '../../src/charset.js';
 import { decodeStrokes } from '../../src/store.js';
 
 const site = await openSite();
@@ -36,6 +36,10 @@ test('Alphabet mit der Maus schreiben, setzen, als GoodNotes und PDF speichern',
   assert.equal(await page.textContent('#phase-hint'), 'Alle Zeichen da. Varianten sind freiwillig.');
   assert.equal(await page.isVisible('#tips'), false, 'Anleitung weg, sobald geschrieben wird');
   assert.ok(await page.locator('#to-compose').evaluate((el) => el.classList.contains('btn-primary')));
+  // Letzte Seite der Basis: Hauptaktion ist jetzt Setzen, nicht der Pfeil zu den Varianten
+  assert.equal(await page.textContent('#to-compose'), 'Fertig, jetzt Text setzen');
+  assert.match(await page.textContent('#page-info'), /^Seite (\d+) von \1\. Danach ist alles freiwillig\.$/);
+  assert.equal(await page.locator('#next.nudge').count(), 0, 'kein Stups zu den Varianten');
   // Basis fertig: einmal ans Sichern erinnern
   await page.waitForSelector('#ask-dialog[open]');
   assert.equal(await page.textContent('#ask-title'), 'Alle Zeichen da. Jetzt sichern?');
@@ -111,11 +115,146 @@ test('Handy: mit dem Finger schreiben und blättern', { skip: site.skip }, async
   await stroke(page, page.locator('#grid .cell canvas').first(), { pointer: 'touch' });
   assert.equal(await textOf(page, '#count', '1'), '1');
   await page.tap('#next');
-  assert.match(await textOf(page, '#page-info', /^Seite 2 von \d+$/), /^Seite 2 von \d+$/);
+  assert.match(await textOf(page, '#page-info', /^Seite 2 von \d+\./), /^Seite 2 von \d+\. Danach ist alles freiwillig\.$/);
   // Kein Querscrollen auf dem Handy
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+// Basis fertig, ohne 87 Kästchen von Hand zu schreiben: direkt in den Speicher, dann neu laden.
+// skip: diese Kästchen bleiben leer.
+async function storeBasis(page, skip = []) {
+  await page.evaluate(([n, skip]) => {
+    const cells = {};
+    for (let i = 0; i < n; i++) if (!skip.includes(i)) cells[i] = '0.1,-0.4 0.2,-0.1 0.35,-0.3';
+    localStorage.setItem('handschrift.profile.v1', JSON.stringify({ cells, custom: {} }));
+  }, [FIRST_PASS.length, skip]);
+  await reloadApp(page);
+}
+
+// Mac, iPad und iPhone: navigator.platform wie dort, ohne userAgentData (Safari kennt es nicht)
+const asApple = (context) => context.addInitScript(() => {
+  Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' });
+  Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined });
+});
+
+test('Fortschritt: Die Seiten zählen erst nur die Basis, die Varianten für sich, am Ende „Fertig, jetzt Text setzen“', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/`);
+  const perPage = await page.locator('#grid .cell').count();
+  const basisPages = Math.ceil(FIRST_PASS.length / perPage);
+  assert.equal(await page.textContent('#page-info'), `Seite 1 von ${basisPages}. Danach ist alles freiwillig.`);
+  assert.equal(await page.textContent('#to-compose'), 'Weiter zum Setzen');
+  assert.equal(await page.locator('#bar-tick').count(), 0, 'kein Strich mehr im Balken');
+  // Die letzte Seite der Basis endet mit dem letzten Pflichtzeichen, auch wenn sie nicht voll ist
+  for (let i = 1; i < basisPages; i++) await page.click('#next');
+  assert.equal(await page.textContent('#page-info'), `Seite ${basisPages} von ${basisPages}. Danach ist alles freiwillig.`);
+  const nums = await page.$$eval('#grid .cell-num', (els) => els.map((el) => Number(el.textContent)));
+  assert.deepEqual([nums.length, nums.at(-1)], [FIRST_PASS.length - (basisPages - 1) * perPage, FIRST_PASS.length]);
+  // Danach die Varianten als eigene Phase, mit eigenem Zähler
+  await page.click('#next');
+  assert.equal(await page.textContent('#page-group'), '2. Variante');
+  assert.equal(await page.textContent('#grid .cell-num >> nth=0'), String(FIRST_PASS.length + 1));
+  const variantPages = Math.ceil((BASE_CELLS - FIRST_PASS.length) / perPage);
+  assert.equal(await page.textContent('#page-info'), `Seite 1 von ${variantPages}. Alles hier ist freiwillig.`);
+  // Eine Variante zählt nicht zur Basis, weder in der Zahl noch im Balken
+  await stroke(page, page.locator('#grid .cell canvas').first());
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('handschrift.profile.v1') ?? '{"cells":{}}').cells).length === 1);
+  assert.equal(await page.textContent('.progress-row'), `Basis: 0 von ${FIRST_PASS.length}`);
+  assert.equal(await page.getAttribute('#bar-fill', 'style'), 'width: 0%;');
+
+  // Basis fertig: Die Zahl und der Balken zählen jetzt die Varianten, Setzen ist die Hauptaktion
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('handschrift.profile.v1'));
+    for (let i = 0; i < 87; i++) data.cells[i] = '0.1,-0.4 0.2,-0.1 0.35,-0.3';
+    localStorage.setItem('handschrift.profile.v1', JSON.stringify(data));
+  });
+  await reloadApp(page);
+  await page.click('a.step[data-view="schreiben"]');
+  await page.waitForSelector('#view-schreiben:not([hidden])');
+  const variants = BASE_CELLS - FIRST_PASS.length;
+  assert.equal(await page.textContent('.progress-row'), `Varianten, freiwillig: 1 von ${variants}`);
+  const fill = await page.$eval('#bar-fill', (el) => parseFloat(el.style.width));
+  assert.ok(Math.abs(fill - 100 / variants) < 0.01, `Balken ${fill} %`);
+  assert.equal(await page.textContent('#to-compose'), 'Fertig, jetzt Text setzen');
+  assert.ok(await page.locator('#to-compose').evaluate((el) => el.classList.contains('btn-primary')));
+  await page.click('#to-compose');
+  await page.waitForSelector('#view-setzen:not([hidden])');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Ein Zeichen groß: nach dem letzten Zeichen der Basis geht es nicht von selbst in die Varianten', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/`);
+  await storeBasis(page, [FIRST_PASS.length - 1]);
+  await page.click('#big-mode');
+  assert.equal(await page.textContent('.cell-char'), FIRST_PASS.at(-1));
+  assert.equal(await page.textContent('#page-info'), `Kästchen ${FIRST_PASS.length} von ${FIRST_PASS.length}. Danach ist alles freiwillig.`);
+  await stroke(page, page.locator('#grid .cell canvas'));
+  assert.equal(await textOf(page, '#pass-label', 'Varianten, freiwillig'), 'Varianten, freiwillig');
+  await page.waitForTimeout(2500); // länger als die Pause bis zum nächsten Zeichen
+  assert.equal(await page.textContent('.cell-char'), FIRST_PASS.at(-1), 'bleibt beim letzten Zeichen der Basis');
+  assert.equal(await page.textContent('#to-compose'), 'Fertig, jetzt Text setzen');
+  // Wer will, blättert selbst weiter
+  const dialog = page.locator('#ask-dialog[open] #ask-actions button:has-text("Später")');
+  if (await dialog.count()) await dialog.click();
+  await page.click('#next');
+  assert.equal(await page.textContent('#page-info'), `Kästchen 1 von ${BASE_CELLS - FIRST_PASS.length}. Alles hier ist freiwillig.`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Rückgängig: ⌘ auf Apple-Geräten, Strg sonst, auf Touch ein Satz zum Pfeil', { skip: site.skip }, async () => {
+  // Rechner mit Linux oder Windows
+  let { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/`);
+  assert.equal(await page.textContent('#mod-key'), 'Strg');
+  assert.equal(await page.getAttribute('#undo', 'title'), 'Rückgängig (Strg+Z)');
+  assert.equal(await page.isVisible('.tips .keys'), true);
+  assert.equal(await page.isVisible('.tips .keys-touch'), false);
+  assert.deepEqual(errors, []);
+  await context.close();
+
+  // Mac, deutsch und englisch; ⌘Z macht rückgängig
+  for (const [lang, title] of [['de', 'Rückgängig (⌘Z)'], ['en', 'Undo (⌘Z)']]) {
+    ({ page, errors, context } = await site.newPage('desktop', lang === 'en' ? { locale: 'en-US' } : {}));
+    await asApple(context);
+    await openApp(page, `${site.url}${lang === 'en' ? 'en/' : ''}app/`);
+    assert.equal(await page.textContent('#mod-key'), '⌘');
+    assert.equal(await page.getAttribute('#undo', 'title'), title);
+    await stroke(page, page.locator('#grid .cell canvas').first());
+    assert.equal(await textOf(page, '#count', '1'), '1');
+    await page.keyboard.press('Meta+z');
+    assert.equal(await textOf(page, '#count', '0'), '0');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+
+  // Handy (iPhone): keine Tastenkürzel, dafür der Satz zum Pfeil; die Seiten zählen die Basis
+  for (const [lang, sentence, info] of [
+    ['de', 'Der Pfeil nimmt den letzten Strich zurück.', (n) => `Seite 1 von ${n}. Danach ist alles freiwillig.`],
+    ['en', 'The arrow undoes your last stroke.', (n) => `Page 1 of ${n}. After that, everything is optional.`],
+  ]) {
+    ({ page, errors, context } = await site.newPage('phone', lang === 'en' ? { locale: 'en-US' } : {}));
+    await asApple(context);
+    await openApp(page, `${site.url}${lang === 'en' ? 'en/' : ''}app/`);
+    assert.equal(await page.isVisible('.tips .keys'), false);
+    assert.equal(await page.isVisible('.tips .keys-touch'), true);
+    // Der Satz zeigt den Pfeil selbst (Bild), vorgelesen wird er ohne
+    assert.equal((await page.textContent('.tips .keys-touch')).replace(/\s+/g, ' '), sentence);
+    assert.equal(await page.locator('.tips .keys-touch svg use').getAttribute('href'), '#i-undo');
+    const required = lang === 'en' ? FIRST_PASS.filter((c) => !'äöüßÄÖÜ'.includes(c)).length : FIRST_PASS.length;
+    const perPage = await page.locator('#grid .cell').count();
+    assert.equal(await page.textContent('#page-info'), info(Math.ceil(required / perPage)));
+    // Rückgängig steht neben dem Seitenzähler, nicht in einer eigenen Zeile
+    const [pager, undo] = await Promise.all([page.locator('.toolbar .pager').boundingBox(), page.locator('#undo').boundingBox()]);
+    assert.ok(undo.y < pager.y + pager.height && undo.y + undo.height > pager.y, 'Rückgängig in der Zeile des Seitenzählers');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'kein Querscrollen');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
 });
 
 // Ein zitternder Bogen wie von einer unruhigen Hand: 9 Hz, 480 ms lang, die Lage aus der echten

@@ -14,6 +14,10 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
 
 1. **Schreiben:** Jedes Kästchen zeigt ein Zeichen. Auf die Grundlinie schreiben. Nach dem ersten
    Durchgang (87 Zeichen) geht Setzen schon, weitere Varianten machen die Schrift lebendiger.
+   Zähler, Balken und Seiten zählen deshalb erst nur die Basis („Seite 1 von 6. Danach ist alles
+   freiwillig.“); die Basis endet mit ihrer letzten Seite, die Varianten zählen danach für sich.
+   Ist die Basis fertig, heißt der Knopf „Fertig, jetzt Text setzen“ und ist die Hauptaktion.
+   Rückgängig: Strg+Z, auf Mac und iPad ⌘Z; auf Touch nennt die Anleitung den Pfeil.
    Bis dahin füllt der Satz leere Varianten-Plätze (2. bis 4. Variante) mit leicht verzogenen
    Kopien der ersten Form, so stark wie der Regler „Schwankung“ (bei 0 % gar nicht); gespeichert
    wird davon nichts, und jede selbst geschriebene Variante geht vor (`glyphTable()` in
@@ -430,7 +434,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
-| `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
+| `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |

@@ -1454,6 +1454,9 @@ test('Google Drive: Erinnerung ans Sichern nur, wenn der Stand nicht in Drive an
   assert.ok(await noReminder(), 'beim Öffnen keine Erinnerung: der Stand liegt in Drive');
   await page.click('.step[data-view="schreiben"]');
   await page.waitForSelector('#view-schreiben:not([hidden])');
+  // Die Basis ist fertig: Schreiben beginnt bei den Varianten, eine Seite davor endet die Basis
+  assert.equal(await page.textContent('#page-group'), '2. Variante');
+  await page.click('#prev');
   const num = Number(await page.locator('#grid .cell.filled .cell-num').first().textContent());
   await cell(page, num).locator('.cell-clear').click();
   await stroke(page, cell(page, num).locator('canvas'), { k: 5 });

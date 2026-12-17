@@ -404,7 +404,7 @@ test('Handy: Ein Wisch zum Scrollen in der Pause nach dem letzten Strich hält M
   await new Promise((r) => setTimeout(r, 500));
   await scrollUp(0);
   await page.waitForFunction(() => document.querySelector('.cell-char')?.textContent === 'c', null, { timeout: 4000 }).catch(() => {});
-  assert.equal(await page.textContent('#page-info'), 'Kästchen 3 von 196');
+  assert.equal(await page.textContent('#page-info'), 'Kästchen 3 von 87. Danach ist alles freiwillig.');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -433,14 +433,14 @@ test('Handy, Ein Zeichen groß: ein schneller, gerader Strich zur Seite blätter
   await openApp(page, `${site.url}app/`);
   await page.tap('#big-mode');
   await page.tap('#next');
-  assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 196');
+  assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 87. Danach ist alles freiwillig.');
   const box = await canvasBox(page);
   const y = box.y + box.height * 0.55;
   // Bindestrich von 20 % bis 87 % der Breite, 0,6 px/ms, nach rechts und zurück nach links
   await swipe(page, [box.x + box.width * 0.2, y], [box.x + box.width * 0.87, y + 2], { steps: 12, ms: 32 });
   await swipe(page, [box.x + box.width * 0.85, y + 20], [box.x + box.width * 0.13, y + 20], { steps: 12, ms: 32 });
   await settle(page);
-  assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 196', 'nicht geblättert');
+  assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 87. Danach ist alles freiwillig.', 'nicht geblättert');
   assert.equal(await textOf(page, '#count', '1'), '1');
   assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.profile.v1')).cells['1'])).split('|').length, 2, 'beide Striche gespeichert');
   assert.equal(await page.textContent('#toast'), 'Nach einer kurzen Pause kommt das nächste Zeichen. Zum Blättern wischst du mit dem Finger seitlich über den Rand des Kästchens.');
@@ -461,7 +461,7 @@ for (const device of ['phone', 'ipad']) {
     let box = await canvasBox(page);
     assert.ok(box.width >= (device === 'phone' ? 0.85 * vw : 600), `Kästchen ${box.width} px breit`);
     assert.ok(box.y + box.height <= (await page.evaluate(() => innerHeight)), 'ganz im Fenster');
-    assert.equal(await page.textContent('#page-info'), 'Kästchen 1 von 196');
+    assert.equal(await page.textContent('#page-info'), 'Kästchen 1 von 87. Danach ist alles freiwillig.');
     assert.equal(await page.getAttribute('#next', 'aria-label'), 'Nächstes Kästchen');
     assert.equal(await page.textContent('.cell-char'), 'a');
 
@@ -472,7 +472,7 @@ for (const device of ['phone', 'ipad']) {
     assert.equal(await page.textContent('.cell-char'), 'a', 'in der Pause bleibt es');
     await stroke(page, page.locator('#grid .cell canvas'), { pointer: 'touch', k: 3 }); // zweiter Strich, etwa der Punkt
     await page.waitForFunction(() => document.querySelector('.cell-char')?.textContent === 'b', null, { timeout: 4000 });
-    assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 196');
+    assert.equal(await page.textContent('#page-info'), 'Kästchen 2 von 87. Danach ist alles freiwillig.');
     assert.equal(await page.textContent('#count'), '1', 'a ist da, mit zwei Strichen');
 
     // Wischen nach links über den Rand: nächstes, nach rechts: voriges. Kein Strich bleibt.
@@ -497,7 +497,7 @@ for (const device of ['phone', 'ipad']) {
     assert.equal(await page.textContent('.cell-char'), 'b', 'beim ersten leeren');
     await page.tap('#big-mode');
     assert.ok(await page.locator('#grid .cell').count() >= 4);
-    assert.match(await page.textContent('#page-info'), /^Seite 1 von \d+$/);
+    assert.match(await page.textContent('#page-info'), /^Seite 1 von \d+\. Danach ist alles freiwillig\.$/);
     assert.equal(await page.getAttribute('#next', 'aria-label'), 'Nächste Seite');
     assert.deepEqual(errors, []);
     await context.close();
