@@ -14,9 +14,13 @@
 //   Scrollen oben stehen, also genügt eine Aussparung im Fenster.
 // calm: sofort festes Bild. Wer weniger Bewegung eingestellt hat, bekommt es auch.
 
+import { motionLeft } from './motion.js?v=ea34e087';
+
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const TWINKLE_MS = 4500; // so lange funkeln die Sterne nach dem Laden, dann steht das Bild (mit dem
-// ersten, stillen Bild davor bleibt der ganze Lauf unter 5 s, gemessen in tests/e2e/design.test.mjs)
+const TWINKLE_MS = 4500; // so lange funkeln die Sterne höchstens nach dem Laden, dann steht das Bild.
+// Sie teilen sich die Zeit mit dem Beispiel im Blatt (motion.js): Startet das zuerst, funkeln sie
+// kürzer, mit zu wenig Zeit gar nicht. Gemessen in tests/e2e/design.test.mjs.
+const TWINKLE_MIN = 1600; // darunter reicht es nicht zum Ein- und Ausklingen
 const PAD = 14; // Abstand der Sterne zu Text in CSS-Pixeln
 const FEATHER = 56; // daneben dünnen die Sterne aus, damit keine harte Kante entsteht
 
@@ -221,7 +225,7 @@ export function sky({ calm = false, area = null, avoid = [], clear = null } = {}
   const ready = document.fonts?.ready ?? Promise.resolve();
   ready.then(() => requestAnimationFrame(() => {
     redraw();
-    if (!still) twinkle();
+    if (!still) twinkle(Math.min(TWINKLE_MS, motionLeft()));
   }));
 
   let wait = 0;
@@ -241,18 +245,19 @@ export function sky({ calm = false, area = null, avoid = [], clear = null } = {}
     new ResizeObserver(() => { const h = Math.round(zone.getBoundingClientRect().height); if (seen && Math.abs(h - seen) > 2) later(); seen = h; }).observe(zone);
   }
 
-  // Kurzes Funkeln nach dem Laden, etwa 30 Bilder pro Sekunde; es setzt weich ein, klingt in der
-  // letzten Sekunde aus und endet mit dem festen Bild. Danach keine Schleife mehr.
-  function twinkle() {
+  // Kurzes Funkeln nach dem Laden (ms lang), etwa 30 Bilder pro Sekunde; es setzt weich ein, klingt
+  // in der letzten Sekunde aus und endet mit dem festen Bild. Danach keine Schleife mehr.
+  function twinkle(ms) {
+    if (ms < TWINKLE_MIN) return;
     const start = performance.now();
     let last = 0;
     const frame = (now) => {
       const age = now - start;
-      if (age >= TWINKLE_MS) { draw(0, 0); return; }
+      if (age >= ms) { draw(0, 0); return; }
       requestAnimationFrame(frame);
       if (now - last < 32) return;
       last = now;
-      draw(age / 1000, Math.min(1, age / 600, (TWINKLE_MS - age) / 1000));
+      draw(age / 1000, Math.min(1, age / 600, (ms - age) / 1000));
     };
     requestAnimationFrame(frame);
   }

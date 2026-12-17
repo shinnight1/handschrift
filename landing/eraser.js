@@ -4,6 +4,7 @@
 
 import { Hand } from './film.js?v=ba1511d7';
 import { lang, tr } from '../src/i18n.js?v=7cae331b';
+import { motionLeft } from './motion.js?v=ea34e087';
 
 const NS = 'http://www.w3.org/2000/svg';
 // Ein Satz aus Erdkunde: Die Beispiele der Seite kommen aus verschiedenen Fächern (Nachbesserung)
@@ -53,7 +54,8 @@ export function eraser(root) {
   let gone = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function write(animated) {
+  // animated: geschrieben statt gleich da; byUser: nach „Noch mal“, sonst von selbst (motion.js)
+  function write(animated, byUser = false) {
     ink.replaceChildren();
     gone = 0;
     restore.hidden = true;
@@ -61,7 +63,8 @@ export function eraser(root) {
     hand = new Hand(ink, LINES.join('\n'), { x: LEFT, y: FIRST, em: 64, color: '#1e3a9b', width: 2.9, lineGap: GAP, seed: 4, jitter: 0.9, gap: 0.3 });
     if (still || !animated) { hand.draw(animated ? 1 : 0); return; }
     const start = performance.now();
-    const ms = Math.min(4200, hand.total / 2.4);
+    const ms = Math.min(4200, hand.total / 2.4, byUser ? Infinity : motionLeft());
+    if (ms < 1000) { hand.draw(1); return; }
     const tick = (now) => {
       const p = Math.min(1, (now - start) / ms);
       hand.draw(p);
@@ -126,7 +129,7 @@ export function eraser(root) {
   typed.addEventListener('pointerdown', shake);
   typed.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) shake(); });
 
-  restore.addEventListener('click', () => write(true));
+  restore.addEventListener('click', () => write(true, true));
 
   write(false);
   const io = new IntersectionObserver(([e]) => {

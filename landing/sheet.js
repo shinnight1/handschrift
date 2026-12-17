@@ -6,6 +6,7 @@
 
 import { Hand, measure } from './film.js?v=ba1511d7';
 import { lang, tr } from '../src/i18n.js?v=7cae331b';
+import { motionLeft } from './motion.js?v=ea34e087';
 
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1000;
@@ -112,11 +113,14 @@ export function sheet(root, input) {
   }
 
   // Ein Beispiel, einmal geschrieben in höchstens 4,5 Sekunden; danach steht das Blatt still,
-  // bis jemand tippt (M04, WCAG 2.2.2: nichts bewegt sich von selbst länger als 5 Sekunden)
-  function playExample() {
+  // bis jemand tippt (M04, WCAG 2.2.2: nichts bewegt sich von selbst länger als 5 Sekunden). Von
+  // selbst teilt es sich die Zeit mit dem Funkeln des Himmels (motion.js); bleibt dafür weniger als
+  // eine Sekunde, steht es gleich ganz da. Nach einem eigenen Zeichen (byUser) die ganze Zeit.
+  function playExample(byUser = false) {
     if (!auto) return;
     build(EXAMPLES[example]);
-    animate(0, null, 4500);
+    const ms = byUser || still ? 4500 : Math.min(4500, motionLeft());
+    animate(0, null, ms < 1000 ? 0 : ms);
   }
 
   let typed = 0;
@@ -146,7 +150,7 @@ export function sheet(root, input) {
     setGlyph(ch, glyph) {
       glyphs[ch] = glyph;
       clearTimeout(timer);
-      if (auto) playExample();
+      if (auto) playExample(true);
       else { build(input.value); animate(0); }
     },
   };

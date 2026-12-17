@@ -7,6 +7,8 @@
 //   header  Selektor des Kopfs, der beim Scrollen die Klasse is-stuck bekommt
 //   reveal  Selektor des einen Elements, das beim ersten Sichtbarwerden einblendet
 
+import { motionLeft } from './motion.js?v=ea34e087';
+
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function glass({ header = '', reveal = '' } = {}) {
@@ -75,6 +77,7 @@ function reveals(selector) {
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
+      motionLeft(); // blendet von selbst ein: zählt zum gemeinsamen Fenster (motion.js)
       e.target.classList.add('in');
       io.unobserve(e.target);
     }
