@@ -32,7 +32,7 @@ for (const device of ['desktop', 'phone']) {
     await toast(page, 'Kästchen geladen');
 
     await page.waitForSelector('#group-math:not([hidden])');
-    assert.equal(await page.textContent('#group-math'), '+ Mathe-Zeichen wie √, π, ≤');
+    assert.equal(await page.textContent('#group-math'), '+ Mathe-Zeichen');
     if (device === 'phone') assert.ok((await page.$eval('#group-math', (b) => b.getBoundingClientRect().height)) >= 44, 'Tippziel');
     assert.ok(!(await labels(page)).includes('√'));
 
@@ -72,7 +72,7 @@ test('Mathe-Zeichen auf Englisch: Knopf und Gruppe heißen „Maths“', { skip:
   await openApp(page, `${site.url}en/app/`);
   await page.setInputFiles('#import-profile', upload);
   await page.waitForSelector('#group-math:not([hidden])');
-  assert.equal(await page.textContent('#group-math'), '+ Maths symbols like √, π, ≤');
+  assert.equal(await page.textContent('#group-math'), '+ Maths symbols');
   await page.click('#group-math');
   await toast(page, 'Write each symbol as high and as large');
   assert.match(await page.textContent('#page-group'), /Maths/);

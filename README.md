@@ -23,16 +23,18 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    wird davon nichts, und jede selbst geschriebene Variante geht vor (`glyphTable()` in
    `src/profile.js`, Stärke in `src/compose.js`, im Agenten-Paket genauso).
    Wer noch mehr Abwechslung will, schaltet „+ 5 Durchgänge“ dazu: noch fünfmal alles, freiwillig.
-   Daneben steht „+ Akzente für é, ñ, ç“: sieben Kästchen (´ ` ^ ~ ¨ ¸ ˇ) hinter den Varianten.
+   Daneben steht „+ Akzente“: sieben Kästchen (´ ` ^ ~ ¨ ¸ ˇ) hinter den Varianten.
    Jeden Akzent schreibt man einmal; der Satz setzt é aus e und ´, ñ aus n und ~, ç aus c und ¸,
    auch mehrere übereinander (ǘ), ohne den Punkt des i (í). Wo und wie groß der Akzent im Kästchen
    steht, zählt nicht: Er kommt mittig über den oberen Teil des Buchstabens, zu große werden
    kleiner (`accented()` in `src/layout.js`). Ein eigenes Kästchen für é geht vor. Die Akzente
    liegen wie eigene Zeichen unter `custom` (Sichern, Mitnehmen-Link, Abgleich und Agenten-Paket
    kennen sie so schon). Die Gruppe steht da, sobald darin etwas geschrieben ist; eingeschaltet
-   und leer bleibt sie bis zum Neuladen, gespeichert wird dafür nichts. Den fertigen Handschriften
-   fehlt ˇ, dort setzt der Satz ein umgedrehtes ^ (š, č, ž).
-   „+ Mathe-Zeichen wie √, π, ≤“ schaltet zehn Kästchen für Formeln dazu (√ π ≈ ≤ ≥ · ÷ ± ∞ Δ),
+   und leer bleibt sie bis zum Neuladen, gespeichert wird dafür nichts. Solange sie leer ist,
+   steht ihr Knopf als „Akzente ausblenden“ da, auch wenn „Fehlt“ sie vor dem Ende der Basis
+   geholt hat; „Handschrift löschen“ und eine geladene Handschrift ohne fertige Basis nehmen leere
+   Gruppen mit. Den fertigen Handschriften fehlt ˇ, dort setzt der Satz ein umgedrehtes ^ (š, č, ž).
+   „+ Mathe-Zeichen“ schaltet zehn Kästchen für Formeln dazu (√ π ≈ ≤ ≥ · ÷ ± ∞ Δ),
    genauso freiwillig und gespeichert wie die Akzente. Sie stehen im Satz so hoch und so groß, wie
    sie im Kästchen geschrieben sind, wie eigene Zeichen; den Malpunkt also auf halber Höhe schreiben.
    Für eine unruhige Hand gibt es unter den Kästchen den Regler „Ruhige Hand“ (aus, 25 bis

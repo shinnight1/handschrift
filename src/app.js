@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=fe7fcfde';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=0b7487ca';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=be9387ad';
-import { layoutText, missingChars, fillTable } from './layout.js?v=96106468';
+import { DrawingGrid } from './draw.js?v=f76d0cb2';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=6d4a6815';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=576cfe6b';
+import { layoutText, missingChars, fillTable } from './layout.js?v=cbbf96f6';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=60e40f24';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=fa4e50c7';
-import { handoffLink, readHandoff } from './handoff.js?v=564d8598';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=da265dec';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=333d27ab';
+import { handoffLink, readHandoff } from './handoff.js?v=2c70f52f';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=80584e9d';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=5f5682b1';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=f7b4f790';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=4553289f';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=106610f1';
-import { createCloud } from './cloud.js?v=439051f3';
+import { fingerprint, changes, contains } from './sync.js?v=495a8af7';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=9a725355';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=3e526541';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=99e45798';
+import { createCloud } from './cloud.js?v=702a1ab2';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=987ab018';
+import { lang, tr } from './i18n.js?v=e9c81bd8';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=f2192d3e';
+} from './backup.js?v=8252c520';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -293,13 +293,15 @@ function removeHandwriting() {
 let extrasOn = false;
 let customChars = []; // eigene Zeichen mit Kästchen, auch gerade geleerte
 let shownOptional = new Set(); // freiwillige Kästchen (Umlaute auf Englisch), die trotzdem dastehen
-// Freiwillige Gruppen (Akzente, Mathe): eingeschaltet bis zum Neuladen. Danach stehen sie da, sobald
-// etwas darin geschrieben ist; gespeichert wird nur das Geschriebene.
+// Freiwillige Gruppen (Akzente, Mathe), die im Raster stehen: eingeschaltet, über „Fehlt“ dazugekommen
+// oder mit etwas darin. Gespeichert wird nur das Geschriebene: Nach dem Neuladen stehen die Gruppen
+// da, in denen etwas steht (resetSlots). Leere stehen nie ohne ihren Knopf zum Ausblenden da.
 const groupsOn = new Set();
-// Knopf zum Ein- und Ausblenden und der Hinweis beim Einschalten, je Gruppe
+// Knopf zum Ein- und Ausblenden und der Hinweis beim Einschalten, je Gruppe. Die Knöpfe sind kurz,
+// damit alle drei in einer Zeile stehen (style.css, .more-row); was die Gruppe enthält, sagt der Hinweis.
 const GROUP_TEXT = {
-  accents: [tr('+ Akzente für é, ñ, ç'), tr('Akzente ausblenden')],
-  math: [tr('+ Mathe-Zeichen wie √, π, ≤'), tr('Mathe-Zeichen ausblenden')],
+  accents: [tr('+ Akzente'), tr('Akzente ausblenden')],
+  math: [tr('+ Mathe-Zeichen'), tr('Mathe-Zeichen ausblenden')],
 };
 const GROUP_HINT = {
   accents: tr('Schreib jeden Akzent einmal. Beim Setzen kommt er auf jeden passenden Buchstaben, ´ etwa auf é, á und ó.'),
@@ -323,10 +325,16 @@ function buildSlots() {
   ];
 }
 
-// Nach Laden, Löschen oder Mitnehmen-Link: Kästchen neu aus dem Profil.
+// Nach Laden, Löschen oder Mitnehmen-Link: Kästchen neu aus dem Profil. Eine eingeschaltete, leere
+// Gruppe bleibt nur, wenn die Basis fertig ist: Nach „Handschrift löschen“ beginnt man von vorn.
 function resetSlots() {
   customChars = Object.keys(store.profile.custom).filter((c) => !groupOf(c));
   extrasOn = readJson(EXTRA_KEY) === true || hasExtraCells();
+  const basisDone = basisCount() === REQUIRED.length;
+  for (const g of GROUPS) {
+    if (groupFilled(g) || (basisDone && groupsOn.has(g.id))) groupsOn.add(g.id);
+    else groupsOn.delete(g.id);
+  }
   grid.setSlots(buildSlots());
 }
 
@@ -378,10 +386,11 @@ function updateProgress() {
   $('to-compose').textContent = basisDone ? tr('Fertig, jetzt Text setzen') : tr('Weiter zum Setzen');
   // Ausblenden nur, solange in den Zusatz-Durchgängen noch nichts steht.
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
-  $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge für mehr Abwechslung', { n: EXTRA_PASSES });
+  $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge', { n: EXTRA_PASSES });
   // Freiwillige Gruppen ebenso: einschalten nach der Basis, ausblenden, solange darin nichts steht
+  // (auch vor dem Ende der Basis, wenn „Fehlt“ eine Gruppe dazugeholt hat)
   for (const g of GROUPS) {
-    $(`group-${g.id}`).hidden = !basisDone || groupFilled(g);
+    $(`group-${g.id}`).hidden = groupFilled(g) || (!basisDone && !groupsOn.has(g.id));
     $(`group-${g.id}`).textContent = GROUP_TEXT[g.id][groupsOn.has(g.id) ? 1 : 0];
   }
   $('undo').disabled = grid.undoStack.length === 0;
@@ -1604,6 +1613,7 @@ function writeMissing() {
   }
   if (!targets.length) { toast(tr('Dieses Zeichen lässt sich nicht schreiben')); return; }
   grid.setSlots(buildSlots());
+  updateProgress(); // Knöpfe der Gruppen: eine dazugeholte lässt sich wieder ausblenden
   location.hash = `#${HASH.schreiben}`;
   showView();
   grid.goToKey(targets[0]);

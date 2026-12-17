@@ -253,9 +253,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .intro-text { flex: 1 1 20em; max-width: 40em; }
 .title { margin: 0; font: 600 var(--fs-title)/1.1 var(--sans); color: var(--bright); letter-spacing: var(--track-display); text-wrap: balance; }
 .sub { margin: 12px 0 0; color: var(--muted); font-size: 16px; text-wrap: pretty; }
-/* Freiwilliges nach der Basis (Zusatz-Durchgänge, Akzente) in einer Reihe, auf dem Handy umbrechend */
-.more-row { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 6px 0 0 -12px; }
-.btn-more { font-size: var(--fs-sm); }
+/* Freiwilliges nach der Basis (Zusatz-Durchgänge, Akzente, Mathe) in einer Reihe. Die Knöpfe sind kurz,
+   damit sie auch auf dem iPad hochkant und am Handy in eine Zeile passen: Sie erscheinen mit dem letzten
+   Strich der Basis, und jede Zeile mehr schöbe die Kästchen unter dem Stift weiter nach unten. Der
+   Abstand hängt an den Knöpfen, damit die leere Reihe vorher keinen Platz kostet. */
+.more-row { display: flex; flex-wrap: wrap; gap: 0 4px; margin-left: -12px; }
+.btn-more { margin-top: 6px; font-size: var(--fs-sm); }
 .progress { display: grid; gap: 12px; flex: 0 1 340px; min-width: min(260px, 100%); }
 /* Fortschritt als Satz in mittlerer Größe („Basis: 64 von 87“), darunter eine flache Leiste.
    Die Zahl steht nur hier; der Hinweis links nennt, was fehlt (M11). Kein Schimmer. */
