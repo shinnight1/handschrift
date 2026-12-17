@@ -187,6 +187,7 @@ const EN = {
   'Feld löschen': 'Delete field',
   'Feld {n} löschen': 'Delete field {n}',
   'Feld gelöscht': 'Field deleted',
+  'Ankreuzkästchen {n}': 'Checkbox {n}',
   'Anderes Blatt öffnen?': 'Open another worksheet?',
   '„{name}“ ist nicht gespeichert und bleibt nur bis zum Neuladen. Öffnest du ein anderes Blatt, sind die Antworten darin weg.': "“{name}” isn't saved and only stays until you reload. If you open another worksheet, its answers are gone.",
   'Anderes Blatt öffnen': 'Open another worksheet',

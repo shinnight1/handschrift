@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=02a38aac';
+import { layoutBox } from './layout.js?v=7f12e228';
 import { plainText } from './plaintext.js?v=57467da8';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -449,9 +449,10 @@ function scanLines(dark, width, height, mm, { minLen, cover, gaps }) {
  * @param {number} scale  Pixel pro Punkt
  * @param {{level?: number}} [o]  dunkel ist, was dunkler ist als level mal Papierweiß (Fotos nach dem
  *   Ausgleich vertragen eine höhere Schwelle für blasse Punktlinien)
- * @returns {{rules: {y: number, t: number, x0: number, x1: number, free: number}[], columns: {x: number, t: number, y0: number, y1: number}[]}}
+ * @returns {{rules: {y: number, t: number, x0: number, x1: number, free: number}[], columns: {x: number, t: number, y0: number, y1: number}[], boxes: {x: number, y: number, w: number, h: number}[]}}
  *   in Punkten. rules: y Oberkante, t Dicke, free freier Platz darüber (bis zum nächsten
- *   Gedruckten, höchstens 25 mm). columns: x linke Kante, t Dicke.
+ *   Gedruckten, höchstens 25 mm). columns: x linke Kante, t Dicke. boxes: Ankreuzkästchen
+ *   (findBoxes), außen gemessen.
  */
 function detectLines(gray, width, height, scale, { level = 0.8 } = {}) {
   const mm = MM * scale;
@@ -572,7 +573,80 @@ function detectLines(gray, width, height, scale, { level = 0.8 } = {}) {
   const down = scanLines(turned, height, width, mm, { minLen: 8 * mm, cover: 0.25, gaps: 1 });
   const columns = down.groups.map((g) => ({ x: g.y0 / scale, t: (g.y1 + 1 - g.y0) / scale, y0: g.x0 / scale, y1: g.x1 / scale }))
     .sort((p, q) => p.x - q.x || p.y0 - q.y0);
-  return { rules, columns };
+  return { rules, columns, boxes: findBoxes(dark, width, height, scale) };
+}
+
+// Ankreuzkästchen (R48): kleine, geschlossene, leere Quadrate von etwa 3 bis 8 mm („☐ ja ☐ nein“).
+// Jede zusammenhängende dunkle Fläche wird vermessen. Ein Kästchen ist fast quadratisch, auf allen
+// vier Seiten durchgezogen und innen leer. Buchstaben wie O oder D fallen an den Seiten heraus
+// (rund), ausgemalte Quadrate innen, Tabellen und Kästchenpapier an der Größe: Ihre Linien hängen
+// zusammen. Ein Kästchen, das an einer Linie klebt, gehört zu ihr und wird nicht erkannt.
+const BOX_MM = { min: 2.5, max: 8.5 };
+function findBoxes(dark, width, height, scale) {
+  const mm = MM * scale;
+  const min = BOX_MM.min * mm;
+  const max = BOX_MM.max * mm;
+  const seen = new Uint8Array(width * height);
+  const stack = [];
+  const boxes = [];
+  for (let start = 0; start < dark.length; start++) {
+    if (!dark[start] || seen[start]) continue;
+    let x0 = width;
+    let x1 = -1;
+    let y0 = height;
+    let y1 = -1;
+    seen[start] = 1;
+    stack.push(start);
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % width;
+      const y = (i - x) / width;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const j = ny * width + nx;
+          if (nx >= 0 && nx < width && dark[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
+        }
+      }
+    }
+    const w = x1 - x0 + 1;
+    const h = y1 - y0 + 1;
+    if (w < min || h < min || w > max || h > max || Math.abs(w - h) > 0.2 * Math.max(w, h)) continue;
+    // Rand: in einem Streifen von 0,4 mm an jeder Seite fast überall etwas Dunkles
+    const band = Math.max(2, Math.round(0.4 * mm));
+    const lit = (xa, xb, ya, yb) => {
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) if (dark[y * width + x]) return true;
+      return false;
+    };
+    let top = 0;
+    let bottom = 0;
+    let left = 0;
+    let right = 0;
+    for (let x = x0; x <= x1; x++) {
+      if (lit(x, x, y0, y0 + band - 1)) top++;
+      if (lit(x, x, y1 - band + 1, y1)) bottom++;
+    }
+    for (let y = y0; y <= y1; y++) {
+      if (lit(x0, x0 + band - 1, y, y)) left++;
+      if (lit(x1 - band + 1, x1, y, y)) right++;
+    }
+    if (Math.min(top / w, bottom / w, left / h, right / h) < 0.85) continue;
+    // Innen (ohne den Rand) fast nichts
+    let inner = 0;
+    let area = 0;
+    for (let y = y0 + band + 1; y <= y1 - band - 1; y++) {
+      for (let x = x0 + band + 1; x <= x1 - band - 1; x++) { area++; inner += dark[y * width + x]; }
+    }
+    if (!area || inner > 0.05 * area) continue;
+    boxes.push({ x: x0 / scale, y: y0 / scale, w: w / scale, h: h / scale });
+  }
+  return boxes.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 // Linien, die ein Feld trifft: in seiner Höhe (oder knapp darunter, wenn das Feld auf der Linie
@@ -592,6 +666,26 @@ function rulesInBox(rules, box) {
 }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/**
+ * Ankreuzkästchen unter einem Tipp (R48): das erkannte Kästchen, dessen Mitte am nächsten liegt,
+ * wenn der Tipp darin oder knapp daneben liegt. Ein Finger trifft ein 4-mm-Kästchen selten genau:
+ * Die Trefferfläche ist mindestens 11 mm breit (auf dem iPad etwa 44 px), sonst 1,5 mm um das
+ * Kästchen. Die Beschriftung gleich daneben („ja“) trifft so auch.
+ * @param {{boxes?: Array}} page  aus detectLines
+ * @returns {{x: number, y: number, w: number, h: number}|null}
+ */
+function boxAt(page, x, y) {
+  let best = null;
+  let near = Infinity;
+  for (const b of page.boxes ?? []) {
+    const reach = Math.max(1.5 * MM, (11 * MM - b.w) / 2);
+    if (x < b.x - reach || x > b.x + b.w + reach || y < b.y - reach || y > b.y + b.h + reach) continue;
+    const d = Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
+    if (d < near) { best = b; near = d; }
+  }
+  return best;
+}
 
 // Tabellenzelle um einen Punkt: je eine Linie darüber, darunter, links und rechts, die die
 // Zelle ganz einfassen. null, wenn der Punkt in keiner Tabelle liegt.
@@ -622,18 +716,17 @@ function cellAt(page, x, y) {
  * Bei mehreren Linien steht in row zusätzlich das Feld nur für die angetippte Linie: vom Rand der
  * Linie darüber (oder dem Platz über der ersten) bis knapp unter sie. Die Felder der Linien eines
  * Blocks stoßen so genau aneinander.
- * @returns {{x: number, y: number, w: number, h: number, snapped: boolean, row?: {x: number, y: number, w: number, h: number}}}
+ * @param {{x: number, y: number, w: number, h: number}[]} [taken]  Felder, die schon auf der Seite
+ *   liegen: Das Feld für eine Zeile (ohne Linie) legt sich nicht darüber (R48)
+ * @returns {{x: number, y: number, w: number, h: number, snapped: boolean, row?: {x: number, y: number, w: number, h: number}}|null}
+ *   null: Ohne Linie ist neben den anderen Feldern kein Platz für ein Feld.
  */
-function fieldAt(page, x, y) {
+function fieldAt(page, x, y, taken = []) {
   const cell = cellAt(page, x, y);
   if (cell) return { ...cell, snapped: true };
   const rules = page.rules ?? [];
   const near = rules.filter((r) => x >= r.x0 - 3 * MM && x <= r.x1 + 3 * MM && r.y >= y - 3 * MM && r.y <= y + 10 * MM);
-  if (!near.length) {
-    const w = Math.min(70 * MM, page.width - 4 * MM);
-    const h = 10 * MM;
-    return { x: clamp(x - 2 * MM, 2 * MM, page.width - w - 2 * MM), y: clamp(y - h / 2, 0, page.height - h), w, h, snapped: false };
-  }
+  if (!near.length) return freeField(page, x, y, taken);
   // Am liebsten die Linie, auf die man schreiben würde: knapp unter dem Finger
   const first = near.reduce((best, r) => (Math.abs(r.y - y - 3 * MM) < Math.abs(best.y - y - 3 * MM) ? r : best));
   const similar = rules
@@ -663,6 +756,33 @@ function fieldAt(page, x, y) {
     box.row = { x: x0, y: from, w: x1 - x0, h: first.y + 1.2 * MM - from };
   }
   return box;
+}
+
+// Feld für eine Zeile, wo keine Linie ist: etwa 40 mm breit (R48: vorher 70 mm, die über
+// Nachbaroptionen und Felder reichten), 10 mm hoch, der Tipp links in der Mitte. Liegt schon ein
+// Feld im Weg, endet es davor: rechts oder links vom Tipp schmaler, darüber oder darunter
+// niedriger. Bleibt dabei weniger als 6 × 4 mm, gibt es kein Feld (null).
+const FREE = { w: 40 * MM, h: 10 * MM, gap: 0.5 * MM, minW: 6 * MM, minH: 4 * MM };
+function freeField(page, x, y, taken) {
+  const w = Math.min(FREE.w, page.width - 4 * MM);
+  const box = { x: clamp(x - 2 * MM, 2 * MM, page.width - w - 2 * MM), y: clamp(y - FREE.h / 2, 0, page.height - FREE.h), w, h: FREE.h };
+  let [x0, y0, x1, y1] = [box.x, box.y, box.x + box.w, box.y + box.h];
+  const inside = (f) => x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h;
+  if (taken.some(inside)) return null;
+  // Erst seitlich kürzen (Felder neben dem Tipp), dann in der Höhe (Felder darüber, darunter)
+  for (const side of [true, false]) {
+    for (const f of taken) {
+      if (f.x >= x1 || f.x + f.w <= x0 || f.y >= y1 || f.y + f.h <= y0) continue;
+      const beside = f.y <= y && f.y + f.h >= y;
+      if (side !== beside) continue;
+      if (beside && f.x > x) x1 = Math.min(x1, f.x - FREE.gap);
+      else if (beside) x0 = Math.max(x0, f.x + f.w + FREE.gap);
+      else if (f.y > y) y1 = Math.min(y1, f.y - FREE.gap);
+      else y0 = Math.max(y0, f.y + f.h + FREE.gap);
+    }
+  }
+  if (x1 - x0 < FREE.minW || y1 - y0 < FREE.minH) return null;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, snapped: false };
 }
 
 // Linien einer Seite, wie die App sie sucht. Fotos vertragen nach dem Ausgleich eine höhere Schwelle.
@@ -737,6 +857,33 @@ function fieldSeed(id) {
   return h;
 }
 
+/**
+ * Kreuz in einem Ankreuzkästchen (R48): zwei Striche von Ecke zu Ecke, etwas schief und gebogen
+ * wie von Hand, immer gleich für dasselbe Feld. In Punkten, wie die Striche aus layoutBox.
+ * @param {{id: string, x: number, y: number, w: number, h: number}} f
+ * @param {{penWidthMm?: number, seed?: number}} [options]
+ */
+function crossStrokes(f, options = {}) {
+  let state = ((options.seed ?? 1) * 7919 + fieldSeed(f.id)) >>> 0;
+  const rnd = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32 - 0.5; // -0,5 … 0,5
+  };
+  const width = (options.penWidthMm ?? 0.35) * MM;
+  const line = ([ax, ay], [bx, by]) => {
+    const bow = rnd() * 0.16; // Bogen quer zum Strich, bis 8 % der Länge
+    const points = [];
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const lift = bow * Math.sin(Math.PI * t);
+      points.push([ax + (bx - ax) * t - (by - ay) * lift, ay + (by - ay) * t + (bx - ax) * lift]);
+    }
+    return { points, width };
+  };
+  const at = (u, v) => [f.x + f.w * (u + rnd() * 0.14), f.y + f.h * (v + rnd() * 0.14)];
+  return [line(at(0.12, 0.1), at(0.92, 0.93)), line(at(0.9, 0.08), at(0.1, 0.94))];
+}
+
 // Eine Seite des Blatts setzen: die Felder, die auf ihr liegen.
 function layoutPage(page, fields, table, options) {
   const out = { width: page.width, height: page.height, strokes: [], blanks: [], image: page.jpeg ? { jpeg: page.jpeg } : null };
@@ -744,6 +891,7 @@ function layoutPage(page, fields, table, options) {
   const approx = new Set();
   const results = new Map();
   for (const f of fields) {
+    if (f.check) { out.strokes.push(...crossStrokes(f, options)); continue; }
     if (!String(f.text ?? '').trim()) continue;
     const box = { x: f.x, y: f.y, w: f.w, h: f.h, rules: rulesInBox(page.rules ?? [], f) };
     const res = layoutBox(f.text, table, box, { ...options, seed: (options.seed ?? 1) * 7919 + fieldSeed(f.id) });
@@ -779,7 +927,7 @@ function layoutSheet(pages, fields, table, options = {}, cache = null) {
   const approx = new Set();
   const results = new Map();
   const out = pages.map((page, p) => {
-    const sig = JSON.stringify(onPage[p].map((f) => [f.id, f.x, f.y, f.w, f.h, f.text ?? '']));
+    const sig = JSON.stringify(onPage[p].map((f) => [f.id, f.x, f.y, f.w, f.h, f.text ?? '', f.check === true]));
     let done = memo.done[p];
     if (done?.sig !== sig) {
       done = { sig, ...layoutPage(page, onPage[p], table, options) };
@@ -883,4 +1031,4 @@ function fillPlan(answers, texts, { onlyEmpty = false } = {}) {
   return { texts: out, filled, kept, replaced };
 }
 
-export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, placeAnswers, splitAnswers, fillPlan };
+export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findBoxes, findLines, rulesInBox, cellAt, boxAt, fieldAt, inkIn, orderFields, fieldSeed, crossStrokes, layoutSheet, placeAnswers, splitAnswers, fillPlan };

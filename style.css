@@ -906,6 +906,11 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   background: #fff; box-shadow: 0 0 0 1.5px var(--paper-ink), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 .sbox.is-selected .sbox-h { display: block; }
+/* Ankreuzkästchen (R48): durchsichtig über dem gedruckten Kästchen, das Kreuz malt die Vorschau.
+   Fokus auf Papier in Tinte; mit der Maus ein leiser Rand, damit man sieht, dass es ankreuzbar ist. */
+.scheck { position: absolute; border-radius: 2px; cursor: pointer; touch-action: manipulation; }
+.scheck:focus-visible { outline: 2px solid var(--paper-ink); outline-offset: 2px; }
+@media (hover: hover) { .scheck:hover { box-shadow: 0 0 0 2px rgba(30, 58, 155, 0.35); } }
 .sbox-nw { left: -14px; top: -14px; cursor: nwse-resize; }
 .sbox-ne { right: -14px; top: -14px; cursor: nesw-resize; }
 .sbox-sw { left: -14px; bottom: -14px; cursor: nesw-resize; }

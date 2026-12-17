@@ -1145,3 +1145,100 @@ test('Langes Blatt (ipad): GoodNotes je Seite vorbereitet, unveränderte Seiten 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// Ankreuzkästchen (R48): „☐ ja ☐ nein“ mit 4-mm-Kästchen. Ein Tipp setzt ein Kreuz in
+// Kästchengröße, ein weiterer nimmt es weg; ein Tipp auf „ja“ daneben trifft auch. Mit der
+// Tastatur: Tab und Leertaste. Ohne Linie entsteht ein Feld von 40 mm, nicht über anderen Feldern.
+const CHECKS = { y: 60, boxes: [25, 45], size: 4 };
+function checkboxPdf() {
+  const doc = new PdfDoc();
+  const page = doc.addPage();
+  page.fillColor(0, 0, 0);
+  page.text(25 * MM, 25 * MM, 16, 'Arbeitsblatt Biologie', true);
+  page.text(25 * MM, 50 * MM, 11, '1. Ist Chlorophyll grün?');
+  page.strokeColor(0, 0, 0).lineWidth(0.8);
+  for (const x of CHECKS.boxes) page.rect(x * MM, CHECKS.y * MM, CHECKS.size * MM, CHECKS.size * MM);
+  page.text(31 * MM, (CHECKS.y + 3.5) * MM, 11, 'ja');
+  page.text(51 * MM, (CHECKS.y + 3.5) * MM, 11, 'nein');
+  page.text(25 * MM, 90 * MM, 11, '2. Notizen');
+  return Buffer.from(doc.toBytes());
+}
+
+for (const device of ['desktop', 'ipad']) {
+  const touch = device !== 'desktop';
+  test(`Ankreuzkästchen (${device}): Tipp setzt und nimmt das Kreuz, ohne Linie ein Feld von 40 mm`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}app/?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    await page.setInputFiles('#sheet-file', { name: 'Kreuze.pdf', mimeType: 'application/pdf', buffer: checkboxPdf() });
+    await page.waitForSelector('#toast:not([hidden]):has-text("Tippe auf eine Linie")', { timeout: 20000 });
+    await page.waitForSelector('#sheet-layer .scheck');
+    const states = () => page.$$eval('#sheet-layer .scheck', (els) => els.map((el) => [el.getAttribute('aria-label'), el.getAttribute('aria-checked')]));
+    assert.deepEqual(await states(), [['Ankreuzkästchen 1', 'false'], ['Ankreuzkästchen 2', 'false']]);
+    // Tinte im Kästchen auf der Vorschau (das gedruckte Kästchen ist schwarz, das Kreuz blau)
+    const inkIn = (xmm) => page.evaluate(({ xmm, y, s }) => {
+      const c = document.getElementById('preview');
+      const k = c.width / 595.28;
+      const mm = 72 / 25.4;
+      const d = c.getContext('2d').getImageData(Math.round((xmm + 0.8) * mm * k), Math.round((y + 0.8) * mm * k), Math.round((s - 1.6) * mm * k), Math.round((s - 1.6) * mm * k)).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 2] > d[i] + 40) n++;
+      return n;
+    }, { xmm, y: CHECKS.y, s: CHECKS.size });
+    const crosses = async () => (await storedFields(page)).filter((f) => f.check);
+    assert.equal(await inkIn(25), 0);
+
+    // Tipp ins erste Kästchen: Kreuz
+    await tapSheet(page, 27, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'true');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').some((f) => f.check));
+    const [cross] = await crosses();
+    assert.ok(Math.abs(cross.x - 25 * MM) < 1 && Math.abs(cross.w - 4 * MM) < 1.5, `Kreuz in Kästchengröße: ${JSON.stringify(cross)}`);
+    await settle(page);
+    assert.ok(await inkIn(25) > 5, 'Kreuz in der Vorschau');
+    assert.equal(await inkIn(45), 0);
+    assert.equal(await page.locator('#sheet-fields li').count(), 0, 'ein Kreuz ist kein Feld in der Liste');
+    assert.equal(await page.isVisible('#sheet-paste'), false, 'ohne Felder kein „Antworten einfügen“');
+
+    // Noch ein Tipp: weg
+    await tapSheet(page, 27, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'false');
+    await settle(page);
+    assert.equal(await inkIn(25), 0);
+    // Auf „nein“ neben dem zweiten Kästchen: trifft das zweite
+    await tapSheet(page, 51.5, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-layer .scheck')[1]?.getAttribute('aria-checked') === 'true');
+    assert.deepEqual((await states()).map((s) => s[1]), ['false', 'true']);
+
+    if (!touch) {
+      // Tastatur: Fokus aufs erste Kästchen, Leertaste kreuzt an, noch einmal nimmt es weg
+      await page.locator('#sheet-layer .scheck').first().focus();
+      await page.keyboard.press('Space');
+      assert.deepEqual((await states()).map((s) => s[1]), ['true', 'true']);
+      assert.equal(await page.evaluate(() => document.activeElement?.className), 'scheck', 'Fokus bleibt');
+      await page.keyboard.press('Space');
+      assert.deepEqual((await states()).map((s) => s[1]), ['false', 'true']);
+    }
+
+    // Ohne Linie: ein Feld von 40 mm, das nicht über das nächste reicht
+    await tapSheet(page, 100, 120, touch);
+    await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+    if (touch) await page.locator('.sedit-done').tap();
+    else await page.keyboard.press('Escape');
+    await tapSheet(page, 80, 121, touch);
+    await page.waitForFunction(() => document.querySelectorAll('#sheet-layer .sbox:not(.is-band)').length === 2);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem(`handschrift.fields.v1.${JSON.parse(localStorage.getItem('handschrift.sheets.v1') ?? '{}').current}`) ?? '[]').filter((f) => !f.check).length === 2);
+    const [a, b] = (await storedFields(page)).filter((f) => !f.check).sort((p, q) => p.x - q.x);
+    assert.ok(Math.abs(b.w - 40 * MM) < 0.5, `erstes Feld 40 mm: ${b.w / MM}`);
+    assert.ok(a.x + a.w <= b.x, `zweites Feld endet vor dem ersten: ${(a.x + a.w) / MM} ≤ ${b.x / MM}`);
+    assert.ok(a.w < 40 * MM && a.w > 15 * MM, `${a.w / MM} mm`);
+
+    // Nach dem Neuladen ist das Kreuz noch da
+    await reloadApp(page);
+    await page.waitForSelector('#sheet-layer .scheck');
+    assert.deepEqual((await states()).map((s) => s[1]), ['false', 'true']);
+    assert.equal(await page.locator('#sheet-fields li').count(), 2);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}

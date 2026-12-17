@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=443e7095';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=ee54250a';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=f45ca078';
-import { layoutText, missingChars, fillTable } from './layout.js?v=02a38aac';
+import { DrawingGrid } from './draw.js?v=f4963e8a';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=f775c6dd';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=c3505201';
+import { layoutText, missingChars, fillTable } from './layout.js?v=7f12e228';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=5d67003c';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=4ba34321';
-import { handoffLink, readHandoff } from './handoff.js?v=399aecae';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=d3793b51';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=f6ba856b';
+import { handoffLink, readHandoff } from './handoff.js?v=bca0128d';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2f2070fb';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=4d0285f9';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=4a5286e4';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=d80a7ff5';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0172b7ea';
-import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=58afe2ef';
-import { createCloud } from './cloud.js?v=ea1177c9';
+import { fingerprint, changes, contains } from './sync.js?v=ba9614bd';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=b625d80d';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=f9a0e79a';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=ac1b91e0';
+import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
+import { createCloud } from './cloud.js?v=f96fb0b8';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=fdf8d88c';
-import { lang, tr } from './i18n.js?v=3a461eb3';
+import { lang, tr } from './i18n.js?v=474f1017';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=4e4887ef';
+} from './backup.js?v=ea0071ed';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1397,7 +1397,7 @@ async function buildGoodNotesInSteps() {
 // Felder, deren Text auch klein nicht hineinpasst, mit ihrer Nummer aus der Liste.
 function overfullFields() {
   if (mode !== 'sheet' || !sheet) return [];
-  return orderFields(editor.fields).flatMap((f, i) => (editor.results.get(f.id)?.overflow ? [{ id: f.id, n: i + 1 }] : []));
+  return orderFields(editor.textFields).flatMap((f, i) => (editor.results.get(f.id)?.overflow ? [{ id: f.id, n: i + 1 }] : []));
 }
 
 // Übervolle Felder laufen über gedruckte Aufgaben: sagen, welche, und wie es passt.
@@ -1698,7 +1698,7 @@ function setMode(next) {
 for (const input of document.querySelectorAll('input[name="mode"]')) input.addEventListener('change', () => setMode(input.value));
 
 function updateSheetPanel() {
-  const count = editor.fields.length;
+  const count = editor.textFields.length;
   $('sheet-name').textContent = sheet?.name ?? '';
   $('sheet-pick').textContent = sheet ? tr('Anderes') : tr('Öffnen');
   $('sheet-remove').hidden = !sheet;
@@ -1763,7 +1763,7 @@ function askPdfPassword(name) {
 // bleibt unter „Weitere Blätter“. Nur wenn es dort nicht liegt (der Browser speichert nichts oder
 // ist voll) und Felder Text haben, fragt die App vorher.
 function confirmReplace() {
-  if (!sheet || sheetStored || !editor.fields.some((f) => f.text?.trim())) return Promise.resolve(true);
+  if (!sheet || sheetStored || !editor.fields.some((f) => f.text?.trim() || f.check)) return Promise.resolve(true);
   return new Promise((resolve) => askDialog({
     title: tr('Anderes Blatt öffnen?'),
     text: [tr('„{name}“ ist nicht gespeichert und bleibt nur bis zum Neuladen. Öffnest du ein anderes Blatt, sind die Antworten darin weg.', { name: sheet.name })],
@@ -2005,7 +2005,7 @@ function pasteNotes({ unplaced, kept, replaced = 0 }) {
 }
 
 function updatePasteNote() {
-  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.fields.length);
+  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.textFields.length);
   $('paste-note').textContent = pasteNotes({ unplaced, ...fillPlan(answers, editor.orderedTexts(), { onlyEmpty: onlyEmpty() }) });
 }
 
@@ -2020,7 +2020,7 @@ $('paste-text').addEventListener('input', updatePasteNote);
 $('paste-only-empty').addEventListener('change', updatePasteNote);
 $('paste-close').addEventListener('click', () => $('paste-dialog').close());
 $('paste-apply').addEventListener('click', () => {
-  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.fields.length);
+  const { answers, unplaced } = placeAnswers($('paste-text').value, editor.textFields.length);
   const before = { sheet, texts: editor.texts() };
   const { filled, kept } = editor.fill(answers, { onlyEmpty: onlyEmpty() });
   $('paste-dialog').close();

@@ -64,11 +64,19 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
 - **Tippen** auf eine Antwortlinie, eine Lücke (`______`) oder in eine Tabellenzelle legt ein Feld an,
   das passt: bei Linien alle gleich langen, leeren Linien im gleichen Abstand darunter und darüber
   (mehrzeilige Antwort) samt Platz zum Schreiben darüber; bei einer Lücke nur die Lücke; in einer
-  Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile. Das geht auch,
+  Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile, etwa 40 mm breit;
+  liegt dort schon ein Feld, endet das neue davor (R48, `freeField()`). Das geht auch,
   während ein anderes Feld gewählt ist: Ein Tipp je Feld reicht. Gibt es für die Stelle schon ein Feld
   (Tipp knapp unter seine Linie), wird es gewählt statt verdoppelt; ein Tipp neben jede Linie wählt ab.
   Hat nur ein Teil eines Blocks schon ein Feld (etwa das erste, auf Linie 1 verkleinert, weil jede
   Linie eine eigene Antwort bekommt), legt ein Tipp auf eine andere Linie ein Feld nur für sie an.
+- **Ankreuzkästchen** (R48): Ein Tipp in ein kleines Kästchen („☐ ja ☐ nein“) setzt ein Kreuz in
+  Kästchengröße (zwei Striche, wie von Hand, in der Farbe und Stiftbreite der Handschrift, im PDF
+  und in GoodNotes radierbar), ein weiterer Tipp nimmt es weg. Die Trefferfläche ist etwa 11 mm
+  breit, so trifft auch ein Tipp auf „ja“ daneben. Mit der Tastatur: Tab bis zum Kästchen, Leertaste.
+  Ein Kreuz ist kein Feld: Es hat keine Nummer, steht nicht in der Liste und bekommt keine Antwort.
+  Es liegt mit `check: true` bei den Feldern im localStorage. Blätter, die vor dieser Erkennung
+  geöffnet wurden, haben keine erkannten Kästchen; einmal neu öffnen hilft.
 - **Aufziehen** mit Maus oder Stift (Apple Pencil zeichnet, der Finger scrollt weiter). Felder lassen
   sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder der Papierkorb).
 - **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Eingabe am Feld ist eine
@@ -120,7 +128,9 @@ Graustufenbild der Seite (150 dpi). Eine Linie ist eine Pixelzeile, die in Fenst
 dunkel genug ist, während 0,8 und 1,2 mm darüber und darunter fast nichts gedruckt ist; daran fällt
 Text heraus. Punkt- und Strichlinien halten Lücken bis 3 mm aus, im Foto zerfallene Punktlinien
 werden über leere Lücken wieder verbunden. Senkrechte Linien (dieselbe Suche auf dem gedrehten Bild)
-grenzen Tabellenzellen ab. Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Liegt das
+grenzen Tabellenzellen ab. Ankreuzkästchen sind zusammenhängende dunkle Flächen von 2,5 bis 8,5 mm,
+fast quadratisch, auf allen vier Seiten geschlossen und innen leer (`findBoxes()`); Buchstaben wie O
+fallen an den Seiten heraus, Tabellen und Kästchenpapier an der Größe. Fotos werden vorher wie ein Scan behandelt (`src/sheet.js`): Liegt das
 Blatt auf einem Tisch, sucht `findSheet()` es zuerst auf einer Kopie mit 400 Pixeln Länge als
 hellste zusammenhängende Fläche (an Kanten springt die Helligkeit, Schatten verlaufen weich), legt
 Geraden durch ihre Ränder und schneidet auf dieses Viereck zu; außerhalb wird es weiß. Hebt sich

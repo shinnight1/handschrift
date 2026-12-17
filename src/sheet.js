@@ -4,11 +4,11 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=d80a7ff5';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=f9a0e79a';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
-} from './sheetlist.js?v=58afe2ef';
-import { tr } from './i18n.js?v=3a461eb3';
+} from './sheetlist.js?v=05edd9d8';
+import { tr } from './i18n.js?v=474f1017';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -132,9 +132,9 @@ async function canvasToPage(source, width, height, { photo = false, straight = f
   const scale = Math.min(ANALYSIS_DPI / 72, canvas.width / width);
   const aw = Math.max(1, Math.round(width * scale));
   const ah = Math.max(1, Math.round(height * scale));
-  const { rules, columns } = findLines(grayOf(canvas, aw, ah), aw, ah, aw / width, { photo });
+  const { rules, columns, boxes } = findLines(grayOf(canvas, aw, ah), aw, ah, aw / width, { photo });
   canvas.width = canvas.height = 0;
-  return { width, height, jpeg, rules, columns };
+  return { width, height, jpeg, rules, columns, boxes };
 }
 
 // askPassword({again}): fragt nach dem Passwort eines geschützten PDFs (again: das letzte war
@@ -454,7 +454,8 @@ async function restoreSheet() {
   return sheet ?? null;
 }
 
-// Felder nur prüfen und runden; was nicht passt, fällt weg.
+// Felder nur prüfen und runden; was nicht passt, fällt weg. check: ein Kreuz in einem
+// Ankreuzkästchen (R48), ohne Text.
 function cleanFields(list, sheet) {
   if (!Array.isArray(list) || !sheet) return [];
   const num = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN);
@@ -462,7 +463,8 @@ function cleanFields(list, sheet) {
     id: typeof f?.id === 'string' ? f.id : newId(),
     page: Number.isInteger(f?.page) ? f.page : -1,
     x: num(f?.x), y: num(f?.y), w: num(f?.w), h: num(f?.h),
-    text: typeof f?.text === 'string' ? f.text : '',
+    text: typeof f?.text === 'string' && f?.check !== true ? f.text : '',
+    ...(f?.check === true ? { check: true } : {}),
   })).filter((f) => sheet.pages[f.page] && [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0);
 }
 
@@ -538,6 +540,8 @@ class SheetEditor {
     this.results = new Map();
     this.boxes = new Map(); // Id → Element über der Vorschau
     this.items = new Map(); // Id → Eintrag in der Liste
+    this.checks = []; // Elemente über den Ankreuzkästchen der Seite (R48)
+    this.checkOf = new WeakMap(); // Element → erkanntes Kästchen
     this.gesture = null;
 
     // Eingabe direkt am gewählten Feld, eine Zeile hoch (R36): Text, Löschen, Fertig nebeneinander.
@@ -638,6 +642,10 @@ class SheetEditor {
 
   field(id) { return this.fields.find((f) => f.id === id) ?? null; }
 
+  // Felder für Text, ohne die Kreuze in Ankreuzkästchen (R48): nur sie haben Nummern, stehen in
+  // der Liste und bekommen Antworten.
+  get textFields() { return this.fields.filter((f) => !f.check); }
+
   get pageSize() { return this.sheet?.pages[this.page] ?? null; }
 
   // Punkte pro CSS-Pixel der Vorschau
@@ -667,14 +675,31 @@ class SheetEditor {
     return f;
   }
 
-  remove(id) {
+  // quiet: ohne Meldung mit Rückgängig (ein Kreuz nimmt man mit einem weiteren Tipp zurück)
+  remove(id, { quiet = false } = {}) {
     const i = this.fields.findIndex((f) => f.id === id);
     if (i < 0) return;
     const [f] = this.fields.splice(i, 1);
     if (this.selected === id) this.selected = null;
     this.render();
     this.onChange('shape');
-    this.onRemove?.(f, i);
+    if (!quiet) this.onRemove?.(f, i);
+  }
+
+  // Kreuz im Ankreuzkästchen box (R48) auf der offenen Seite, oder null
+  crossIn(box) {
+    return this.fields.find((f) => f.check && f.page === this.page && overlap(f, box) > 0.5) ?? null;
+  }
+
+  // Ein Tipp setzt das Kreuz, ein weiterer nimmt es weg. Ein gewähltes Feld ist danach nicht mehr
+  // gewählt: Wer ankreuzt, ist mit dem Text fertig.
+  toggleCross(box) {
+    this.selected = null;
+    const cross = this.crossIn(box);
+    if (cross) { this.remove(cross.id, { quiet: true }); return; }
+    this.fields.push({ id: newId(), page: this.page, text: '', check: true, x: box.x, y: box.y, w: box.w, h: box.h });
+    this.render();
+    this.onChange('shape');
   }
 
   restore(f, index) {
@@ -702,7 +727,7 @@ class SheetEditor {
   // Antworten aus placeAnswers(): Index = Feld in Lesereihenfolge. onlyEmpty: Felder mit Text
   // behalten ihn. Liefert fillPlan() (worksheet.js): wie viele Felder Text bekamen und mehr.
   fill(answers, { onlyEmpty = false } = {}) {
-    const order = orderFields(this.fields);
+    const order = orderFields(this.textFields);
     const plan = fillPlan(answers, this.orderedTexts(), { onlyEmpty });
     this.setTexts(new Map(order.flatMap((f, i) => (typeof plan.texts[i] === 'string' ? [[f.id, plan.texts[i]]] : []))));
     return plan;
@@ -710,12 +735,12 @@ class SheetEditor {
 
   // Text der Felder in Lesereihenfolge
   orderedTexts() {
-    return orderFields(this.fields).map((f) => f.text ?? '');
+    return orderFields(this.textFields).map((f) => f.text ?? '');
   }
 
   // Text aller Felder (Id → Text), etwa um „Verteilen“ rückgängig zu machen
   texts() {
-    return new Map(this.fields.map((f) => [f.id, f.text ?? '']));
+    return new Map(this.textFields.map((f) => [f.id, f.text ?? '']));
   }
 
   // Text mehrerer Felder auf einmal (Id → Text); Felder, die es nicht mehr gibt, fallen weg
@@ -798,18 +823,19 @@ class SheetEditor {
     if (!this.sheet) {
       for (const el of this.boxes.values()) el.remove();
       this.boxes.clear();
+      this.renderChecks();
       this.editor.hidden = true;
       this.setBar(false);
       this.renderList();
       return;
     }
     const page = this.pageSize;
-    const order = orderFields(this.fields);
+    const order = orderFields(this.textFields);
     const number = new Map(order.map((f, i) => [f.id, i + 1]));
     const pct = (v, of) => `${((100 * v) / of).toFixed(3)}%`;
     const shown = new Set();
     for (const f of this.fields) {
-      if (f.page !== this.page) continue;
+      if (f.page !== this.page || f.check) continue;
       shown.add(f.id);
       let el = this.boxes.get(f.id);
       if (!el) {
@@ -837,14 +863,48 @@ class SheetEditor {
     for (const [id, el] of this.boxes) {
       if (!shown.has(id)) { el.remove(); this.boxes.delete(id); }
     }
+    this.renderChecks();
     this.placeEditor(number);
     this.renderList(order, number);
+  }
+
+  // Ankreuzkästchen der Seite (R48): durchsichtige Flächen über den erkannten Kästchen, das Kreuz
+  // malt die Vorschau. Mit Tab erreichbar, Leertaste oder Enter kreuzt an; Maus, Finger und Stift
+  // gehen über tap() (dort mit größerer Trefferfläche als das Kästchen selbst).
+  renderChecks() {
+    const page = this.sheet ? this.pageSize : null;
+    const boxes = page?.boxes ?? [];
+    while (this.checks.length > boxes.length) this.checks.pop().remove();
+    const pct = (v, of) => `${((100 * v) / of).toFixed(3)}%`;
+    boxes.forEach((b, i) => {
+      let el = this.checks[i];
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'scheck';
+        el.tabIndex = 0;
+        el.setAttribute('role', 'checkbox');
+        el.addEventListener('keydown', (e) => {
+          if (e.key !== ' ' && e.key !== 'Enter') return;
+          e.preventDefault();
+          this.toggleCross(this.checkOf.get(el));
+          el.focus({ preventScroll: true });
+        });
+        // Klick ohne Zeiger (Screenreader); mit Zeiger hat tap() schon angekreuzt
+        el.addEventListener('click', (e) => { if (e.detail === 0) this.toggleCross(this.checkOf.get(el)); });
+        this.layer.insertBefore(el, this.band);
+        this.checks.push(el);
+      }
+      this.checkOf.set(el, b);
+      Object.assign(el.style, { left: pct(b.x, page.width), top: pct(b.y, page.height), width: pct(b.w, page.width), height: pct(b.h, page.height) });
+      el.setAttribute('aria-checked', String(Boolean(this.crossIn(b))));
+      el.setAttribute('aria-label', tr('Ankreuzkästchen {n}', { n: i + 1 }));
+    });
   }
 
   // Eingabe am gewählten Feld (R36): darunter, wenn sie dort ins Blatt passt und nichts Gedrucktes
   // verdeckt; liegt darunter Text (meist die nächste Aufgabe), steht sie über dem Feld. Am Handy
   // ist sie beim Tippen eine Leiste über der Bildschirmtastatur.
-  placeEditor(number = new Map(orderFields(this.fields).map((f, i) => [f.id, i + 1]))) {
+  placeEditor(number = new Map(orderFields(this.textFields).map((f, i) => [f.id, i + 1]))) {
     const f = this.field(this.selected);
     if (!f || f.page !== this.page) { this.editor.hidden = true; this.setBar(false); return; }
     const page = this.pageSize;
@@ -896,7 +956,7 @@ class SheetEditor {
     }
   }
 
-  renderList(order = orderFields(this.fields), number = new Map(order.map((f, i) => [f.id, i + 1]))) {
+  renderList(order = orderFields(this.textFields), number = new Map(order.map((f, i) => [f.id, i + 1]))) {
     const keep = new Set(order.map((f) => f.id));
     for (const [id, li] of this.items) {
       if (!keep.has(id)) { li.remove(); this.items.delete(id); }
@@ -1060,20 +1120,24 @@ class SheetEditor {
     return { x: ax, y: ay, w: clamp(Math.max(x0, x1), 0, page.width) - ax, h: clamp(Math.max(y0, y1), 0, page.height) - ay };
   }
 
-  // Tipp aufs Blatt außerhalb der Felder: Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
+  // Tipp aufs Blatt außerhalb der Felder: Trifft er ein Ankreuzkästchen (oder knapp daneben), setzt
+  // oder nimmt er das Kreuz (R48). Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
   // entsteht dort sofort ein neues Feld, auch wenn gerade eines gewählt ist (R36: vorher wählte
   // der erste Tipp nur ab). Gibt es für diese Stelle schon ein Feld (Tipp knapp unter seine letzte
   // Linie), wird es gewählt statt verdoppelt. Hat nur ein Teil eines Blocks mit mehreren Linien
   // ein Feld (das erste Feld auf Linie 1 verkleinert, weil jede Linie eine eigene Antwort bekommt),
   // bekommt das neue Feld nur die angetippte Linie. Ein Tipp neben jede Linie wählt ab; ist nichts
-  // gewählt, legt er ein Feld für eine Zeile an.
+  // gewählt, legt er ein Feld für eine Zeile an, aber nicht über andere Felder.
   tap(x, y) {
-    const box = fieldAt(this.pageSize, x, y);
-    if (!box.snapped && this.selected) { this.select(null); return; }
+    const hit = boxAt(this.pageSize, x, y);
+    if (hit) { this.toggleCross(hit); return; }
     const mine = this.fields.filter((f) => f.page === this.page);
-    const same = mine.some((f) => cover(f, box) > 0.5);
-    const want = box.row && !same && mine.some((f) => overlap(f, box) > 0) ? box.row : box;
-    const twin = mine.find((f) => overlap(f, want) > 0.5);
+    const box = fieldAt(this.pageSize, x, y, mine);
+    if (!box || (!box.snapped && this.selected)) { if (this.selected) this.select(null); return; }
+    const texts = mine.filter((f) => !f.check);
+    const same = texts.some((f) => cover(f, box) > 0.5);
+    const want = box.row && !same && texts.some((f) => overlap(f, box) > 0) ? box.row : box;
+    const twin = texts.find((f) => overlap(f, want) > 0.5);
     if (twin) { this.select(twin.id, { focus: true }); return; }
     this.add(want);
   }

@@ -15,7 +15,7 @@ import { ProtoWriter } from '../src/goodnotes/proto.js';
 import { DEFAULT_SETTINGS, pickSettings, cleanSettings, lineSpacing, layoutOptions } from '../src/compose.js';
 import { loadFonts, presetProfile, presetById } from '../src/presets.js';
 import {
-  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers, placeAnswers, fillPlan,
+  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, boxAt, fieldAt, crossStrokes, inkIn, orderFields, layoutSheet, splitAnswers, placeAnswers, fillPlan,
 } from '../src/worksheet.js';
 import { encodeJpeg } from '../agent/thumbnail.mjs';
 import { photoSheet, deskPhoto, shrink } from './desk-photo.mjs';
@@ -199,10 +199,117 @@ test('Arbeitsblatt: Tipp auf Linie, Lücke oder Zelle ergibt das passende Feld',
   assert.ok(cell.x > 80 && cell.x < 82 && cell.x + cell.w < 190 && cell.x + cell.w > 187, `Zelle waagerecht: ${cell.x}–${cell.x + cell.w}`);
   assert.ok(cell.y > 170 && cell.y + cell.h < 180, `Zelle senkrecht: ${cell.y}–${cell.y + cell.h}`);
   assert.equal(cellAt(page, 60 * MM, 85 * MM), null, 'Antwortlinien sind keine Tabelle');
-  // Nichts in der Nähe: Feld für eine Zeile
+  // Nichts in der Nähe: Feld für eine Zeile, etwa 40 mm breit (R48)
   const free = tap(100, 300);
   assert.equal(free.snapped, false);
   near(free.h, 10, 0.01, 'freies Feld');
+  near(free.w, 40, 0.01, 'nicht mehr 70 mm über die Nachbaroptionen');
+});
+
+// Blatt mit Ankreuzkästchen (R48), 150 dpi: „☐ ja ☐ nein“ in 3, 4, 6 und 8 mm, dazu, was keines
+// ist: ausgemaltes Quadrat, Kreis, zu großes Quadrat (10 mm), Kästchenpapier, ein Kästchen an einer
+// Linie, ein offenes Kästchen (eine Seite fehlt), ein Rechteck 4 × 8 mm.
+function boxesRaster() {
+  const scale = 150 / 72;
+  const W = Math.round(595.28 * scale);
+  const H = Math.round(841.89 * scale);
+  const gray = new Uint8Array(W * H).fill(250);
+  const px = (mm) => Math.round(mm * MM * scale);
+  const rect = (x0, y0, w, h, v = 20) => {
+    for (let y = px(y0); y < Math.max(px(y0) + 1, px(y0 + h)); y++) for (let x = px(x0); x < Math.max(px(x0) + 1, px(x0 + w)); x++) gray[y * W + x] = v;
+  };
+  const frame = (x, y, w, h, t = 0.3, sides = 'tblr') => {
+    if (sides.includes('t')) rect(x, y, w, t);
+    if (sides.includes('b')) rect(x, y + h - t, w, t);
+    if (sides.includes('l')) rect(x, y, t, h);
+    if (sides.includes('r')) rect(x + w - t, y, t, h);
+  };
+  const want = [[20, 30, 3], [40, 30, 3], [20, 50, 4], [40, 50, 4], [20, 70, 6], [40, 70, 6], [20, 90, 8], [45, 90, 8]];
+  for (const [x, y, s] of want) frame(x, y, s, s);
+  rect(100, 30, 5, 5); // ausgemalt
+  for (let a = 0; a < 720; a++) { // Kreis, 5 mm
+    const r = 2.5;
+    rect(102.5 + r * Math.cos(a / 114.6) - 0.15, 52.5 + r * Math.sin(a / 114.6) - 0.15, 0.3, 0.3);
+  }
+  frame(100, 70, 10, 10); // zu groß
+  for (let i = 0; i <= 6; i++) { rect(100 + 5 * i, 100, 0.25, 30); rect(100, 100 + 5 * i, 30, 0.25); } // Kästchenpapier
+  frame(20, 130, 5, 5); rect(25, 134.7, 60, 0.3); // Kästchen an einer Linie
+  frame(20, 150, 5, 5, 0.3, 'tbl'); // offen
+  frame(40, 150, 4, 8); // Rechteck
+  return { gray, W, H, scale, want };
+}
+
+test('Ankreuzkästchen (R48): kleine geschlossene Quadrate werden gefunden, anderes nicht', () => {
+  const { gray, W, H, scale, want } = boxesRaster();
+  const { boxes } = detectLines(gray, W, H, scale);
+  const mm = (v) => Math.round((v / MM) * 10) / 10;
+  assert.equal(boxes.length, want.length, `gefunden: ${JSON.stringify(boxes.map((b) => [mm(b.x), mm(b.y), mm(b.w)]))}`);
+  want.forEach(([x, y, s], i) => {
+    near(boxes[i].x / MM, x, 0.5, `Kästchen ${i + 1} links`);
+    near(boxes[i].y / MM, y, 0.5, `Kästchen ${i + 1} oben`);
+    near(boxes[i].w / MM, s, 0.5, `Kästchen ${i + 1} breit`);
+  });
+  // Das Übungsblatt mit Linien, Text und Tabelle hat keine
+  const sheet = worksheetRaster();
+  assert.deepEqual(detectLines(sheet.gray, sheet.W, sheet.H, sheet.scale).boxes, []);
+
+  // Ein Tipp trifft das nächste Kästchen, auch knapp daneben; weiter weg keins
+  const page = { width: 595.28, height: 841.89, boxes };
+  assert.equal(boxAt(page, 21.5 * MM, 31.5 * MM), boxes[0], 'mitten hinein');
+  assert.equal(boxAt(page, 25 * MM, 31.5 * MM), boxes[0], 'auf „ja“ daneben');
+  assert.equal(boxAt(page, 41 * MM, 31.5 * MM), boxes[1], 'das nächste Kästchen');
+  assert.equal(boxAt(page, 30.5 * MM, 31.5 * MM), null, 'mitten zwischen zwei Kästchen: keins');
+  assert.equal(boxAt(page, 21.5 * MM, 40 * MM), null, 'weit darunter');
+  assert.equal(boxAt({ width: 595.28, height: 841.89 }, 21.5 * MM, 31.5 * MM), null, 'Blatt von früher ohne Kästchen');
+});
+
+test('Ankreuzkästchen (R48): ein Kreuz in Kästchengröße, als Striche im Satz', () => {
+  const f = { id: 'k1', page: 0, x: 20 * MM, y: 30 * MM, w: 4 * MM, h: 4 * MM, text: '', check: true };
+  const cross = crossStrokes(f, { penWidthMm: 0.5, seed: 2 });
+  assert.equal(cross.length, 2, 'zwei Striche');
+  const pts = cross.flatMap((st) => st.points);
+  const xs = pts.map(([x]) => x);
+  const ys = pts.map(([, y]) => y);
+  assert.ok(Math.min(...xs) >= f.x - 0.5 * MM && Math.max(...xs) <= f.x + f.w + 0.5 * MM, 'waagerecht im Kästchen');
+  assert.ok(Math.min(...ys) >= f.y - 0.5 * MM && Math.max(...ys) <= f.y + f.h + 0.5 * MM, 'senkrecht im Kästchen');
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 0.6 * f.w, 'füllt das Kästchen');
+  assert.ok(cross.every((st) => Math.abs(st.width - 0.5 * MM) < 1e-9), 'Stiftbreite aus den Einstellungen');
+  assert.deepEqual(crossStrokes(f, { penWidthMm: 0.5, seed: 2 }), cross, 'immer gleich');
+  assert.notDeepEqual(crossStrokes({ ...f, id: 'k2' }, { penWidthMm: 0.5, seed: 2 }), cross, 'jedes Kreuz etwas anders');
+
+  // Im Satz: das Kreuz auf seiner Seite, ohne Text, ohne Ergebnis wie ein Feld
+  const pages = [{ width: 595.28, height: 841.89, rules: [] }, { width: 595.28, height: 841.89, rules: [] }];
+  const res = layoutSheet(pages, [{ ...f, page: 1 }, { id: 'a', page: 0, x: 20 * MM, y: 60 * MM, w: 80 * MM, h: 10 * MM, text: 'ja' }], OWN, { seed: 2, penWidthMm: 0.5 });
+  assert.deepEqual(res.pages[1].strokes, cross);
+  assert.deepEqual([...res.fields.keys()], ['a']);
+  const pdf = latin1(pagesToPdf(res.pages, { paper: 'blank', layout: res }));
+  assert.equal((pdf.match(/ l S/g) ?? []).length >= 2, true, 'Kreuz im PDF');
+  const [, gn] = pagesToGoodNotes(res.pages, { paper: 'blank', layout: res });
+  const entries = readStoredZip(gn);
+  assert.equal(decodeRecords(entries.get([...entries.keys()].find((n) => n.startsWith('notes/')))).length, 4, 'zwei radierbare Striche in GoodNotes');
+});
+
+test('Feld ohne Linie (R48): etwa 40 mm breit und nicht über anderen Feldern', () => {
+  const page = { width: 595.28, height: 841.89, rules: [], columns: [] };
+  const mm = (f) => f && [f.x, f.y, f.w, f.h].map((v) => Math.round((v / MM) * 10) / 10);
+  const free = fieldAt(page, 100 * MM, 100 * MM);
+  assert.deepEqual(mm(free), [98, 95, 40, 10]);
+  assert.equal(free.snapped, false);
+  // Rechts daneben liegt ein Feld: endet davor
+  const right = { x: 120 * MM, y: 90 * MM, w: 50 * MM, h: 20 * MM };
+  assert.deepEqual(mm(fieldAt(page, 100 * MM, 100 * MM, [right])), [98, 95, 21.5, 10]);
+  // Links: beginnt danach
+  const left = { x: 60 * MM, y: 96 * MM, w: 40 * MM, h: 8 * MM };
+  assert.deepEqual(mm(fieldAt(page, 101 * MM, 100 * MM, [left])), [100.5, 95, 38.5, 10]);
+  // Darunter: niedriger
+  const below = { x: 90 * MM, y: 102 * MM, w: 60 * MM, h: 10 * MM };
+  assert.deepEqual(mm(fieldAt(page, 100 * MM, 99 * MM, [below])), [98, 94, 40, 7.5]);
+  // Darüber und darunter so eng, dass kein Feld mehr passt
+  const above = { x: 90 * MM, y: 90 * MM, w: 60 * MM, h: 8 * MM };
+  assert.equal(fieldAt(page, 100 * MM, 100 * MM, [above, below]), null);
+  // Am Rand der Seite bleibt es auf dem Blatt
+  const edge = fieldAt(page, 205 * MM, 100 * MM);
+  assert.ok(edge.x + edge.w <= page.width - 2 * MM + 1e-9 && edge.w > 39 * MM);
 });
 
 test('Arbeitsblatt: gedruckter Text im Rechteck wird gezählt, leerer Platz nicht', () => {
