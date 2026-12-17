@@ -423,6 +423,14 @@ test('MCP-Server: beantwortet ping, während ein Werkzeug läuft; Abbruch schrei
 
 // ---------- Paket zum Herunterladen ----------
 
+test('Die Seiten „Mit KI“ nennen die Größe des ZIPs, auf 10 % genau', () => {
+  const kb = readFileSync(join(ROOT, ZIP_PATH)).length / 1024;
+  for (const page of ['ki/index.html', 'en/ai/index.html']) {
+    const said = Number(/siebwrite-skill\.zip<\/a> \((\d+) KB\)/.exec(readFileSync(join(ROOT, page), 'utf8'))?.[1]);
+    assert.ok(Math.abs(said - kb) <= kb * 0.1, `${page}: ${said} KB, das ZIP hat ${Math.round(kb)} KB`);
+  }
+});
+
 test('ZIP zum Herunterladen ist aktuell (sonst node tools/build-agent.mjs) und läuft entpackt', async () => {
   // Ohne .nojekyll macht GitHub Pages aus agent/SKILL.md (Kopfzeilen!) eine HTML-Seite, und der Link auf /ki/ geht ins Leere.
   assert.ok(existsSync(join(ROOT, '.nojekyll')), '.nojekyll fehlt');
