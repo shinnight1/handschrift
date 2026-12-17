@@ -113,3 +113,17 @@ test('Letter: auf der englischen Seite in den USA vorgewählt, eine gespeicherte
     await other.context.close();
   }
 });
+
+test('Hilfe zur Ausrichtung: ->Titel<-, ->Datum-> und --- brechen nicht am Strich um', { skip: site.skip }, async () => {
+  for (const [lang, path, widths] of [['de', 'app/?hand=print#setzen', [320, 700, 1180]], ['en', 'en/app/?hand=print#compose', [320, 700, 1180]]]) {
+    for (const width of widths) {
+      const { page, errors, context } = await site.newPage('desktop', { viewport: { width, height: 900 }, locale: lang === 'en' ? 'en-GB' : 'de-DE' });
+      await openApp(page, `${site.url}${path}`);
+      const marks = await page.$$eval('#layout-help .nobr', (els) => els.map((el) => ({ text: el.textContent, lines: el.getClientRects().length })));
+      assert.deepEqual(marks.map((m) => m.text), ['->Titel<-', '->Datum->', '---'].map((t) => (lang === 'en' ? t.replace('Titel', 'Title').replace('Datum', 'date') : t)));
+      assert.ok(marks.every((m) => m.lines === 1), `${lang} ${width}: ${JSON.stringify(marks)}`);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  }
+});

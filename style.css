@@ -839,6 +839,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   .export .btn-primary { flex: 2.2 1 0; }
 }
 .hint { font-size: var(--fs-xs); color: var(--muted); margin: 0; }
+.nobr { white-space: nowrap; } /* Schreibweisen wie ->Titel<- und --- nicht am Strich umbrechen */
 .hint-warn { color: #ff9b9e; }
 
 /* Papier: kleine Ausschnitte wie in GoodNotes' Vorlagenwahl. Breit (8,7 mm) und schmal
