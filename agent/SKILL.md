@@ -9,6 +9,7 @@ Siebwrite writes text letter by letter in a handwriting, with small natural vari
 
 - `.goodnotes` files: real ballpoint strokes; the GoodNotes eraser and lasso work on them like on the user's own writing. One file per page.
 - a PDF with vector strokes, for any other app or for printing.
+- SVG files for pen plotters (`--svg`): one file per page, sizes in millimetres, one path per stroke. The paper lines sit in their own group with the id `paper`; hide it to plot only the handwriting.
 
 Needs Node.js 18 or newer. Nothing to install, no network.
 
@@ -33,6 +34,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 | `--pen <mm>` | pen width in mm, 0.15 to 0.9 (default 0.35) |
 | `--spacing <mm>` | line spacing in mm, 5 to 15, only on `grid` and `blank` paper (ruled paper has its own). On `grid` it snaps to 5, 10 or 15 like the app |
 | `--pdf` | a PDF instead of `.goodnotes` files |
+| `--svg` | one SVG per page for a pen plotter instead of `.goodnotes` files (MCP: `output: "svg"`) |
 | `--seed <n>` | other letter variants, if the user wants it to look different. The `link` carries it as `&seed=<n>`, so the app shows the same variants |
 | `--lang en` | English file names and link (default `de`) |
 | `--keep-markdown` | write `#`, `*`, `==`, `~~` and `!!` literally instead of cleaning up Markdown and drawing headings, highlights and red (with `--link`, the link gets `&markdown=keep`) |

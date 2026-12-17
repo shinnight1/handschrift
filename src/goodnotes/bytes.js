@@ -59,6 +59,15 @@ function fromBase64(b64) {
   return new Uint8Array(Buffer.from(b64, 'base64'));
 }
 
+function toBase64(bytes) {
+  if (typeof btoa === 'function') {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  return Buffer.from(bytes).toString('base64');
+}
+
 function uuid() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID().toUpperCase();
   const b = new Uint8Array(16);
@@ -75,4 +84,4 @@ function randomU32() {
   return a[0];
 }
 
-export { ByteWriter, utf8, fromUtf8, concat, fromBase64, uuid, randomU32 };
+export { ByteWriter, utf8, fromUtf8, concat, fromBase64, toBase64, uuid, randomU32 };

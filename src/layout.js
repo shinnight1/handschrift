@@ -5,8 +5,8 @@
 // layoutText() füllt ganze Seiten, layoutBox() ein Feld auf einem Arbeitsblatt
 // (worksheet.js); beide nutzen denselben Setzer.
 
-import { MM } from './pdf.js?v=15f902c0';
-import { measureXHeight } from './profile.js?v=d1ec2461';
+import { MM } from './pdf.js?v=aac2d992';
+import { measureXHeight } from './profile.js?v=2ad4fe82';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';

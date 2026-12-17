@@ -1,7 +1,7 @@
 // Protobuf-Wire-Format: nur das, was der GoodNotes-Writer braucht, plus ein
 // schemaloser Decoder für Tests und zum Untersuchen von Dateien.
 
-import { ByteWriter, utf8, concat } from './bytes.js?v=1d82511c';
+import { ByteWriter, utf8, concat } from './bytes.js?v=62e2da98';
 
 function varintBytes(value) {
   let v = BigInt(value);

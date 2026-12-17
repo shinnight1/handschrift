@@ -1,7 +1,7 @@
 // TPL-Speicherabbild (Troy Hanson, "tpl\0"), in dem GoodNotes die Punkte eines
 // Strichs ablegt. Wir schreiben nur das Kugelschreiber-Format.
 
-import { ByteWriter } from './bytes.js?v=1d82511c';
+import { ByteWriter } from './bytes.js?v=62e2da98';
 
 const BALLPOINT_FORMAT = 'vuA(v)A(S(uu))A(S(uuuu))vA(f)';
 

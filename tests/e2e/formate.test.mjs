@@ -1,0 +1,146 @@
+// Browser-Test: „Mehr Formate“ (R39). SVG und PNG als Download, mehrere Seiten als ZIP, „Als Bild
+// teilen“ nur, wo der Browser Bilder teilen kann (Attrappe wie in share.test.mjs).
+// Läuft nur mit Playwright (siehe harness.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openSite, openApp, settle, download } from './harness.mjs';
+import { readStoredZip } from '../../src/goodnotes/zip.js';
+
+const site = await openSite();
+
+// Breite, Höhe und Pixel je Meter (pHYs) eines PNG
+function pngInfo(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  assert.equal(String.fromCharCode(...bytes.subarray(1, 4)), 'PNG');
+  const info = { width: v.getUint32(16), height: v.getUint32(20), chunks: [] };
+  for (let at = 8; at < bytes.length;) {
+    const len = v.getUint32(at);
+    const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    info.chunks.push(type);
+    if (type === 'pHYs') info.ppm = [v.getUint32(at + 8), v.getUint32(at + 12), bytes[at + 16]];
+    at += 12 + len;
+  }
+  return info;
+}
+
+// Das SVG im Browser lesen, wie ein Programm es öffnet: Fehler, Maße, Gruppen und Pfade
+const readSvg = (page, text) => page.evaluate((src) => {
+  const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+  const svg = doc.documentElement;
+  return {
+    error: doc.querySelector('parsererror')?.textContent ?? null,
+    width: svg.getAttribute('width'),
+    height: svg.getAttribute('height'),
+    groups: [...svg.children].filter((el) => el.localName === 'g').map((g) => [g.id, g.querySelector(':scope > title')?.textContent, g.querySelectorAll('path').length]),
+    title: svg.querySelector(':scope > title')?.textContent,
+  };
+}, text);
+
+test('Mehr Formate (Rechner): SVG und PNG mit 300 dpi, zwei Seiten als ZIP, kein Teilen', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.fill('#text', 'Liebe Oma, hier ist ein Brief.');
+  await page.waitForFunction(() => !document.getElementById('more-formats').disabled);
+  assert.equal(await page.textContent('#more-formats'), 'Mehr Formate');
+  await page.click('#more-formats');
+  await page.waitForSelector('#formats-dialog[open]');
+  assert.equal(await page.isHidden('#share-png-row'), true, 'Chromium am Rechner teilt keine Bilder');
+  assert.equal(await page.getByRole('dialog', { name: 'Mehr Formate' }).isVisible(), true);
+
+  const svg = await download(page, '#save-svg');
+  assert.equal(svg.name, 'Handschrift - Liebe Oma hier.svg');
+  const read = await readSvg(page, new TextDecoder().decode(svg.bytes));
+  assert.equal(read.error, null);
+  assert.deepEqual([read.width, read.height], ['210mm', '297mm']);
+  assert.equal(read.title, 'Handschrift - Liebe Oma hier');
+  assert.equal(read.groups.length, 2);
+  assert.deepEqual(read.groups[0].slice(0, 2), ['paper', 'Papier']);
+  assert.ok(read.groups[0][2] > 20, 'Linien des Papiers');
+  assert.deepEqual(read.groups[1].slice(0, 2), ['handwriting', 'Handschrift']);
+  assert.ok(read.groups[1][2] > 20, 'ein Pfad je Strich');
+  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('SVG gespeichert'));
+
+  const png = await download(page, '#save-png');
+  assert.equal(png.name, 'Handschrift - Liebe Oma hier.png');
+  const info = pngInfo(png.bytes);
+  assert.deepEqual([info.width, info.height], [2480, 3508], 'A4 mit 300 dpi');
+  assert.deepEqual(info.ppm, [11811, 11811, 1]);
+  assert.equal(info.chunks[1], 'pHYs');
+  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('PNG gespeichert'));
+
+  // Schließen mit dem Knopf, dann zwei Seiten: je Format ein ZIP mit „(Seite 1 von 2)“
+  await page.click('#formats-close');
+  assert.equal(await page.isHidden('#formats-dialog'), true);
+  await page.fill('#text', 'Erste Seite\n---\nZweite Seite');
+  await page.waitForFunction(() => /\/2$/.test(document.getElementById('sheet-info').textContent));
+  await page.click('#more-formats');
+  const svgZip = await download(page, '#save-svg');
+  assert.equal(svgZip.name, 'Handschrift - Erste Seite Zweite.zip');
+  const svgs = readStoredZip(svgZip.bytes);
+  assert.deepEqual([...svgs.keys()], ['Handschrift - Erste Seite Zweite (Seite 1 von 2).svg', 'Handschrift - Erste Seite Zweite (Seite 2 von 2).svg']);
+  for (const bytes of svgs.values()) assert.equal((await readSvg(page, new TextDecoder().decode(bytes))).error, null);
+  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('ZIP mit 2 Dateien geladen.'));
+  const pngZip = await download(page, '#save-png');
+  const pngs = readStoredZip(pngZip.bytes);
+  assert.deepEqual([...pngs.keys()], ['Handschrift - Erste Seite Zweite (Seite 1 von 2).png', 'Handschrift - Erste Seite Zweite (Seite 2 von 2).png']);
+  for (const bytes of pngs.values()) assert.deepEqual(pngInfo(bytes).ppm, [11811, 11811, 1]);
+
+  // Escape schließt das Fenster, der Fokus geht zurück auf den Knopf
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.getElementById('formats-dialog').open);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'more-formats');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Mehr Formate (iPad): als Bild teilen, SVG trotzdem als Datei, zweiter Tipp nach NotAllowedError', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('ipad');
+  await page.addInitScript(() => {
+    window.__shared = [];
+    window.__shareFails = null;
+    navigator.canShare = (data) => Array.isArray(data?.files) && data.files.length > 0 && data.files.every((f) => f instanceof File);
+    navigator.share = async (data) => {
+      window.__shared.push(data.files.map((f) => [f.name, f.type, f.size]));
+      if (window.__shareFails) {
+        const name = window.__shareFails;
+        window.__shareFails = null;
+        throw new DOMException('Attrappe', name);
+      }
+    };
+  });
+  await openApp(page, `${site.url}en/app/?hand=print#compose`);
+  await page.fill('#text', 'Dear Grandma\n---\nSee you soon');
+  await page.waitForFunction(() => /\/2$/.test(document.getElementById('sheet-info').textContent));
+  await page.tap('#more-formats');
+  await page.waitForSelector('#formats-dialog[open]');
+  assert.equal(await page.isVisible('#share-png'), true);
+  assert.equal(await page.textContent('#share-png'), 'Share as image');
+
+  // Der Browser lässt das Teilen-Menü nicht auf (der Tipp ist zu lange her): ein Hinweis
+  await page.evaluate(() => { window.__shareFails = 'NotAllowedError'; });
+  await page.tap('#share-png');
+  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('The images are ready. Tap “Share as image” again.'));
+  await page.tap('#share-png');
+  await page.waitForFunction(() => window.__shared.length === 2);
+  const files = await page.evaluate(() => window.__shared[1]);
+  assert.deepEqual(files.map(([name, type]) => [name, type]), [
+    ['Handwriting - Dear Grandma See (Page 1 of 2).png', 'image/png'],
+    ['Handwriting - Dear Grandma See (Page 2 of 2).png', 'image/png'],
+  ]);
+  assert.ok(files.every(([, , size]) => size > 10000));
+  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Shared'));
+
+  // Abbrechen im Teilen-Menü: keine Meldung
+  await page.evaluate(() => { window.__shareFails = 'AbortError'; document.getElementById('toast').hidden = true; });
+  await page.tap('#share-png');
+  await page.waitForFunction(() => window.__shared.length === 3);
+  await settle(page);
+  assert.equal(await page.isHidden('#toast'), true);
+
+  // SVG für den Plotter kommt als Datei, nicht ins Teilen-Menü
+  const [file] = await Promise.all([page.waitForEvent('download'), page.tap('#save-svg')]);
+  assert.equal(file.suggestedFilename(), 'Handwriting - Dear Grandma See.zip');
+  assert.equal(await page.evaluate(() => window.__shared.length), 3);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

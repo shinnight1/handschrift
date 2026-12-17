@@ -74,6 +74,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     assert.equal(await page.isHidden('#goodnotes-result'), true);
     assert.equal(await page.isDisabled('#save-pdf'), true);
     assert.equal(await page.isDisabled('#save-goodnotes'), true);
+    assert.equal(await page.isDisabled('#more-formats'), true, 'auch SVG und PNG nicht');
     assert.match(await textOf(page, '#goodnotes-note', /Nur ansehen/), /Nur ansehen/);
     await page.waitForFunction((own) => document.getElementById('preview').toDataURL() !== own, mine);
     await settle(page);
@@ -102,6 +103,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     await page.waitForFunction((guest) => document.getElementById('preview').toDataURL() !== guest, theirs);
     assert.doesNotMatch(await textOf(page, '#goodnotes-note', /goodnotes/i), /Nur ansehen/);
     assert.equal(await page.isDisabled('#save-pdf'), false);
+    assert.equal(await page.isDisabled('#more-formats'), false);
     assert.deepEqual(await storage(page), before);
 
     // „Eigene Handschrift schreiben“ führt zum Schreiben und beendet das Ansehen

@@ -10,10 +10,10 @@
 //      Kompression; gelesen wird beides gleich.
 
 import { CELL_CHARS, isCustomChar } from './charset.js?v=21abbf36';
-import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { tr } from './i18n.js?v=87f12265';
-import { cleanStrokes } from './profile.js?v=d1ec2461';
-import { capText, MAX_LINK_TEXT } from './textlink.js?v=83811671';
+import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
+import { tr } from './i18n.js?v=8eb338f6';
+import { cleanStrokes } from './profile.js?v=2ad4fe82';
+import { capText, MAX_LINK_TEXT } from './textlink.js?v=97addd0d';
 import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // v1: Koordinaten in Zehntausendsteln, so genau wie gespeichert

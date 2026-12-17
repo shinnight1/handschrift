@@ -1,31 +1,31 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=eb9f4665';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=097985f0';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d1ec2461';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=78c16f66';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=a369d590';
-import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=b13d2768';
-import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
-import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=06750b8e';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=fa80fc32';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=83811671';
+import { DrawingGrid } from './draw.js?v=fefdefad';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=497d7839';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=2ad4fe82';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=5dc07d4d';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=733f37f9';
+import { drawPage, pagesToPdf, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=c18db7e6';
+import { PAGE_FORMATS } from './goodnotes/writer.js?v=c10d2791';
+import { fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
+import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=3f9f75ab';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=dccc3796';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=97addd0d';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=8b53d7ff';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=dc7135bf';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=ac574870';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=40a43ee0';
+import { fingerprint, changes, contains } from './sync.js?v=ff875cea';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=e83107b0';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b0aeb2c5';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=88fa45c3';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=0643c7c0';
+import { createCloud } from './cloud.js?v=4de6d412';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=87f12265';
+import { lang, tr } from './i18n.js?v=8eb338f6';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=b8e1baaa';
+} from './backup.js?v=20680f6b';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1460,6 +1460,7 @@ function renderSheet() {
   // Nur ansehen: nichts speichern, auch keine Datei
   $('save-goodnotes').disabled = !currentLayout || Boolean(guest) || tracing();
   $('save-pdf').disabled = !currentLayout || Boolean(guest);
+  $('more-formats').disabled = !currentLayout || Boolean(guest);
   $('reshuffle').disabled = !currentLayout || Boolean(guest);
   if (!currentLayout) {
     $('sheet-info').textContent = '0/0';
@@ -1548,14 +1549,15 @@ function pageFile(page, layout) {
 }
 
 // Mehrere Seiten: „(Seite 01 von 12)“, mit führender Null, damit Ordner und GoodNotes sie der
-// Reihe nach sortieren (R10).
-function goodNotesNames(count) {
+// Reihe nach sortieren (R10). Auch für SVG und PNG (R39).
+function pageFileNames(count, ext) {
   const base = fileBase();
   const digits = String(count).length;
   return Array.from({ length: count }, (_, i) => (count > 1
-    ? `${base} (${tr('Seite {n} von {count}', { n: String(i + 1).padStart(digits, '0'), count })}).goodnotes`
-    : `${base}.goodnotes`));
+    ? `${base} (${tr('Seite {n} von {count}', { n: String(i + 1).padStart(digits, '0'), count })}).${ext}`
+    : `${base}.${ext}`));
 }
+const goodNotesNames = (count) => pageFileNames(count, 'goodnotes');
 
 function buildGoodNotes() {
   const layout = currentLayout;
@@ -1642,6 +1644,104 @@ async function exportPdf() {
     saveFailed(e);
   }
 }
+
+// ---------- Mehr Formate (R39): SVG für Plotter, PNG, als Bild teilen ----------
+
+// Die Seiten als SVG (in Millimetern, ein Pfad je Strich, Papier als eigene Gruppe, render.js).
+// Immer als Datei, auch auf dem iPad; mehrere Seiten als ein ZIP.
+async function exportSvg() {
+  if (!currentLayout || guest) return;
+  try {
+    const svgs = pagesToSvg(currentLayout.pages, {
+      paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout, trace: tracing(), title: pdfTitle(),
+      labels: { paper: tr('Papier'), ink: tr('Handschrift') },
+    });
+    const names = pageFileNames(svgs.length, 'svg');
+    const how = await saveFiles(svgs.map((svg, i) => ({ name: names[i], bytes: new TextEncoder().encode(svg) })), { zip: fileBase(), share: false });
+    savedToast(how === 'zipped' ? tr('ZIP mit {n} Dateien geladen.', { n: svgs.length }) : tr('SVG gespeichert'));
+  } catch (e) {
+    saveFailed(e);
+  }
+}
+
+// Eine Seite als PNG mit 300 dpi (pngSize: A3 mit 287 dpi, auf jedem Gerät gleich), so gemalt
+// wie die Vorschau, mit der Auflösung in der Datei.
+async function pagePng(page, layout) {
+  const { pxPerPt, dpi, width, height } = pngSize(page);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('keine Leinwand');
+    drawPage(ctx, page, pxPerPt, {
+      paper: outputPaper(), ink: inkRgb(settings.ink), layout, background: backgroundOf(page), trace: tracing(),
+    });
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('kein PNG'))), 'image/png'));
+    return pngWithDpi(new Uint8Array(await blob.arrayBuffer()), dpi);
+  } finally {
+    canvas.width = 0; // Speicher gleich freigeben (Safari hält ihn sonst lange)
+  }
+}
+
+// Alle Seiten als PNG, Seite für Seite in eigenen Aufgaben. Für „Als Bild teilen“ schon beim
+// Öffnen des Fensters (pngReady): Das Teilen-Menü muss kurz nach dem Tipp aufgehen.
+let pngReady = null;
+function pngFiles() {
+  const layout = currentLayout;
+  if (pngReady?.layout === layout) return pngReady.files;
+  const files = (async () => {
+    const names = pageFileNames(layout.pages.length, 'png');
+    const out = [];
+    for (const [i, page] of layout.pages.entries()) {
+      out.push({ name: names[i], bytes: await pagePng(page, layout) });
+      await nextTask();
+    }
+    return out;
+  })();
+  pngReady = { layout, files };
+  files.catch(() => { if (pngReady?.files === files) pngReady = null; });
+  return files;
+}
+
+async function exportPng() {
+  if (!currentLayout || guest) return;
+  try {
+    const files = await pngFiles();
+    const how = await saveFiles(files, { zip: fileBase(), share: false });
+    savedToast(how === 'zipped' ? tr('ZIP mit {n} Dateien geladen.', { n: files.length }) : tr('PNG gespeichert'));
+  } catch (e) {
+    saveFailed(e);
+  }
+}
+
+// Übers Teilen-Menü, auch am Rechner, wo der Browser es kann (Safari am Mac, Chrome unter
+// Windows). Ist der Tipp zu lange her, weil die Bilder noch entstanden, lässt der Browser das
+// Teilen-Menü nicht auf: dann noch einmal tippen, die Bilder sind fertig.
+async function sharePng() {
+  if (!currentLayout || guest) return;
+  try {
+    const files = (await pngFiles()).map(({ name, bytes }) => new File([bytes], name, { type: 'image/png' }));
+    await navigator.share({ files });
+    toast(tr('Geteilt'));
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
+    if (e?.name === 'NotAllowedError') { toast(tr('Die Bilder sind fertig. Tipp noch einmal auf „Als Bild teilen“.')); return; }
+    saveFailed(e);
+  }
+}
+
+$('more-formats').addEventListener('click', () => {
+  if (!currentLayout || guest) return;
+  const share = canShareFiles('png', { touch: false });
+  $('share-png-row').hidden = !share;
+  $('formats-dialog').showModal();
+  if (share) pngFiles().catch(() => {}); // der Tipp auf „Als Bild teilen“ meldet den Fehler
+});
+$('formats-close').addEventListener('click', () => $('formats-dialog').close());
+$('save-svg').addEventListener('click', () => beforeSave(exportSvg));
+$('save-png').addEventListener('click', () => beforeSave(exportPng));
+$('share-png').addEventListener('click', () => beforeSave(sharePng));
 
 // Kurz nach jeder Änderung: Mitnehmen-Link erneuern und, solange "Setzen"
 // offen ist, die .goodnotes-Dateien vorbereiten. Beim Schreiben bleibt das
@@ -1794,6 +1894,7 @@ $('missing').addEventListener('click', () => {
   });
 });
 function writeMissing() {
+  if ($('formats-dialog').open) $('formats-dialog').close(); // „Mehr Formate“ läge sonst über den Kästchen
   const targets = [];
   const approx = new Set(currentLayout?.approx ?? []);
   for (const char of [...(currentLayout?.missing ?? []), ...approx, ...(currentLayout?.filled ?? [])]) {
@@ -2426,7 +2527,8 @@ function applyGuest() {
   $('hands').closest('.field').hidden = on;
   $('settings-panel').hidden = on;
   // Sofort, nicht erst mit dem nächsten Satz: beim Ansehen wird nichts gespeichert
-  for (const id of ['save-goodnotes', 'save-pdf', 'reshuffle']) $(id).disabled = on || !currentLayout;
+  for (const id of ['save-goodnotes', 'save-pdf', 'more-formats', 'reshuffle']) $(id).disabled = on || !currentLayout;
+  if (on && $('formats-dialog').open) $('formats-dialog').close();
   updateGoodNotesNote();
   applyMode();
 }

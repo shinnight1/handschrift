@@ -5,9 +5,9 @@
 // (Felder mit Tab getrennt) geht auch: Anki schreibt Kopfzeilen wie „#separator:tab“, setzt
 // Felder mit Zeilenumbruch in Anführungszeichen und Formatierung als HTML.
 
-import { FORMATS, layoutBox } from './layout.js?v=78c16f66';
-import { PdfDoc, MM } from './pdf.js?v=15f902c0';
-import { drawPdfPage } from './render.js?v=b13d2768';
+import { FORMATS, layoutBox } from './layout.js?v=5dc07d4d';
+import { PdfDoc, MM } from './pdf.js?v=aac2d992';
+import { drawPdfPage } from './render.js?v=c18db7e6';
 import { hash } from './random.js?v=100ea841';
 
 // Formate für Karten; den Druckbogen gibt es für A6 (vier passen genau auf A4 quer).

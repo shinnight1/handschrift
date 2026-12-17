@@ -1,11 +1,11 @@
-// Siebwrite ohne Browser: Text → .goodnotes-Dateien oder PDF, für KI-Agenten und die
+// Siebwrite ohne Browser: Text → .goodnotes-Dateien, PDF oder SVG, für KI-Agenten und die
 // Kommandozeile (siebwrite.mjs). Satz und Ausgabe sind dieselben wie in der App
 // (src/compose.js, layout.js, render.js); nur das Vorschaubild, das in der App ein
 // Canvas malt, kommt aus thumbnail.mjs.
 
 import { layoutText } from '../src/layout.js';
 import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
-import { pageToGoodNotes, addPdfPage, inkRgb, RULINGS } from '../src/render.js';
+import { pageToGoodNotes, addPdfPage, pageToSvg, inkRgb, RULINGS } from '../src/render.js';
 import { PdfDoc } from '../src/pdf.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
 import { DEFAULT_SETTINGS, RANGES, SIZE_MAX, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForPaper, layoutOptions, ownTableOptions, fileBase, docTitle } from '../src/compose.js';
@@ -62,11 +62,11 @@ function readNumber(o, name) {
  * @param {string} [o.paper]   lined (breit liniert), narrow (schmal liniert), grid, blank
  * @param {string} [o.ink]     blau, schwarz, dunkelblau, grau, rot, grün … oder #rrggbb (auch blue, red …)
  * @param {string} [o.format]  a4, a5, a3, letter, standard, a6, a6-landscape, a7-landscape, dl oder c6
- * @param {'goodnotes'|'pdf'} [o.output]
+ * @param {'goodnotes'|'pdf'|'svg'} [o.output]  svg: je Seite eine Datei für Stiftplotter (R39)
  * @param {number} [o.seed]    andere Zahl, andere Varianten (wie „Mischen“ in der App)
  * @param {string} [o.name]    Dateiname ohne Endung
  * @param {'de'|'en'} [o.lang] Sprache von Dateinamen und Link
- * @param {number} [o.maxPages] höchstens so viele .goodnotes-Dateien (Standard 30)
+ * @param {number} [o.maxPages] höchstens so viele .goodnotes- oder .svg-Dateien (Standard 30)
  * @param {boolean} [o.keepMarkdown] # * usw. wörtlich schreiben statt Markdown aufzuräumen
  * @param {number|string} [o.size]     x-Höhe in mm (2 bis 6)
  * @param {number|string} [o.pen]      Stiftbreite in mm (0,15 bis 0,9)
@@ -88,7 +88,7 @@ async function makeHandwriting(o) {
   const text = md.text;
   if (!text.trim()) throw new UsageError('The text is empty.');
   const output = o.output ?? 'goodnotes';
-  if (!['goodnotes', 'pdf'].includes(output)) throw new UsageError(`Unknown output "${output}". Use goodnotes or pdf.`);
+  if (!['goodnotes', 'pdf', 'svg'].includes(output)) throw new UsageError(`Unknown output "${output}". Use goodnotes, pdf or svg.`);
   const lang = o.lang === 'en' ? 'en' : 'de';
 
   const { settings: picked, invalid } = pickSettings(o);
@@ -139,8 +139,8 @@ async function makeHandwriting(o) {
   // Ein ganzes Buchkapitel würde sonst Dutzende Dateien in den Download-Ordner legen
   const maxPages = o.maxPages === undefined || o.maxPages === null || o.maxPages === '' ? 30 : Number(o.maxPages);
   if (!(maxPages >= 1)) throw new UsageError('max_pages must be a number of at least 1.');
-  if (output === 'goodnotes' && layout.pages.length > maxPages) {
-    throw new UsageError(`The text needs ${layout.pages.length} pages, that is ${layout.pages.length} .goodnotes files (more than ${maxPages}). Shorten it, write a PDF instead, or allow more pages (max_pages / --max-pages).`);
+  if (output !== 'pdf' && layout.pages.length > maxPages) {
+    throw new UsageError(`The text needs ${layout.pages.length} pages, that is ${layout.pages.length} .${output} files (more than ${maxPages}). Shorten it, write a PDF instead, or allow more pages (max_pages / --max-pages).`);
   }
   const ink = inkRgb(settings.ink);
 
@@ -151,6 +151,7 @@ async function makeHandwriting(o) {
   const title = own || docTitle(text, lang === 'en' ? 'Handwriting' : 'Handschrift');
   // Seite für Seite, mit einer Pause dazwischen: Ein langer Text braucht Sekunden, und der
   // MCP-Server soll derweil ping beantworten und einen Abbruch bemerken.
+  const pageWord = lang === 'en' ? 'Page' : 'Seite';
   let files;
   if (output === 'pdf') {
     const doc = new PdfDoc();
@@ -160,8 +161,17 @@ async function makeHandwriting(o) {
       addPdfPage(doc, page, { paper: settings.paper, ink, layout });
     }
     files = [{ name: `${name}.pdf`, bytes: doc.toBytes({ title }) }];
+  } else if (output === 'svg') {
+    // Für Stiftplotter: in Millimetern, ein Pfad je Strich, die Papierlinien als eigene Gruppe
+    const labels = lang === 'en' ? { paper: 'Paper', ink: 'Handwriting' } : { paper: 'Papier', ink: 'Handschrift' };
+    const all = [];
+    for (const page of layout.pages) {
+      await pause();
+      stop();
+      all.push(new TextEncoder().encode(pageToSvg(page, { paper: settings.paper, ink, layout, title, labels })));
+    }
+    files = all.map((bytes, i) => ({ name: all.length > 1 ? `${name} (${pageWord} ${i + 1}).svg` : `${name}.svg`, bytes }));
   } else {
-    const pageWord = lang === 'en' ? 'Page' : 'Seite';
     const thumbnail = (page) => thumbnailJpeg(page, { paper: settings.paper, ink, layout });
     const all = [];
     for (const page of layout.pages) {

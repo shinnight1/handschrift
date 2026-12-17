@@ -7,11 +7,11 @@
 // eigene Anhang-UUID, ohne Verweis auf Goodnotes' Punktpapier).
 // Kurzfassung des Formats: README.md, Abschnitt "Das .goodnotes-Format".
 
-import { ZipWriter } from './zip.js?v=feb564bd';
-import { ProtoWriter, varintBytes, decodeMessage, decodeRecords, first } from './proto.js?v=9ca083c8';
-import { appleLz4Compress } from './lz4.js?v=6c53a224';
-import { encodeBallpoint } from './tpl.js?v=f179c92c';
-import { concat, fromBase64, fromUtf8, uuid, randomU32 } from './bytes.js?v=1d82511c';
+import { ZipWriter } from './zip.js?v=16c5f55f';
+import { ProtoWriter, varintBytes, decodeMessage, decodeRecords, first } from './proto.js?v=3a55086e';
+import { appleLz4Compress } from './lz4.js?v=1418f50a';
+import { encodeBallpoint } from './tpl.js?v=369948f9';
+import { concat, fromBase64, fromUtf8, uuid, randomU32 } from './bytes.js?v=62e2da98';
 import { TEMPLATE_FILES } from './template-data.js?v=feddcebf';
 
 // GoodNotes-Einheiten pro PDF-Punkt (834.24 Einheiten für eine 455.04-pt-Seite).

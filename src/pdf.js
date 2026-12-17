@@ -2,7 +2,7 @@
 // Reicht für Vorlage, Ausgabe-PDF und den Seitenhintergrund der GoodNotes-Datei (Papierlinien
 // oder ein Arbeitsblatt als Bild).
 
-import { ByteWriter } from './goodnotes/bytes.js?v=1d82511c';
+import { ByteWriter } from './goodnotes/bytes.js?v=62e2da98';
 
 const MM = 72 / 25.4;
 const A4 = { width: 595.28, height: 841.89 };

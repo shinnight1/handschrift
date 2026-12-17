@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Siebwrite für KI-Agenten und die Kommandozeile: Text → Handschrift als .goodnotes oder PDF.
+// Siebwrite für KI-Agenten und die Kommandozeile: Text → Handschrift als .goodnotes, PDF oder SVG.
 //
 //   node agent/siebwrite.mjs --text "Liebe Oma, …" --hand cursive --out .
 //   node agent/siebwrite.mjs --text-file brief.txt --profile Handschrift-Profil.json --json
@@ -55,11 +55,13 @@ Options:
   --spacing 9               line spacing in mm, 5 to 15, on grid and blank paper only
                             (ruled paper has its own; grid snaps to 5, 10 or 15)
   --pdf                     write a PDF instead of .goodnotes files
+  --svg                     write one SVG per page for pen plotters (millimetres, one
+                            path per stroke, the paper lines in their own group)
   --out, -o folder          where to save (default: current folder)
   --name "…"                file name without extension
   --seed 1                  another number gives other letter variants (also in --link)
   --lang de                 de or en: file names and link language
-  --max-pages 30            stop if the text needs more .goodnotes files than this
+  --max-pages 30            stop if the text needs more .goodnotes or .svg files than this
   --keep-markdown           write # * | == ~~ !! literally instead of cleaning up Markdown
   --link                    only print a siebwrite.de link that opens the text in the app
   --json                    print the result as JSON (with the link only if it is shorter
@@ -147,7 +149,7 @@ async function create(options, outDir) {
 }
 
 function summary(r, output) {
-  const kind = output === 'pdf' ? 'PDF' : `GoodNotes file${r.files.length > 1 ? 's' : ''}`;
+  const kind = output === 'pdf' ? 'PDF' : output === 'svg' ? `SVG file${r.files.length > 1 ? 's' : ''}` : `GoodNotes file${r.files.length > 1 ? 's' : ''}`;
   const lines = [
     `Saved ${r.files.length} ${kind} (${r.pages} page${r.pages > 1 ? 's' : ''}), handwriting ${r.settings.hand}, paper ${r.settings.paper}, ink ${r.settings.ink}, format ${r.settings.format}, size ${r.settings.size} mm, pen ${r.settings.pen} mm:`,
     ...r.files,
@@ -155,8 +157,11 @@ function summary(r, output) {
   if (r.markdownRemoved) lines.push('Markdown cleaned up (bold, links and tables removed, bullets as "–"; headings, lists, ==highlight==, ~~strike~~ and !!red!! are drawn). To write # and * literally, set keep_markdown / --keep-markdown.');
   if (r.missing.length) lines.push(`Not in this handwriting, left as a gap: ${r.missing.join(' ')}`);
   if (r.approx?.length) lines.push(`Written without accent, not in this handwriting: ${r.approx.join(' ')} (the user can add them in the app)`);
-  if (output !== 'pdf') {
+  if (output === 'goodnotes') {
     lines.push('Into GoodNotes: on a Mac open the file with GoodNotes; on iPad or iPhone tap the file, then the share button, then GoodNotes.');
+  }
+  if (output === 'svg') {
+    lines.push('For a pen plotter: sizes are in millimetres, one path per stroke. Hide or delete the group "paper" to plot only the handwriting.');
   }
   return lines.join('\n');
 }
@@ -192,6 +197,7 @@ const CLI_OPTIONS = {
   pen: { type: 'string' },
   spacing: { type: 'string' },
   pdf: { type: 'boolean' },
+  svg: { type: 'boolean' },
   out: { type: 'string', short: 'o' },
   name: { type: 'string' },
   seed: { type: 'string' },
@@ -263,7 +269,8 @@ async function cli(argv) {
     return;
   }
 
-  const output = v.pdf ? 'pdf' : 'goodnotes';
+  if (v.pdf && v.svg) throw new UsageError('Choose either --pdf or --svg.');
+  const output = v.pdf ? 'pdf' : v.svg ? 'svg' : 'goodnotes';
   const profile = v.profile ? await readProfile(v.profile) : undefined;
   const r = await create({ ...v, text, profile, output, maxPages: v['max-pages'], keepMarkdown: v['keep-markdown'] }, v.out ?? '.');
   if (v.json) console.log(JSON.stringify({ ok: true, ...withShortLink(r, { lang: v.lang, keepMarkdown: v['keep-markdown'] }) }, null, 2));
@@ -294,7 +301,7 @@ const TOOLS = [
   {
     name: 'create_handwriting',
     title: 'Write text by hand (GoodNotes / PDF)',
-    description: 'Writes text in handwriting with Siebwrite and saves it as an erasable GoodNotes file (.goodnotes with real ballpoint strokes, one file per page; the GoodNotes eraser and lasso work on it) or as a vector PDF. Uses the user\'s own handwriting (Handschrift-Profil.json) or one of five ready-made ones. Returns the paths of the saved files and any characters the handwriting does not have (they leave a gap).',
+    description: 'Writes text in handwriting with Siebwrite and saves it as an erasable GoodNotes file (.goodnotes with real ballpoint strokes, one file per page; the GoodNotes eraser and lasso work on it) or as a vector PDF, or as SVG for pen plotters. Uses the user\'s own handwriting (Handschrift-Profil.json) or one of five ready-made ones. Returns the paths of the saved files and any characters the handwriting does not have (they leave a gap).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -305,12 +312,12 @@ const TOOLS = [
         size: { type: 'number', minimum: 2, maximum: 6, description: 'x-height in mm. Default 3.2, smaller on narrow paper, or what the user set in the app (from the profile).' },
         pen: { type: 'number', minimum: 0.15, maximum: 0.9, description: 'Pen width in mm. Default 0.35, or what the user set in the app.' },
         spacing: { type: 'number', minimum: 5, maximum: 15, description: 'Line spacing in mm, only on grid and blank paper (ruled paper has its own). On grid it snaps to 5, 10 or 15 like the app. Default 9, or what the user set in the app.' },
-        output: { type: 'string', enum: ['goodnotes', 'pdf'], description: 'goodnotes (default) or pdf.' },
+        output: { type: 'string', enum: ['goodnotes', 'pdf', 'svg'], description: 'goodnotes (default), pdf, or svg: one SVG per page for pen plotters (millimetres, one path per stroke, the paper lines in their own group).' },
         out_dir: { type: 'string', description: 'Folder to save into. Default: the SIEBWRITE_OUT setting, else the Downloads folder.' },
         name: { type: 'string', description: 'File name without extension. Default: from the first words of the text.' },
         seed: { type: 'number', description: 'Another number gives other letter variants.' },
         lang: { type: 'string', enum: ['de', 'en'], description: 'Language of the file names. Default: de.' },
-        max_pages: { type: 'number', description: 'Refuse texts that need more .goodnotes files (one per page) than this. Default 30. Use output pdf for long texts.' },
+        max_pages: { type: 'number', description: 'Refuse texts that need more .goodnotes or .svg files (one per page) than this. Default 30. Use output pdf for long texts.' },
         keep_markdown: KEEP_MD_PROP,
       },
       required: ['text'],

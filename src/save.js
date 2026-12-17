@@ -3,8 +3,8 @@
 // Herunterladen kommen als ein ZIP (R10): Browser fragen sonst ab der zweiten
 // Datei nach, ob die Seite mehrere Downloads darf.
 
-import { tr } from './i18n.js?v=87f12265';
-import { ZipWriter } from './goodnotes/zip.js?v=feb564bd';
+import { tr } from './i18n.js?v=8eb338f6';
+import { ZipWriter } from './goodnotes/zip.js?v=16c5f55f';
 
 const MIME = {
   pdf: 'application/pdf',
@@ -20,9 +20,10 @@ const typeOf = (name) => MIME[name.split('.').pop()] ?? 'application/octet-strea
 
 // Ob das Teilen-Menü Dateien dieser Art nimmt (R10). Android lässt etwa keine .goodnotes-Dateien
 // zu (application/octet-stream), dann kommt ein Download, und der Hinweis unter dem Knopf soll
-// das sagen. Gefragt wird vorab mit einer leeren Datei.
-function canShareFiles(ext = 'goodnotes') {
-  if (!isTouch() || !navigator.canShare) return false;
+// das sagen. Gefragt wird vorab mit einer kleinen Datei. touch: false fragt auch am Rechner
+// („Als Bild teilen“, R39: Safari am Mac und Chrome unter Windows teilen auch dort).
+function canShareFiles(ext = 'goodnotes', { touch = true } = {}) {
+  if ((touch && !isTouch()) || !navigator.canShare) return false;
   try {
     return navigator.canShare({ files: [new File([new Uint8Array(1)], `x.${ext}`, { type: MIME[ext] ?? 'application/octet-stream' })] });
   } catch {
@@ -55,11 +56,11 @@ function download(file) {
 
 // list: [{name, bytes}]. Liefert 'shared', 'downloaded' oder 'zipped' (mehrere Dateien in einem
 // ZIP namens zip + '.zip'), wirft {code: 'declined'} beim Abbrechen. Alle Dateien gehen in einem
-// Teilen-Menü raus: ein zweites ohne neuen Tipp lässt der Browser nicht zu. share: false lädt auch
-// auf Touch-Geräten herunter.
-async function saveFiles(list, { zip = null, share = true } = {}) {
+// Teilen-Menü raus: ein zweites ohne neuen Tipp lässt der Browser nicht zu. share: ob das
+// Teilen-Menü aufgehen soll, sonst Download (vorgegeben: auf Touch-Geräten).
+async function saveFiles(list, { zip = null, share = isTouch() } = {}) {
   const files = list.map(({ name, bytes }) => new File([bytes], name, { type: typeOf(name) }));
-  if (share && isTouch() && navigator.canShare?.({ files })) {
+  if (share && navigator.canShare?.({ files })) {
     try {
       await navigator.share({ files });
       return 'shared';
