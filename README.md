@@ -163,12 +163,20 @@ gewendet, liegt jede Rückseite hinter ihrer Vorderseite. In GoodNotes wird jede
 löschen“ nimmt sie mit; Mitnehmen-Link, Text-Link und Agenten-Paket kennen keine Karten.
 
 **Serienbrief** (R53, Häkchen „Serienbrief mit Namensliste“ unter dem Format, nur auf dem leeren
-Blatt, `src/serie.js`): Im Text steht `{Name}` (auch `{name}`), wo der Name hin soll; die Liste
-darunter nimmt je Zeile einen Namen (Listenzeichen aus dem Chat und eine Kopfzeile „Name“ fallen
-weg) oder eine Tabelle: mit Tab (aus Excel oder Numbers kopiert) oder `;` immer, mit Komma nur,
-wenn die erste Zeile eine Kopfzeile ist, sonst bliebe „Müller, Anna“ nicht ganz. Aus der Tabelle
-kommt die Spalte „Name“ (auch „Empfänger“, „Full name“), sonst Vor- und Nachname zusammen, sonst die
-erste Spalte; höchstens 200 Namen. Jeder Name wird eine Karte, die auf einer neuen Seite beginnt,
+Blatt, `src/serie.js`): Im Text steht `{Name}` (auch `{name}` und `{{Name}}`, wie Chatbots und
+andere Serienbrief-Werkzeuge ihn schreiben), wo der Name hin soll; die Liste darunter nimmt je
+Zeile einen Namen oder eine Tabelle. Listenzeichen fallen weg, auch die einer Aufzählung aus Word,
+Pages oder Outlook mit Tab dahinter (`•`, `·`, Words U+F0B7); eine Nummer nur, wenn mindestens zwei
+Zeilen durchgezählt sind, damit „1. FC Köln“ ganz bleibt. Eine Kopfzeile „Name“ fällt weg. Eine
+Tabelle ist es mit einer Kopfzeile aus mindestens zwei Spalten, eine davon für den Namen (Tab, `;`
+oder Komma, Felder auch in Anführungszeichen wie im Export aus Outlook), oder ohne Kopfzeile, wenn
+in jeder von mindestens zwei Zeilen ein Tab (aus Excel oder Numbers kopiert) oder ein `;` ohne
+Leerzeichen dahinter steht; ein einzelnes „Tante Erika; Onkel Hans“ in einer Liste bleibt ganz,
+„Müller, Anna“ ohne Kopfzeile auch. Aus der Tabelle kommt die Spalte „Name“ (auch „Empfänger“,
+„Full name“), sonst Vor-, weitere Vor- und Nachname zusammen; neben „Vorname“ ist „Name“ der
+Nachname, wie in der Mitgliederliste eines Vereins. Ohne Kopfzeile kommt die erste Spalte mit
+Buchstaben (eine Spalte mit Nummern davor zählt nicht). Der Satz unter der Liste sagt dann, aus
+welchen Spalten die Namen kommen. Höchstens 200 Namen. Jeder Name wird eine Karte, die auf einer neuen Seite beginnt,
 gesetzt mit dem Startwert `seed + i` („Neu mischen“ ändert alle): Auch derselbe Name zweimal sieht
 verschieden aus. Der Name wird geschrieben, wie er dasteht (`escapeMarkup`). Formate aus R45 (A6
 quer als Postkarte, Umschläge) und `---` gelten je Karte. Ein PDF mit allen Karten, im Text je
@@ -177,8 +185,8 @@ Seite der Name (R41); GoodNotes, SVG und PNG je Seite eine Datei, die den Namen 
 Seiten mit „(Seite 1 von 2)“), am Rechner zusammen als ZIP, auf iPad und iPhone in einem
 Teilen-Menü wie mehrere Seiten sonst auch; das GoodNotes-Heft (Beta, R34) nimmt alle Karten in
 eine Datei. Ohne Namen zeigt die Vorschau „Name“, Speichern führt dann zur Liste. Ein Satz unter
-der Liste sagt, wie viele Namen und Seiten es werden, und bei wem der Text auf eine weitere Seite
-geht. Häkchen und Liste liegen im `localStorage` (`handschrift.series.v1`), „Alle Daten löschen“
+der Liste sagt, wie viele Namen und Seiten es werden, bei wem der Text auf eine weitere Seite
+geht und aus welchen Spalten einer Tabelle die Namen kommen. Häkchen und Liste liegen im `localStorage` (`handschrift.series.v1`), „Alle Daten löschen“
 nimmt sie mit; nicht in „Sichern“ (dort steht auch der Text nicht) und nicht im Mitnehmen-Link,
 denn die Namen gehören anderen Menschen. Text-Link und Agenten-Paket kennen keinen Serienbrief.
 
@@ -448,7 +456,7 @@ node --test
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
 (Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
-das PDF (durchsuchbar, mit Titel: `tests/pdftext.test.mjs` liest es mit PDF.js aus `vendor/`), SVG in Millimetern und PNG mit 300 dpi (`tests/bildformate.test.mjs`), den Aufbau eines GoodNotes-Hefts mit mehreren Seiten gegen die Vorlage (`tests/heft.test.mjs`), die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Karteikarten aus „vorn = hinten“, Anki und Quizlet, mittig gesetzt, und der Druckbogen (`tests/karteikarten.test.mjs`), Schullineatur, Größe bis 15 mm, Übungszeilen und das PDF zum Nachspuren (`tests/nachspuren.test.mjs`), den Serienbrief (Namen je Zeile und aus Tabellen, je Name eine Karte mit `seed + i`, ein langer Name mit zwei Seiten, Cache, PDF mit den Namen, Dateinamen; `tests/serie.test.mjs`), Arbeitsblätter
+das PDF (durchsuchbar, mit Titel: `tests/pdftext.test.mjs` liest es mit PDF.js aus `vendor/`), SVG in Millimetern und PNG mit 300 dpi (`tests/bildformate.test.mjs`), den Aufbau eines GoodNotes-Hefts mit mehreren Seiten gegen die Vorlage (`tests/heft.test.mjs`), die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Karteikarten aus „vorn = hinten“, Anki und Quizlet, mittig gesetzt, und der Druckbogen (`tests/karteikarten.test.mjs`), Schullineatur, Größe bis 15 mm, Übungszeilen und das PDF zum Nachspuren (`tests/nachspuren.test.mjs`), den Serienbrief (Namen je Zeile und aus Tabellen, Aufzählungen aus Word, Komma-CSV in Anführungszeichen, „Vorname“ und „Name“, `{{Name}}`, je Name eine Karte mit `seed + i`, ein langer Name mit zwei Seiten, Cache, PDF mit den Namen, Dateinamen; `tests/serie.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
 `tests/sheetlist.test.mjs`), die englische Fassung und
@@ -463,7 +471,7 @@ Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbw�
 wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
 Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
-abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern, die Hilfe dazu bricht nicht mitten in `->Titel<-` oder `---` um (`karten.test.mjs`), Karteikarten als dritte Wahl, je Karte vorn und hinten, PDF als Kartenpaare oder Druckbogen, Anki-Export unverändert eingefügt, gespeichert bis „Alle Daten löschen“ (`karteikarten.test.mjs`), Schullineatur und Nachspuren in Vorschau und PDF, GoodNotes dabei aus (`nachspuren.test.mjs`), Serienbrief: Häkchen, je Name eine Seite, ohne Namen kein Speichern, PDF mit den Namen in der Textebene, GoodNotes und SVG je Karte mit dem Namen (am Rechner als ZIP, auf dem iPad in einem Teilen-Menü), Tabelle aus der Tabellenkalkulation unverändert eingefügt, Hinweis bei einem langen Namen, gespeichert bis „Alle Daten löschen“ (`serie.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
+abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern, die Hilfe dazu bricht nicht mitten in `->Titel<-` oder `---` um (`karten.test.mjs`), Karteikarten als dritte Wahl, je Karte vorn und hinten, PDF als Kartenpaare oder Druckbogen, Anki-Export unverändert eingefügt, gespeichert bis „Alle Daten löschen“ (`karteikarten.test.mjs`), Schullineatur und Nachspuren in Vorschau und PDF, GoodNotes dabei aus (`nachspuren.test.mjs`), Serienbrief: Häkchen, je Name eine Seite, ohne Namen kein Speichern, PDF mit den Namen in der Textebene, GoodNotes und SVG je Karte mit dem Namen (am Rechner als ZIP, auf dem iPad in einem Teilen-Menü), Tabelle aus der Tabellenkalkulation unverändert eingefügt, Aufzählung aus Word, Mitgliederliste mit „Vorname“ und „Name“, Komma-CSV in Anführungszeichen, `{{Name}}`, Satz zu den Spalten, Hinweis bei einem langen Namen, gespeichert bis „Alle Daten löschen“ (`serie.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download; mehrere Seiten heißen „(Seite 01 von 12)“, am Rechner kommen sie als ein ZIP, Android ohne Teilen-Menü für `.goodnotes` bekommt den passenden Hinweis und ebenfalls das ZIP), „Mehr Formate“: SVG mit zwei Gruppen, PNG mit 300 dpi, mehrere Seiten als ZIP, „Als Bild teilen“ nur, wo der Browser Bilder teilen kann, ein zweiter Tipp nach `NotAllowedError`, Meldungen als Zeile im Fenster (sichtbar, nicht verdeckt, für Screenreader nicht inert; Rechner, iPad, Handy), der Beta-Schalter fürs GoodNotes-Heft (`formate.test.mjs`), Mitnehmen-Link hin und zurück samt Rückfrage (mit allen
 Kästchen statt Link die Datei, am Handy übers Teilen-Menü, danach „Geteilt“; ein langer Text allein
