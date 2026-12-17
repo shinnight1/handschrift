@@ -1,11 +1,12 @@
-// "Mit Google anmelden": oben rechts der Anmeldeknopf oder, angemeldet, das Profilbild
-// mit einem Punkt für den Abgleich; ein Fenster zum An- und Abmelden; Abgleich nach jeder
+// Geräte verbinden über Google: oben rechts der ruhige Knopf „Geräte verbinden“ oder, angemeldet,
+// das Profilbild mit einem Punkt für den Abgleich; ein Fenster zum An- und Abmelden (erst dort
+// steht der Google-Knopf, mit einem Satz, wozu und dass es freiwillig ist); Abgleich nach jeder
 // Änderung. Die Handschrift bleibt zuerst im Browser; Google Drive
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
-import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=c6e72c5d';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=0e15eb8b';
-import { lang, tr } from './i18n.js?v=9d23db22';
+import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=6bb72ae3';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=47476625';
+import { lang, tr } from './i18n.js?v=0abfe88d';
 
 const KEY = 'handschrift.google.v1';
 // Der Stand beim letzten Abgleich als Text (wie in Drive): die Basis, an der sync.js je Kästchen
@@ -180,7 +181,7 @@ function createCloud(hooks) {
     clearTimeout(expiryTimer);
     if (!state.on) {
       btn.removeAttribute('title');
-      btn.setAttribute('aria-label', tr('Mit Google anmelden'));
+      btn.setAttribute('aria-label', tr('Geräte verbinden'));
       return;
     }
     // Läuft das Token ab, während die Seite offen ist: dann nicht mehr „Auf allen Geräten“, und
@@ -358,7 +359,7 @@ function createCloud(hooks) {
 
   function renderDialog() {
     const on = Boolean(state.on);
-    $('cloud-title').textContent = on ? tr('Angemeldet') : tr('Mit Google anmelden');
+    $('cloud-title').textContent = on ? tr('Angemeldet') : tr('Geräte verbinden');
     $('cloud-intro').hidden = on;
     $('cloud-account').hidden = !on;
     $('cloud-connect').hidden = on;

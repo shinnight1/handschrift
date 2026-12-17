@@ -112,6 +112,75 @@ test('Google Drive: anmelden, hochladen, zweites Gerät bekommt die Handschrift,
   }
 });
 
+// Abgemeldet steht im Kopf nur ein ruhiger Knopf „Geräte verbinden“: ohne Fläche, ohne Glas, ohne
+// Google-Logo (R16). Den Google-Knopf nach Googles Vorgaben gibt es erst im Fenster, mit einem Satz,
+// wozu und dass es freiwillig ist. Angemeldet zeigt der Kopf das Profilbild mit dem Abgleich.
+const HEAD_TEXTS = {
+  de: { path: 'app/', label: 'Geräte verbinden', google: 'Weiter mit Google', on: 'Angemeldet', why: [/auf allen Geräten ab/, /freiwillig/, /funktioniert auch ohne Konto/] },
+  en: { path: 'en/app/', label: 'Connect devices', google: 'Continue with Google', on: 'Signed in', why: [/syncs your handwriting across every device/, /optional/, /works without an account/] },
+};
+for (const device of ['desktop', 'ipad', 'phone']) {
+  for (const [lang, t] of Object.entries(HEAD_TEXTS)) {
+    test(`Kopf (${device}, ${lang}): „${t.label}“ statt Google-Knopf, Google erst im Fenster`, { skip: site.skip }, async () => {
+      const drive = fakeDrive();
+      const { page, errors, context } = await site.newPage(device);
+      await drive.install(context);
+      await openApp(page, `${site.url}${t.path}`);
+      const head = await page.evaluate(() => {
+        const btn = document.getElementById('cloud-btn');
+        const signin = btn.querySelector('.account-signin');
+        const label = btn.querySelector('.account-label');
+        const cs = (el) => getComputedStyle(el);
+        const alpha = (c) => { const m = c.match(/rgba?\(([^)]*)\)/); const p = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []; return p.length > 3 ? Number(p[3]) : 1; };
+        const r = btn.getBoundingClientRect();
+        return {
+          visible: !btn.hidden && r.width > 0,
+          name: btn.getAttribute('aria-label'),
+          label: cs(label).display === 'none' ? null : label.textContent,
+          googleInHead: document.querySelectorAll('.top use[href="#i-google"]').length,
+          // Keine Fläche: weder der Knopf noch sein Inhalt hat Farbe, Rand, Schatten oder Glas
+          fill: [btn, signin].map((el) => ({ bg: alpha(cs(el).backgroundColor), image: cs(el).backgroundImage, shadow: cs(el).boxShadow, blur: cs(el).backdropFilter, border: cs(el).borderTopWidth })),
+          size: [r.width, r.height],
+        };
+      });
+      assert.ok(head.visible, 'Knopf da (Client-ID gesetzt)');
+      assert.equal(head.name, t.label);
+      assert.equal(head.label, device === 'phone' ? null : t.label, 'am Handy nur das Zeichen, sonst mit Text');
+      assert.equal(head.googleInHead, 0, 'kein Google-Logo im Kopf');
+      for (const f of head.fill) assert.deepEqual(f, { bg: 0, image: 'none', shadow: 'none', blur: 'none', border: '0px' }, 'kein heller Block, kein Glas');
+      assert.ok(head.size[0] >= 44 && head.size[1] >= 44, `Tippziel ${head.size}`);
+      assert.equal(await page.getByRole('button', { name: t.label }).count(), 1);
+
+      // Fenster: Titel wie der Knopf, ein Satz zum Wozu, dann erst der Google-Knopf
+      await page.click('#cloud-btn');
+      await page.waitForSelector('#cloud-dialog[open]');
+      assert.equal(await page.textContent('#cloud-title'), t.label);
+      const intro = await page.textContent('#cloud-intro');
+      for (const re of t.why) assert.match(intro, re);
+      assert.equal((intro.trim().match(/[.!?](?=\s|$)/g) ?? []).length, 1, `ein Satz: ${intro}`);
+      await page.waitForSelector('#cloud-connect:not([disabled])');
+      assert.equal((await page.textContent('#cloud-connect')).trim(), t.google);
+      assert.equal(await page.locator('#cloud-connect use[href="#i-google"]').count(), 1, 'das G steht im Google-Knopf');
+      assert.equal(await page.isVisible('#cloud-account'), false);
+
+      // Angemeldet: Profilbild mit Abgleich wie bisher, der Knopf „Geräte verbinden“ ist weg
+      await page.click('#cloud-connect');
+      await page.waitForSelector('#cloud-btn.is-on');
+      await until(async () => (await buttonState(page)) === 'cloud', 'abgeglichen');
+      assert.equal(await page.isVisible('#cloud-btn .account-signin'), false);
+      assert.equal(await page.isVisible('#cloud-btn .account-face'), true);
+      assert.match(await page.getAttribute('#cloud-btn', 'title'), lang === 'de' ? /^Testperson: Auf allen Geräten$/ : /^Testperson: On all your devices$/);
+      await page.click('#cloud-btn');
+      await page.waitForSelector('#cloud-dialog[open]');
+      assert.equal(await page.textContent('#cloud-title'), t.on);
+      assert.equal(await page.isVisible('#cloud-intro'), false);
+      assert.equal(await page.isVisible('#cloud-connect'), false);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+}
+
 test('Google Drive: Fehler zeigen eine passende Meldung, eine kaputte Kopie lässt sich ersetzen, nichts geht verloren', { skip: site.skip }, async () => {
   const drive = fakeDrive();
   const { page, errors, context } = await site.newPage('desktop');

@@ -154,10 +154,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .lang:hover { color: var(--bright); background-color: rgba(255, 255, 255, 0.06); }
 
-/* Konto ganz rechts im Kopf: abgemeldet ein kleiner dunkler Google-Knopf, angemeldet das
-   Profilbild. Der Punkt am Bild zeigt den Abgleich: pulsiert, solange einer läuft, still als
-   Ring ohne Token, rot bei Fehlern, sonst keiner. Das Tippziel ist mindestens 44 × 44 px, auch
-   wenn Bild und Knopf nur 40 px messen. */
+/* Konto ganz rechts im Kopf: abgemeldet ein ruhiger Knopf „Geräte verbinden“ (Schrift wie der Sprachlink, ohne
+   Fläche und ohne Google-Logo: Anmelden ist freiwillig, der Google-Knopf steht erst im Fenster),
+   angemeldet das Profilbild. Der Punkt am Bild zeigt den Abgleich: pulsiert, solange einer läuft,
+   still als Ring ohne Token, rot bei Fehlern, sonst keiner. Das Tippziel ist mindestens
+   44 × 44 px, auch wenn das Bild nur 40 px misst. */
 .account {
   position: relative; display: inline-grid; place-items: center; flex: none; min-width: 44px; height: 44px; padding: 0;
   border: 0; border-radius: var(--r-sm); background: none; color: inherit; cursor: pointer;
@@ -165,18 +166,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .account:active { transform: scale(0.94); transition-duration: .12s; }
 .account.is-on .account-signin, .account:not(.is-on) .account-face { display: none; }
-/* Googles dunkle Variante (Branding-Richtlinien: Fläche #131314, Rand #8E918F, Schrift #E3E3E3,
-   das G bleibt bunt). So bleibt Gold die einzige Hervorhebung im Kopf. */
 .account-signin {
-  display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px 0 12px; border-radius: var(--r-sm);
-  background: #131314; color: #e3e3e3; font: 500 13.5px/1 var(--sans); white-space: nowrap;
-  box-shadow: inset 0 0 0 1px #8e918f; transition: box-shadow .35s var(--ease), background-color .35s var(--ease);
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: var(--r-sm);
+  color: var(--text); font: 500 var(--fs-sm)/1 var(--sans); white-space: nowrap;
+  transition: background-color var(--t-2), color var(--t-2);
 }
 .account-signin svg { width: 18px; height: 18px; flex: none; }
-.account:hover .account-signin { background-color: #1c1c1e; box-shadow: inset 0 0 0 1px #c4c7c5; }
+.account:hover .account-signin { color: var(--bright); background-color: rgba(255, 255, 255, 0.06); }
+/* Schmal nur das Zeichen (zwei Geräte); den Namen sagt aria-label (cloud.js) */
 @media (max-width: 560px) {
   .account-label { display: none; }
-  .account-signin { width: 40px; padding: 0; justify-content: center; }
+  .account-signin { width: 44px; padding: 0; justify-content: center; }
 }
 /* iPhone hochkant: Der Kopf bleibt eine Zeile, sonst nähme er 98 px und mit Tastatur fast alles
    (R26). Das Zeichen steht für den Namen, der Name bleibt für Screenreader im Link; Schritte und

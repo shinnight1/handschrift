@@ -2,8 +2,8 @@
 // Zeilen in Handschrift. Wer mit Maus oder Finger darüberwischt, radiert ganze Striche
 // weg wie der Strich-Radierer in GoodNotes. Auf dem Handy waagerecht wischen, senkrecht scrollt.
 
-import { Hand } from './film.js?v=03b5f976';
-import { lang, tr } from '../src/i18n.js?v=9d23db22';
+import { Hand } from './film.js?v=3827d03f';
+import { lang, tr } from '../src/i18n.js?v=0abfe88d';
 
 const NS = 'http://www.w3.org/2000/svg';
 // Ein Satz aus Erdkunde: Die Beispiele der Seite kommen aus verschiedenen Fächern (Nachbesserung)

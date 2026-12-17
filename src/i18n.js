@@ -228,6 +228,7 @@ const EN = {
   'Nicht abgeglichen': 'Not synced',
   'Auf allen Geräten': 'On all your devices',
   'Mit Google anmelden': 'Sign in with Google',
+  'Geräte verbinden': 'Connect devices',
   'Angemeldet': 'Signed in',
   'Abgemeldet': 'Signed out',
   'Abgeglichen': 'Synced',
