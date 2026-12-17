@@ -2,10 +2,12 @@
 // (.claude/skills/siebwrite-design/, Regeln G05, G15, G26, Q09).
 // - Ohne JavaScript ist die Überschrift ganz lesbar, auch das Wort in Handschrift („deiner“, „your“),
 //   und kein Text bleibt durchsichtig, weil ein Einblenden nie startet.
-// - Nach 5 Sekunden bewegt sich nichts mehr von selbst: keine laufende Animation, kein
-//   requestAnimationFrame, und was die Seite zeichnet (DOM, Inline-Stile, Pixel jedes Canvas) ist
-//   1,5 s später noch genau gleich. Mit reduzierter Bewegung steht die Seite schon 1 s nach dem
-//   Aufbau still.
+// - Jede Bewegung, die von selbst startet, endet nach spätestens 5 Sekunden (WCAG 2.2.2), auf allen
+//   Seiten, auch was erst beim Scrollen anläuft: Jeder Lauf von requestAnimationFrame je Datei und
+//   jede CSS-Animation dauert höchstens 5 s, keine ist länger oder endlos geplant. Danach läuft
+//   nichts mehr, und was die Seite zeichnet (DOM, Inline-Stile, Pixel jedes Canvas) ist 1,5 s
+//   später noch genau gleich. Mit reduzierter Bewegung steht die Seite schon 1 s nach dem Scrollen
+//   still. Darum braucht es keinen Schalter „Bewegung aus“ (siehe ds/README.md, Entscheidungen).
 // Läuft nur mit Playwright (siehe harness.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,20 +81,41 @@ for (const device of ['desktop', 'phone']) {
 }
 
 // Zählt jeden Aufruf von requestAnimationFrame, bevor die Seite ihre Skripte startet, und merkt
-// sich je Datei (sky.js, sheet.js …), wann ihr erster und ihr letzter Rückruf lief. Je Datei, weil
-// jede Bewegung ihre eigenen 5 s hat: Der Himmel startet erst, wenn die Schriften da sind.
+// sich je Datei (sky.js, sheet.js …) jeden Lauf: vom ersten bis zum letzten Rückruf, ohne Pause
+// über 1 s. Je Datei, weil jede Bewegung ihre eigenen 5 s hat: Der Himmel startet erst, wenn die
+// Schriften da sind, das Radier-Beispiel erst, wenn es ins Bild scrollt. Dazu alle 200 ms jede
+// Animation und jeder Übergang (CSS und Web Animations): wie lange er laut Zeitplan dauert
+// (Infinity bei Endlos-Animationen) und wie lange er wirklich lief.
 const countFrames = () => {
-  const f = window.__frames = { n: 0, by: {} };
+  const f = window.__frames = { n: 0, by: {}, anims: {} };
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (cb) => {
     f.n++;
     const from = new Error().stack.match(/\/(?:landing|src)\/[\w-]+\.js/)?.[0] ?? 'Seite';
     return raf((t) => {
-      const span = f.by[from] ??= { first: performance.now(), last: 0 };
-      span.last = performance.now();
+      const now = performance.now();
+      const runs = f.by[from] ??= [];
+      const last = runs.at(-1);
+      if (last && now - last.last < 1000) last.last = now;
+      else runs.push({ first: now, last: now });
       cb(t);
     });
   };
+  const names = new WeakMap();
+  setInterval(() => {
+    const now = performance.now();
+    for (const a of document.getAnimations()) {
+      if (a.playState !== 'running') continue;
+      let key = names.get(a);
+      if (!key) {
+        const el = a.effect?.target;
+        key = `${a.animationName ?? a.transitionProperty ?? 'animate()'} an ${el?.id || (typeof el?.className === 'string' && el.className) || el?.tagName}${a.effect?.pseudoElement ?? ''} #${Object.keys(f.anims).length}`;
+        names.set(a, key);
+      }
+      const seen = f.anims[key] ??= { first: now, last: now, planned: a.effect?.getComputedTiming().endTime ?? 0 };
+      seen.last = now;
+    }
+  }, 200);
 };
 
 // Was die Seite zeichnet, als Prüfsumme: DOM samt Inline-Stilen und SVG, dazu die Pixel jedes Canvas.
@@ -104,15 +127,29 @@ const picture = (page) => page.evaluate(async () => {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 });
 
-// Öffnet eine Seite, wartet, bis sie aufgebaut ist (kein Netz mehr, Schriften da), dann noch
-// `after` ms, und schaut 1,5 s zu. Der Aufbau dauert unter Last länger (alle Testdateien laufen
-// gleichzeitig); die Bewegung beginnt erst danach, also zählen die 5 s ab dort.
+// Scrollt in Schritten von 60 % der Fensterhöhe bis ans Ende, alle 300 ms einen: So startet alles,
+// was erst beim Hinsehen anläuft (Beispiel im Blatt, Radierer, Kopf mit Fläche).
+const scrollThrough = (page) => page.evaluate(async () => {
+  const root = document.documentElement;
+  for (let y = 0; y + innerHeight < root.scrollHeight - 2;) {
+    y = Math.min(y + Math.round(innerHeight * 0.6), root.scrollHeight - innerHeight);
+    scrollTo({ top: y, behavior: 'instant' });
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return performance.now();
+});
+
+// Öffnet eine Seite, wartet, bis sie aufgebaut ist (kein Netz mehr, Schriften da), scrollt sie
+// einmal ganz durch, wartet dann noch `after` ms und schaut 1,5 s zu. Der Aufbau dauert unter Last
+// länger (viele Seiten laufen gleichzeitig); die Bewegung beginnt erst danach, also zählen die
+// 5 s ab dort.
 async function watch(device, path, { reducedMotion, after }) {
   const { page, errors, context } = await site.newPage(device, { reducedMotion });
   await context.addInitScript(countFrames);
   await page.goto(`${site.url}${path}`, { waitUntil: 'networkidle' });
-  const built = await page.evaluate(async () => { await document.fonts.ready; return performance.now(); });
-  await page.waitForFunction((ms) => performance.now() >= ms, built + after, { polling: 100, timeout: after + 10_000 });
+  await page.evaluate(() => document.fonts.ready);
+  const scrolled = await scrollThrough(page);
+  await page.waitForFunction((ms) => performance.now() >= ms, scrolled + after, { polling: 100, timeout: after + 10_000 });
   const anims = await page.evaluate(() => document.getAnimations()
     .filter((a) => a.playState === 'running')
     .map((a) => `${a.animationName ?? a.transitionProperty} an ${a.effect?.target?.id || a.effect?.target?.className || a.effect?.target?.tagName}`));
@@ -122,29 +159,56 @@ async function watch(device, path, { reducedMotion, after }) {
   const later = await picture(page);
   const framesLater = await page.evaluate(() => window.__frames.n);
   await context.close();
-  // Längste Bewegung einer Datei, vom ersten bis zum letzten Bild
-  const [file, span] = Object.entries(frames.by).map(([k, v]) => [k, Math.round(v.last - v.first)]).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
-  return { path, anims, span, file, newFrames: framesLater - frames.n, same: before === later, errors };
+  // Längster Lauf einer Datei, vom ersten bis zum letzten Bild
+  const runs = Object.entries(frames.by).flatMap(([file, list]) => list.map((r) => [file, Math.round(r.last - r.first)]));
+  const [file, span] = runs.sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  // Animationen und Übergänge: geplant (Zeitplan) und wirklich gelaufen
+  const planned = Object.entries(frames.anims).filter(([, a]) => !(a.planned <= 5000)).map(([k, a]) => `${k}: ${a.planned} ms geplant`);
+  const ran = Object.entries(frames.anims).map(([k, a]) => [k, Math.round(a.last - a.first)]).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return { path, anims, span, file, planned, ran, files: Object.keys(frames.by), newFrames: framesLater - frames.n, same: before === later, errors };
 }
 
+// Höchstens n Seiten gleichzeitig: Die Grenzen hängen an der Uhr, nicht an der Zahl der Bilder,
+// aber zu viele Browser auf einmal verzögern jedes Bild so, dass der Aufbau nicht mehr fertig wird.
+async function pool(tasks, n) {
+  const out = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: n }, async () => {
+    while (next < tasks.length) { const i = next++; out[i] = await tasks[i](); }
+  }));
+  return out;
+}
+
+// Alle Seiten: Startseite, App, Ratgeber, /ki/, Rechtliches, je deutsch und englisch, und die 404.
+const STILL_PAGES = ['', 'en/', 'app/', 'en/app/', 'goodnotes-text-in-handschrift/', 'en/goodnotes-text-to-handwriting/', 'handschrift-als-schriftart/', 'en/handwriting-font/', 'ki/', 'en/ai/', 'datenschutz/', 'en/privacy/', 'impressum/', 'en/legal/', '404.html'];
+
 for (const device of ['desktop', 'phone']) {
-  test(`Nach 5 s bewegt sich nichts mehr, mit reduzierter Bewegung schon vorher nicht (${device})`, { skip: site.skip, timeout: 60_000 }, async () => {
-    const paths = ['', 'en/', 'app/', 'goodnotes-text-in-handschrift/', 'ki/', '404.html'];
-    // Alle Seiten gleichzeitig: Die Grenzen hängen an der Uhr, nicht an der Zahl der Bilder.
-    // Ohne Einstellung 5,5 s nach dem Aufbau zuschauen und nachrechnen, dass jede Bewegung
-    // höchstens 5 s dauerte (plus 400 ms für das letzte Bild unter Last). Mit reduzierter Bewegung
-    // schon 1 s nach dem Aufbau, und was dabei ein paar Bilder braucht, ist in 1 s fertig.
-    const results = await Promise.all([
-      ...paths.map((p) => watch(device, p, { reducedMotion: 'no-preference', after: 5500 })),
-      ...paths.map((p) => watch(device, p, { reducedMotion: 'reduce', after: 1000 })),
-    ]);
+  test(`Nach 5 s bewegt sich nichts mehr, auch nach dem Scrollen, mit reduzierter Bewegung schon vorher nicht (${device})`, { skip: site.skip, timeout: 180_000 }, async () => {
+    // Ohne Einstellung 5,5 s nach dem Scrollen zuschauen und nachrechnen, dass jede Bewegung
+    // höchstens 5 s dauerte, gemessen vom ersten bis zum letzten Bild, und keine Animation länger
+    // geplant war. Der Himmel funkelt 4,5 s, das Beispiel im Blatt schreibt höchstens 4,5 s: Der
+    // Rest ist Platz für Bilder, die unter Last später kommen. Mit reduzierter Bewegung schon 1 s nach dem Scrollen, und was dabei ein
+    // paar Bilder braucht, ist in 1 s fertig.
+    const results = await pool([
+      ...STILL_PAGES.map((p) => () => watch(device, p, { reducedMotion: 'no-preference', after: 5500 })),
+      ...STILL_PAGES.map((p) => () => watch(device, p, { reducedMotion: 'reduce', after: 1000 })),
+    ], 10);
     for (const [i, r] of results.entries()) {
-      const label = `/${r.path} (${i < paths.length ? 'ohne Einstellung' : 'reduzierte Bewegung'})`;
+      const calm = i >= STILL_PAGES.length;
+      const label = `/${r.path} (${calm ? 'reduzierte Bewegung' : 'ohne Einstellung'})`;
       assert.deepEqual(r.anims, [], `${label}: Animation läuft`);
       assert.equal(r.newFrames, 0, `${label}: requestAnimationFrame läuft weiter`);
       assert.ok(r.same, `${label}: das Bild ändert sich noch`);
-      assert.ok(r.span <= (i < paths.length ? 5400 : 1000), `${label}: Bewegung in ${r.file} dauerte ${r.span} ms`);
+      assert.ok(r.span <= (calm ? 1000 : 5000), `${label}: Bewegung in ${r.file} dauerte ${r.span} ms`);
+      assert.deepEqual(r.planned, [], `${label}: Animation länger als 5 s geplant`);
+      assert.ok(r.ran[1] <= (calm ? 1000 : 5000), `${label}: ${r.ran[0]} lief ${r.ran[1]} ms`);
       assert.deepEqual(r.errors, [], label);
+    }
+    // Der Test misst auch etwas: Auf der Startseite funkelt der Himmel, das Blatt schreibt sein
+    // Beispiel und der Radierer schreibt, sobald er ins Bild kommt
+    for (const path of ['', 'en/']) {
+      const r = results[STILL_PAGES.indexOf(path)];
+      for (const file of ['/landing/sky.js', '/landing/sheet.js', '/landing/eraser.js']) assert.ok(r.files.includes(file), `/${path}: keine Bewegung aus ${file} gesehen (${r.files})`);
     }
   });
 }

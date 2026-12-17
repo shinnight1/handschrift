@@ -315,8 +315,8 @@ schaut hin. In CI ist es Pflicht (Schritt „Gestaltungsregeln“ im Job „node
 steht mit `/* erlaubt: Grund */` in der CSS-Zeile und im Markenbuch. Es liest auch CSS in
 `<style>` und `style="…"` der Seiten; ob es findet, was es soll, prüft `tests/design-rules.test.mjs`
 an kleinen Proben. Was das Skript nicht sieht, prüfen die Browser-Tests
-(`tests/e2e/design.test.mjs`: Überschrift ohne JavaScript, Stillstand nach 5 s, keine Anfrage nach
-draußen) oder die Prüfliste in `regeln.md` (Kontrast im Bild, 44-px-Ziele).
+(`tests/e2e/design.test.mjs`: Überschrift ohne JavaScript, Stillstand nach 5 s auf allen Seiten, auch
+was erst beim Scrollen anläuft, keine Anfrage nach draußen) oder die Prüfliste in `regeln.md` (Kontrast im Bild, 44-px-Ziele).
 
 ## KI-Assistenten und Agenten
 
@@ -363,7 +363,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | --- | --- |
 | `index.html`, `landing/style.css` | Startseite, Farbwelt „Mondlicht“: flache Nacht, das Papier ist die hellste Fläche, Gold nur für Hauptaktion, Auswahl und Fokus, kein Schein. Titel in Brygada 1918, Text in IBM Plex Sans (Regeln: „Gestaltung und Texte“) |
 | `landing/glass.js` | Ruhige Bewegung für alle Seiten: Schieber hinter der Wahl in Segmentschaltern und Schritten, Kopf bekommt beim Scrollen eine Fläche, ein einziges Element blendet ein (auf der Startseite der Schreibtisch). Ohne das Modul ist alles da |
-| `landing/sky.js` | Sternenhimmel hinter allen Seiten: steht still, funkelt nach dem Laden höchstens 5 s, dann läuft keine Schleife mehr. Hinter Text stehen keine Sterne (Startseite: nur hinter dem Hero, Zeilen ausgespart; sonst bleibt die Textspalte frei); in der App ohne Funkeln (`calm`) |
+| `landing/sky.js` | Sternenhimmel hinter allen Seiten: steht still, funkelt nach dem Laden 4,5 s, dann läuft keine Schleife mehr. Hinter Text stehen keine Sterne (Startseite: nur hinter dem Hero, Zeilen ausgespart; sonst bleibt die Textspalte frei); in der App ohne Funkeln (`calm`) |
 | `landing/sheet.js` | Blatt im Hero, wie die exportierte Seite (kühles Weiß, Linien, Kugelschreiber-Striche): Getipptes steht sofort in Handschrift da, sonst schreibt es einmal ein Beispiel |
 | `landing/note.js` | Haftnotiz: Buchstaben des Getippten selbst schreiben; landen auf dem Blatt und beim Weg in die App als Kästchen |
 | `landing/eraser.js` | „Radier ruhig“: eingefügter Text gegen Handschrift, die sich wegradieren lässt |

@@ -15,7 +15,8 @@
 // calm: sofort festes Bild. Wer weniger Bewegung eingestellt hat, bekommt es auch.
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const TWINKLE_MS = 5000; // so lange funkeln die Sterne nach dem Laden, dann steht das Bild
+const TWINKLE_MS = 4500; // so lange funkeln die Sterne nach dem Laden, dann steht das Bild (mit dem
+// ersten, stillen Bild davor bleibt der ganze Lauf unter 5 s, gemessen in tests/e2e/design.test.mjs)
 const PAD = 14; // Abstand der Sterne zu Text in CSS-Pixeln
 const FEATHER = 56; // daneben dünnen die Sterne aus, damit keine harte Kante entsteht
 
