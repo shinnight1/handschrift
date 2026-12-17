@@ -86,7 +86,8 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   „Weitere Blätter“ stehen die anderen, zuletzt benutzte zuerst, mit Seitenzahl und wie viele
   Felder Text haben; ein Tipp öffnet eins, × löscht es (mit Rückgängig). Ein neues Blatt ersetzt
   nichts mehr; nur wenn der Browser das offene nicht speichern konnte (Speicher voll oder
-  gesperrt) und Felder Text haben, fragt die App vorher. „Entfernen“ löscht das offene Blatt.
+  gesperrt) und Felder Text haben, fragt die App vorher. „Löschen“ neben dem Namen löscht das
+  offene Blatt. Was kurz nacheinander gelöscht wird, holt ein „Rückgängig“ zusammen zurück.
 - **Ausgabe** wie sonst: PDF mit dem Blatt als Bild unter den Strichen, GoodNotes eine Datei je
   Seite, das Blatt als Seitenhintergrund, die Handschrift radierbar. Die Seiten haben die Größe des
   Blatts; das ist in GoodNotes ungetestet, deshalb „Beta“.
@@ -108,8 +109,9 @@ oben fotografiertes Blatt behält seine Trapezform, die Ecken werden weiß. PDFs
 PDF. Höchstens 20 Seiten, je Seite höchstens 6 Megapixel (220 dpi bei A4), ab fünf Seiten 4.
 Ein PDF mit Passwort fragt danach (`onPassword` von PDF.js, entschlüsselt im Browser). Für Dateien,
 die kein PDF und kein Bild sind, sagt `fileKind()` (`src/worksheet.js`), woher sie kommen: Word,
-Pages, Excel und Co. bekommen den Hinweis, das Blatt dort als PDF zu speichern; HEIC-Fotos und
-TIFF-Scans, die der Browser nicht öffnet, den Hinweis auf JPG.
+Pages, Excel und Co. bekommen den Hinweis, das Blatt dort als PDF zu speichern; RTF (oft aus
+TextEdit oder WordPad) den Hinweis, es im Textprogramm als PDF zu speichern oder zu drucken;
+HEIC-Fotos und TIFF-Scans, die der Browser nicht öffnet, den Hinweis auf JPG.
 
 Die Blätter bleiben im Browser: Seiten als JPEG in IndexedDB (`siebwrite` → `sheet`, Schlüssel ist
 die Id des Blatts), im localStorage die Liste (`handschrift.sheets.v1`: welches offen ist, Name,
@@ -273,15 +275,19 @@ beide Arten zu löschen, „Zuletzt gesichert“ und die Erinnerung ans Sichern 
 Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeitsblatt aus einem
 im Test erzeugten PDF mit Feld per Tipp (ein Tipp je Feld, auch wenn eines gewählt ist, kein
 doppeltes Feld, nach dem Verkleinern auf eine Linie je Linie ein Feld, Eingabe eine Zeile über oder
-unter dem Feld, am Handy als Leiste über der Tastatur, die Speichern-Leiste kommt nach dem Entfernen
+unter dem Feld, am Handy als Leiste über der Tastatur, die Speichern-Leiste kommt nach dem Löschen
 des Blatts wieder, mehrzeiliger Text bleibt ganz zu sehen; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
 Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px eine Zeile, und
 „Speichern“ steht mit „Seite einpassen“ im Fenster; ein Handyfoto mit Tisch wird aufs Blatt
-zugeschnitten und gerade gedreht, alle Linien sind gefunden; Word-Datei und HEIC-Foto bekommen
+zugeschnitten und gerade gedreht, alle Linien sind gefunden; Word-Datei, RTF und HEIC-Foto bekommen
 einen Hinweis, ein PDF mit Passwort aus `tests/locked-pdf.mjs` fragt danach, auch noch einmal nach
-einem falschen; „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
+einem falschen, ein langer Dateiname bleibt im Fenster; „Antworten einfügen“ mit „Nur leere Felder füllen“, Antworten ohne Feld und
 Rückgängig; mehrere Blätter: zweites Blatt ohne Verlust, Liste, Wechseln, Löschen mit Rückgängig,
-Umzug des Blatts von früher, Rückfrage bei vollem Speicher, zwei Tabs, „Alle Daten löschen“),
+ein Doppelklick oder Doppeltipp auf × löscht nur ein Blatt, „Rückgängig“ holt alles kurz
+nacheinander Gelöschte samt Antworten, der Fokus bleibt nach Öffnen und Löschen in der Liste, die
+Liste steht beim Start schon vor dem Blatt da, lange Namen stehen ganz darin,
+Umzug des Blatts von früher, Rückfrage bei vollem Speicher (die Meldung nennt „Weitere Blätter“
+nur, wenn es die Liste gibt), zwei Tabs, „Alle Daten löschen“),
 Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
