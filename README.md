@@ -124,6 +124,25 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
 Statt auf leeres Papier lässt sich auch auf ein **Arbeitsblatt** schreiben (Schalter oben im
 Setzen, siehe unten).
 
+**Karteikarten** (R31, dritte Wahl unter „Worauf schreiben“, `src/cards.js`): je Zeile eine Karte
+„Vorderseite = Rückseite“; das erste `=` trennt, `==Textmarker==` und `\=` nicht. Ein Export aus
+Anki („Notizen als Text“, mit Kopfzeilen `#separator:tab`, `#html:true`, `#guid column:1` …) oder
+Quizlet (Tab zwischen Begriff und Definition) geht auch: Tab trennt, Felder in Anführungszeichen
+dürfen Zeilenumbrüche haben, `<br>` und `<div>` werden Zeilen, sonst fällt HTML weg, Lücken
+`{{c1::…}}` stehen mit ihrer Lösung, Ton und Bilder fallen weg. Beim Einfügen in die Karten räumt
+die App kein Markdown auf (sonst würde `<br>` eine neue Karte). Jede Karte wird zwei Seiten, vorn
+und hinten, in A6 quer (148 × 105 mm) oder A7 quer (105 × 74 mm), mit `layoutBox` waagrecht und
+senkrecht mittig gesetzt; auf liniertem oder kariertem Papier stehen die Zeilen auf den mittleren
+Linien, die Schrift ist höchstens so groß wie eingestellt und wird kleiner, wenn der Text nicht
+passt. Was auch klein nicht passt, nennt ein Hinweis mit der Nummer der Karte. Der Zufall hängt am
+Text der Karte, nicht an ihrer Nummer; gleiche Karten setzt die App beim Tippen nicht neu. Im PDF
+auf Wunsch der Druckbogen (nur A6): je vier Karten auf A4 quer, erst die Vorderseiten, auf der
+nächsten Seite die Rückseiten mit links und rechts getauscht, dazu Schnittmarken an den Rändern
+(4 bis 10 mm vom Rand) und ein Kreuz in der Mitte. Beidseitig gedruckt und an der kurzen Kante
+gewendet, liegt jede Rückseite hinter ihrer Vorderseite. In GoodNotes wird jede Seite eine Datei
+(Beta). Die Karten liegen für sich im `localStorage` (`handschrift.cards.v1`), „Alle Daten
+löschen“ nimmt sie mit; Mitnehmen-Link, Text-Link und Agenten-Paket kennen keine Karten.
+
 ## Arbeitsblätter ausfüllen
 
 Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
@@ -376,7 +395,7 @@ node --test
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
 (Markdown), Gliederung und Farbe (`tests/gliederung.test.mjs`), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
-das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Arbeitsblätter
+das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), den Umbruch langer Wörter (`tests/umbruch.test.mjs`), Ausrichtung, Seitenumbruch und die Formate für Karten und Briefe (`tests/ausrichtung.test.mjs`), Karteikarten aus „vorn = hinten“, Anki und Quizlet, mittig gesetzt, und der Druckbogen (`tests/karteikarten.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
 `tests/sheetlist.test.mjs`), die englische Fassung und
@@ -390,7 +409,7 @@ Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbw�
 wird gemeldet), Text aus dem Chat einfügen (Markdown wird aufgeräumt,
 Rückgängig holt ihn), Überschrift, Textmarker und Rot in Vorschau, PDF und GoodNotes
 (`gliederung.test.mjs`), Setzen und Speichern als GoodNotes und PDF (Download
-abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern (`karten.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
+abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), Format-Auswahl mit Karten und Umschlägen, ->mittig<- und ->rechts-> in der Vorschau, `---` als neue Seite, Letter in den USA vorgewählt, ohne eine gespeicherte Wahl zu ändern (`karten.test.mjs`), Karteikarten als dritte Wahl, je Karte vorn und hinten, PDF als Kartenpaare oder Druckbogen, Anki-Export unverändert eingefügt, gespeichert bis „Alle Daten löschen“ (`karteikarten.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
@@ -584,7 +603,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `.claude/skills/siebwrite-design/` | Regeln gegen den KI-Einheitslook (`SKILL.md`, `regeln.md`) und die Prüfung `pruefen.mjs` |
 | `goodnotes-text-in-handschrift/`, `handschrift-als-schriftart/` (englisch unter `en/goodnotes-text-to-handwriting/`, `en/handwriting-font/`) | Ratgeber für die häufigsten Suchanfragen: Anleitung mit Vergleich der Wege, Schriftart oder echte Striche. Fakten zu fremden Angeboten mit Stand und Quelle |
 | `arbeitsblatt-ausfuellen-handschrift/` (englisch `en/fill-in-worksheet-handwriting/`) | Ratgeber Arbeitsblatt: vier Schritte, Vorher und nachher, Grenzen (GoodNotes Beta, 20 Seiten, nur Zeichen aus dem Alphabet), Schulfrage. Die Bilder (`vorher.jpg`, `nachher.jpg`, englisch `before.jpg`, `after.jpg`, je 740 × 580) sind die Vorschau `#preview` der App: ein mit `PdfDoc` (`src/pdf.js`) gebautes Übungsblatt, vier Felder per Tipp, Schreibschrift, oben 1122 × 880 Pixel ausgeschnitten. Die Startseiten zeigen dieselben Bilder im Abschnitt `#arbeitsblatt` |
-| `text-in-handschrift-umwandeln/`, `lernzettel-karteikarten-handschrift/`, `handschrift-ohne-schreiben/` (englisch `en/text-to-handwriting/`, `en/study-notes-flashcards-handwriting/`, `en/handwriting-when-writing-is-hard/`) | Ratgeber ohne GoodNotes-Bezug: Text zu Handschrift mit PDF und Druck; Lernzettel und Karteikarten (ein Kartenformat gibt es noch nicht, Formeln nur als x^{2}, H_{2}O und {1}/{2}; die Seite sagt das); Handschrift bei Dysgrafie, Tremor oder verletzter Hand (Alphabet in Etappen, „Ein Zeichen groß“, Nachteilsausgleich klärt die Schule). Jede Seite nennt ihre Grenzen. Kommen Karteikarten oder mehr Formeln dazu, die Lernzettel-Seite samt Stand, `dateModified` und `lastmod` nachziehen |
+| `text-in-handschrift-umwandeln/`, `lernzettel-karteikarten-handschrift/`, `handschrift-ohne-schreiben/` (englisch `en/text-to-handwriting/`, `en/study-notes-flashcards-handwriting/`, `en/handwriting-when-writing-is-hard/`) | Ratgeber ohne GoodNotes-Bezug: Text zu Handschrift mit PDF und Druck; Lernzettel und Karteikarten (Karten in A6 und A7 quer, auch aus Anki und Quizlet, Druckbogen nur für A6; Formeln nur als x^{2}, H_{2}O und {1}/{2}; die Seite sagt das); Handschrift bei Dysgrafie, Tremor oder verletzter Hand (Alphabet in Etappen, „Ein Zeichen groß“, Nachteilsausgleich klärt die Schule). Jede Seite nennt ihre Grenzen. Ändert sich, was Karteikarten können, oder kommen mehr Formeln dazu, die Lernzettel-Seite samt Stand, `dateModified` und `lastmod` nachziehen |
 | `llms.txt`, `sitemap.xml`, `robots.txt` | Für Suchmaschinen und KI-Crawler. Neue Seiten in die Sitemap (mit `hreflang`) eintragen; `tools/version.mjs` findet sie selbst |
 | `tools/structured-data.mjs` | Zieht die FAQ in den strukturierten Daten (JSON-LD) aus den sichtbaren Fragen nach: nach jeder geänderten Frage `node tools/structured-data.mjs`. `tests/seo.test.mjs` prüft das, dazu Canonical, Sitemap und hreflang |
 | `impressum/index.html`, `en/legal/index.html` | Impressum nach § 5 DDG und § 18 Abs. 1 MStV; von jeder Seite klein im Footer verlinkt (Pflicht: „leicht erkennbar“), `noindex` und nicht in der Sitemap, damit die Anschrift nicht in Suchergebnissen steht. Der Test prüft die Links. |
@@ -609,6 +628,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/textlink.js` | Text-Link für Chatbots und Agenten (`#text=…`) |
 | `src/plaintext.js` | Text aus Chatbots aufräumen (Markdown, Aufzählungszeichen): beim Einfügen, im Text-Link, auf Arbeitsblättern und in `agent/` dieselben Regeln; was `src/markup.js` zeichnet, bleibt stehen |
 | `src/markup.js` | Gliederung und Farbe im Text lesen (`# ` Überschrift, Listen, Einzug, `==markiert==`, `~~gestrichen~~`, `!!rot!!`, `\` für wörtlich); gesetzt wird in `src/layout.js` |
+| `src/cards.js` | Karteikarten (R31): Karten aus „vorn = hinten“ oder aus Exporten von Anki und Quizlet lesen (`parseCards`), je Karte Vorder- und Rückseite mittig setzen (`cardPages`, mit `layoutBox`), Druckbogen A4 mit vier A6-Karten und Schnittmarken (`cardSheetPdf`) |
 | `src/compose.js` | Satz-Einstellungen, die App und `agent/` teilen: Standardwerte, Prüfung, Optionen für den Satz, Einrasten auf Karo (`settleGrid` passt gespeicherte Karo-Einstellungen von vor dem Einrasten einmal an), Dateiname |
 | `agent/*`, `tools/build-agent.mjs` | Siebwrite für KI-Agenten: Kommandozeile, MCP-Server, Skill, Vorschaubild ohne Canvas; das ZIP zum Herunterladen |
 | `ki/index.html`, `en/ai/index.html` | Seite „Mit KI“: Link-Vorlage für Chatbots, Skill zum Herunterladen, MCP |

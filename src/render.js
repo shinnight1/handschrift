@@ -2,7 +2,7 @@
 // Eine Seite ist {width, height, strokes}; Seiten eines Arbeitsblatts tragen dazu image:
 // {jpeg} (das Blatt als Bild, worksheet.js), das unter der Handschrift liegt.
 
-import { PdfDoc, MM } from './pdf.js?v=7c6399df';
+import { PdfDoc, MM } from './pdf.js?v=3a744a00';
 import { writeGoodNotes } from './goodnotes/writer.js?v=f16fc91f';
 import { simplify } from './geometry.js?v=fb287a83';
 
@@ -128,24 +128,26 @@ function addPaper(doc, pdfPage, page, paper, layout) {
   for (const l of lines) pdfPage.line(...l);
 }
 
-// Farbe und Mischmodus wechseln nur, wo ein Strich sie ändert (R30: rot, Textmarker).
-function pagesToPdf(pages, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
-  const doc = new PdfDoc();
-  for (const page of pages) {
-    const p = doc.addPage(page.width, page.height);
-    addPaper(doc, p, page, paper, layout);
-    p.round();
-    let width = null;
-    let color = null;
-    let mark = false;
-    for (const st of drawOrder(page.strokes)) {
-      const c = st.color ?? ink;
-      if (color === null || c.some((v, i) => v !== color[i])) { p.strokeColor(...c); color = c; }
-      if ((st.kind === 'mark') !== mark) { mark = !mark; p.blend(mark ? 'multiply' : 'normal'); }
-      if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
-      p.polyline(simplify(st.points, PDF_TOLERANCE));
-    }
+// Eine Seite ins PDF: Papier, dann die Striche. Farbe und Mischmodus wechseln nur, wo ein Strich
+// sie ändert (R30: rot, Textmarker). Auch für Karten auf dem Druckbogen (cards.js).
+function drawPdfPage(doc, p, page, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
+  addPaper(doc, p, page, paper, layout);
+  p.round();
+  let width = null;
+  let color = null;
+  let mark = false;
+  for (const st of drawOrder(page.strokes)) {
+    const c = st.color ?? ink;
+    if (color === null || c.some((v, i) => v !== color[i])) { p.strokeColor(...c); color = c; }
+    if ((st.kind === 'mark') !== mark) { mark = !mark; p.blend(mark ? 'multiply' : 'normal'); }
+    if (st.width !== width) { p.lineWidth(st.width); width = st.width; }
+    p.polyline(simplify(st.points, PDF_TOLERANCE));
   }
+}
+
+function pagesToPdf(pages, options = {}) {
+  const doc = new PdfDoc();
+  for (const page of pages) drawPdfPage(doc, doc.addPage(page.width, page.height), page, options);
   return doc.toBytes();
 }
 
@@ -171,4 +173,4 @@ function pagesToGoodNotes(pages, options = {}) {
   return pages.map((page) => pageToGoodNotes(page, options));
 }
 
-export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };
+export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, drawPdfPage, pagesToPdf, pageToGoodNotes, pagesToGoodNotes };

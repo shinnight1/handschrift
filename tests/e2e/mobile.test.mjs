@@ -127,7 +127,8 @@ test('Schmale Spalten (320, 700, 720, 744 px): Segmentschalter bleiben in ihrem 
   for (const width of [320, 700, 720, 744]) for (const path of [TEXT, TEXT_EN]) {
     const { page, errors, context } = await site.newPage('phone', { viewport: { width, height: 1000 } });
     await openApp(page, `${site.url}${path}`);
-    const segs = await page.$$eval('#compose .field .seg', (els) => els.map((seg) => {
+    // Sichtbare: „Worauf schreiben“ (drei Wahlen, darf umbrechen, R31); die Kartengröße erst mit Karten
+    const segs = await page.$$eval('#compose .field .seg', (els) => els.filter((seg) => seg.getClientRects().length).map((seg) => {
       const s = seg.getBoundingClientRect();
       const f = seg.closest('.field').getBoundingClientRect();
       return { id: seg.getAttribute('aria-labelledby'), over: s.right - f.right, labels: [...seg.querySelectorAll('label')].map((el) => el.getBoundingClientRect()).map((b) => Math.min(b.width, b.height)) };

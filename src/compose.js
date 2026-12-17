@@ -3,10 +3,11 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=90ca578f';
-import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=55ab27f4';
+import { FORMATS } from './layout.js?v=658de734';
+import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=f90ca12f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { presetById } from './presets.js?v=eb2da8f7';
+import { CARD_FORMATS } from './cards.js?v=ca60e82e';
 
 // hand: 'own' = eigene Handschrift, sonst die Id einer fertigen (presets.js).
 // ink: Name aus INKS oder eine eigene Farbe als "#rrggbb".
@@ -14,8 +15,10 @@ import { presetById } from './presets.js?v=eb2da8f7';
 // (a6-landscape: Postkarte, a7-landscape) oder Umschläge (dl, c6), siehe FORMATS in layout.js.
 // paper: lined (liniert breit), narrow (liniert schmal), grid, blank. Bei liniertem Papier
 // gibt das Papier den Zeilenabstand vor; lines gilt für kariert und leer.
+// card: Format der Karteikarten (cards.js, R31); cardSheet: im PDF je vier A6-Karten auf A4.
 const DEFAULT_SETTINGS = {
   format: 'a4', paper: 'lined', ink: 'blau', size: 3.2, lines: 9, letters: 0.18, words: 0.9, natural: 0.5, pen: 0.35, seed: 1, hand: 'own',
+  card: 'a6-landscape', cardSheet: false,
 };
 
 // Bereiche der Regler in der App (app/index.html). Werte von außen (Link, Speicher) werden
@@ -39,6 +42,7 @@ function cleanSettings(s) {
   if (!has(INKS, out.ink) && !isCustomInk(out.ink)) delete out.ink;
   if (!has(FORMATS, out.format) || !has(PAGE_FORMATS, out.format)) delete out.format;
   if (!has(PAPERS, out.paper)) delete out.paper;
+  if (!CARD_FORMATS.includes(out.card)) delete out.card;
   if (out.hand !== 'own' && !presetById(out.hand)) delete out.hand;
   return out;
 }

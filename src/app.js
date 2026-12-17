@@ -1,30 +1,31 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=893af3f7';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=65d03485';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=66652c01';
-import { layoutText, missingChars, fillTable } from './layout.js?v=90ca578f';
-import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=55ab27f4';
+import { DrawingGrid } from './draw.js?v=02c2fefe';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=8805f00b';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=cd050062';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=658de734';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=ca60e82e';
+import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f90ca12f';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=f16fc91f';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=b284d518';
-import { handoffLink, readHandoff } from './handoff.js?v=77446635';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=45941ca7';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=58bac15d';
+import { handoffLink, readHandoff } from './handoff.js?v=cb90b4e9';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=cfb106e3';
 import { stripMarkdown } from './plaintext.js?v=d492b4c6';
-import { fingerprint, changes, contains } from './sync.js?v=b968ce14';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=3dc48f05';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=36316b13';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=0214e357';
+import { fingerprint, changes, contains } from './sync.js?v=e1004797';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=894bc725';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=2fbabc88';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=374cd8d9';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=83e90bd2';
+import { createCloud } from './cloud.js?v=d00b0e69';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=0da10fb7';
+import { lang, tr } from './i18n.js?v=89448446';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=50fe9aeb';
+} from './backup.js?v=1c21b989';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -36,6 +37,7 @@ const MODE_KEY = 'handschrift.mode.v1';
 const BIG_KEY = 'handschrift.big.v1';
 const FIT_KEY = 'handschrift.fit.v1';
 const STEADY_KEY = 'handschrift.steady.v1';
+const CARDS_KEY = 'handschrift.cards.v1';
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -47,6 +49,8 @@ vielen Dank für das schöne Paket! Die Plätzchen waren schon am ersten Abend w
 
 Bis bald und ganz liebe Grüße
 Lena`;
+// Karteikarten wie auf der Startseite: je Zeile vorn = hinten (cards.js)
+const EXAMPLE_CARDS = lang === 'en' ? 'la mer = the sea\nle ciel = the sky\nla plage = the beach' : 'la mer = das Meer\nle ciel = der Himmel\nla plage = der Strand';
 
 // Adressen der beiden Schritte; die englische Seite hat eigene Namen dafür.
 const HASH = lang === 'en' ? { schreiben: 'write', setzen: 'compose' } : { schreiben: 'schreiben', setzen: 'setzen' };
@@ -159,6 +163,7 @@ function cssVar(name) {
 // Dateiname aus den ersten Wörtern des Texts bzw. dem Namen des Arbeitsblatts (compose.js).
 function fileBase() {
   if (mode === 'sheet' && sheet) return textFileBase(sheet.name, tr('Handschrift'));
+  if (mode === 'cards' && !guest) return textFileBase(parseCards($('cards-text').value)[0]?.front ?? '', tr('Karteikarten'));
   return textFileBase($('text').value, tr('Handschrift'));
 }
 
@@ -894,9 +899,10 @@ let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
 // gesetzt, die anderen kommen als dieselben Objekte zurück (R38).
 let sheetCache = {};
 
-// Worauf geschrieben wird: 'text' (leeres Blatt, Text aus dem Textfeld) oder 'sheet'
-// (Arbeitsblatt mit Feldern, sheet.js und worksheet.js).
-let mode = readJson(MODE_KEY) === 'sheet' ? 'sheet' : 'text';
+// Worauf geschrieben wird: 'text' (leeres Blatt, Text aus dem Textfeld), 'sheet'
+// (Arbeitsblatt mit Feldern, sheet.js und worksheet.js) oder 'cards' (Karteikarten, cards.js).
+const MODES = ['text', 'sheet', 'cards'];
+let mode = MODES.includes(readJson(MODE_KEY)) ? readJson(MODE_KEY) : 'text';
 let sheet = null; // {id, name, pages}
 let sheetStored = false; // liegt das offene Blatt im Speicher (IndexedDB und Liste)?
 let sheetImages = []; // Bild je Seite für die Vorschau
@@ -978,7 +984,7 @@ function activeTable(text = '') {
   const own = ownGlyphs();
   const fallback = fillMissing ? presetTable(FILL_HAND) : null;
   if (!fallback) return { table: own, preset: null };
-  const chars = missingChars(text, own, { headings: mode !== 'sheet' }); // in Feldern bleibt „# “ Text
+  const chars = missingChars(text, own, { headings: mode === 'text' }); // in Feldern und auf Karten bleibt „# “ Text
   const key = chars.join('');
   if (filledCache?.own !== own || filledCache.key !== key) filledCache = { own, key, value: fillTable(own, fallback, chars) };
   return { table: filledCache.value.table, preset: null, filled: filledCache.value.filled };
@@ -1209,6 +1215,7 @@ function syncControls() {
   $('format').value = settings.format;
   const paper = document.querySelector(`input[name="paper"][value="${settings.paper}"]`);
   if (paper) paper.checked = true;
+  syncCard();
   renderInks();
   renderHands();
   $('ink-name').textContent = inkLabel(settings.ink);
@@ -1225,10 +1232,11 @@ function readControls(target) {
     settings[key] = Number($(key).value);
   }
   if ($('format').value) settings.format = $('format').value;
-  for (const name of ['paper', 'ink']) {
+  for (const name of ['paper', 'ink', 'card']) {
     const input = document.querySelector(`input[name="${name}"]:checked`);
     if (input) settings[name] = input.value;
   }
+  settings.cardSheet = $('card-sheet').checked;
   fitLines();
   // Anderes Papier, anderer Zeilenabstand: die Schrift wächst oder schrumpft mit, wie man auf
   // schmal liniertem Papier auch kleiner schreibt. Bei Karo auch am Regler: Ein Schritt sind dort
@@ -1241,7 +1249,17 @@ function readControls(target) {
   syncLines();
   for (const key of Object.keys(RANGE_FORMAT)) showRange(key);
   $('ink-name').textContent = inkLabel(settings.ink);
+  syncCard();
   writeJson(SETTINGS_KEY, settings);
+}
+
+// Karteikarten: Größe und Druckbogen. Den Bogen gibt es nur für A6 (vier auf A4).
+function syncCard() {
+  for (const input of document.querySelectorAll('input[name="card"]')) input.checked = input.value === settings.card;
+  $('card-sheet').checked = settings.cardSheet;
+  const a6 = settings.card === SHEET_FORMAT;
+  $('card-sheet-row').hidden = !a6;
+  $('card-sheet-help').hidden = !a6 || !settings.cardSheet;
 }
 
 let composeQueued = false;
@@ -1251,10 +1269,26 @@ function scheduleCompose() {
   requestAnimationFrame(() => { composeQueued = false; compose(); });
 }
 
-// Text, der gerade gesetzt wird: aus dem Textfeld, den Feldern des Arbeitsblatts oder dem Link
+// Text, der gerade gesetzt wird: aus dem Textfeld, den Feldern des Arbeitsblatts, den Karten
+// oder dem Link
 function composedText() {
   if (guest) return guest.text;
+  if (mode === 'cards') return parseCards($('cards-text').value).map((c) => `${c.front}\n${c.back}`).join('\n');
   return mode === 'sheet' ? editor.fields.map((f) => f.text ?? '').join('\n') : $('text').value;
+}
+
+// Karteikarten (R31): jede Karte zwei Seiten, vorn und hinten. Ohne Karten eine leere, damit
+// die Vorschau das Format zeigt. Karten, deren Text gleich bleibt, setzt cardPages nicht neu.
+const cardCache = {};
+function composeCards(table, preset) {
+  const cards = parseCards($('cards-text').value);
+  const res = cardPages(cards.length ? cards : [{ front: '', back: '' }], table, layoutOptions(preset, {
+    format: FORMATS[settings.card], ruled: settings.paper !== 'blank',
+  }), cardCache);
+  const over = [...new Set(res.overflow.map((o) => o.card))];
+  $('cards-over').hidden = !over.length;
+  $('cards-over').textContent = over.length ? tr('Auf Karte {list} passt nicht alles. Kürze dort den Text.', { list: over.join(', ') }) : '';
+  return { ...res, cards: cards.length };
 }
 
 function compose() {
@@ -1272,6 +1306,8 @@ function compose() {
     editor.setResults(res?.fields ?? new Map());
     updateOverflow();
     currentLayout = res && { pages: res.pages, missing: res.missing, approx: res.approx, sheet: true };
+  } else if (mode === 'cards' && !guest) {
+    currentLayout = composeCards(table, preset);
   } else {
     currentLayout = layoutText(guest ? guest.text : $('text').value, table, layoutOptions(preset));
   }
@@ -1401,6 +1437,7 @@ function updateGoodNotesNote() {
   const parts = [isTouch() ? tr('Im Teilen-Menü GoodNotes wählen.') : tr('Lädt die .goodnotes-Datei herunter.')];
   if (currentLayout?.pages.length > 1) parts.push(tr('Eine Datei pro Seite.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
+  else if (mode === 'cards') parts.push(tr('{format} ist Beta.', { format: formatName(settings.card) }));
   else if (!PAGE_FORMATS[settings.format].tested) parts.push(tr('{format} ist Beta.', { format: formatName(settings.format) }));
   $('goodnotes-note').textContent = parts.join(' ');
 }
@@ -1521,7 +1558,10 @@ async function exportGoodNotes() {
 async function exportPdf() {
   if (!currentLayout || guest) return;
   try {
-    const pdf = pagesToPdf(currentLayout.pages, { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout });
+    const options = { paper: outputPaper(), ink: inkRgb(settings.ink), layout: currentLayout };
+    // Karteikarten A6 auf Wunsch je vier auf einem A4-Bogen, mit Schnittmarken (cards.js)
+    const sheetOfCards = mode === 'cards' && !guest && settings.cardSheet && settings.card === SHEET_FORMAT;
+    const pdf = sheetOfCards ? cardSheetPdf(currentLayout.pages, options) : pagesToPdf(currentLayout.pages, options);
     await saveFile(`${fileBase()}.pdf`, pdf);
     savedToast(tr('PDF gespeichert'));
   } catch (e) {
@@ -1578,6 +1618,16 @@ $('text').addEventListener('input', () => {
   else scheduleCompose();
 });
 
+// Karten: wie das Textfeld, gespeichert für sich. Bei vielen Karten (Export aus Anki) erst nach
+// einer kurzen Pause setzen; Karten, deren Text gleich bleibt, setzt cardPages nicht neu.
+let cardsTimer = null;
+$('cards-text').addEventListener('input', () => {
+  writeJson(CARDS_KEY, $('cards-text').value);
+  clearTimeout(cardsTimer);
+  if ($('cards-text').value.length > 3000) cardsTimer = setTimeout(scheduleCompose, 150);
+  else scheduleCompose();
+});
+
 // Text auf einen Tipp leeren, etwa bevor man den nächsten einfügt. Danach holt derselbe
 // Knopf ein paar Sekunden lang den alten Text zurück.
 let clearedText = null;
@@ -1612,7 +1662,8 @@ $('text-clear').addEventListener('click', () => {
 // räumt selbst auf (splitAnswers).
 document.addEventListener('paste', (e) => {
   const area = e.target;
-  if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.readOnly || area.disabled) return;
+  // Karten nicht: Ein Export aus Anki trennt mit Tab und schreibt <br> in ein Feld (cards.js)
+  if (!(area instanceof HTMLTextAreaElement) || area.id === 'paste-text' || area.id === 'cards-text' || area.readOnly || area.disabled) return;
   const raw = e.clipboardData?.getData('text/plain');
   if (!raw) return;
   const { text, changed } = stripMarkdown(raw, { headings: area.id === 'text' });
@@ -1766,9 +1817,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function applyMode() {
   const isSheet = mode === 'sheet';
   for (const input of document.querySelectorAll('input[name="mode"]')) input.checked = input.value === mode;
-  $('text-field').hidden = isSheet || Boolean(guest);
+  $('text-field').hidden = mode !== 'text' || Boolean(guest);
   $('sheet-field').hidden = !isSheet || Boolean(guest);
-  $('format-field').hidden = isSheet; // das Blatt bringt Format und Papier mit
+  $('cards-field').hidden = mode !== 'cards' || Boolean(guest);
+  $('format-field').hidden = mode !== 'text'; // das Blatt bringt Format und Papier mit, Karten ihre Größe
+  $('card-field').hidden = mode !== 'cards';
   $('paper-field').hidden = isSheet;
   syncLines();
   showRange('lines');
@@ -1776,7 +1829,7 @@ function applyMode() {
 }
 
 function setMode(next) {
-  mode = next === 'sheet' ? 'sheet' : 'text';
+  mode = MODES.includes(next) ? next : 'text';
   writeJson(MODE_KEY, mode);
   sheetPage = 0;
   applyMode();
@@ -2445,6 +2498,7 @@ if (wanted) {
 }
 
 $('text').value = readJson(TEXT_KEY) ?? EXAMPLE_TEXT;
+$('cards-text').value = readJson(CARDS_KEY) ?? EXAMPLE_CARDS;
 updateTextClear();
 syncControls();
 applyMode();

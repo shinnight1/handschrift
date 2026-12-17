@@ -83,6 +83,15 @@ class PdfPage {
   round() { this.ops.push('1 J 1 j'); return this; }
   dash(on, off) { this.ops.push(on ? `[${num(on)} ${num(off)}] 0 d` : '[] 0 d'); return this; }
 
+  // Was draw(this) zeichnet, um dx, dy verschoben (Punkte, oben links), etwa eine Karte auf dem
+  // Druckbogen (cards.js). Farbe, Breite und Strichart gelten danach wieder wie vorher.
+  shifted(dx, dy, draw) {
+    this.ops.push(`q 1 0 0 1 ${num(dx)} ${num(-dy)} cm`);
+    draw(this);
+    this.ops.push('Q');
+    return this;
+  }
+
   line(x1, y1, x2, y2) {
     this.ops.push(`${num(x1)} ${num(this.y(y1))} m ${num(x2)} ${num(this.y(y2))} l S`);
     return this;

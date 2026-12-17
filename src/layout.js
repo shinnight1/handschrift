@@ -5,8 +5,8 @@
 // layoutText() füllt ganze Seiten, layoutBox() ein Feld auf einem Arbeitsblatt
 // (worksheet.js); beide nutzen denselben Setzer.
 
-import { MM } from './pdf.js?v=7c6399df';
-import { measureXHeight } from './profile.js?v=66652c01';
+import { MM } from './pdf.js?v=3a744a00';
+import { measureXHeight } from './profile.js?v=cd050062';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar, MARKS } from './charset.js?v=21abbf36';
@@ -1007,7 +1007,8 @@ function boxGeometry(box, rules, xhPt, ratio) {
  * @param {Map} table  aus glyphTable()
  * @param {{x: number, y: number, w: number, h: number, rules?: {y: number, x0: number, x1: number}[]}} box
  *   in Punkten; rules: gedruckte Linien im Feld (y = Oberkante der Linie)
- * @param {object} options  wie layoutText, xHeightMm ist die größte Schrift
+ * @param {object} options  wie layoutText, xHeightMm ist die größte Schrift; align: Ausrichtung der
+ *   Zeilen (left, center, right); middle: senkrecht in die Mitte statt oben
  * @returns {{strokes: Array, missing: string[], overflow: boolean, xHeightMm: number, lines: number}}
  */
 function layoutBox(text, table, box, options = {}) {
@@ -1038,11 +1039,14 @@ function layoutBox(text, table, box, options = {}) {
       const strokes = [];
       const blanks = [];
       // Niedriges Feld ohne Linien, eine Zeile: mittig hinein (Ober- bis Unterlänge), wie man in
-      // eine Tabellenzelle schreibt. In großen Feldern beginnt der Text oben.
+      // eine Tabellenzelle schreibt. In großen Feldern beginnt der Text oben, außer mit o.middle
+      // (Karteikarten, R31): dann steht er senkrecht in der Mitte, mit Linien auf den mittleren.
       const single = !rules.length && lines.length === 1 && geo.capacity <= 2;
-      const middle = box.y + (box.h - (ASCENT + DESCENT) * xh * MM) / 2 + ASCENT * xh * MM;
-      const baseline = (i) => (single ? Math.max(geo.first, middle) : geo.baseline(i));
-      lines.forEach((line, i) => t.placeLine(strokes, line, t.lineStart(line, i, geo.extent(i)[0], room(i)), baseline(i), blanks, i));
+      const block = (ASCENT + DESCENT) * xh * MM + (Math.max(1, used) - 1) * (geo.step ?? 0);
+      const middle = box.y + (box.h - block) / 2 + ASCENT * xh * MM;
+      const skip = o.middle && rules.length ? Math.max(0, Math.floor((geo.capacity - used) / 2)) : 0;
+      const baseline = (i) => (single || (o.middle && !rules.length) ? Math.max(geo.first, middle) + i * (geo.step ?? 0) : geo.baseline(i + skip));
+      lines.forEach((line, i) => t.placeLine(strokes, line, t.lineStart(line, i, geo.extent(i + skip)[0], room(i + skip)), baseline(i), blanks, i));
       return { strokes, blanks, missing: [...t.missing], approx: [...t.approx], overflow: !fits, xHeightMm: xh, lines: lines.length };
     }
     xh = Math.max(minXh, xh * 0.9);

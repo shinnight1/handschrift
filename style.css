@@ -617,7 +617,8 @@ textarea::placeholder { color: var(--muted); }
 .check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--moon); cursor: pointer; }
 .input:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
-@media (max-width: 699px) { #text { min-height: 150px; } }
+@media (max-width: 699px) { #text, #cards-text { min-height: 150px; } }
+#cards-text { tab-size: 4; } /* Export aus Anki oder Quizlet: Tab zwischen den Seiten */
 textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* 232 px: fünf Farbfelder mit 48 px Fläche passen in eine Zeile. Ist die Spalte schmaler (iPad
    quer), stehen Farbe und Größe untereinander, statt dass das Plus allein umbricht. */
@@ -646,6 +647,13 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
 .seg:not(.has-thumb) label:has(input:checked) { background: var(--moon); transition: none; }
 .seg .lg-thumb { background: var(--moon); box-shadow: none; }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* „Worauf schreiben“ hat drei Wahlen (R31). Wo sie nicht in eine Zeile passen (kleines Handy,
+   schmale Spalte), bricht die dritte um und die Rinne wird ein Rechteck mit runden Ecken; jede Wahl
+   füllt ihre Zeile. In einer Zeile sieht sie aus wie jede andere Rinne (25 px = halbe Höhe). */
+.seg-wrap { flex-wrap: wrap; border-radius: 25px; }
+.seg-wrap label { flex: 1 1 auto; }
+/* Am Handy (390 bis 430 px) passen die drei so in eine Zeile, und die Vorschau rückt nicht tiefer */
+@media (max-width: 439px) { .seg-wrap label { padding-inline: 10px; } }
 .swatches label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* Farben: runde Farbfelder; das gewählte bekommt einen Goldring */
 /* Farbfelder: 40 px sichtbar, 48 px Trefferfläche mit dem Goldring der Wahl außen herum (R26) */

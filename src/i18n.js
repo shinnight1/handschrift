@@ -171,6 +171,8 @@ const EN = {
   // Arbeitsblatt
   'Arbeitsblatt': 'Worksheet',
   'Arbeitsblätter sind in GoodNotes noch Beta.': 'Worksheets are still beta in GoodNotes.',
+  'Karteikarten': 'Flashcards',
+  'Auf Karte {list} passt nicht alles. Kürze dort den Text.': 'Not everything fits on card {list}. Shorten the text there.',
   'Öffnen': 'Open',
   'Anderes': 'Change',
   'Öffne {name} …': 'Opening {name} …',
