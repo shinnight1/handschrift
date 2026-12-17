@@ -3,12 +3,12 @@
 // die Felder über der Vorschau: antippen, aufziehen, verschieben, Größe ändern, Text tippen.
 // Nichts davon verlässt das Gerät.
 
-import { MM } from './pdf.js?v=7c6399df';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=b41a01cc';
+import { MM } from './pdf.js?v=3a744a00';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=cda677a2';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
 } from './sheetlist.js?v=05edd9d8';
-import { tr } from './i18n.js?v=dee4bba4';
+import { tr } from './i18n.js?v=d9767e25';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
