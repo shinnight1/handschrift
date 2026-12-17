@@ -63,3 +63,18 @@ test('llms.txt verlinkt nur Seiten, die es gibt', () => {
     assert.ok(LOCS.includes(url), `llms.txt: ${url} steht nicht in der Sitemap`);
   }
 });
+
+test('Schule: Startseiten beantworten die Frage samt strukturierter Daten, der Arbeitsblatt-Dialog nennt keinen Chat', () => {
+  for (const [page, question] of [['index.html', 'Darf ich das für die Schule nutzen?'], ['en/index.html', 'Can I use it for school?']]) {
+    const faq = ldNodes(read(page)).find((n) => n['@type'] === 'FAQPage');
+    const entry = faq.mainEntity.find((q) => q.name === question);
+    assert.ok(entry, `${page}: Frage „${question}“ fehlt in den strukturierten Daten`);
+    // Lernzettel ja, Handschriftpflicht erst fragen, Nachteilsausgleich mit der Schule, keine Unterschriften
+    const want = page === 'index.html' ? [/Lernzettel/, /Lehrkraft/, /Nachteilsausgleich/, /Unterschriften/] : [/study notes/, /teacher/, /accommodations/, /sign/];
+    for (const re of want) assert.match(entry.acceptedAnswer.text, re, `${page}: ${re}`);
+  }
+  for (const page of ['app/index.html', 'en/app/index.html']) {
+    const dialog = read(page).match(/<dialog[^>]*id="paste-dialog"[\s\S]*?<\/dialog>/)[0];
+    assert.doesNotMatch(dialog, /Chat|chat/, `${page}: Antworten einfügen schlägt einen Chat vor`);
+  }
+});

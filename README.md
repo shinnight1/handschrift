@@ -76,7 +76,7 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   die erkannten Linien im Feld; ohne Linien steht sie in niedrigen Feldern mittig, in großen oben.
   Passt der Text nicht, wird die Schrift bis 1,5 mm x-Höhe kleiner, danach wird das Feld rot.
   „Größe“ ist dabei die größte Schrift.
-- **Antworten einfügen** verteilt mehrere Antworten auf einmal, etwa aus einem Chat: „1. … 2. …“
+- **Antworten einfügen** verteilt mehrere Antworten auf einmal, etwa aus den eigenen Notizen: „1. … 2. …“
   oder „a) … b) …“ in die Felder mit dieser Nummer (Lesereihenfolge: Seite, dann von oben nach
   unten), sonst der Reihe nach, getrennt durch Leerzeilen.
 - **Ausgabe** wie sonst: PDF mit dem Blatt als Bild unter den Strichen, GoodNotes eine Datei je

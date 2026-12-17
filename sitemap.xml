@@ -2,14 +2,14 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://siebwrite.de/</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/"/>
@@ -44,13 +44,13 @@
   </url>
   <url>
     <loc>https://siebwrite.de/app/</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/app/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/app/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/app/</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/app/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/app/"/>
   </url>
@@ -68,14 +68,14 @@
   </url>
   <url>
     <loc>https://siebwrite.de/ki/</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/ki/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/ai/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/ai/"/>
   </url>
   <url>
     <loc>https://siebwrite.de/en/ai/</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://siebwrite.de/ki/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://siebwrite.de/en/ai/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://siebwrite.de/en/ai/"/>
