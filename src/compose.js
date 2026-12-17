@@ -3,7 +3,7 @@
 // Hier und nicht in app.js, damit eine Datei von einem KI-Agenten genauso aussieht
 // wie eine aus der App.
 
-import { FORMATS } from './layout.js?v=1a3557b5';
+import { FORMATS } from './layout.js?v=a6c13e64';
 import { INKS, PAPERS, RULINGS, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { presetById } from './presets.js?v=5f85c8a5';
@@ -131,6 +131,11 @@ function layoutOptions(settings, preset, overrides = {}) {
   };
 }
 
+// Glyphen-Tabelle der eigenen Handschrift (profile.js glyphTable): Leere Varianten-Plätze füllt
+// sie mit verzogenen Kopien der ersten Form, so stark wie die Schwankung. Beim Standard (50 %)
+// etwa wie die fertige Druckschrift, ohne Schwankung gar nicht.
+const ownTableOptions = (settings) => ({ variety: 2 * settings.natural });
+
 // Dateiname aus den ersten Wörtern, nur ASCII: manche Browser verwerfen
 // Download-Namen mit Sonderzeichen und nennen die Datei dann "download". Was dabei ganz
 // wegfällt („– “ vor einem Listenpunkt, ein Emoji), zählt nicht als Wort.
@@ -142,4 +147,4 @@ function fileBase(text, name) {
   return words ? `${name} - ${words}` : name;
 }
 
-export { DEFAULT_SETTINGS, RANGES, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, fileBase };
+export { DEFAULT_SETTINGS, RANGES, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase };

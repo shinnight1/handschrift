@@ -7,7 +7,7 @@ import { layoutText } from '../src/layout.js';
 import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
 import { pagesToGoodNotes, pagesToPdf, inkRgb } from '../src/render.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
-import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, fileBase } from '../src/compose.js';
+import { DEFAULT_SETTINGS, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
 import { textLink } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
 
@@ -79,7 +79,7 @@ async function makeHandwriting(o) {
   const preset = presetById(hand);
   const table = preset
     ? glyphTable(presetProfile(preset.id, await loadFonts()), { snap: 0 })
-    : glyphTable(profile);
+    : glyphTable(profile, ownTableOptions(settings)); // leere Varianten-Plätze wie in der App
   const layout = layoutText(text, table, layoutOptions(settings, preset));
   // Ein ganzes Buchkapitel würde sonst Dutzende Dateien in den Download-Ordner legen
   const maxPages = o.maxPages === undefined || o.maxPages === null || o.maxPages === '' ? 30 : Number(o.maxPages);

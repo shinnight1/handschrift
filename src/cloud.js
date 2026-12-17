@@ -6,7 +6,7 @@
 // ist eine zusätzliche Kopie (Regeln in sync.js, Google in drive.js).
 
 import { configured, prepare, ready, requestToken, revoke, whoAmI, appFile } from './drive.js?v=0c0d44ca';
-import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=2a3a752f';
+import { syncProfile, fingerprint, serialize, deserialize, hashText } from './sync.js?v=ccce9e86';
 import { lang, tr } from './i18n.js?v=98c1033a';
 
 const KEY = 'handschrift.google.v1';

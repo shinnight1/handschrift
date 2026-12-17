@@ -2,28 +2,28 @@
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
 import { DrawingGrid } from './draw.js?v=46f9df3e';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=006f9bc8';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=821a8214';
-import { layoutText, missingChars, fillTable } from './layout.js?v=1a3557b5';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=3efa3941';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=c0d7b997';
+import { layoutText, missingChars, fillTable } from './layout.js?v=a6c13e64';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=f85f3b93';
-import { handoffLink, readHandoff } from './handoff.js?v=a0c27ae9';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=141caa96';
+import { handoffLink, readHandoff } from './handoff.js?v=3ab36923';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=1af5efdf';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=2a3a752f';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=9bf7b03b';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=052aaf9f';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=98b298af';
-import { createCloud } from './cloud.js?v=46037e6c';
+import { fingerprint, changes, contains } from './sync.js?v=ccce9e86';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=80ead825';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=940ef5c2';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=e0bfc70b';
+import { createCloud } from './cloud.js?v=c4b3373e';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
 import { lang, tr } from './i18n.js?v=98c1033a';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=99bf5c69';
+} from './backup.js?v=14739990';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -815,7 +815,14 @@ const shown = () => guest?.settings ?? settings; // Einstellungen, die die Vorsc
 let presetFonts = null; // Daten der fertigen Handschriften, erst bei Bedarf geladen
 let fontsFailed = false;
 const presetTables = new Map();
-let ownTable = null; // zwischengespeichert, bis sich an der eigenen Schrift etwas ändert
+let ownTable = null; // {natural, table}: zwischengespeichert, bis sich die eigene Schrift oder die Schwankung ändert
+
+// Glyphen-Tabelle der eigenen Handschrift. Leere Varianten-Plätze füllt sie mit verzogenen Kopien
+// der ersten Form (compose.js), so stark wie die Schwankung: darum je Wert der Schwankung neu.
+function ownGlyphs() {
+  if (ownTable?.natural !== settings.natural) ownTable = { natural: settings.natural, table: glyphTable(store.profile, ownTableOptions(settings)) };
+  return ownTable.table;
+}
 
 function needFonts() {
   if (presetFonts || fontsFailed) return;
@@ -870,7 +877,7 @@ function activeTable(text = '') {
     const table = presetTable(preset.id);
     return table && { table, preset };
   }
-  const own = (ownTable ??= glyphTable(store.profile));
+  const own = ownGlyphs();
   const fallback = fillMissing ? presetTable(FILL_HAND) : null;
   if (!fallback) return { table: own, preset: null };
   const chars = missingChars(text, own);
@@ -956,7 +963,7 @@ function renderHands() {
 function renderOwnSample() {
   const label = $('hands').querySelector('.hand-own');
   if (!label) return;
-  const table = ownTable ??= glyphTable(store.profile);
+  const table = ownGlyphs();
   const word = tr('Meine');
   const ok = [...word].every((c) => table.has(c) || table.has(c.toLowerCase()) || table.has(c.toUpperCase()));
   const drawn = ok && drawSample(label.querySelector('.hand-sample'), table, word, null);
@@ -1846,7 +1853,8 @@ function takeLink(data, linked, how, cut = '') {
 // Nur ansehen: die Vorschau zeigt den Text aus dem Link in dessen Handschrift und mit dessen
 // Einstellungen. Bedienfeld statt Einstellungen: was los ist, eigene schreiben, übernehmen.
 function viewGuest(data, linked) {
-  guest = { data, linked, table: glyphTable(linked), text: data.text, settings: { ...DEFAULT_SETTINGS, ...cleanSettings(data.settings), hand: 'own' } };
+  const shownSettings = { ...DEFAULT_SETTINGS, ...cleanSettings(data.settings), hand: 'own' };
+  guest = { data, linked, table: glyphTable(linked, ownTableOptions(shownSettings)), text: data.text, settings: shownSettings };
   $('goodnotes-result').hidden = true;
   sheetPage = 0;
   applyGuest();

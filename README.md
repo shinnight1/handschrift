@@ -14,6 +14,10 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
 
 1. **Schreiben:** Jedes Kästchen zeigt ein Zeichen. Auf die Grundlinie schreiben. Nach dem ersten
    Durchgang (87 Zeichen) geht Setzen schon, weitere Varianten machen die Schrift lebendiger.
+   Bis dahin füllt der Satz leere Varianten-Plätze (2. bis 4. Variante) mit leicht verzogenen
+   Kopien der ersten Form, so stark wie der Regler „Schwankung“ (bei 0 % gar nicht); gespeichert
+   wird davon nichts, und jede selbst geschriebene Variante geht vor (`glyphTable()` in
+   `src/profile.js`, Stärke in `src/compose.js`, im Agenten-Paket genauso).
    Wer noch mehr Abwechslung will, schaltet „+ 5 Durchgänge“ dazu: noch fünfmal alles, freiwillig.
 2. **Setzen:** Oben die Handschrift wählen: „Meine“ oder eine der fünf fertigen (Schreibschrift,
    Elegant, Feder, Druckschrift, Verspielt). Text eintippen, Format (A3, A4, A5, GoodNotes), Papier

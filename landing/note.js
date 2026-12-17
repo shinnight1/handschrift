@@ -6,7 +6,7 @@
 
 import { GUIDES, CELL_CHARS } from '../src/charset.js?v=8188ef8f';
 import { simplify, smooth, round4 } from '../src/geometry.js?v=0028a34f';
-import { encodeStrokes } from '../src/store.js?v=006f9bc8';
+import { encodeStrokes } from '../src/store.js?v=3efa3941';
 import { GLYPHS } from './hand-font.js?v=1629fd0b';
 import { tr } from '../src/i18n.js?v=98c1033a';
 
