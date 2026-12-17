@@ -23,6 +23,26 @@ function pngInfo(bytes) {
   return info;
 }
 
+// Meldungen aus dem Fenster stehen als Zeile darin, nicht als Meldung unten (#toast): Die läge
+// hinter dem Fenster, gedimmt, am Handy ganz verdeckt, und wäre für Screenreader inert. Hier:
+// sichtbar, nicht verdeckt, im Barrierefreiheitsbaum als status.
+async function noteSays(page, start) {
+  await page.waitForFunction((s) => document.getElementById('formats-note').textContent.startsWith(s), start);
+  const seen = await page.evaluate(() => {
+    const note = document.getElementById('formats-note');
+    const r = note.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { inView: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, onTop: note.contains(hit), toastHidden: document.getElementById('toast').hidden };
+  });
+  assert.deepEqual(seen, { inView: true, onTop: true, toastHidden: true }, start);
+  const cdp = await page.context().newCDPSession(page);
+  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#formats-note' });
+  const [ax] = (await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })).nodes;
+  assert.deepEqual([ax.role?.value, ax.ignored], ['status', false], 'Screenreader sagen sie an');
+  await cdp.detach();
+}
+
 // Das SVG im Browser lesen, wie ein Programm es öffnet: Fehler, Maße, Gruppen und Pfade
 const readSvg = (page, text) => page.evaluate((src) => {
   const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
@@ -58,7 +78,7 @@ test('Mehr Formate (Rechner): SVG und PNG mit 300 dpi, zwei Seiten als ZIP, kein
   assert.ok(read.groups[0][2] > 20, 'Linien des Papiers');
   assert.deepEqual(read.groups[1].slice(0, 2), ['handwriting', 'Handschrift']);
   assert.ok(read.groups[1][2] > 20, 'ein Pfad je Strich');
-  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('SVG gespeichert'));
+  await noteSays(page, 'SVG gespeichert');
 
   const png = await download(page, '#save-png');
   assert.equal(png.name, 'Handschrift - Liebe Oma hier.png');
@@ -66,7 +86,7 @@ test('Mehr Formate (Rechner): SVG und PNG mit 300 dpi, zwei Seiten als ZIP, kein
   assert.deepEqual([info.width, info.height], [2480, 3508], 'A4 mit 300 dpi');
   assert.deepEqual(info.ppm, [11811, 11811, 1]);
   assert.equal(info.chunks[1], 'pHYs');
-  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('PNG gespeichert'));
+  await noteSays(page, 'PNG gespeichert');
 
   // Schließen mit dem Knopf, dann zwei Seiten: je Format ein ZIP mit „(Seite 1 von 2)“
   await page.click('#formats-close');
@@ -74,12 +94,13 @@ test('Mehr Formate (Rechner): SVG und PNG mit 300 dpi, zwei Seiten als ZIP, kein
   await page.fill('#text', 'Erste Seite\n---\nZweite Seite');
   await page.waitForFunction(() => /\/2$/.test(document.getElementById('sheet-info').textContent));
   await page.click('#more-formats');
+  assert.equal(await page.textContent('#formats-note'), '', 'die Zeile ist beim nächsten Öffnen leer');
   const svgZip = await download(page, '#save-svg');
   assert.equal(svgZip.name, 'Handschrift - Erste Seite Zweite.zip');
   const svgs = readStoredZip(svgZip.bytes);
   assert.deepEqual([...svgs.keys()], ['Handschrift - Erste Seite Zweite (Seite 1 von 2).svg', 'Handschrift - Erste Seite Zweite (Seite 2 von 2).svg']);
   for (const bytes of svgs.values()) assert.equal((await readSvg(page, new TextDecoder().decode(bytes))).error, null);
-  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('ZIP mit 2 Dateien geladen.'));
+  await noteSays(page, 'ZIP mit 2 Dateien geladen.');
   const pngZip = await download(page, '#save-png');
   const pngs = readStoredZip(pngZip.bytes);
   assert.deepEqual([...pngs.keys()], ['Handschrift - Erste Seite Zweite (Seite 1 von 2).png', 'Handschrift - Erste Seite Zweite (Seite 2 von 2).png']);
@@ -93,8 +114,8 @@ test('Mehr Formate (Rechner): SVG und PNG mit 300 dpi, zwei Seiten als ZIP, kein
   await context.close();
 });
 
-test('Mehr Formate (iPad): als Bild teilen, SVG trotzdem als Datei, zweiter Tipp nach NotAllowedError', { skip: site.skip }, async () => {
-  const { page, errors, context } = await site.newPage('ipad');
+for (const device of ['ipad', 'phone']) test(`Mehr Formate (${device}): als Bild teilen, SVG trotzdem als Datei, zweiter Tipp nach NotAllowedError`, { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage(device);
   await page.addInitScript(() => {
     window.__shared = [];
     window.__shareFails = null;
@@ -119,7 +140,7 @@ test('Mehr Formate (iPad): als Bild teilen, SVG trotzdem als Datei, zweiter Tipp
   // Der Browser lässt das Teilen-Menü nicht auf (der Tipp ist zu lange her): ein Hinweis
   await page.evaluate(() => { window.__shareFails = 'NotAllowedError'; });
   await page.tap('#share-png');
-  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('The images are ready. Tap “Share as image” again.'));
+  await noteSays(page, 'The images are ready. Tap “Share as image” again.');
   await page.tap('#share-png');
   await page.waitForFunction(() => window.__shared.length === 2);
   const files = await page.evaluate(() => window.__shared[1]);
@@ -128,13 +149,14 @@ test('Mehr Formate (iPad): als Bild teilen, SVG trotzdem als Datei, zweiter Tipp
     ['Handwriting - Dear Grandma See (Page 2 of 2).png', 'image/png'],
   ]);
   assert.ok(files.every(([, , size]) => size > 10000));
-  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Shared'));
+  await noteSays(page, 'Shared');
 
   // Abbrechen im Teilen-Menü: keine Meldung
-  await page.evaluate(() => { window.__shareFails = 'AbortError'; document.getElementById('toast').hidden = true; });
+  await page.evaluate(() => { window.__shareFails = 'AbortError'; document.getElementById('formats-note').replaceChildren(); });
   await page.tap('#share-png');
   await page.waitForFunction(() => window.__shared.length === 3);
   await settle(page);
+  assert.equal(await page.textContent('#formats-note'), '');
   assert.equal(await page.isHidden('#toast'), true);
 
   // SVG für den Plotter kommt als Datei, nicht ins Teilen-Menü

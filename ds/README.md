@@ -212,7 +212,7 @@ Alle Klassen stehen in `style.css` (App) bzw. `landing/style.css` (Landing, Ratg
 | Vorschau und Export | `.sheet`, `.sheet-bar`, `.sheet-layer`, `.page-frame`, `.pager`, `.pager-label`, `.toolbar`, `.export`, `.file-actions`, `.gn-choices`, `.gn-result` | Immer helles Papier, nur dunkler Schatten |
 | Arbeitsblatt | `.sheet-drop`, `.sheet-drop-icon`, `.sheet-drop-title`, `.sheet-drop-sub`, `.sheet-drop-status`, `.sbox`, `.sbox-*`, `.sedit` (eine Zeile: Text, `.sedit-del`, `.sedit-done`; am Handy beim Tippen `.is-bar` über der Tastatur), `.seg-fit` (Breite oder Seite einpassen), `.sfields`, `.sfield`, `.sfield-num`, `.sfield-del`, `.ssheets`, `.ssheet-list`, `.ssheet`, `.ssheet-open`, `.ssheet-name`, `.ssheet-meta` (Weitere Blätter) | Felder auf dem Blatt, Bearbeitung in Glas; weitere Blätter als Knopfzeilen mit Name und Stand, daneben × |
 | Fenster | `.dialog`, `.dialog-actions`, `.confirm` | Rauchglas mit Unschärfe, blendet kurz ein |
-| Meldung | `.toast` | Glasfläche mit `--r-md` unten mittig, auf dem Handy über der Export-Leiste |
+| Meldung | `.toast` | Glasfläche mit `--r-md` unten mittig, auf dem Handy über der Export-Leiste. Ist ein Fenster mit einer Zeile `data-toast` offen („Mehr Formate“), steht die Meldung dort als `.dialog-note`: `showModal` macht alles daneben inert, die Meldung läge gedimmt unter dem Schleier, am Handy verdeckt, und Screenreader sagten sie nicht an |
 | Chips | `.chip`, `.chip-warn`, `.chip-action` | Kleine Statusanzeigen, Aktion mit 44px |
 | Leerer Zustand | `.empty`, `.empty-actions`, `.boot-fail` | Ruhiger Text mit Taste |
 | Fuß | `.foot`, `.foot-end`, `.legal-links`, `.status` | Haarlinie oben, Statuspunkt |

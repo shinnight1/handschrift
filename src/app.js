@@ -92,8 +92,13 @@ let toastTimer = null;
 // action: {label, run} oder eine Liste davon (zwei Wege zurück, siehe receiveTextLink). Bei
 // zwei Knöpfen steht der Text in einem eigenen span, die Knöpfe darunter (style.css).
 function toast(message, action = null, ms = Math.max(action ? 8000 : 2600, 1200 + 60 * String(message).length)) {
-  const el = $('toast');
   const actions = [action ?? []].flat();
+  // Ein offenes Fenster (showModal) macht alles daneben inert: Die Meldung läge gedimmt unter dem
+  // Schleier, am Handy ganz verdeckt, und Screenreader sagten sie nicht an. Hat das Fenster eine
+  // Zeile dafür (data-toast, „Mehr Formate“), steht sie dort, bis das Fenster zugeht.
+  const note = document.querySelector('dialog[open] [data-toast]');
+  if (note) { noteInDialog(note, message, actions); return; }
+  const el = $('toast');
   el.replaceChildren(actions.length > 1 ? Object.assign(document.createElement('span'), { textContent: message }) : message);
   for (const a of actions) {
     const btn = document.createElement('button');
@@ -107,6 +112,19 @@ function toast(message, action = null, ms = Math.max(action ? 8000 : 2600, 1200 
   placeToast();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+// Meldung als Zeile im offenen Fenster. Ein Knopf darin (etwa „Zeigen“ für ein übervolles Feld)
+// zeigt auf etwas hinter dem Fenster: erst schließen. Die Zeile steht im Bild, auch wenn das
+// Fenster auf einem kleinen Bildschirm scrollt.
+function noteInDialog(note, message, actions) {
+  note.replaceChildren(message);
+  for (const a of actions) {
+    const btn = Object.assign(document.createElement('button'), { className: 'btn btn-text', type: 'button', textContent: a.label });
+    btn.addEventListener('click', () => { note.closest('dialog').close(); a.run(); });
+    note.append(' ', btn);
+  }
+  note.scrollIntoView({ block: 'nearest' });
 }
 
 // Die Meldung liegt nie auf den Knöpfen zum Speichern. Am Handy schwebt die Exportleiste unten,
@@ -1759,6 +1777,7 @@ $('more-formats').addEventListener('click', () => {
   if (!currentLayout || guest) return;
   const share = canShareFiles('png', { touch: false });
   $('share-png-row').hidden = !share;
+  $('formats-note').replaceChildren();
   $('formats-dialog').showModal();
   if (share) pngFiles().catch(() => {}); // der Tipp auf „Als Bild teilen“ meldet den Fehler
 });
