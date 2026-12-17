@@ -1,31 +1,31 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=fefdefad';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=497d7839';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=2ad4fe82';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=5dc07d4d';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=733f37f9';
-import { drawPage, pagesToPdf, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=c18db7e6';
-import { PAGE_FORMATS } from './goodnotes/writer.js?v=c10d2791';
+import { DrawingGrid } from './draw.js?v=87779ce1';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=fa0de3e2';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=7ca4c537';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=f79d9a18';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=879a2cf7';
+import { drawPage, pagesToPdf, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pageToGoodNotesBook, writeGoodNotesBook, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=74c9c64a';
+import { PAGE_FORMATS } from './goodnotes/writer.js?v=4106fa73';
 import { fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
-import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=3f9f75ab';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=dccc3796';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=97addd0d';
+import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=c712a1b8';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=0b938d7d';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=2ec4c260';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=ff875cea';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=e83107b0';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b0aeb2c5';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=88fa45c3';
+import { fingerprint, changes, contains } from './sync.js?v=1eb8a775';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=b99faff6';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=f4b2f8d5';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=74f20009';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=4de6d412';
+import { createCloud } from './cloud.js?v=b4365ad1';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=8eb338f6';
+import { lang, tr } from './i18n.js?v=61da92a9';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=20680f6b';
+} from './backup.js?v=dcd63dff';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -38,6 +38,7 @@ const BIG_KEY = 'handschrift.big.v1';
 const FIT_KEY = 'handschrift.fit.v1';
 const STEADY_KEY = 'handschrift.steady.v1';
 const CARDS_KEY = 'handschrift.cards.v1';
+const BOOK_KEY = 'handschrift.goodnotesBook.v1'; // Beta: alle Seiten in einem GoodNotes-Heft (R34)
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -946,6 +947,10 @@ const settings = settleGrid({ ...DEFAULT_SETTINGS, ...localDefaults(), ...cleanS
 let currentLayout = null;
 let sheetPage = 0;
 let prepared = null; // fertige .goodnotes-Dateien zum aktuellen Satz
+// Beta (R34): mehrere Seiten als ein Heft statt einer Datei je Seite. Nur auf diesem Gerät, nicht
+// in „Sichern“: Ob GoodNotes das Heft öffnet, hängt vom Gerät ab, nicht von der Handschrift.
+let bookSetting = readJson(BOOK_KEY) === true;
+const useBook = (layout = currentLayout) => bookSetting && layout?.pages.length > 1;
 // Gesetzte Seiten des Arbeitsblatts (layoutSheet): Beim Tippen wird nur die Seite des Felds neu
 // gesetzt, die anderen kommen als dieselben Objekte zurück (R38).
 let sheetCache = {};
@@ -1501,10 +1506,12 @@ const formatName = (key) => ({ 'a6-landscape': tr('A6 quer'), 'a7-landscape': tr
 function updateGoodNotesNote() {
   if (guest) { $('goodnotes-note').textContent = tr('Nur ansehen: Speichern geht erst, wenn du die Handschrift übernimmst.'); return; }
   if (tracing()) { $('goodnotes-note').textContent = tr('Nachspuren gibt es vorerst nur als PDF.'); return; }
-  const many = currentLayout?.pages.length > 1;
+  const book = useBook();
+  const many = currentLayout?.pages.length > 1 && !book;
   const share = canShareFiles('goodnotes');
   const parts = [share ? tr('Im Teilen-Menü GoodNotes wählen.')
     : many ? tr('Lädt ein ZIP mit einer .goodnotes-Datei pro Seite herunter.') : tr('Lädt die .goodnotes-Datei herunter.')];
+  if (book) parts.push(tr('Alle Seiten kommen in ein Heft (Beta).'));
   if (many && share) parts.push(tr('Eine Datei pro Seite.'));
   if (many) parts.push(tr('In GoodNotes führst du sie zu einem Heft zusammen: Dokumente markieren, dann „Zusammenführen“.'));
   if (mode === 'sheet') parts.push(tr('Arbeitsblätter sind in GoodNotes noch Beta.'));
@@ -1559,10 +1566,26 @@ function pageFileNames(count, ext) {
 }
 const goodNotesNames = (count) => pageFileNames(count, 'goodnotes');
 
+// Fürs Heft (R34): je Seite Strich-Stream und Hintergrund, ebenso behalten wie pageFile. Die
+// Stelle im Heft gehört zum Schlüssel, weil jede Seite ihren eigenen Bereich für die Zähler hat.
+const bookParts = new WeakMap();
+function bookPart(page, index, layout) {
+  const key = `${index}|${outputPaper()}|${inkRgb(settings.ink).join(',')}|${backgroundOf(page) ? 1 : 0}`;
+  const done = bookParts.get(page);
+  if (done?.key === key) return done.part;
+  const part = pageToGoodNotesBook(page, index, { paper: outputPaper(), ink: inkRgb(settings.ink), layout });
+  bookParts.set(page, { key, part });
+  return part;
+}
+const bookFile = (layout, parts) => ({
+  layout, book: true, files: [writeGoodNotesBook(parts, { thumbnail: thumbnail(layout.pages[0]) })], names: [`${fileBase()}.goodnotes`],
+});
+
 function buildGoodNotes() {
   const layout = currentLayout;
+  if (useBook(layout)) return bookFile(layout, layout.pages.map((page, i) => bookPart(page, i, layout)));
   const files = layout.pages.map((page) => pageFile(page, layout));
-  return { layout, files, names: goodNotesNames(files.length) };
+  return { layout, book: false, files, names: goodNotesNames(files.length) };
 }
 
 // Wie buildGoodNotes, aber jede Seite in einer eigenen Aufgabe: Bei langen Blättern blockiert
@@ -1571,13 +1594,14 @@ function buildGoodNotes() {
 const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
 async function buildGoodNotesInSteps() {
   const layout = currentLayout;
+  const book = useBook(layout);
   const files = [];
-  for (const page of layout.pages) {
-    files.push(pageFile(page, layout));
+  for (const [i, page] of layout.pages.entries()) {
+    files.push(book ? bookPart(page, i, layout) : pageFile(page, layout));
     await nextTask();
-    if (currentLayout !== layout || guest) return null;
+    if (currentLayout !== layout || guest || useBook(layout) !== book) return null;
   }
-  return { layout, files, names: goodNotesNames(files.length) };
+  return book ? bookFile(layout, files) : { layout, book, files, names: goodNotesNames(files.length) };
 }
 
 // Felder, deren Text auch klein nicht hineinpasst, mit ihrer Nummer aus der Liste.
@@ -1620,7 +1644,7 @@ async function exportGoodNotes() {
   if (!currentLayout || guest || tracing()) return;
   try {
     // Vorbereitete Dateien nehmen: das Teilen-Menü muss kurz nach dem Tippen aufgehen.
-    const { files, names } = prepared?.layout === currentLayout ? prepared : buildGoodNotes();
+    const { files, names } = prepared?.layout === currentLayout && prepared.book === useBook() ? prepared : buildGoodNotes();
     const how = await saveFiles(files.map((bytes, i) => ({ name: names[i], bytes })), { zip: fileBase() });
     $('goodnotes-result').hidden = true;
     // Am PC ein ZIP statt einzelner Downloads (R10): Browser fragten ab der zweiten Datei nach.
@@ -1739,6 +1763,14 @@ $('more-formats').addEventListener('click', () => {
   if (share) pngFiles().catch(() => {}); // der Tipp auf „Als Bild teilen“ meldet den Fehler
 });
 $('formats-close').addEventListener('click', () => $('formats-dialog').close());
+$('goodnotes-book').checked = bookSetting;
+$('goodnotes-book').addEventListener('change', () => {
+  bookSetting = $('goodnotes-book').checked;
+  writeJson(BOOK_KEY, bookSetting);
+  prepared = null;
+  updateGoodNotesNote();
+  scheduleOutput(); // auf iPad und Handy die Datei neu vorbereiten
+});
 $('save-svg').addEventListener('click', () => beforeSave(exportSvg));
 $('save-png').addEventListener('click', () => beforeSave(exportPng));
 $('share-png').addEventListener('click', () => beforeSave(sharePng));

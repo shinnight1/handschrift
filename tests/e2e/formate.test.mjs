@@ -144,3 +144,69 @@ test('Mehr Formate (iPad): als Bild teilen, SVG trotzdem als Datei, zweiter Tipp
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// Beta (R34): alle Seiten in einem GoodNotes-Heft. Der Aufbau ist in tests/heft.test.mjs geprüft;
+// hier Schalter, Hinweis, Dateiname und dass er nach dem Neuladen bleibt.
+test('GoodNotes-Heft (Beta): aus, bis man es einschaltet; dann eine Datei mit allen Seiten', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.fill('#text', 'Erste Seite\n---\nZweite Seite');
+  await page.waitForFunction(() => /\/2$/.test(document.getElementById('sheet-info').textContent));
+  assert.match(await page.textContent('#goodnotes-note'), /^Lädt ein ZIP mit einer \.goodnotes-Datei pro Seite herunter\./);
+  await page.click('#more-formats');
+  assert.equal(await page.isChecked('#goodnotes-book'), false, 'aus, bis man es einschaltet');
+  await page.check('#goodnotes-book');
+  await page.click('#formats-close');
+  assert.equal(await page.textContent('#goodnotes-note'), 'Lädt die .goodnotes-Datei herunter. Alle Seiten kommen in ein Heft (Beta). A4 ist Beta.');
+  const file = await download(page, '#save-goodnotes');
+  assert.equal(file.name, 'Handschrift - Erste Seite Zweite.goodnotes');
+  const entries = readStoredZip(file.bytes);
+  assert.equal([...entries.keys()].filter((n) => n.startsWith('notes/')).length, 2);
+  assert.equal([...entries.keys()].filter((n) => n.startsWith('attachments/')).length, 2);
+  assert.ok(entries.has('thumbnail.jpg'));
+  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Gespeichert'));
+  assert.equal(await page.evaluate(() => localStorage.getItem('handschrift.goodnotesBook.v1')), 'true');
+
+  // Bleibt nach dem Neuladen; eine Seite bleibt eine einfache Datei ohne Hinweis aufs Heft
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready);
+  await page.waitForFunction(() => /\/2$/.test(document.getElementById('sheet-info').textContent));
+  assert.match(await page.textContent('#goodnotes-note'), /Alle Seiten kommen in ein Heft \(Beta\)\./);
+  await page.click('#more-formats');
+  assert.equal(await page.isChecked('#goodnotes-book'), true);
+  await page.click('#formats-close');
+  await page.fill('#text', 'Nur eine Seite');
+  await page.waitForFunction(() => !/Heft/.test(document.getElementById('goodnotes-note').textContent));
+  assert.equal(await page.textContent('#goodnotes-note'), 'Lädt die .goodnotes-Datei herunter. A4 ist Beta.');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('GoodNotes-Heft (Beta, iPad): nach dem Umschalten geht die neue Datei ins Teilen-Menü', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('ipad');
+  await page.addInitScript(() => {
+    window.__shared = [];
+    navigator.canShare = (data) => Array.isArray(data?.files) && data.files.length > 0;
+    navigator.share = async (data) => { window.__shared.push(data.files.map((f) => f.name)); };
+  });
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await page.fill('#text', 'Erste Seite\n---\nZweite Seite');
+  await page.waitForFunction(() => /\/2$/.test(document.getElementById('sheet-info').textContent));
+  // Erst die Dateien je Seite vorbereiten lassen, dann umschalten: Die vorbereiteten gelten nicht mehr
+  await page.waitForTimeout(1800);
+  await page.tap('#more-formats');
+  await page.tap('#goodnotes-book');
+  await page.tap('#formats-close');
+  await page.tap('#save-goodnotes');
+  await page.waitForFunction(() => window.__shared.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__shared[0]), ['Handschrift - Erste Seite Zweite.goodnotes']);
+  // Und wieder zurück: eine Datei je Seite
+  await page.tap('#more-formats');
+  await page.tap('#goodnotes-book');
+  await page.tap('#formats-close');
+  await page.tap('#save-goodnotes');
+  await page.waitForFunction(() => window.__shared.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.__shared[1]), ['Handschrift - Erste Seite Zweite (Seite 1 von 2).goodnotes', 'Handschrift - Erste Seite Zweite (Seite 2 von 2).goodnotes']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

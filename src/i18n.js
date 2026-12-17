@@ -178,6 +178,7 @@ const EN = {
   'Im Teilen-Menü GoodNotes wählen.': 'Choose GoodNotes in the share menu.',
   'Lädt die .goodnotes-Datei herunter.': 'Downloads the .goodnotes file.',
   'Eine Datei pro Seite.': 'One file per page.',
+  'Alle Seiten kommen in ein Heft (Beta).': 'All pages go into one notebook (beta).',
   'Lädt ein ZIP mit einer .goodnotes-Datei pro Seite herunter.': 'Downloads a ZIP with one .goodnotes file per page.',
   'In GoodNotes führst du sie zu einem Heft zusammen: Dokumente markieren, dann „Zusammenführen“.': 'To make them one notebook in GoodNotes, select the documents and choose “Merge”.',
   '{format} ist Beta.': '{format} is beta.',

@@ -3,7 +3,7 @@
 // {jpeg} (das Blatt als Bild, worksheet.js), das unter der Handschrift liegt.
 
 import { PdfDoc, MM } from './pdf.js?v=aac2d992';
-import { writeGoodNotes } from './goodnotes/writer.js?v=c10d2791';
+import { writeGoodNotes, writeGoodNotesBook, goodNotesBookPage } from './goodnotes/writer.js?v=4106fa73';
 import { crc32 } from './goodnotes/zip.js?v=16c5f55f';
 import { toBase64 } from './goodnotes/bytes.js?v=62e2da98';
 import { simplify } from './geometry.js?v=fb287a83';
@@ -328,17 +328,21 @@ function pngSize(page, dpi = 300, maxPixels = 16000000) {
 // oder die des Arbeitsblatts). thumbnail(page) darf ein JPEG liefern. Einzeln, damit die App lange
 // Blätter Seite für Seite in eigenen Aufgaben bauen und fertige Seiten behalten kann (R38).
 function pageToGoodNotes(page, { paper = 'blank', ink = INKS.schwarz.rgb, layout, thumbnail }) {
+  return writeGoodNotes({ ...goodNotesInput(page, { paper, ink, layout }), thumbnail: thumbnail?.(page) });
+}
+
+// Striche, Größe, Hintergrund und Farbe einer Seite, wie der GoodNotes-Writer sie nimmt. Je Strich
+// die eigene Farbe (rot, Textmarker) über das Farbfeld, das jeder Strich ohnehin trägt; der
+// Textmarker ist ein breiter Kugelschreiber-Strich unter der Schrift.
+function goodNotesInput(page, { paper = 'blank', ink = INKS.schwarz.rgb, layout }) {
   const bg = new PdfDoc();
   addPaper(bg, bg.addPage(page.width, page.height), page, paper, layout);
-  // Je Strich die eigene Farbe (rot, Textmarker) über das Farbfeld, das jeder Strich ohnehin
-  // trägt; der Textmarker ist ein breiter Kugelschreiber-Strich unter der Schrift.
-  return writeGoodNotes({
+  return {
     strokes: drawOrder(page.strokes).map((st) => (st.color ? { ...st, color: [...st.color, 1] } : st)),
     format: { width: page.width, height: page.height },
     background: bg.toBytes(),
-    thumbnail: thumbnail?.(page),
     color: [...ink, 1],
-  });
+  };
 }
 
 // Ein .goodnotes-Dokument pro Seite.
@@ -346,4 +350,13 @@ function pagesToGoodNotes(pages, options = {}) {
   return pages.map((page) => pageToGoodNotes(page, options));
 }
 
-export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, drawPdfPage, addPdfPage, pagesToPdf, pageToSvg, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pagesToGoodNotes };
+// Ein Heft mit allen Seiten (Beta, R34): Seite i vorbereiten, dann alle zusammensetzen. Getrennt,
+// damit die App lange Texte Seite für Seite in eigenen Aufgaben baut.
+function pageToGoodNotesBook(page, index, options = {}) {
+  return goodNotesBookPage(goodNotesInput(page, options), index);
+}
+function pagesToGoodNotesBook(pages, options = {}) {
+  return writeGoodNotesBook(pages.map((page, i) => pageToGoodNotesBook(page, i, options)), { thumbnail: options.thumbnail?.(pages[0]) });
+}
+
+export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawOrder, drawPage, drawPdfPage, addPdfPage, pagesToPdf, pageToSvg, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pagesToGoodNotes, pageToGoodNotesBook, pagesToGoodNotesBook, writeGoodNotesBook };
