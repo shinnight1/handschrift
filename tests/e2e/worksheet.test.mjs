@@ -152,7 +152,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     const fieldCount = () => page.locator('#sheet-layer .sbox:not(.is-band)').count();
     const focused = () => page.evaluate(() => document.activeElement?.closest('.sedit') != null);
     // Am Feld (nicht als Leiste): eine Zeile hoch, berührt das Feld nicht, liegt im Blatt
-    const besideField = async (where, when) => {
+    const besideField = async (where, when, high = 56) => {
       // Die Eingabe steigt beim Erscheinen 8 px auf (rise): erst danach messen
       await page.waitForFunction(() => document.querySelector('.sedit').getAnimations().every((a) => a.playState !== 'running'));
       const editor = await rect(page, '.sedit');
@@ -160,7 +160,7 @@ for (const device of ['desktop', 'ipad', 'phone']) {
       const frame = await rect(page, '#page-frame');
       assert.ok(editor && field, `${when}: Eingabe und gewähltes Feld zu sehen`);
       assert.equal(editor.fixed, false, `${when}: Eingabe am Feld, nicht als Leiste`);
-      assert.ok(editor.height <= 56, `${when}: Eingabe eine Zeile hoch (${editor.height} px)`);
+      assert.ok(editor.height <= high, `${when}: Eingabe ${high > 56 ? 'so hoch wie der Text' : 'eine Zeile hoch'} (${editor.height} px)`);
       assert.ok(editor.left >= frame.left - 0.5 && editor.right <= frame.right + 0.5, `${when}: Eingabe im Blatt`);
       if (where === 'above') {
         assert.ok(editor.bottom <= field.top && field.top - editor.bottom <= 14, `${when}: Eingabe direkt über dem Feld (${editor.bottom} / ${field.top})`);
@@ -211,6 +211,23 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     await page.keyboard.type(long);
     await page.waitForFunction((t) => JSON.parse(localStorage.getItem('handschrift.sheet.v1') ?? 'null')?.fields?.[0]?.text === t, long);
     assert.ok((await rect(page, '.sedit')).height <= 56, 'langer Text: Eingabe bleibt eine Zeile');
+    // Rollt er bis ans Ende, bleibt links und rechts Luft bis zum Fokusring: Das Textfeld (es rollt)
+    // endet 12 px davor, die Hülle trägt Mulde und Ring
+    const inset = await page.evaluate(() => {
+      const t = document.querySelector('.sedit textarea');
+      const a = t.getBoundingClientRect();
+      const b = t.closest('.sedit-field').getBoundingClientRect();
+      return { left: a.left - b.left, right: b.right - a.right, end: t.scrollLeft + t.clientWidth >= t.scrollWidth - 1 };
+    });
+    assert.ok(inset.end && inset.left >= 10 && inset.right >= 10, `Luft neben dem Text: ${JSON.stringify(inset)}`);
+    // Umschalt+Enter: zweite Zeile, die Eingabe wird so hoch, dass beide ganz zu sehen sind
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('Zweite Zeile');
+    await page.waitForFunction(() => document.querySelector('.sedit textarea').clientHeight >= 66);
+    const two = await page.evaluate(() => { const t = document.querySelector('.sedit textarea'); return { scroll: t.scrollTop, inner: t.scrollHeight, shown: t.clientHeight }; });
+    assert.ok(two.scroll === 0 && two.inner <= two.shown, `zwei Zeilen ganz zu sehen: ${JSON.stringify(two)}`);
+    assert.ok((await rect(page, '.sedit')).height <= 80, 'zwei Zeilen hoch, nicht mehr');
+    if (device !== 'phone') await besideField('above', 'Feld 1 mit zwei Zeilen', 80);
 
     // Aufgabe 2, während Feld 1 noch gewählt ist: Der eine Tipp legt das Feld an
     await tapAt(100, TASKS.lines[1][0] - 2);

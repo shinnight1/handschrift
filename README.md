@@ -56,7 +56,8 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
 - **Aufziehen** mit Maus oder Stift (Apple Pencil zeichnet, der Finger scrollt weiter). Felder lassen
   sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder der Papierkorb).
 - **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Eingabe am Feld ist eine
-  Zeile hoch (Text, Papierkorb, „Fertig“; Enter heißt Fertig). Sie steht unter dem Feld, wenn dort
+  Zeile hoch (Text, Papierkorb, „Fertig“; Enter heißt Fertig) und wächst mit Umschalt+Enter bis
+  vier Zeilen, darüber rollt sie; langer Text hat rechts Luft. Sie steht unter dem Feld, wenn dort
   leeres Papier ist, sonst darüber: Die nächste Frage und ihre Linien bleiben zu sehen und
   antippbar. Ob unter ihr etwas gedruckt ist, zählt `inkIn()` (`src/worksheet.js`) im Bild der
   Seite. Am Handy wird sie beim Tippen zur Leiste über der Bildschirmtastatur (`visualViewport`),
@@ -241,7 +242,7 @@ Speicher (Attrappe; `data.test.mjs`, mit Google in `cloud.test.mjs`), ein Arbeit
 im Test erzeugten PDF mit Feld per Tipp (ein Tipp je Feld, auch wenn eines gewählt ist, kein
 doppeltes Feld, nach dem Verkleinern auf eine Linie je Linie ein Feld, Eingabe eine Zeile über oder
 unter dem Feld, am Handy als Leiste über der Tastatur, die Speichern-Leiste kommt nach dem Entfernen
-des Blatts wieder; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
+des Blatts wieder, mehrzeiliger Text bleibt ganz zu sehen; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
 Neuladen), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive

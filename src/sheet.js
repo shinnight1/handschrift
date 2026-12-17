@@ -402,7 +402,10 @@ class SheetEditor {
     // Eingabe direkt am gewählten Feld, eine Zeile hoch (R36): Text, Löschen, Fertig nebeneinander.
     // Sie bleibt bestehen, damit der Fokus beim Neuzeichnen hält. Eine Zeile verdeckt wenig vom
     // Blatt; längerer Text rollt seitlich, das Feld zeigt ihn ganz. Enter heißt Fertig (Taste auf
-    // dem iPad: „Fertig“), Umschalt+Enter macht eine neue Zeile.
+    // dem iPad: „Fertig“), Umschalt+Enter macht eine neue Zeile. Hat der Text mehrere Zeilen (so,
+    // aus der Liste oder aus „Antworten einfügen“), wächst die Eingabe auf bis zu vier (fitEditor).
+    // Den Innenabstand hat eine Hülle um das Textfeld: Rollt langer Text bis ans Ende, bleibt so
+    // auch rechts Luft bis zum Fokusring (im Textfeld selbst rollte er bis an den Rand).
     this.editor = document.createElement('div');
     this.editor.className = 'sedit';
     this.editor.hidden = true;
@@ -411,7 +414,10 @@ class SheetEditor {
     this.editorText.setAttribute('wrap', 'off');
     this.editorText.setAttribute('enterkeyhint', 'done');
     this.editorText.spellcheck = true;
-    this.editorText.addEventListener('input', () => this.setText(this.selected, this.editorText.value, this.editorText));
+    this.editorText.addEventListener('input', () => {
+      if (this.fitEditor() && !this.editor.hidden) this.placeEditor();
+      this.setText(this.selected, this.editorText.value, this.editorText);
+    });
     this.editorText.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); this.select(null); }
     });
@@ -429,7 +435,10 @@ class SheetEditor {
     done.addEventListener('click', () => this.select(null));
     // Mit der Maus bleibt der Fokus in der Eingabe, wenn ein Knopf gedrückt wird
     for (const b of [del, done]) b.addEventListener('mousedown', (e) => e.preventDefault());
-    this.editor.append(this.editorText, del, done);
+    const field = document.createElement('label'); // ein Tipp auf den Rand trifft das Textfeld
+    field.className = 'sedit-field';
+    field.append(this.editorText);
+    this.editor.append(field, del, done);
     this.layer.append(this.editor);
 
     // Am Handy wird die Eingabe beim Tippen zur Leiste über der Bildschirmtastatur (is-bar). Die
@@ -539,7 +548,10 @@ class SheetEditor {
     if (!f || f.text === text) return;
     f.text = text;
     // Die andere Eingabe zum selben Feld nachziehen, ohne der tippenden den Fokus zu nehmen
-    if (from !== this.editorText && this.selected === id) this.editorText.value = text;
+    if (from !== this.editorText && this.selected === id) {
+      this.editorText.value = text;
+      this.fitEditor();
+    }
     const area = this.items.get(id)?.querySelector('textarea');
     if (area && area !== from) area.value = text;
     this.items.get(id)?.classList.toggle('is-empty', !text.trim());
@@ -555,7 +567,10 @@ class SheetEditor {
       n++;
     });
     this.render();
-    if (this.selected) this.editorText.value = this.field(this.selected)?.text ?? '';
+    if (this.selected) {
+      this.editorText.value = this.field(this.selected)?.text ?? '';
+      if (this.fitEditor()) this.placeEditor();
+    }
     for (const [id, li] of this.items) li.querySelector('textarea').value = this.field(id)?.text ?? '';
     this.onChange('text');
     return n;
@@ -570,6 +585,16 @@ class SheetEditor {
       this.render();
     }
     if (f && focus) this.focusEditor();
+  }
+
+  // Höhe der Eingabe: eine Zeile, bei mehrzeiligem Text bis zu vier, darüber rollt sie.
+  // true, wenn sie sich geändert hat (dann muss sie neu ans Feld).
+  fitEditor() {
+    const lines = Math.min(4, this.editorText.value.split('\n').length);
+    const height = `${22 * lines + 22}px`; // style.css: 22 px Zeilenhöhe, 11 px Rand oben und unten
+    if (this.editorText.style.height === height) return false;
+    this.editorText.style.height = height;
+    return true;
   }
 
   focusEditor() {
@@ -672,6 +697,16 @@ class SheetEditor {
     const frameW = this.layer.clientWidth || 1;
     const k = frameW / page.width;
     this.editor.hidden = false;
+    this.editorText.placeholder = tr('Text für Feld {n}', { n: number.get(f.id) });
+    this.editorText.setAttribute('aria-label', tr('Text für Feld {n}', { n: number.get(f.id) }));
+    // Beim Wechsel zu einem anderen Feld dessen Text zeigen, auch wenn die Eingabe den Fokus
+    // behält (Klick auf ein anderes Feld): sonst überschriebe der nächste Tastendruck es mit dem
+    // Text des vorigen Felds. Vor dem Messen: Mehrzeiliger Text macht die Eingabe höher.
+    if (this.editorFor !== f.id || document.activeElement !== this.editorText) {
+      this.editorText.value = f.text;
+      this.editorFor = f.id;
+    }
+    this.fitEditor();
     const bar = BAR.matches && document.activeElement === this.editorText;
     const was = this.editor.classList.contains('is-bar') ? this.barView : null;
     this.setBar(bar);
@@ -704,15 +739,6 @@ class SheetEditor {
       const printed = fitsBelow && fitsAbove && this.printedIn({ x: left / k, y: below / k, w: width / k, h: h / k });
       const top = fitsBelow && !printed ? below : fitsAbove ? above : Math.max(4, Math.min(below, frameH - h - 4));
       this.editor.style.top = `${top}px`;
-    }
-    this.editorText.placeholder = tr('Text für Feld {n}', { n: number.get(f.id) });
-    this.editorText.setAttribute('aria-label', tr('Text für Feld {n}', { n: number.get(f.id) }));
-    // Beim Wechsel zu einem anderen Feld dessen Text zeigen, auch wenn die Eingabe den Fokus
-    // behält (Klick auf ein anderes Feld): sonst überschriebe der nächste Tastendruck es mit dem
-    // Text des vorigen Felds.
-    if (this.editorFor !== f.id || document.activeElement !== this.editorText) {
-      this.editorText.value = f.text;
-      this.editorFor = f.id;
     }
   }
 

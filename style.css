@@ -827,7 +827,8 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .sbox-se { right: -14px; bottom: -14px; cursor: nwse-resize; }
 /* Eingabe direkt am gewählten Feld: dunkles Rauchglas über dem Papier (Glasfläche wie die
    Exportleiste). Eine Zeile hoch (R36): Text, Löschen und Fertig nebeneinander, 52 px statt
-   früher gut 120 px. Längerer Text rollt in der Zeile, das Feld auf dem Blatt zeigt ihn ganz. */
+   früher gut 120 px. Längerer Text rollt in der Zeile, das Feld auf dem Blatt zeigt ihn ganz.
+   Mehrzeiliger Text macht sie bis zu vier Zeilen hoch (sheet.js, fitEditor), darüber rollt sie. */
 .sedit {
   position: absolute; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-md); cursor: auto;
   background: rgba(20, 21, 26, 0.94);
@@ -836,9 +837,19 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
   user-select: text; -webkit-user-select: text; animation: rise .35s var(--ease);
 }
 .sedit textarea {
-  flex: 1 1 auto; min-width: 0; height: 44px; min-height: 44px; max-height: 44px; margin-right: 2px; padding: 11px 12px; border-radius: 10px;
-  font-size: 16px; line-height: 22px; resize: none; field-sizing: fixed; white-space: pre; overflow: hidden;
+  flex: 1 1 auto; min-width: 0; height: 44px; min-height: 44px; max-height: 110px; padding: 11px 0; border-radius: 0;
+  background: transparent; box-shadow: none;
+  font-size: 16px; line-height: 22px; resize: none; field-sizing: fixed; white-space: pre; overflow-x: hidden; overflow-y: auto;
 }
+/* Mulde und Fokusring trägt die Hülle; ihr Innenabstand bleibt auch rechts frei, wenn langer Text
+   bis ans Ende rollt (im Textfeld selbst rollt Chromium bis an den Rand) */
+.sedit-field {
+  flex: 1 1 auto; min-width: 0; display: flex; margin-right: 2px; padding: 0 12px; border-radius: 10px; cursor: text;
+  background: rgba(0, 0, 0, 0.5); box-shadow: var(--well);
+  transition: box-shadow .4s var(--ease), background-color var(--t-2);
+}
+.sedit textarea:focus { background-color: transparent; box-shadow: none; }
+.sedit-field:focus-within { background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 .sedit .btn { flex: none; }
 /* Handy beim Tippen: Leiste über der Bildschirmtastatur, Lage setzt sheet.js aus dem sichtbaren
    Ausschnitt (visualViewport). Kein Einblenden, sie folgt der Tastatur. */
