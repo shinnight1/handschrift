@@ -50,7 +50,9 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
    (liniert breit, liniert schmal, kariert, leer), Farbe und Abstände einstellen. Liniertes Papier gibt
    den Zeilenabstand vor (breit 8,7 mm, schmal 6,35 mm; Goodnotes nennt keine Maße, das sind die
    amerikanischen Linierungen, die zu Messungen von Nutzern passen, nicht an Goodnotes nachgemessen);
-   beim Wechsel wächst oder schrumpft die Schrift im selben Verhältnis mit. Text aus einem Chatbot
+   beim Wechsel wächst oder schrumpft die Schrift im selben Verhältnis mit. Auf Karo rastet der
+   Zeilenabstand auf 5, 10 oder 15 mm ein, und das Karo läuft durch die erste Grundlinie: Jede Zeile
+   sitzt auf einer Karolinie wie im Heft. Text aus einem Chatbot
    kommt meist als Markdown: Beim Einfügen fallen `##`, `**`, Code-Zeichen und Link-Adressen weg,
    Aufzählungszeichen werden zu „– “, Tabellenzeilen zu „Zelle – Zelle“; Nummern bleiben, und
    Leerzeichen am Zeilenanfang rücken die Zeile ein (Unterpunkte). „Rückgängig“ in der Meldung setzt
@@ -296,7 +298,7 @@ node --test
 
 prüft Mitnehmen-Link, Profil, Abgleich mit Google Drive, Satz (samt Einzug), Text aus Chatbots
 (Markdown), Lücken für fehlende Zeichen und Ergänzen aus der Druckschrift, LZ4, TPL, die `.goodnotes`-Datei,
-das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen, Arbeitsblätter
+das PDF, die fertigen Handschriften, eigene Farben, Formate und Linierungen (auf Karo jede Grundlinie auf einer Karolinie, `tests/karo.test.mjs`), Arbeitsblätter
 (Linien finden, Felder, Satz in Feldern, PDF und GoodNotes mit Blatt; das Blatt in Handyfotos mit
 Tischrand, Licht und Schatten aus `tests/desk-photo.mjs`; die Liste mehrerer Blätter in
 `tests/sheetlist.test.mjs`), die englische Fassung und
@@ -309,7 +311,7 @@ Die Browser-Tests in `tests/e2e/` spielen die wichtigsten Abläufe in Chromium d
 Maus, Stift und Finger schreiben, Text-Link (auch mit deutschen Namen und Farbwörtern, Unbekanntes
 wird gemeldet), Text aus dem Chat einfügen (Markdown fällt weg,
 Rückgängig holt ihn), Setzen und Speichern als GoodNotes und PDF (Download
-abgefangen), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
+abgefangen), auf Karo rastet der Zeilenabstand auf 5, 10 und 15 mm ein (`papier.test.mjs`), fehlende Zeichen (Frage vor dem Speichern, Ergänzen aus der Druckschrift; `gaps.test.mjs`), Speichern über das Teilen-Menü auf iPad und Handy (Chromium hat kein
 `navigator.share`, eine Attrappe nimmt die Dateien: alle GoodNotes-Seiten in einem Aufruf, Abbrechen
 ohne Meldung, bei anderen Fehlern Download), Mitnehmen-Link hin und zurück samt Rückfrage, Sichern
 und Laden, fremde Handschrift nur ansehen, vorige Handschrift zurückholen, Laden mit Rückfrage,
@@ -509,7 +511,7 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
 | `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), gebaute Zeichen (², ₂, •, °, →, ½), Formeln (`x^{2}`, `H_{2}O`, `{1}/{2}`), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
-| `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
+| `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert; das Karo an der ersten Grundlinie ausgerichtet), Farben (feste und eigene `#rrggbb`) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, das Blatt im Foto finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos aufs Blatt zuschneiden, ausgleichen und gerade drehen, Speichern in IndexedDB (je Blatt, Umzug vom einen Blatt von früher), Felder über der Vorschau |
 | `src/sheetlist.js` | Liste der gespeicherten Blätter und Felder je Blatt im localStorage (ohne Browser getestet) |

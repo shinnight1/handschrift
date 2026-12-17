@@ -5,15 +5,15 @@ import { DrawingGrid } from './draw.js?v=4df9985d';
 import { ProfileStore, PROFILE_KEY } from './store.js?v=c4e00ec4';
 import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=ba88eb86';
 import { layoutText, missingChars, fillTable } from './layout.js?v=9974f160';
-import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=60e40f24';
+import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=ddfc430d';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
 import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=394cb31c';
-import { handoffLink, readHandoff } from './handoff.js?v=0b8c386f';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=490ace63';
+import { handoffLink, readHandoff } from './handoff.js?v=e6ea8d3b';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=9d6bbb59';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
 import { fingerprint, changes, contains } from './sync.js?v=90816ae0';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=c42a877b';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=0b89c274';
 import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=fa473581';
 import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=528b6c48';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=58afe2ef';
@@ -1172,10 +1172,26 @@ function showRange(key) {
 // Liniertes Papier gibt den Zeilenabstand vor (render.js, RULINGS); der Regler zeigt ihn dann
 // nur. Auf Arbeitsblättern gilt der eigene Wert, für Felder ohne Linien.
 const ruledLines = () => (mode === 'sheet' ? null : RULINGS[settings.paper] ?? null);
+// Bei Karo rastet der Regler auf 5, 10 und 15 mm ein (R24), sonst geht er von 6 bis 14 mm.
+const gridLines = () => mode !== 'sheet' && settings.paper === 'grid';
+const linesRange = () => (gridLines() ? [GRID_SPACINGS[0], GRID_SPACINGS[GRID_SPACINGS.length - 1], GRID_SPACINGS[1] - GRID_SPACINGS[0]] : [6, 14, 0.05]);
+// 5 oder 15 mm von Karo passen nicht auf den Regler der anderen Papiere: dorthin klemmen
+function fitLines() {
+  if (gridLines()) return;
+  const [min, max] = linesRange();
+  settings.lines = Math.min(max, Math.max(min, settings.lines));
+}
 function syncLines() {
   const ruled = ruledLines();
-  $('lines').disabled = Boolean(ruled);
-  $('lines').value = ruled ?? settings.lines;
+  const grid = gridLines();
+  const input = $('lines');
+  const [min, max, step] = linesRange();
+  fitLines();
+  input.min = min;
+  input.max = max;
+  input.step = step;
+  input.disabled = Boolean(ruled);
+  input.value = ruled ?? (grid ? gridSpacing(settings.lines) : settings.lines);
   $('lines-field').title = ruled ? tr('Liniertes Papier gibt den Zeilenabstand vor') : '';
 }
 
@@ -1202,6 +1218,7 @@ function readControls() {
     const input = document.querySelector(`input[name="${name}"]:checked`);
     if (input) settings[name] = input.value;
   }
+  fitLines();
   // Anderes Papier, anderer Zeilenabstand: die Schrift wächst oder schrumpft mit, wie man auf
   // schmal liniertem Papier auch kleiner schreibt.
   const spacing = lineSpacing(settings);

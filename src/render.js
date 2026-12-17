@@ -42,7 +42,9 @@ const PAPER_LINE = [0.72, 0.8, 0.9];
 const GRID_STEP = 5 * MM;
 
 // Linien des Papiers. Liniert: die Grundlinien der Schrift, über die ganze Seite (der Satz
-// nimmt bei liniertem Papier dessen Linienabstand als Zeilenabstand, compose.js).
+// nimmt bei liniertem Papier dessen Linienabstand als Zeilenabstand, compose.js). Kariert: die
+// waagrechten Linien laufen durch die erste Grundlinie; der Zeilenabstand ist bei Karo ein
+// Vielfaches von 5 mm (compose.js, lineSpacing), so sitzt jede Zeile auf einer Karolinie (R24).
 function paperLines(page, paper, layout) {
   const lines = [];
   if (RULINGS[paper]) {
@@ -50,7 +52,8 @@ function paperLines(page, paper, layout) {
       lines.push([0, y, page.width, y]);
     }
   } else if (paper === 'grid') {
-    for (let y = GRID_STEP; y < page.height; y += GRID_STEP) lines.push([0, y, page.width, y]);
+    const first = layout ? (layout.top + layout.lineHeight) % GRID_STEP : 0;
+    for (let y = first > 1e-6 ? first : GRID_STEP; y < page.height; y += GRID_STEP) lines.push([0, y, page.width, y]);
     for (let x = GRID_STEP; x < page.width; x += GRID_STEP) lines.push([x, 0, x, page.height]);
   }
   return lines;
@@ -147,4 +150,4 @@ function pagesToGoodNotes(pages, { paper = 'blank', ink = INKS.schwarz.rgb, layo
   });
 }
 
-export { INKS, PAPERS, RULINGS, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawPage, pagesToPdf, pagesToGoodNotes };
+export { INKS, PAPERS, RULINGS, GRID_STEP, PAPER_LINE, isCustomInk, inkRgb, inkHex, paperLines, drawPage, pagesToPdf, pagesToGoodNotes };
