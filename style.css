@@ -84,6 +84,7 @@
   --glass-drop: 0 1px 2px rgba(0, 0, 0, 0.5), -12px 24px 46px -24px rgba(0, 0, 0, 0.95);
   --paper-drop: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(0, 0, 0, 0.45), -10px 16px 26px -14px rgba(0, 0, 0, 0.9);
   --well: inset 0 1px 3px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.05);
+  --rail: #6b6860;               /* leere Rinne der Regler: 3.7:1 auf --bg, 3.2:1 auf --raise-2 */
   /* Gewählt: klarer Goldrand ohne Schein (kein Neon) */
   --selected: inset 0 0 0 1.5px var(--moon);
   /* Fokus: eigener Ring mit Nacht-Spalt, unterscheidbar von der Auswahl */
@@ -688,16 +689,17 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
 @media (max-width: 420px), (min-width: 700px) and (max-width: 1000px) { .hands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Schieberegler: Rinne mit flacher Goldfüllung bis zum Griff (--fill setzt app.js); der Griff
-   ist ein flacher Goldkreis, der beim Anfassen etwas größer wird */
+   ist ein flacher Goldkreis, der beim Anfassen etwas größer wird. Die leere Rinne ist ein flaches
+   Grau mit ≥ 3:1 gegen Nacht und Panel (Q01): Steht der Regler auf 0, zeigt sonst nur der Griff,
+   dass hier ein Regler ist. */
 input[type="range"] {
   -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: -8px 0; background: transparent; cursor: pointer;
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px; border-radius: 999px;
-  background: linear-gradient(var(--moon), var(--moon)) 0 / var(--fill, 50%) 100% no-repeat, rgba(0, 0, 0, 0.55);
-  box-shadow: var(--well);
+  background: linear-gradient(var(--moon), var(--moon)) 0 / var(--fill, 50%) 100% no-repeat, var(--rail);
 }
-input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); box-shadow: var(--well); }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--rail); }
 input[type="range"]::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--moon); }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%;

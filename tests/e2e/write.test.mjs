@@ -295,6 +295,47 @@ test('Ruhige Hand mit der Maus gestellt: Strg+Z und die Pfeile gehen danach weit
   await context.close();
 });
 
+// Pixel einer Spalte im Bild eines Elements: höchster Kontrast gegen das oberste Pixel (den Grund)
+async function columnContrast(page, selector, at) {
+  const png = await page.locator(selector).screenshot();
+  return page.evaluate(async ([b64, at]) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const img = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const c = new OffscreenCanvas(img.width, img.height);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const x = Math.round(img.width * at);
+    const col = ctx.getImageData(x, 0, 1, img.height).data;
+    const lum = (i) => [0, 1, 2].map((k) => col[i + k] / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, k) => sum + v * [0.2126, 0.7152, 0.0722][k], 0);
+    const ground = lum(0);
+    let best = 1;
+    for (let i = 0; i < col.length; i += 4) {
+      const l = lum(i);
+      best = Math.max(best, (Math.max(l, ground) + 0.05) / (Math.min(l, ground) + 0.05));
+    }
+    return best;
+  }, [png.toString('base64'), at]);
+}
+
+test('Regler: Die leere Spur hebt sich mit mindestens 3:1 ab, auf der Nacht und im Panel', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/`);
+  // „Ruhige Hand“ steht auf aus: rechts vom Griff ist die Spur ganz leer
+  const steady = await columnContrast(page, '#steady', 0.8);
+  assert.ok(steady >= 3, `Ruhige Hand ${steady.toFixed(2)}:1`);
+  // Im Panel von „Setzen“ (Größe steht bei 30 %, rechts ist die Spur leer); das gibt es erst mit Handschrift
+  await page.evaluate(() => localStorage.setItem('handschrift.backup.v1', JSON.stringify({ at: Date.now(), reminded: Date.now() })));
+  await storeBasis(page);
+  await page.click('a.step[data-view="setzen"]');
+  await page.waitForSelector('#view-setzen:not([hidden])');
+  await page.locator('#size').scrollIntoViewIfNeeded();
+  const size = await columnContrast(page, '#size', 0.9);
+  assert.ok(size >= 3, `Größe ${size.toFixed(2)}:1`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 // Der erste Stiftstrich zeigt „Stift erkannt“. Weder dabei noch sonst darf die Werkzeugleiste
 // umbrechen oder wachsen: Sonst springen die Kästchen unter dem Stift nach unten.
 for (const [name, device, options] of [

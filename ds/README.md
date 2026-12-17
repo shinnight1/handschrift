@@ -31,6 +31,7 @@ Ein Thema: **Nacht** (`dark`). Es gibt keinen hellen Modus der Oberfläche; Papi
 | Überschrift | `bright` | `#f5f1e8` | Titel, große Zahlen |
 | Text | `text` | `#cfcbc2` | Fließtext, Beschriftungen |
 | Nebentext | `muted` | `#9a968d` | Labels, Hinweise |
+| Rinne | `rail` | `#6b6860` | Leerer Teil der Regler-Spur (Form, kein Text) |
 | Gold | `moon` | `#f3c66e` | Hauptknopf (flach gefüllt), Auswahl, nächstes Kästchen, aktiver Schritt, Fokus |
 | Schrift auf Gold | `on-moon` | `#1b1406` | Buchstabe im Gold-Chip |
 | Tastenkante | `key-edge` | `#9b7631` | 3 px Unterkante der Haupttaste |
@@ -60,6 +61,8 @@ Ein Thema: **Nacht** (`dark`). Es gibt keinen hellen Modus der Oberfläche; Papi
 | `google.text` | `google.bg` | 14,5:1 | Google-Knopf |
 | `google.border` | `bg` | 6,1:1 | Rand des Google-Knopfs |
 | `key-edge` | `bg` | 4,9:1 | Tastenkante (Form, kein Text) |
+| `rail` | `bg` / `raise-2` | 3,7:1 / 3,2:1 | Leere Regler-Spur (Bedienelement, ≥ 3:1) |
+| `moon` | `rail` | 3,5:1 | Goldfüllung gegen leere Spur: zeigt den Wert |
 
 ### Verbotene Paare
 
@@ -205,7 +208,7 @@ Alle Klassen stehen in `style.css` (App) bzw. `landing/style.css` (Landing, Ratg
 | Handschrift-Wahl | `.hands`, `.hand`, `.hand-own`, `.hand-sample`, `.hand-name` | Probe plus sichtbarer Name (13 px); gewählt: Goldrand innen |
 | Papier-Wahl | `.papers`, `.paper`, `.paper-sheet`, `.paper-name`, `.paper-lined`, `.paper-grid`, `.paper-narrow` | Miniaturen der Lineaturen, Name 13 px |
 | Farben | `.swatches`, `.swatch`, `.swatch-add`, `.swatch-plus` | Runde Felder, 40 px in 48 px Fläche, gewählt mit 2px Goldring |
-| Regler und Textfeld | `input[type=range]`, `textarea` | Spur und Feld als Mulde, Fokus golden |
+| Regler und Textfeld | `input[type=range]`, `textarea` | Spur flach in `rail` mit Goldfüllung bis zum Griff, Feld als Mulde, Fokus golden |
 | Vorschau und Export | `.sheet`, `.sheet-bar`, `.sheet-layer`, `.page-frame`, `.pager`, `.pager-label`, `.toolbar`, `.export`, `.file-actions`, `.gn-choices`, `.gn-result` | Immer helles Papier, nur dunkler Schatten |
 | Arbeitsblatt | `.sheet-drop`, `.sheet-drop-icon`, `.sheet-drop-title`, `.sheet-drop-sub`, `.sheet-drop-status`, `.sbox`, `.sbox-*`, `.sedit` (eine Zeile: Text, `.sedit-del`, `.sedit-done`; am Handy beim Tippen `.is-bar` über der Tastatur), `.seg-fit` (Breite oder Seite einpassen), `.sfields`, `.sfield`, `.sfield-num`, `.sfield-del` | Felder auf dem Blatt, Bearbeitung in Glas |
 | Fenster | `.dialog`, `.dialog-actions`, `.confirm` | Rauchglas mit Unschärfe, blendet kurz ein |
@@ -298,7 +301,7 @@ Prüfung: `node .claude/skills/siebwrite-design/pruefen.mjs`. Regeln und Belege:
 | Arbeitsblatt: Die Eingabe am Feld wächst mit Umschalt+Enter bis vier Zeilen (44 bis 110 px), darüber rollt sie. Textfeld und Rand sind ein Stück (`.sedit-field`, 12 px Luft links und rechts, der goldene Ring liegt um beides). | Die einzeilige Eingabe schnitt mehrzeiligen Text ab, und langer Text lief bis an den Rand (Prüfung R36). Ein Feld auf dem Blatt kann mehrere Zeilen haben; man soll sehen, was man getippt hat. Bei vier Zeilen ist Schluss, damit die Eingabe die nächste Frage nicht zudeckt. | Ziele ≥ 44 px, Fokus sichtbar |
 | Die Leiste über dem Arbeitsblatt (Seiten, Einpassen, Neu mischen) bleibt eine Zeile: Sie misst sich (`squeezeBar()`) und rückt in Stufen zusammen, „Neu mischen“ als Zeichen mit Namen für Screenreader und Tooltip, engere Segmente, bei einer Seite ohne Pfeile, zuletzt „Breite“ / „Seite“. Bricht sie trotzdem um (Englisch, 700 px, zwei Seiten), zieht „Seite einpassen“ die zweite Zeile ab (`--bar-extra`). | Auf Deutsch brach die Leiste im iPad quer (1024 bis 1133 px) und in Spalten unter 590 px um; das Blatt sprang beim Erscheinen der Wahl 52 px nach unten, und mit „Seite einpassen“ stand „Speichern“ bei 760 × 600 unter dem Fensterrand. Gemessen statt nach Breiten geraten, weil Schrift und Sprache die Breite bestimmen. | Ziele ≥ 44 px, CLS |
 | Google lädt erst nach „Weiter mit Google“ im Fenster, nicht schon beim Öffnen von „Geräte verbinden“. Eine Zeile unter den Knöpfen (`#cloud-note`, `role="status"`) sagt „Google wird geladen …“, ob es nicht lud (rot, Fenster bleibt offen) oder dass ein zweiter Tipp nötig ist, weil der Browser das Google-Fenster nur direkt nach einem Tipp öffnet. Solange der Knopf wartet, ist er nur gedimmt (`aria-disabled`), damit der Fokus bleibt. | Der Name „Geräte verbinden“ nennt Google nicht; trotzdem ging beim Öffnen eine Anfrage an accounts.google.com, und die Datenschutzerklärung stimmte nicht mehr. War Google gesperrt, schloss sich das Fenster sofort, und die Erklärung war nie zu sehen. Ein gesperrter Knopf verlor den Fokus an die Seite. | Keine fremden Server vor der Einwilligung, Texte wahr, Fokus sichtbar |
-| „Ruhige Hand“ steht als Regler unter den Kästchen, mit einem Satz, wofür er ist; „Stift erkannt“ steht rechts neben dem Fortschritt statt in der Werkzeugleiste. | In der Werkzeugleiste kostete der Regler am Handy allen eine Zeile (die Kästchen begannen 77 px tiefer), unter 1100 px stimmte die Tab-Folge nicht mit dem Bild, und auf dem iPad quer brach „Weiter zum Setzen“ um, sobald „Stift erkannt“ erschien: Die Kästchen sprangen unter dem Stift 52 px nach unten. Der Regler ist freiwillig und für wenige (Roadmap R29, Reichweite 1); unter den Kästchen verschiebt er nichts. Der Chip im Fortschritt ist nicht höher als die Zeile, sein Erscheinen verschiebt nichts mehr (außer bei sehr langer Zeile „Varianten, freiwillig: …“ auf schmalen Geräten). | WCAG 2.4.3, CLS |
+| „Ruhige Hand“ steht als Regler unter den Kästchen, mit einem Satz, wofür er ist; „Stift erkannt“ steht rechts neben dem Fortschritt statt in der Werkzeugleiste. Die leere Spur aller Regler ist flaches Grau (`rail`, #6b6860) statt Mulde. | In der Werkzeugleiste kostete der Regler am Handy allen eine Zeile (die Kästchen begannen 77 px tiefer), unter 1100 px stimmte die Tab-Folge nicht mit dem Bild, und auf dem iPad quer brach „Weiter zum Setzen“ um, sobald „Stift erkannt“ erschien: Die Kästchen sprangen unter dem Stift 52 px nach unten. Der Regler ist freiwillig und für wenige (Roadmap R29, Reichweite 1); unter den Kästchen verschiebt er nichts. Der Chip im Fortschritt ist nicht höher als die Zeile, sein Erscheinen verschiebt nichts mehr (außer bei sehr langer Zeile „Varianten, freiwillig: …“ auf schmalen Geräten). Die Mulde (`rgba(0,0,0,.55)`) hob sich mit 1,1:1 von Nacht und Panel ab; bei Wert 0 sah man nur den goldenen Griff. | Q01 (Bedienelemente ≥ 3:1), WCAG 2.4.3, CLS |
 
 ## Dateien
 
