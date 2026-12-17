@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readLine, markupPlain, escapeMarkup, ON, OFF } from '../src/markup.js';
-import { layoutText, layoutBox, breakText, missingChars, FORMATS, INK_RED, INK_MARK } from '../src/layout.js';
+import { layoutText, layoutBox, breakText, missingChars, cleanText, FORMATS, INK_RED, INK_MARK } from '../src/layout.js';
 import { stripMarkdown } from '../src/plaintext.js';
 import { MM } from '../src/pdf.js';
 import { pagesToPdf, pagesToGoodNotes, drawOrder, inkRgb } from '../src/render.js';
@@ -47,15 +47,20 @@ test('Auszeichnung lesen: Überschrift, Liste, Einzug, Spannen nur an Wortgrenze
   }
 });
 
-test('Wörtlich mit „\\“, maskieren ist eindeutig und zweimal dasselbe', () => {
+test('Wörtlich mit „\\“, maskiert steht alles Zeichen für Zeichen da', () => {
   assert.equal(markupPlain('\\# kein Titel'), '# kein Titel');
   assert.equal(markupPlain('\\==a== \\~~b~~ \\!!c!!'), '==a== ~~b~~ !!c!!');
   assert.equal(markupPlain('# Titel\n- ==gelb== ~~weg~~ !!rot!!'), 'Titel\n- gelb weg rot');
   assert.equal(markupPlain('  eingerückt'), '  eingerückt', 'Einzug bleibt');
-  for (const text of ['# Titel', '## Zwei', '==x== und ~~y~~ und !!z!!', '==**a**==', 'a == b', 'C# ist toll\n# 1 Platz', '==a== ==b==']) {
-    const once = escapeMarkup(text);
-    assert.equal(escapeMarkup(once), once, `zweimal: ${text}`);
-    assert.equal(markupPlain(once), text, `wörtlich: ${text}`);
+  // In Pfaden bleibt jeder „\\“, auch vor # = ~ !
+  assert.equal(markupPlain('Pfad C:\\temp\\!neu und \\\\server\\#share'), 'Pfad C:\\temp\\!neu und \\\\server\\#share');
+  // Maskiert (Markdown wörtlich, Code): wie es kam, auch ein „\\“, der schon dasteht, und ein
+  // „# “ hinter Tab oder geschütztem Leerzeichen
+  for (const text of ['# Titel', '## Zwei', '==x== und ~~y~~ und !!z!!', '==**a**==', 'a == b', 'C# ist toll\n# 1 Platz', '==a== ==b==',
+    '\\# kein Titel', '\\==x==', 'a \\!= b', '\\\\#', 'Pfad C:\\temp\\!neu', '\t# Titel', '\u00a0# Titel', '#\u00a0Titel', '\t==a==']) {
+    const escaped = escapeMarkup(text);
+    assert.equal(markupPlain(cleanText(escaped)), cleanText(text), `wörtlich: ${JSON.stringify(text)}`);
+    assert.equal(readLine(cleanText(escaped).split('\n').at(-1)).heading, 0, `keine Überschrift: ${JSON.stringify(text)}`);
   }
   assert.equal(escapeMarkup('# mitten', { headings: false }), '# mitten', 'nicht am Zeilenanfang: kein Titel');
 });
@@ -287,4 +292,28 @@ test('Überschrift oben auf einer Seite: die freie Zeile davor fällt weg', () =
   const baselines = [...new Set(second.filter((st) => !st.color).map((st) => Math.round(Math.max(...ys([st])))))].sort((a, b) => a - b);
   near(baselines[0], layout.top + layout.lineHeight, 1, 'Titel auf der ersten Zeile');
   assert.ok(baselines.some((y) => Math.abs(y - (layout.top + 3 * layout.lineHeight)) < 1), 'Text auf der dritten Zeile');
+});
+
+test('Code und „Markdown wörtlich“ werden nie zur Überschrift oder Auszeichnung', async () => {
+  const heads = (text) => cleanText(text).split('\n').map((l) => readLine(l).heading);
+  // Kommentar mit Tab im Code-Block, Inline-Code nach <br>
+  const code = stripMarkdown('```sh\nif true; then\n\t# Kommentar\nfi\n```').text;
+  assert.deepEqual(heads(code), [0, 0, 0]);
+  assert.equal(markupPlain(cleanText(code)), cleanText('if true; then\n\t# Kommentar\nfi'));
+  const br = stripMarkdown('Text<br>`# code`').text;
+  assert.deepEqual(heads(br), [0, 0]);
+  assert.equal(markupPlain(br), 'Text\n# code');
+  // Ein Pfad behält seinen „\", auch ohne „wörtlich“
+  assert.equal(markupPlain(stripMarkdown('Pfad C:\\temp\\!neu').text), 'Pfad C:\\temp\\!neu');
+  // Text-Link mit markdown=keep: der „\" vor # und !! bleibt stehen
+  const link = readTextLink(`#text=${encodeURIComponent('\\# kein Titel\n\t# auch keiner\na \\!!b!!')}&markdown=keep`);
+  assert.equal(markupPlain(cleanText(link.text)), cleanText('\\# kein Titel\n\t# auch keiner\na \\!!b!!'));
+  assert.deepEqual(heads(link.text), [0, 0, 0]);
+  // Im Agenten (--keep-markdown) genauso
+  const { makeHandwriting } = await import('../agent/make.mjs');
+  const r = await makeHandwriting({ text: '\\# kein Titel', hand: 'print', output: 'pdf', keepMarkdown: true });
+  assert.ok(!r.missing.length);
+  assert.match(r.link, /markdown=keep/);
+  const back = readTextLink(r.link.slice(r.link.indexOf('#')));
+  assert.equal(markupPlain(back.text), '\\# kein Titel');
 });

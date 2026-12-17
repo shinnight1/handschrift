@@ -8,7 +8,9 @@
 //   ~~gestrichen~~     durchgestrichen
 //   !!rot!!            in Rot, etwa für Korrekturen
 //
-// Ein „\“ davor schreibt das Zeichen wörtlich: \# am Zeilenanfang, \==, \~~, \!!.
+// Ein „\“ davor schreibt das Zeichen wörtlich: \# am Zeilenanfang, \==, \~~, \!!. In einem
+// Pfad („C:\temp\!neu“, „\\server\share“: ein „\“ vor Buchstabe oder Ziffer) bleibt jeder „\“
+// stehen, wie in plaintext.js.
 // Gesetzt wird in layout.js; plaintext.js räumt Chat-Text so auf, dass das hier stehen bleibt.
 //
 // Wie bei fett und kursiv in plaintext.js nur an Wortgrenzen und mit etwas drinnen: „a == b“,
@@ -39,6 +41,12 @@ const spanRe = (c) => {
 const SPAN_RES = SPANS.map(([style, c]) => [style, c, spanRe(c)]);
 const HEADING = /^(#{1,6})[ \t]+(?=\S)/;
 const ESCAPE = /\\([#=~!])/g;
+const PATH = /\\[\p{L}\p{N}]/u;
+// „\“ vor # = ~ ! wörtlich lesen, außer in Pfaden
+const unescape = (s) => s.replace(/\S+/g, (w) => (PATH.test(w) ? w : w.replace(ESCAPE, (m, c) => LITERAL[c])));
+// „# “ am Zeilenanfang, wie readLine es nach cleanText() (layout.js) sieht: davor auch Tabs,
+// geschützte Leerzeichen und Unsichtbares, danach auch ein Tab oder geschütztes Leerzeichen
+const HEADING_AT = /^([\s\p{Cf}]*)(#{1,6}[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+)(?=\S)/u;
 // Marke einer Liste: Strich oder Punkt, „1.“ „1)“, „a)“
 const LIST = /^(?:[-–•*]|\d{1,3}[.)]|[a-z]\))[ \t]+(?=\S)/;
 
@@ -56,7 +64,7 @@ const HEADING_SCALE = [1.4, 1.2, 1, 1, 1, 1];
  */
 function readLine(line, { headings = true } = {}) {
   const spaces = line.match(/^ */)[0].length;
-  let text = line.slice(spaces).replace(CODES, '').replace(ESCAPE, (m, c) => LITERAL[c]);
+  let text = unescape(line.slice(spaces).replace(CODES, ''));
   let heading = 0;
   const h = headings && text.match(HEADING);
   if (h) {
@@ -77,15 +85,17 @@ function markupPlain(text, o) {
 }
 
 /**
- * Text so maskieren, dass nichts davon als Auszeichnung gilt (für „Markdown wörtlich“ und Code):
- * „\“ vor „#“ einer Überschrift und vor ==, ~~ und !! einer Auszeichnung. Zweimal maskieren
- * ändert nichts mehr.
+ * Text so maskieren, dass er Zeichen für Zeichen so geschrieben wird, wie er dasteht (für
+ * „Markdown wörtlich“ und Code): „\“ vor „#“ einer Überschrift und vor ==, ~~ und !! einer
+ * Auszeichnung, und ein „\“, der schon vor # = ~ ! steht, doppelt, damit er bleibt (nicht in
+ * Pfaden, dort bleibt er ohnehin). Nur einmal anwenden, auf den Text, wie er kam.
  * @param {string} text
  * @param {{headings?: boolean}} [o]  headings: false, wenn der Text nicht am Zeilenanfang steht
  */
 function escapeMarkup(text, { headings = true } = {}) {
   return String(text).split('\n').map((line) => {
-    let s = headings ? line.replace(/^( *)(#{1,6}[ \t]+)(?=\S)/, '$1\\$2') : line;
+    let s = line.replace(/\S+/g, (w) => (PATH.test(w) ? w : w.replace(/\\(?=[#=~!])/g, '\\\\')));
+    if (headings) s = s.replace(HEADING_AT, '$1\\$2');
     for (const [, c, re] of SPAN_RES) {
       // Von innen nach außen: Ein maskierter Anfang zählt beim nächsten Durchgang nicht mehr
       for (let before = null; before !== s;) {

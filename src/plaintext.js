@@ -15,7 +15,7 @@
 // Keine Regex mit Lookbehind („(?<!…)“): Safari kennt sie erst ab 16.4, auf iPadOS 15 bräche
 // sonst die ganze App beim Laden ab (tests/robust.test.mjs prüft das).
 
-import { escapeMarkup } from './markup.js?v=9323a0eb';
+import { escapeMarkup } from './markup.js?v=2b9b1444';
 
 const BULLET = '–';
 
@@ -150,13 +150,16 @@ function stripMarkdown(text, { headings = true } = {}) {
     const before = result.length ? result[result.length - 1] : '';
     if (!before.trim() && i + 1 < out.length && out[i + 1] !== null && !out[i + 1].trim()) i++;
   }
-  // Geschütztes zurück: Code so, dass nichts darin als Auszeichnung gilt (am Zeilenanfang auch
-  // kein „#“), maskierte Zeichen der Auszeichnung mit ihrem „\“
+  // Geschütztes zurück: Code so, dass nichts darin als Auszeichnung gilt (am Zeilenanfang, auch
+  // nach einem <br>, kein „#“), maskierte Zeichen der Auszeichnung mit ihrem „\“. Ohne
+  // Überschriften (Arbeitsblätter) ist ein „#“ ohnehin nur ein Zeichen.
   const restore = (line) => line.replace(SLOT, (m, n, at) => {
     const s = kept[Number(n)];
     if (s === undefined) return m;
+    if (s === '#' && !headings) return s;
     if (s.length === 1 && MARKUP_CHARS.has(s)) return `\\${s}`;
-    return escapeMarkup(s, { headings: !line.slice(0, at).trim() });
+    const start = !line.slice(line.lastIndexOf('\n', at - 1) + 1, at).trim();
+    return escapeMarkup(s, { headings: headings && start });
   });
   const clean = result.map(restore).join('\n');
   return { text: clean, changed: clean !== src };
