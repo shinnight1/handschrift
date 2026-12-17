@@ -11,9 +11,9 @@
 
 import { CELL_CHARS, isCustomChar } from './charset.js?v=21abbf36';
 import { utf8, fromUtf8, fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
-import { tr } from './i18n.js?v=d880ea4e';
-import { cleanStrokes } from './profile.js?v=048869af';
-import { capText, MAX_LINK_TEXT } from './textlink.js?v=b4db6174';
+import { tr } from './i18n.js?v=16afc20f';
+import { cleanStrokes } from './profile.js?v=6bf58f73';
+import { capText, MAX_LINK_TEXT } from './textlink.js?v=8a30142d';
 import { inflateRaw } from './inflate.js?v=4b96f3e0';
 
 const Q = 10000; // v1: Koordinaten in Zehntausendsteln, so genau wie gespeichert

@@ -3,7 +3,7 @@
 // Herunterladen kommen als ein ZIP (R10): Browser fragen sonst ab der zweiten
 // Datei nach, ob die Seite mehrere Downloads darf.
 
-import { tr } from './i18n.js?v=d880ea4e';
+import { tr } from './i18n.js?v=16afc20f';
 import { ZipWriter } from './goodnotes/zip.js?v=16c5f55f';
 
 const MIME = {

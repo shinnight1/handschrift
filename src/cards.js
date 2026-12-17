@@ -5,7 +5,7 @@
 // (Felder mit Tab getrennt) geht auch: Anki schreibt Kopfzeilen wie „#separator:tab“, setzt
 // Felder mit Zeilenumbruch in Anführungszeichen und Formatierung als HTML.
 
-import { FORMATS, layoutBox } from './layout.js?v=33664633';
+import { FORMATS, layoutBox } from './layout.js?v=9fe53698';
 import { PdfDoc, MM } from './pdf.js?v=aac2d992';
 import { drawPdfPage } from './render.js?v=74c9c64a';
 import { hash } from './random.js?v=100ea841';

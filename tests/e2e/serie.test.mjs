@@ -147,6 +147,48 @@ for (const device of ['desktop', 'ipad', 'phone']) {
   });
 }
 
+// Eingefügt wie aus der Zwischenablage: ohne das Aufräumen von Markdown (wie aus Word oder Excel)
+async function pasteNames(page, text) {
+  await page.focus('#series-names');
+  await page.evaluate((t) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', t);
+    const area = document.getElementById('series-names');
+    if (area.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))) {
+      area.select();
+      area.value = t;
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }, text);
+}
+
+test('Serienbrief: Aufzählung aus Word, {{Name}} aus dem Chat, Mitgliederliste mit „Vorname“ und „Name“', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/?hand=print#setzen`);
+  await ready(page);
+  await page.selectOption('#format', 'a6-landscape');
+  await page.click('#series-row');
+  await page.fill('#text', 'Liebe {{Name}},\nvielen Dank!');
+  // Word, Pages und Outlook trennen Listenzeichen und Namen mit einem Tab
+  await pasteNames(page, '•\tAnna\n•\tBen\n•\tCarl');
+  await waitInfo(page, '1/3');
+  assert.equal(await page.textContent('#series-note'), '3 Namen, 3 Seiten im PDF.');
+  let pages = await pdfPages((await download(page, '#save-pdf')).bytes);
+  assert.deepEqual(pages.map((p) => p.text.split(',')[0]), ['Liebe Anna', 'Liebe Ben', 'Liebe Carl']);
+  // Mitgliederliste eines Vereins: „Name“ neben „Vorname“ ist der Nachname
+  await pasteNames(page, 'Vorname;Name;Ort\nAnna;Müller;Berlin\nBen;Schmidt;Köln');
+  await waitInfo(page, '1/2');
+  assert.equal(await page.textContent('#series-note'), '2 Namen, 2 Seiten im PDF. Die Namen kommen aus den Spalten „Vorname“ und „Name“.');
+  pages = await pdfPages((await download(page, '#save-pdf')).bytes);
+  assert.deepEqual(pages.map((p) => p.text.split(',')[0]), ['Liebe Anna Müller', 'Liebe Ben Schmidt']);
+  // Komma-CSV mit Anführungszeichen (Export aus Outlook oder LibreOffice)
+  await pasteNames(page, '"Name","Ort"\n"Anna Müller","Berlin"\n"Ben Schmidt","Hamburg"\n"Carl Ott","Kiel"');
+  await waitInfo(page, '1/3');
+  assert.equal(await page.textContent('#series-note'), '3 Namen, 3 Seiten im PDF. Die Namen kommen aus der Spalte „Name“.');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Mail merge (English): table from a spreadsheet, a long name, delete all data', { skip: site.skip }, async () => {
   const { page, errors, context } = await site.newPage('desktop');
   await openApp(page, `${site.url}en/app/?hand=print#compose`);
@@ -156,20 +198,11 @@ test('Mail merge (English): table from a spreadsheet, a long name, delete all da
   await page.fill('#text', 'Dear {name},\nthank you so much for coming!\nLena');
   // Pasted from a spreadsheet: tab between columns, stays as it came (no Markdown tidy-up)
   const sheet = 'Email\tName\na@example.org\tAnna\nb@example.org\tBen\nc@example.org\tCarl';
-  await page.focus('#series-names');
-  await page.evaluate((text) => {
-    const data = new DataTransfer();
-    data.setData('text/plain', text);
-    const area = document.getElementById('series-names');
-    if (area.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))) {
-      area.value = text;
-      area.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  }, sheet);
+  await pasteNames(page, sheet);
   assert.equal(await page.inputValue('#series-names'), sheet);
   await waitInfo(page, '1/3');
   assert.equal(await page.isVisible('#toast:has-text("Markdown")'), false);
-  assert.equal(await page.textContent('#series-note'), '3 names, 3 pages in the PDF.');
+  assert.equal(await page.textContent('#series-note'), '3 names, 3 pages in the PDF. The names come from the “Name” column.');
   // A name long enough to push its card onto a second page
   const long = 'Maximiliane Josefine Theodora Wilhelmine von Hohenzollern-Sigmaringen und Familie Schulz-Müller';
   await page.fill('#size', '6');

@@ -1,32 +1,32 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=21abbf36';
-import { DrawingGrid } from './draw.js?v=9fff1681';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=b7e4f4d7';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=048869af';
-import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=33664633';
-import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=44268f58';
-import { hasPlaceholder, withoutName, parseNames, seriesLayout, seriesFileNames, MAX_NAMES } from './serie.js?v=92b3057d';
+import { DrawingGrid } from './draw.js?v=6fbaba05';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=d533a5b3';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=6bf58f73';
+import { FORMATS, layoutText, missingChars, fillTable } from './layout.js?v=9fe53698';
+import { parseCards, cardPages, cardSheetPdf, SHEET_FORMAT } from './cards.js?v=2c03ee96';
+import { hasPlaceholder, withoutName, parseNames, seriesLayout, seriesFileNames, MAX_NAMES } from './serie.js?v=fa835c13';
 import { drawPage, pagesToPdf, pagesToSvg, pngWithDpi, pngSize, pageToGoodNotes, pageToGoodNotesBook, writeGoodNotesBook, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=74c9c64a';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=4106fa73';
 import { fromBase64 } from './goodnotes/bytes.js?v=62e2da98';
-import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=2ad9801b';
-import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=92625d6e';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=b4db6174';
+import { isTouch, canShareFiles, saveFile, saveFiles, readFileText } from './save.js?v=c4f53a36';
+import { MAX_LINK, handoffLink, readHandoff, keepFiner } from './handoff.js?v=a4048b19';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=8a30142d';
 import { stripMarkdown } from './plaintext.js?v=57245301';
-import { fingerprint, changes, contains } from './sync.js?v=9a1f3a11';
-import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=0b20c8c2';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=ff449544';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=1c3c87a7';
+import { fingerprint, changes, contains } from './sync.js?v=afcfeb7c';
+import { DEFAULT_SETTINGS, GRID_SPACINGS, gridSpacing, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, sizeForPaper, sizeMax, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase, docTitle as textDocTitle } from './compose.js?v=b67dc0fc';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=c472953f';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=c6562abb';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=a2e6b14e';
+import { createCloud } from './cloud.js?v=6a13e938';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=eb2da8f7';
-import { lang, tr } from './i18n.js?v=d880ea4e';
+import { lang, tr } from './i18n.js?v=16afc20f';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=b6c0b408';
+} from './backup.js?v=04de7c2c';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1415,10 +1415,20 @@ function composeSeries(table, preset) {
 const nameList = (names) => (names.length <= 3 ? names.join(', ')
   : tr('{names} und {n} weiteren', { names: names.slice(0, 3).join(', '), n: names.length - 3 }));
 
+// Aus einer Tabelle: welche Spalten den Namen geben (parseNames), damit man sieht, was wegfällt
+function namesFrom(from) {
+  if (!from) return '';
+  if (from.column) return tr('Die Namen kommen aus Spalte {n} der Tabelle.', { n: from.column });
+  const [a, b, c] = from.head;
+  if (c) return tr('Die Namen kommen aus den Spalten „{a}“, „{b}“ und „{c}“.', { a, b, c });
+  if (b) return tr('Die Namen kommen aus den Spalten „{a}“ und „{b}“.', { a, b });
+  return tr('Die Namen kommen aus der Spalte „{a}“.', { a });
+}
+
 // Ein Satz unter der Liste: was fehlt, oder wie viele Namen und Seiten es werden
 function updateSeriesNote() {
   if (!series.on || mode !== 'text' || guest) return;
-  const { names, more } = seriesNames();
+  const { names, more, from } = seriesNames();
   const parts = [];
   let warn = false;
   if (!hasPlaceholder($('text').value)) {
@@ -1429,6 +1439,7 @@ function updateSeriesNote() {
   } else if (currentLayout?.series) {
     const pages = currentLayout.pages.length;
     parts.push(`${names.length === 1 ? tr('1 Name') : tr('{n} Namen', { n: names.length })}, ${pages === 1 ? tr('1 Seite im PDF') : tr('{n} Seiten im PDF', { n: pages })}.`);
+    if (from) parts.push(namesFrom(from));
     // Wo ein langer Name den Text auf eine weitere Seite schiebt, sagen, bei wem
     const least = Math.min(...currentLayout.series.map((c) => c.count));
     const longer = currentLayout.series.filter((c) => c.count > least).map((c) => c.name);
