@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { openSite, openApp, writeCells, download, lastCopied, storedCells, latin1, textOf } from './harness.mjs';
 import { fileBase } from '../../src/compose.js';
 import { handoffLink } from '../../src/handoff.js';
+import { makeHandwriting } from '../../agent/make.mjs';
 
 const site = await openSite();
 
@@ -50,6 +51,27 @@ test('Text-Link öffnet das Setzen mit Text und Einstellungen; Rückgängig holt
   await page.waitForSelector('html[data-ready]', { state: 'attached' });
   assert.equal(await page.inputValue('#text'), 'Von der Startseite');
 
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Text-Link mit Mischung: die App setzt wie die Datei des Agenten; ältere Links gehen weiter', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  const text = 'Liebe Oma, vielen Dank!';
+  const agent = await makeHandwriting({ text, hand: 'print', seed: 42, output: 'pdf' });
+  await openApp(page, agent.link.replace('https://siebwrite.de/', site.url));
+  await ready(page);
+  const seed = () => page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.settings.v1')).seed);
+  assert.equal(await seed(), 42);
+  const pdf = await download(page, '#save-pdf');
+  assert.ok(Buffer.from(pdf.bytes).equals(Buffer.from(agent.files[0].bytes)), 'dieselbe PDF wie vom Agenten');
+  // Ohne seed (ältere Links) bleibt die Mischung, Unsinn wird gemeldet
+  await page.goto(`${site.url}app/#text=Ohne%20Mischung&hand=print`);
+  await page.waitForFunction(() => document.getElementById('text').value === 'Ohne Mischung');
+  assert.equal(await seed(), 42);
+  await page.goto(`${site.url}app/#text=Kaputt&seed=abc`);
+  await toast(page, 'Unbekannt im Link: Mischung „abc“');
+  assert.equal(await seed(), 42);
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -5,8 +5,8 @@
 // Vorschau, PDF und .goodnotes behandeln es wie die eigene Schrift, also radierbar.
 
 import { CELL_CHARS, BASE_CELLS } from './charset.js?v=8188ef8f';
-import { rng } from './random.js?v=313e80d9';
-import { round4 } from './geometry.js?v=0028a34f';
+import { rng } from './random.js?v=100ea841';
+import { round4 } from './geometry.js?v=fb287a83';
 
 // Reihenfolge wie in der App. Die Schriften setzen nach ihren eigenen Vorschüben; spacing
 // gleicht den Buchstabenabstand der Einstellungen aus (Standard 18 % der x-Höhe), damit die

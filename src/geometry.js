@@ -1,4 +1,4 @@
-// Strich-Geometrie: vereinfachen beim Erfassen, glätten bei der Ausgabe.
+// Strich-Geometrie: vereinfachen und glätten beim Erfassen, verdichten und abschneiden.
 
 // Ramer-Douglas-Peucker: entfernt Punkte, die weniger als eps von der Linie abweichen.
 function simplify(points, eps) {
@@ -59,6 +59,42 @@ function smooth(points) {
   });
 }
 
+// „Ruhige Hand“: glättet einen Strich über die Zeit statt über die Punktzahl (ein Stift liefert
+// 60 bis 240 Punkte je Sekunde), gegen Zittern von 4 bis 12 Hz. Gauß mit sigma in ms. An Anfang
+// und Ende wird der Strich am Endpunkt gespiegelt: Beide bleiben, wo sie waren, der Strich wird
+// nicht kürzer, und ein gerades Stück bleibt gerade. times: Zeit je Punkt in ms, aufsteigend.
+function steady(points, times, sigma) {
+  const n = points.length;
+  if (!(sigma > 0) || n < 3 || times?.length !== n) return points.slice();
+  const reach = 3 * sigma;
+  const k = -1 / (2 * sigma * sigma);
+  const [t0, tn] = [times[0], times[n - 1]];
+  const [x0, y0] = points[0];
+  const [xn, yn] = points[n - 1];
+  let lo = 0;
+  return points.map((p, i) => {
+    if (i === 0 || i === n - 1) return p;
+    const t = times[i];
+    let sw = 0;
+    let sx = 0;
+    let sy = 0;
+    const add = (dt, x, y) => {
+      if (dt > reach || dt < -reach) return;
+      const w = Math.exp(k * dt * dt);
+      sw += w;
+      sx += w * x;
+      sy += w * y;
+    };
+    // Nur Punkte bis 3 sigma weit: die Zeiten steigen, das Fenster wandert mit
+    while (times[lo] < t - reach) lo++;
+    for (let j = lo; j < n && times[j] <= t + reach; j++) add(times[j] - t, points[j][0], points[j][1]);
+    // Gespiegelt am Anfang (Zeit 2·t0 − tj) und am Ende (2·tn − tj), der Endpunkt selbst nicht doppelt
+    for (let j = 1; j < n && times[j] <= 2 * t0 - t + reach; j++) add(2 * t0 - times[j] - t, 2 * x0 - points[j][0], 2 * y0 - points[j][1]);
+    for (let j = n - 2; j >= 0 && times[j] >= 2 * tn - t - reach; j--) add(2 * tn - times[j] - t, 2 * xn - points[j][0], 2 * yn - points[j][1]);
+    return [sx / sw, sy / sw];
+  });
+}
+
 const round4 = (v) => Math.round(v * 10000) / 10000;
 
 // Schneidet einen Strich am Rechteck [x0, y0]–[x1, y1] ab. Was hinausragt, fällt weg; der Strich
@@ -92,4 +128,4 @@ function clipToRect(points, x0, y0, x1, y1) {
   return parts;
 }
 
-export { simplify, densify, smooth, round4, clipToRect };
+export { simplify, densify, smooth, steady, round4, clipToRect };

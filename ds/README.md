@@ -31,6 +31,7 @@ Ein Thema: **Nacht** (`dark`). Es gibt keinen hellen Modus der Oberfläche; Papi
 | Überschrift | `bright` | `#f5f1e8` | Titel, große Zahlen |
 | Text | `text` | `#cfcbc2` | Fließtext, Beschriftungen |
 | Nebentext | `muted` | `#9a968d` | Labels, Hinweise |
+| Rinne | `rail` | `#6b6860` | Leerer Teil der Regler-Spur (Form, kein Text) |
 | Gold | `moon` | `#f3c66e` | Hauptknopf (flach gefüllt), Auswahl, nächstes Kästchen, aktiver Schritt, Fokus |
 | Schrift auf Gold | `on-moon` | `#1b1406` | Buchstabe im Gold-Chip |
 | Tastenkante | `key-edge` | `#9b7631` | 3 px Unterkante der Haupttaste |
@@ -60,6 +61,8 @@ Ein Thema: **Nacht** (`dark`). Es gibt keinen hellen Modus der Oberfläche; Papi
 | `google.text` | `google.bg` | 14,5:1 | Google-Knopf |
 | `google.border` | `bg` | 6,1:1 | Rand des Google-Knopfs |
 | `key-edge` | `bg` | 4,9:1 | Tastenkante (Form, kein Text) |
+| `rail` | `bg` / `raise-2` | 3,7:1 / 3,2:1 | Leere Regler-Spur (Bedienelement, ≥ 3:1) |
+| `moon` | `rail` | 3,5:1 | Goldfüllung gegen leere Spur: zeigt den Wert |
 
 ### Verbotene Paare
 
@@ -196,15 +199,16 @@ Alle Klassen stehen in `style.css` (App) bzw. `landing/style.css` (Landing, Ratg
 | Schritte | `.steps`, `.step`, `.step-n` (+ `.lg-thumb`) | Aktiver Schritt: helle Fläche, Ziffer in Gold |
 | Konto | `.account`, `.account-signin`, `.account-face`, `.account-who`, `.account-card`, `.btn-google` | Abgemeldet ein ruhiger Knopf „Geräte verbinden“ ohne Fläche (Zeichen `i-devices`, am Handy nur das Zeichen), angemeldet das Profilbild mit Abgleich-Punkt; der Google-Knopf in Googles dunkler Variante steht erst im Fenster |
 | Knöpfe | `.btn`, `.btn-primary`, `.btn-text`, `.btn-quiet`, `.btn-icon`, `.btn-mini`, `.btn-more`, `.btn-danger`, `.btn-google`, `.btn-toggle` (`aria-pressed`) | Dunkle Fläche mit `--r-sm`; Hauptknopf flach gold, Kapsel, Tastenkante; eingeschalteter Umschalter mit Goldrand wie eine Auswahl |
-| Titel und Fortschritt | `.intro`, `.title`, `.sub`, `.progress`, `.progress-row`, `.num`, `.of`, `.bar`, `.bar-fill`, `.bar-tick` | „Basis: 0 von 87“ als Satz, flache Goldleiste; der Hinweis nennt fehlende Zeichen |
-| Hinweis | `.tips`, `kbd` | Glas-Leiste mit Tastenkürzeln, schließbar |
+| Titel und Fortschritt | `.intro`, `.title`, `.sub`, `.progress`, `.progress-head`, `.progress-row`, `.num`, `.of`, `.bar`, `.bar-fill`, `#pen-chip` | „Basis: 0 von 87“ als Satz, flache Goldleiste über dieselbe Zahl; der Hinweis nennt fehlende Zeichen. „Stift erkannt“ steht als kleiner Chip rechts in derselben Zeile |
+| Hinweis | `.tips`, `.keys`, `.keys-touch`, `kbd` | Ruhige Fläche, schließbar. Mit Tastatur die Kürzel (auf Apple-Geräten ⌘ statt Strg), auf Touch stattdessen ein Satz zum Rückgängig-Pfeil mit dem Zeichen `i-undo` |
+| Ruhige Hand | `.steady`, `.steady-label`, `.steady-hint` | Regler unter den Kästchen auf der Nacht: Name, Spur, Wert („aus“, „25 %“ …) und ein Satz, wofür er ist; ohne Fläche |
 | Schreibkästchen | `.grid`, `.cell`, `.cell-head`, `.cell-char`, `.cell-num`, `.cell-clear`, `.cell-canvas`, Zustände `.filled`, `.next`, `.is-writing`, Raster `.grid.is-big` (`--big-w`) | Kühles leeres Papier, warmes gefülltes, nächstes mit Gold-Chip; „Ein Zeichen groß“: ein Kästchen, mittig, so breit wie Platz ist |
 | Panel und Felder | `.panel`, `.panel-text`, `.panel-settings`, `.compose`, `.field`, `.field-row`, `.field-actions`, `.label`, `.label-value`, `.settings`, `.more`, `.more-grid`, `.hint`, `.hint-warn` | Dunkle Fläche, Beschriftungen in Plex Sans 600, 14 px, Satzschreibung |
 | Segment | `.seg` (+ `.lg-thumb`) | Rinne mit gleitender, flacher Goldkapsel |
 | Handschrift-Wahl | `.hands`, `.hand`, `.hand-own`, `.hand-sample`, `.hand-name` | Probe plus sichtbarer Name (13 px); gewählt: Goldrand innen |
 | Papier-Wahl | `.papers`, `.paper`, `.paper-sheet`, `.paper-name`, `.paper-lined`, `.paper-grid`, `.paper-narrow` | Miniaturen der Lineaturen, Name 13 px |
 | Farben | `.swatches`, `.swatch`, `.swatch-add`, `.swatch-plus` | Runde Felder, 40 px in 48 px Fläche, gewählt mit 2px Goldring |
-| Regler und Textfeld | `input[type=range]`, `textarea` | Spur und Feld als Mulde, Fokus golden |
+| Regler und Textfeld | `input[type=range]`, `textarea` | Spur flach in `rail` mit Goldfüllung bis zum Griff, Feld als Mulde, Fokus golden |
 | Vorschau und Export | `.sheet`, `.sheet-bar`, `.sheet-layer`, `.page-frame`, `.pager`, `.pager-label`, `.toolbar`, `.export`, `.file-actions`, `.gn-choices`, `.gn-result` | Immer helles Papier, nur dunkler Schatten |
 | Arbeitsblatt | `.sheet-drop`, `.sheet-drop-icon`, `.sheet-drop-title`, `.sheet-drop-sub`, `.sheet-drop-status`, `.sbox`, `.sbox-*`, `.sedit` (eine Zeile: Text, `.sedit-del`, `.sedit-done`; am Handy beim Tippen `.is-bar` über der Tastatur), `.seg-fit` (Breite oder Seite einpassen), `.sfields`, `.sfield`, `.sfield-num`, `.sfield-del` | Felder auf dem Blatt, Bearbeitung in Glas |
 | Fenster | `.dialog`, `.dialog-actions`, `.confirm` | Rauchglas mit Unschärfe, blendet kurz ein |
@@ -300,6 +304,7 @@ Prüfung: `node .claude/skills/siebwrite-design/pruefen.mjs`. Regeln und Belege:
 | Arbeitsblätter auf Startseite und im Ratgeber (R14): zwei echte Vorschauen aus der App als JPEG (740 × 580, 20 bis 37 KB), nebeneinander, unter 560 px untereinander, mit Breite und Höhe im HTML und `loading="lazy"`. Papierschatten wie bei den Karten (`--paper-drop`); nebeneinander liegt das Vorher-Bild über dem Nachher-Bild, untereinander umgekehrt. Auf der Startseite höchstens 940 px breit. | Das Ausfüllen von Arbeitsblättern stand auf keiner Seite. Ein echtes Bild vom Produkt zeigt es ehrlicher als eine gebaute Illustration. Der Schatten fällt nach links unten und lag sonst auf dem anderen Bild. Schmaler als die Spalte, damit die Handschrift im Hero das Größte auf der Seite bleibt. | G25, G28, CLS ≤ 0,1 |
 | Vergleichstabelle im GoodNotes-Ratgeber mit sieben Spalten (R12, neu „Text bleibt auf dem Gerät“): Tabellen mit sieben Spalten sind mindestens 720 px breit, darunter wischt man sie seitlich wie die mit fünf. Zellen in kurzen ganzen Satzteilen, Quellen und Stand unter der Tabelle. | In der 760-px-Spalte brachen die Zellen bei 1440 × 900 Wort für Wort um. Fremde Angebote stehen nur mit dem, was ihre Anbieter selbst angeben. | Q01, T17 |
 | Fuß jeder Seite mit „Quellcode auf GitHub“ als gewöhnlichem Link (R25), ohne Logo und ohne Zähler. Die App-Seiten haben dieselbe Linkvorschau wie die Startseite (`og.png`, `og-en.png`). Die 404 bleibt eine Seite ohne Fuß; Adressen mit `#gn…` oder `#text=` leitet sie in die App. | Der Code ist offen, das soll man finden, ohne dass eine Plakette oder ein Knopf von GitHub lädt. Geteilte Links führen in die App und sahen in Chats ohne Vorschau aus. „Unterstützen“ und Search Console brauchen Konten des Besitzers und fehlen deshalb. | G16, G25, keine fremden Server |
+| „Ruhige Hand“ steht als Regler unter den Kästchen, mit einem Satz, wofür er ist; „Stift erkannt“ steht rechts neben dem Fortschritt statt in der Werkzeugleiste. Die leere Spur aller Regler ist flaches Grau (`rail`, #6b6860) statt Mulde. | In der Werkzeugleiste kostete der Regler am Handy allen eine Zeile (die Kästchen begannen 77 px tiefer), unter 1100 px stimmte die Tab-Folge nicht mit dem Bild, und auf dem iPad quer brach „Weiter zum Setzen“ um, sobald „Stift erkannt“ erschien: Die Kästchen sprangen unter dem Stift 52 px nach unten. Der Regler ist freiwillig und für wenige (Roadmap R29, Reichweite 1); unter den Kästchen verschiebt er nichts. Wie die Fußleiste ist er unsichtbar, bis app.js die Kästchen eingefügt hat, sonst rutschte er beim Start nach unten (CLS am Handy gemessen 0,20 statt 0,03). Der Chip im Fortschritt ist nicht höher als die Zeile, sein Erscheinen verschiebt nichts mehr (außer bei sehr langer Zeile „Varianten, freiwillig: …“ auf schmalen Geräten). Die Mulde (`rgba(0,0,0,.55)`) hob sich mit 1,1:1 von Nacht und Panel ab; bei Wert 0 sah man nur den goldenen Griff. | Q01 (Bedienelemente ≥ 3:1), WCAG 2.4.3, CLS |
 
 ## Dateien
 

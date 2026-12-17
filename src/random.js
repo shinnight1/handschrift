@@ -18,4 +18,20 @@ function rng(seed) {
   };
 }
 
-export { rng };
+// Startwert aus mehreren Teilen (Zahlen und Text): gleiche Teile, gleicher Wert, und schon ein
+// anderes Zeichen ergibt einen ganz anderen. FNV-1a über die Zeichen, am Ende durchmischt.
+function hash(...parts) {
+  let h = 0x811c9dc5;
+  for (const ch of parts.join('\u0000')) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 0x01000193);
+  }
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+export { rng, hash };

@@ -12,13 +12,13 @@ import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=30b313c5
 import { handoffLink, readHandoff } from './handoff.js?v=de02f767';
 import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=005f538f';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=275fdc9a';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=3dfc58a9';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=c60dbe5e';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=d9f1e213';
-import { createCloud } from './cloud.js?v=32b9b8b5';
-import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=aea9f325';
+import { fingerprint, changes, contains } from './sync.js?v=41249128';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=59a6837f';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=9476799a';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=1c59f375';
+import { createCloud } from './cloud.js?v=7d5722f5';
+import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=fdf8d88c';
+import { lang, tr } from './i18n.js?v=37dddee8';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
@@ -34,6 +34,7 @@ const INKS_KEY = 'handschrift.inks.v1';
 const MODE_KEY = 'handschrift.mode.v1';
 const BIG_KEY = 'handschrift.big.v1';
 const FIT_KEY = 'handschrift.fit.v1';
+const STEADY_KEY = 'handschrift.steady.v1';
 const EXAMPLE_TEXT = lang === 'en' ? `Dear Grandma,
 
 thank you so much for the lovely parcel! The cookies were gone on the very first evening. I hope you are both well and the garden makes it through the autumn.
@@ -204,7 +205,7 @@ const cloud = createCloud({
           : tr('Neuer Stand von einem anderen Gerät'));
   },
   toast,
-  onChange: () => { updateProgress(); updateBackup(); },
+  onChange: () => { updateProgress(); updatePageInfo(); updateBackup(); },
   onSynced: () => updateBackup(),
   choose: chooseProfile,
   keep: (theirs, next) => {
@@ -287,7 +288,8 @@ function removeHandwriting() {
 }
 
 // Kästchen in Schreibreihenfolge: die feste Liste, dann eigene Zeichen (über „Fehlt“
-// dazugekommen), dann, wenn eingeschaltet, die Zusatz-Durchgänge.
+// dazugekommen), dann, wenn eingeschaltet, die Zusatz-Durchgänge. Zwei Abschnitte: die Basis
+// (jedes Zeichen einmal) und alles Freiwillige danach. draw.js beginnt dort eine neue Seite.
 let extrasOn = false;
 let customChars = []; // eigene Zeichen mit Kästchen, auch gerade geleerte
 let shownOptional = new Set(); // freiwillige Kästchen (Umlaute auf Englisch), die trotzdem dastehen
@@ -297,11 +299,11 @@ const showsCell = (i) => !OPTIONAL.has(CELL_CHARS[i]) || shownOptional.has(i) ||
 
 function buildSlots() {
   const fixed = (from, to) => CELL_CHARS.slice(from, to)
-    .map((char, k) => ({ key: from + k, char, group: CELL_GROUPS[from + k] }))
+    .map((char, k) => ({ key: from + k, char, group: CELL_GROUPS[from + k], section: from + k < FIRST_PASS.length ? 'basis' : 'more' }))
     .filter(({ key }) => showsCell(key));
   return [
     ...fixed(0, BASE_CELLS),
-    ...customChars.map((char) => ({ key: char, char, group: 'Eigene Zeichen' })),
+    ...customChars.map((char) => ({ key: char, char, group: 'Eigene Zeichen', section: 'more' })),
     ...(extrasOn ? fixed(BASE_CELLS, CELL_CHARS.length) : []),
   ];
 }
@@ -339,11 +341,12 @@ function updateProgress() {
   const basisDone = basis === basisTotal;
   basisReady = basisDone;
   const extraDone = n - fixed.filter((s) => s.key < FIRST_PASS.length && store.getCell(s.key)).length;
+  const extraTotal = total - fixed.filter((s) => s.key < FIRST_PASS.length).length;
   $('pass-label').textContent = basisDone ? tr('Varianten, freiwillig') : tr('Basis');
   $('count').textContent = basisDone ? extraDone : basis;
-  $('total').textContent = basisDone ? total - fixed.filter((s) => s.key < FIRST_PASS.length).length : basisTotal;
-  $('bar-fill').style.width = `${(100 * n) / total}%`;
-  $('bar-tick').style.left = `${(100 * basisTotal) / total}%`;
+  $('total').textContent = basisDone ? extraTotal : basisTotal;
+  // Der Balken zählt dasselbe wie die Zahl darüber: erst die Basis, danach die Varianten
+  $('bar-fill').style.width = `${basisDone ? (100 * extraDone) / Math.max(1, extraTotal) : (100 * basis) / basisTotal}%`;
   // Die Zahl steht schon in der Fortschrittszeile; der Hinweis nennt stattdessen, was fehlt (M11)
   const missing = REQUIRED.filter((i) => !store.getCell(i)).map((i) => FIRST_PASS[i]);
   $('phase-hint').textContent = n === total
@@ -355,7 +358,9 @@ function updateProgress() {
         : missing.length <= 12
           ? tr('Es fehlen noch: {chars}', { chars: missing.join(' ') })
           : tr('Jedes Zeichen einmal.');
+  // Basis fertig: Setzen ist jetzt die Hauptaktion, die Varianten bleiben freiwillig
   $('to-compose').classList.toggle('btn-primary', basisDone);
+  $('to-compose').textContent = basisDone ? tr('Fertig, jetzt Text setzen') : tr('Weiter zum Setzen');
   // Ausblenden nur, solange in den Zusatz-Durchgängen noch nichts steht.
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
   $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge für mehr Abwechslung', { n: EXTRA_PASSES });
@@ -369,14 +374,20 @@ function groupLabel(group) {
   return m ? tr('Zusatz {a}/{b}', { a: m[1], b: m[2] }) : tr(group ?? '');
 }
 
+// Seitenzähler: Er zählt nur im eigenen Abschnitt. In der Basis sieht man so, nach wie vielen
+// Seiten das Nötige geschafft ist; die Varianten danach zählen für sich.
 function updatePageInfo() {
-  const last = Math.min(grid.slots.length, grid.first + grid.perPage) - 1;
+  const last = grid.pageEnd - 1;
   const groups = [...new Set([grid.slots[grid.first]?.group, grid.slots[last]?.group])];
   $('page-group').textContent = groups.map(groupLabel).join(', ');
   // Ein Zeichen groß: Jede Seite ist ein Kästchen, die Pfeile gehen eins weiter
   const big = grid.big;
-  const at = { a: grid.page + 1, b: grid.pageCount };
-  $('page-info').textContent = big ? tr('Kästchen {a} von {b}', at) : tr('Seite {a} von {b}', at);
+  const part = grid.sectionPage;
+  const at = { a: part.at + 1, b: part.of };
+  const basis = part.section === 'basis';
+  $('page-info').textContent = big
+    ? (basis ? tr('Kästchen {a} von {b}. Danach ist alles freiwillig.', at) : tr('Kästchen {a} von {b}. Alles hier ist freiwillig.', at))
+    : (basis ? tr('Seite {a} von {b}. Danach ist alles freiwillig.', at) : tr('Seite {a} von {b}. Alles hier ist freiwillig.', at));
   const labels = big ? [tr('Voriges Kästchen'), tr('Nächstes Kästchen')] : [tr('Vorherige Seite'), tr('Nächste Seite')];
   for (const [id, label, key] of [['prev', labels[0], '←'], ['next', labels[1], '→']]) {
     $(id).setAttribute('aria-label', label);
@@ -385,8 +396,10 @@ function updatePageInfo() {
   $('prev').disabled = grid.page === 0;
   $('next').disabled = grid.page >= grid.pageCount - 1;
   // Seite voll: der Pfeil nach rechts wird zur Hauptaktion. Nicht bei einem Zeichen groß, dort
-  // kommt das nächste nach der Pause von selbst.
-  $('next').classList.toggle('nudge', !big && !$('next').disabled && grid.pageDone);
+  // kommt das nächste nach der Pause von selbst, und nicht auf der letzten Seite der Basis: Danach
+  // kommen nur freiwillige Varianten. Ist die Basis fertig, ist „Fertig, jetzt Text setzen“ die
+  // Hauptaktion (Gold), auf jeder Seite; ein zweiter goldener Knopf daneben wäre einer zu viel (G31).
+  $('next').classList.toggle('nudge', !big && !$('next').disabled && grid.pageDone && !basisReady && !(basis && part.last));
 }
 
 // „Ein Zeichen groß“ (draw.js): ein Kästchen über die ganze Breite, nach einer Pause das nächste,
@@ -425,6 +438,27 @@ $('big-mode').addEventListener('click', () => {
   setBig(on, { announce: true });
 });
 
+// „Ruhige Hand“ (draw.js): glättet jeden neuen Strich gegen Zittern, 0 = aus wie bisher. Die Wahl
+// bleibt gespeichert. Schon geschriebene Kästchen ändert sie nicht, das sagt die Meldung.
+function showSteady() {
+  const v = grid.steady;
+  const text = v ? `${Math.round(v * 100)} %` : tr('aus');
+  $('steady').value = v;
+  $('steady-out').textContent = text;
+  $('steady').setAttribute('aria-valuetext', text);
+  $('steady').style.setProperty('--fill', `${100 * v}%`);
+}
+grid.setSteady(readJson(STEADY_KEY));
+showSteady();
+$('steady').addEventListener('input', () => {
+  grid.setSteady($('steady').value);
+  writeJson(STEADY_KEY, grid.steady);
+  showSteady();
+});
+$('steady').addEventListener('change', () => {
+  toast(grid.steady ? tr('Ruhige Hand glättet ab jetzt jeden neuen Strich. Was schon in den Kästchen steht, bleibt, wie es ist.') : tr('Ruhige Hand ist aus.'));
+});
+
 // Kurze Anleitung, bis sie weggeklickt wird oder die ersten Felder sitzen.
 function updateTips(filled) {
   const was = $('tips').hidden;
@@ -432,6 +466,13 @@ function updateTips(filled) {
   if (was !== $('tips').hidden && !$('view-schreiben').hidden) layoutGrid();
 }
 $('tips-close').addEventListener('click', () => { writeJson(TIPS_KEY, 'closed'); updateTips(0); });
+// Auf Mac, iPad und iPhone heißt die Taste für Rückgängig ⌘, nicht Strg (beide gehen, siehe unten).
+// Ein iPad meldet sich wie ein Mac. Auf Touch ohne Tastatur nennt die Anleitung stattdessen den
+// Rückgängig-Pfeil (style.css, .keys-touch).
+if (/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || '')) {
+  $('mod-key').textContent = '⌘';
+  $('undo').title = tr('Rückgängig (⌘Z)');
+}
 
 $('grid').addEventListener('pagechange', updatePageInfo);
 $('grid').addEventListener('change', () => {
@@ -472,13 +513,17 @@ $('to-compose').addEventListener('click', () => {
   if (filledCount(store.profile) && settings.hand !== 'own') chooseHand('own');
 });
 
-// Tasten: Strg/Cmd+Z macht rückgängig, Pfeile blättern. Nicht beim Tippen im Textfeld.
+// Tasten: Strg/Cmd+Z macht rückgängig, Pfeile blättern. Nicht beim Tippen im Textfeld. Auf einem
+// Regler („Ruhige Hand“) bleibt Strg+Z das Rückgängig der Kästchen; die Pfeile stellen dort den
+// Regler, denn wer ihn mit der Tastatur gewählt hat, will ihn stellen.
 document.addEventListener('keydown', (e) => {
-  if ($('view-schreiben').hidden || e.target.closest('input, textarea, [contenteditable]')) return;
+  if ($('view-schreiben').hidden || e.target.closest('input:not([type="range"]), textarea, [contenteditable]')) return;
   if (document.querySelector('.app').inert) return; // gerade wird alles gelöscht
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     if (!grid.undo()) toast(tr('Nichts rückgängig zu machen'));
+  } else if (e.target.closest('input')) {
+    // Regler: Pfeile gehören ihm
   } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
     e.preventDefault();
     grid.goTo(grid.page + (e.key === 'ArrowRight' ? 1 : -1));
@@ -815,7 +860,14 @@ const shown = () => guest?.settings ?? settings; // Einstellungen, die die Vorsc
 let presetFonts = null; // Daten der fertigen Handschriften, erst bei Bedarf geladen
 let fontsFailed = false;
 const presetTables = new Map();
-let ownTable = null; // zwischengespeichert, bis sich an der eigenen Schrift etwas ändert
+let ownTable = null; // {natural, table}: zwischengespeichert, bis sich die eigene Schrift oder die Schwankung ändert
+
+// Glyphen-Tabelle der eigenen Handschrift. Leere Varianten-Plätze füllt sie mit verzogenen Kopien
+// der ersten Form (compose.js), so stark wie die Schwankung: darum je Wert der Schwankung neu.
+function ownGlyphs() {
+  if (ownTable?.natural !== settings.natural) ownTable = { natural: settings.natural, table: glyphTable(store.profile, ownTableOptions(settings)) };
+  return ownTable.table;
+}
 
 function needFonts() {
   if (presetFonts || fontsFailed) return;
@@ -870,7 +922,7 @@ function activeTable(text = '') {
     const table = presetTable(preset.id);
     return table && { table, preset };
   }
-  const own = (ownTable ??= glyphTable(store.profile));
+  const own = ownGlyphs();
   const fallback = fillMissing ? presetTable(FILL_HAND) : null;
   if (!fallback) return { table: own, preset: null };
   const chars = missingChars(text, own);
@@ -956,7 +1008,7 @@ function renderHands() {
 function renderOwnSample() {
   const label = $('hands').querySelector('.hand-own');
   if (!label) return;
-  const table = ownTable ??= glyphTable(store.profile);
+  const table = ownGlyphs();
   const word = tr('Meine');
   const ok = [...word].every((c) => table.has(c) || table.has(c.toLowerCase()) || table.has(c.toUpperCase()));
   const drawn = ok && drawSample(label.querySelector('.hand-sample'), table, word, null);
@@ -1846,7 +1898,8 @@ function takeLink(data, linked, how, cut = '') {
 // Nur ansehen: die Vorschau zeigt den Text aus dem Link in dessen Handschrift und mit dessen
 // Einstellungen. Bedienfeld statt Einstellungen: was los ist, eigene schreiben, übernehmen.
 function viewGuest(data, linked) {
-  guest = { data, linked, table: glyphTable(linked), text: data.text, settings: { ...DEFAULT_SETTINGS, ...cleanSettings(data.settings), hand: 'own' } };
+  const shownSettings = { ...DEFAULT_SETTINGS, ...cleanSettings(data.settings), hand: 'own' };
+  guest = { data, linked, table: glyphTable(linked, ownTableOptions(shownSettings)), text: data.text, settings: shownSettings };
   $('goodnotes-result').hidden = true;
   sheetPage = 0;
   applyGuest();
@@ -1942,6 +1995,7 @@ function receiveTextLink() {
 }
 const SETTING_NAMES = {
   hand: () => tr('Handschrift'), paper: () => tr('Papier'), ink: () => tr('Farbe'), format: () => tr('Format'), markdown: () => 'Markdown',
+  seed: () => tr('Mischung'),
 };
 
 // ---------- Ansichten ----------

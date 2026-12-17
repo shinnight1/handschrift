@@ -20,7 +20,7 @@ test('Englisch: Schreiben ohne Pflicht-Umlaute, Setzen, Meldungen und Dateinamen
   assert.equal(await page.textContent('#total'), String(required), 'Umlaute sind freiwillig');
   assert.equal(await page.textContent('#phase-hint'), 'Every character once.');
   assert.equal(await page.textContent('.progress-row'), `Main set: 0 of ${required}`);
-  assert.match(await page.textContent('#page-info'), /^Page 1 of \d+$/);
+  assert.match(await page.textContent('#page-info'), /^Page 1 of \d+\. After that, everything is optional\.$/);
   assert.equal(await page.getAttribute('#grid .cell canvas >> nth=0', 'aria-label'), 'Box for a');
   assert.doesNotMatch(await visibleText(page), GERMAN);
 

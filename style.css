@@ -84,6 +84,7 @@
   --glass-drop: 0 1px 2px rgba(0, 0, 0, 0.5), -12px 24px 46px -24px rgba(0, 0, 0, 0.95);
   --paper-drop: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(0, 0, 0, 0.45), -10px 16px 26px -14px rgba(0, 0, 0, 0.9);
   --well: inset 0 1px 3px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.05);
+  --rail: #6b6860;               /* leere Rinne der Regler: 3.7:1 auf --bg, 3.2:1 auf --raise-2 */
   /* Gewählt: klarer Goldrand ohne Schein (kein Neon) */
   --selected: inset 0 0 0 1.5px var(--moon);
   /* Fokus: eigener Ring mit Nacht-Spalt, unterscheidbar von der Auswahl */
@@ -254,13 +255,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Fortschritt als Satz in mittlerer Größe („Basis: 64 von 87“), darunter eine flache Leiste.
    Die Zahl steht nur hier; der Hinweis links nennt, was fehlt (M11). Kein Schimmer. */
 .progress-row { margin: 0; font: 500 var(--fs-num)/1.3 var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
+/* „Stift erkannt“ steht rechts neben dem Fortschritt, nicht in der Werkzeugleiste: Dort brach es
+   beim ersten Stiftstrich die Knöpfe oder den Seitenzähler um, und die Kästchen sprangen unter dem
+   Stift nach unten. Hier ist es nicht höher als die Zeile und hat Platz. */
+.progress-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.progress-head .chip { min-height: 0; padding: 1px 10px; font-size: var(--fs-xs); line-height: 1.4; }
 #pass-label { color: var(--text); }
 .num { color: var(--bright); white-space: nowrap; }
 .num b { font-weight: 600; color: var(--bright); }
 .of { color: var(--muted); }
 .bar { position: relative; height: 4px; border-radius: 2px; background: rgba(255, 246, 226, 0.1); overflow: hidden; }
 .bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 2px; background: var(--moon); transition: width 0.5s var(--ease); }
-.bar-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
 /* Schmal (Handy): Titel, Hinweis, Fortschritt und Anleitung rücken zusammen, damit die Kästchen
    im ersten Bildschirm stehen statt bei 552 von 664 px (R20) */
 @media (max-width: 560px) {
@@ -280,12 +285,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .tips p { margin: 0; flex: 1 1 380px; color: var(--text); }
 .tips .keys { flex-basis: 100%; order: 3; color: var(--muted); font-size: var(--fs-xs); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* Tastenkürzel nur, wo es eine Tastatur gibt (nicht auf iPad und Handy ohne Tastatur) */
-@media (hover: none) and (pointer: coarse) { .tips .keys { display: none; } }
-/* Handy: Text und „Verstanden“ in einer Reihe */
+.tips .keys-touch { flex-basis: 100%; order: 3; color: var(--muted); font-size: var(--fs-xs); line-height: 1.25; display: none; }
+.tips .keys-touch svg { vertical-align: -2px; }
+/* Tastenkürzel nur, wo es eine Tastatur gibt (nicht auf iPad und Handy ohne Tastatur); dort steht
+   stattdessen ein Satz zum Rückgängig-Pfeil */
+@media (hover: none) and (pointer: coarse) {
+  .tips .keys { display: none; }
+  .tips .keys-touch { display: block; }
+}
+/* Ein Zeichen groß am Handy: Das Kästchen braucht jede Zeile bis zum unteren Rand (iPhone mit den
+   Leisten von Safari), der Satz steht in der normalen Ansicht. Der Pfeil selbst bleibt da. */
+@media (max-width: 560px) and (hover: none) and (pointer: coarse) { :root.is-big .tips .keys-touch { display: none; } }
+/* Handy: Text und „Verstanden“ in einer Reihe, der Satz zum Pfeil ohne Abstand darunter */
 @media (max-width: 560px) {
-  .tips { gap: 4px 12px; padding: 6px 6px 6px 16px; }
+  .tips { gap: 0 12px; padding: 6px 6px 6px 16px; }
   .tips p { flex-basis: 180px; font-size: var(--fs-sm); }
+  .tips .keys-touch { line-height: 1.15; }
 }
 .sep { width: 1px; height: 12px; background: var(--edge-hi); margin-inline: 6px; }
 kbd {
@@ -362,8 +377,35 @@ kbd {
 .chip-action.is-static svg { display: none; }
 .chip-action.is-static:hover { background-color: rgba(255, 122, 125, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 122, 125, 0.3); }
 
+/* „Ruhige Hand“: freiwilliger Regler unter den Kästchen. In der Werkzeugleiste kostete er allen
+   eine Zeile (Handy) oder brach die Knöpfe um, sobald „Stift erkannt“ erschien (iPad quer); unter
+   den Kästchen verschiebt er nichts, und die Tab-Folge ist die sichtbare. */
+.steady { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 44px; }
+.steady-label { color: var(--text); font-weight: 500; white-space: nowrap; }
+.steady input[type="range"] { flex: 0 1 180px; min-width: 120px; margin: 0; }
+.steady output { min-width: 3.2em; color: var(--muted); font-variant-numeric: tabular-nums; transition: color var(--t-2); }
+.steady:has(input[type="range"]:active) output { color: var(--moon); }
+.steady-hint { flex: 1 1 18em; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+
 .pager { display: flex; align-items: center; gap: 12px; }
 .pager-label { display: grid; gap: 4px; min-width: 9.5em; }
+/* Wo die Zeile knapp ist, bricht der Seitenzähler („Seite 1 von 22. Danach ist alles
+   freiwillig.“) lieber in zwei Zeilen um, als Rückgängig und die Knöpfe nach unten zu schieben.
+   Am Handy rücken die Knöpfe etwas enger, damit „Ein Zeichen groß“ und „Fertig, jetzt Text
+   setzen“ nebeneinander passen. */
+.toolbar > .pager > .btn-icon { flex: none; }
+@media (max-width: 1099px) {
+  .toolbar > .pager { flex: 1 1 0; }
+  .toolbar > .spacer { display: none; }
+}
+/* Handy: Der zweizeilige Zähler (eine Stufe kleiner) und die Zeilen der Leiste rücken so eng,
+   dass die Kästchen weiter im ersten Bildschirm beginnen (R20) */
+@media (max-width: 560px) {
+  .toolbar { row-gap: 6px; }
+  .toolbar > .btn:not(.btn-icon) { padding-inline: 14px; }
+  .toolbar .pager-label { gap: 2px; }
+  .toolbar .page-num { font-size: var(--fs-xs); line-height: 1.15; }
+}
 #page-group { color: var(--bright); font: 600 18px/1.1 var(--sans); }
 /* Seite voll: der Pfeil nach rechts wird zur Hauptaktion (flaches Gold) und stupst dreimal nach vorn, dann ruht er (M04) */
 #next.nudge { background: var(--moon); color: var(--on-moon); box-shadow: var(--key-drop); }
@@ -434,9 +476,10 @@ kbd {
 
 /* ---------- Fuß ---------- */
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 16px; border-top: 1px solid var(--edge); }
-/* Bis app.js Hinweis und Kästchen eingefügt hat, stünde die Fußleiste direkt unter der Leiste und
-   rutschte dann weg: ein Tipp träfe womöglich „Alles löschen“. */
-html:not([data-ready]) .foot { visibility: hidden; }
+/* Bis app.js Hinweis und Kästchen eingefügt hat, stünden Fußleiste und „Ruhige Hand“ direkt unter
+   der Leiste und rutschten dann weg: ein Tipp träfe womöglich „Alles löschen“, und die Seite
+   spränge (CLS). */
+html:not([data-ready]) :is(.foot, .steady) { visibility: hidden; }
 .file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: -12px; }
 .status { display: inline-flex; align-items: center; gap: 8px; font: 400 var(--fs-xs)/1 var(--sans); color: var(--muted); }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--edge-hi); transition: background-color .4s, box-shadow .4s; }
@@ -647,16 +690,17 @@ textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shado
 @media (max-width: 420px), (min-width: 700px) and (max-width: 1000px) { .hands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Schieberegler: Rinne mit flacher Goldfüllung bis zum Griff (--fill setzt app.js); der Griff
-   ist ein flacher Goldkreis, der beim Anfassen etwas größer wird */
+   ist ein flacher Goldkreis, der beim Anfassen etwas größer wird. Die leere Rinne ist ein flaches
+   Grau mit ≥ 3:1 gegen Nacht und Panel (Q01): Steht der Regler auf 0, zeigt sonst nur der Griff,
+   dass hier ein Regler ist. */
 input[type="range"] {
   -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: -8px 0; background: transparent; cursor: pointer;
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px; border-radius: 999px;
-  background: linear-gradient(var(--moon), var(--moon)) 0 / var(--fill, 50%) 100% no-repeat, rgba(0, 0, 0, 0.55);
-  box-shadow: var(--well);
+  background: linear-gradient(var(--moon), var(--moon)) 0 / var(--fill, 50%) 100% no-repeat, var(--rail);
 }
-input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); box-shadow: var(--well); }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--rail); }
 input[type="range"]::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--moon); }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%;

@@ -2,8 +2,9 @@
 // Glyphen-Tabelle mit Maßen. Zeichen außerhalb der festen Liste (z. B. "*")
 // liegen unter `custom`, mit dem Zeichen selbst als Schlüssel.
 
-import { CELL_CHARS, SITS_ON_BASELINE, X_HEIGHT_CHARS, GUIDES, isCustomChar } from './charset.js?v=8188ef8f';
-import { tr } from './i18n.js?v=aea9f325';
+import { CELL_CHARS, BASE_CELLS, SITS_ON_BASELINE, X_HEIGHT_CHARS, GUIDES, isCustomChar } from './charset.js?v=8188ef8f';
+import { tr } from './i18n.js?v=37dddee8';
+import { vary } from './presets.js?v=fdf8d88c';
 
 const PROFILE_VERSION = 1;
 
@@ -86,16 +87,39 @@ function boxOf(strokes, advance) {
   return advance == null ? box : { ...box, minX: 0, maxX: advance };
 }
 
+// Automatische Varianten: Wer nur die Basis schreibt, hat je Zeichen eine Form, und jedes „e“
+// sähe gleich aus. Leere Varianten-Plätze der Basis (2. bis 4. Variante, charset.js) bekommen
+// beim Setzen eine leicht verzogene Kopie der ersten geschriebenen Form, wie die fertigen
+// Handschriften (presets.js). Gespeichert wird davon nichts, geschriebene Varianten haben
+// Vorrang. Jeder Platz hat seinen festen Startwert: dieselbe Handschrift sieht immer gleich aus.
+// amount: Stärke wie bei vary(), 0 = keine.
+function autoCells(cells, amount) {
+  const auto = {};
+  if (!(amount > 0)) return auto;
+  const first = new Map(); // Zeichen → erste geschriebene Form (Schlüssel aufsteigend)
+  for (const [key, strokes] of Object.entries(cells)) {
+    const char = CELL_CHARS[Number(key)];
+    if (strokes?.length && !first.has(char)) first.set(char, strokes);
+  }
+  for (let i = 0; i < BASE_CELLS; i++) {
+    const form = first.get(CELL_CHARS[i]);
+    if (form && !cells[i]?.length) auto[i] = vary({ adv: 0, strokes: form }, 0x2545f491 + i * 104729, amount).strokes;
+  }
+  return auto;
+}
+
 // Zeichen → Liste von Varianten {strokes, minX, maxX, minY, maxY, shift}.
 // shift verschiebt die Glyphe senkrecht, damit sie auf der Grundlinie sitzt.
-function glyphTable(profile, { snap = 0.8 } = {}) {
+// variety: Stärke der automatischen Varianten (autoCells) für die eigene Handschrift.
+function glyphTable(profile, { snap = 0.8, variety = 0 } = {}) {
   const table = new Map();
-  for (const [key, strokes] of Object.entries(profile.cells)) {
+  const auto = autoCells(profile.cells, variety);
+  for (const [key, strokes] of Object.entries({ ...profile.cells, ...auto })) {
     if (!strokes.length) continue;
     const char = CELL_CHARS[Number(key)];
     const box = boxOf(strokes, profile.advance?.cells?.[key]);
     const shift = SITS_ON_BASELINE.has(char) ? -box.maxY * snap : 0;
-    const variant = { char, cell: Number(key), strokes, ...box, shift };
+    const variant = { char, cell: Number(key), strokes, ...box, shift, ...(key in auto ? { auto: true } : {}) };
     if (!table.has(char)) table.set(char, []);
     table.get(char).push(variant);
   }

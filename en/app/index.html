@@ -120,14 +120,18 @@
           <button class="btn btn-text btn-more" id="more-passes" type="button" hidden></button>
         </div>
         <div class="progress" aria-live="polite">
-          <p class="progress-row"><span id="pass-label">Main set</span>: <span class="num"><b id="count">0</b> <span class="of">of</span> <span id="total">80</span></span></p>
-          <div class="bar"><div class="bar-fill" id="bar-fill"></div><div class="bar-tick" id="bar-tick"></div></div>
+          <div class="progress-head">
+            <p class="progress-row"><span id="pass-label">Main set</span>: <span class="num"><b id="count">0</b> <span class="of">of</span> <span id="total">80</span></span></p>
+            <span class="chip" id="pen-chip" hidden>Pen detected</span>
+          </div>
+          <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
         </div>
       </div>
 
       <div class="tips" id="tips" hidden>
         <p>Write over the template, on the solid line.</p>
-        <p class="keys"><kbd>Ctrl</kbd><kbd>Z</kbd> undo <span class="sep"></span><kbd>←</kbd><kbd>→</kbd> turn pages</p>
+        <p class="keys"><kbd id="mod-key">Ctrl</kbd><kbd>Z</kbd> undo <span class="sep"></span><kbd>←</kbd><kbd>→</kbd> turn pages</p>
+        <p class="keys-touch">The arrow <svg width="14" height="14" aria-hidden="true"><use href="#i-undo"/></svg> undoes your last stroke.</p>
         <button class="btn btn-quiet" id="tips-close" type="button">Got it</button>
       </div>
 
@@ -136,18 +140,24 @@
           <button class="btn btn-icon" id="prev" type="button" aria-label="Previous page" title="Previous page (←)"><svg width="18" height="18"><use href="#i-left"/></svg></button>
           <div class="pager-label">
             <span id="page-group">Lowercase</span>
-            <span class="page-num" id="page-info">Page 1 of 11</span>
+            <span class="page-num" id="page-info">Page 1 of 6. After that, everything is optional.</span>
           </div>
           <button class="btn btn-icon" id="next" type="button" aria-label="Next page" title="Next page (→)"><svg width="18" height="18"><use href="#i-right"/></svg></button>
         </div>
         <span class="spacer"></span>
-        <span class="chip" id="pen-chip" hidden>Pen detected</span>
         <button class="btn btn-icon" id="undo" type="button" aria-label="Undo" title="Undo (Ctrl+Z)"><svg width="18" height="18"><use href="#i-undo"/></svg></button>
         <button class="btn btn-toggle" id="big-mode" type="button" aria-pressed="false">One big box</button>
         <a class="btn" href="#compose" id="to-compose">Continue to Compose</a>
       </div>
 
       <div class="grid" id="grid"></div>
+
+      <div class="steady">
+        <label class="steady-label" for="steady">Steady hand</label>
+        <input type="range" id="steady" min="0" max="1" step="0.25" value="0" aria-describedby="steady-hint">
+        <output for="steady" id="steady-out">off</output>
+        <p class="steady-hint" id="steady-hint">If your hand shakes, the slider smooths every new stroke.</p>
+      </div>
     </section>
 
     <section class="view" id="view-setzen" aria-label="Compose" hidden>

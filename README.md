@@ -14,7 +14,23 @@ weiter ankommen. Englisch unter `/en/` (App `/en/app/`, Datenschutz `/en/privacy
 
 1. **Schreiben:** Jedes Kästchen zeigt ein Zeichen. Auf die Grundlinie schreiben. Nach dem ersten
    Durchgang (87 Zeichen) geht Setzen schon, weitere Varianten machen die Schrift lebendiger.
+   Zähler, Balken und Seiten zählen deshalb erst nur die Basis („Seite 1 von 6. Danach ist alles
+   freiwillig.“); die Basis endet mit ihrer letzten Seite, die Varianten zählen danach für sich.
+   Ist die Basis fertig, heißt der Knopf „Fertig, jetzt Text setzen“ und ist die Hauptaktion.
+   Rückgängig: Strg+Z, auf Mac und iPad ⌘Z; auf Touch nennt die Anleitung den Pfeil.
+   Bis dahin füllt der Satz leere Varianten-Plätze (2. bis 4. Variante) mit leicht verzogenen
+   Kopien der ersten Form, so stark wie der Regler „Schwankung“ (bei 0 % gar nicht); gespeichert
+   wird davon nichts, und jede selbst geschriebene Variante geht vor (`glyphTable()` in
+   `src/profile.js`, Stärke in `src/compose.js`, im Agenten-Paket genauso).
    Wer noch mehr Abwechslung will, schaltet „+ 5 Durchgänge“ dazu: noch fünfmal alles, freiwillig.
+   Für eine unruhige Hand gibt es unter den Kästchen den Regler „Ruhige Hand“ (aus, 25 bis
+   100 %): Er glättet jeden neuen Strich beim Loslassen über die Zeit (Gauß mit 10 bis 40 ms, `steady()` in
+   `src/geometry.js`) und vereinfacht ihn danach gröber, gegen Zittern von 4 bis 12 Hz. Während
+   des Schreibens rechnet er nichts, der Strich folgt dem Stift wie ohne. Aus heißt wie bisher.
+   Schon geschriebene Kästchen bleiben, wie sie sind (dafür müsste die App die Rohstriche
+   speichern). Die Wahl steht in `handschrift.steady.v1`. Ein Strich in ein Kästchen löst den
+   Fokus vom Regler, damit Strg+Z und die Pfeile danach wieder an die Kästchen gehen.
+   „Stift erkannt“ steht rechts neben dem Fortschritt; so verschiebt der erste Stiftstrich nichts.
 2. **Setzen:** Oben die Handschrift wählen: „Meine“ oder eine der fünf fertigen (Schreibschrift,
    Elegant, Feder, Druckschrift, Verspielt). Text eintippen, Format (A3, A4, A5, GoodNotes), Papier
    (liniert breit, liniert schmal, kariert, leer), Farbe und Abstände einstellen. Liniertes Papier gibt
@@ -277,7 +293,9 @@ die Breite, nach der Pause das nächste, Wischen über den Rand blättert, ein s
 Schreibfläche nicht, die Wahl bleibt nach dem Neuladen; der Hinweis beim Einschalten liegt nicht auf
 dem Kästchen, nennt mit Stift die Pfeile und geht weg, wenn der Modus aus ist); mit
 dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert
-nicht. Jede Testdatei startet den Server selbst auf einem freien Port
+nicht; der erste Stiftstrich verschiebt auf iPad hochkant und quer, iPad Pro und Handy nichts
+(`write.test.mjs`, auch mit fertiger Basis), nach „Ruhige Hand“ mit der Maus gehen Strg+Z und
+die Pfeile wieder an die Kästchen, und die leere Spur der Regler hebt sich mit mindestens 3:1 ab. Jede Testdatei startet den Server selbst auf einem freien Port
 (`startServer(0)` aus `tools/serve.mjs`). Die Geräte stehen in `DEVICES` in `tests/e2e/harness.mjs`:
 Rechner, iPad hochkant, Handy. Schreiben, Teilen und Download, Arbeitsblatt und Mitnehmen-Link
 laufen auf allen dreien, der Abgleich und die englische App auf Rechner und Handy, die Prüfung der
@@ -360,7 +378,10 @@ eigenen Server:
   dem Lesen aus der Adresszeile, „Rückgängig“ in der Meldung holt den vorigen Text zurück. Leser und
   Bauer: `src/textlink.js`; er verzeiht vergessene `&`-Kodierung und Namen wie `blue`, `kariert`,
   `schreibschrift` oder Farbwörter wie `rot` und `grün` (`src/compose.js`, als eigene Farbe), auch die
-  Teile selbst deutsch (`handschrift=`, `papier=`, `farbe=`, `format=`). Was er nicht kennt, meldet
+  Teile selbst deutsch (`handschrift=`, `papier=`, `farbe=`, `format=`). `&seed=42` ist die Mischung
+  („Neu mischen“, `--seed` im Agenten-Paket, dessen `link` sie immer trägt): Die App setzt dann
+  dieselben Varianten wie die Datei des Agenten. Ohne `seed` bleibt die Mischung des Geräts; ältere
+  Links und Mitnehmen-Links von vor dem Zufall je Wort setzen deshalb anders, gehen aber. Was er nicht kennt, meldet
   die App („Unbekannt im Link: …“) und lässt die eigene Einstellung; ein unbekannter Teil wie
   `&stift=rot` landet dabei nicht im Text. Ein Satzzeichen
   am Ende des Texts steht kodiert im Link (`%2E`, `%21` …), sonst schneiden Chat-Programme es ab;
@@ -419,9 +440,9 @@ Der Test schlägt fehl, wenn das ZIP nicht mehr zum Code passt.
 | `app/index.html`, `style.css` | App und Aussehen |
 | `src/app.js` | Steuerung beider Schritte |
 | `src/charset.js` | welche Zeichen in welcher Reihenfolge erfasst werden |
-| `src/draw.js` | Schreibkästchen, Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, Wischen mit dem Finger (`swipeOf`) |
+| `src/draw.js` | Schreibkästchen, Seiten (neue Seite, wo der Abschnitt wechselt: Basis, Varianten), Stift-Erkennung, Rückgängig, „Ein Zeichen groß“, „Ruhige Hand“, Wischen mit dem Finger (`swipeOf`) |
 | `src/profile.js`, `src/store.js` | Profil, Glyphen-Maße, Speichern im Browser |
-| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen, Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
+| `src/layout.js`, `src/random.js` | Text setzen (ganze Seiten und einzelne Felder), Varianten und Schwankungen (Zufall je Wort aus Startwert, Wort und wievieltem Vorkommen im Absatz, je Zeile aus der Zeilennummer für Welle und Einzug: eine Korrektur ändert nur ihr Wort, solange der Umbruch bleibt), Einzug, Lücken für fehlende Zeichen (ein Emoji aus mehreren Teilen oder eine Flagge ist ein Zeichen, eine Lücke), Ergänzen aus einer anderen Handschrift, Formate A3/A4/A5/GoodNotes |
 | `src/render.js`, `src/pdf.js` | Vorschau, PDF (auch mit JPEG als Seitenhintergrund), Papierlinien (breit/schmal liniert, kariert), Farben (feste und eigene `#rrggbb`) |
 | `src/worksheet.js` | Arbeitsblatt ohne Browser: Linien und Tabellenzellen finden, Schräglage schätzen, Feld aus einem Tipp, Felder setzen, Antworten verteilen |
 | `src/sheet.js` | Arbeitsblatt im Browser: PDF (über PDF.js) und Fotos öffnen, Fotos ausgleichen und gerade drehen, Speichern in IndexedDB, Felder über der Vorschau |
