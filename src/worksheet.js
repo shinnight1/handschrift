@@ -713,17 +713,20 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /**
  * Ankreuzkästchen unter einem Tipp (R48): das erkannte Kästchen, dessen Mitte am nächsten liegt,
  * wenn der Tipp darin oder knapp daneben liegt. Ein Finger trifft ein 4-mm-Kästchen selten genau:
- * Die Trefferfläche ist mindestens 11 mm breit (auf dem iPad etwa 44 px), sonst 1,5 mm um das
- * Kästchen. Die Beschriftung gleich daneben („ja“) trifft so auch.
+ * Die Trefferfläche ist ein Quadrat von mindestens size (11 mm auf dem Blatt, am Desktop etwa
+ * 35 px), sonst 1,5 mm um das Kästchen. Die Beschriftung gleich daneben („ja“) trifft so auch.
+ * Für 44 px auf dem Bildschirm gibt die App size passend zur Ansicht mit (sheet.js, tap).
  * @param {{boxes?: Array}} page  aus detectLines
+ * @param {number} [size]  Seitenlänge der Trefferfläche in Punkten
  * @returns {{x: number, y: number, w: number, h: number}|null}
  */
-function boxAt(page, x, y) {
+function boxAt(page, x, y, size = 11 * MM) {
   let best = null;
   let near = Infinity;
   for (const b of page.boxes ?? []) {
-    const reach = Math.max(1.5 * MM, (11 * MM - b.w) / 2);
-    if (x < b.x - reach || x > b.x + b.w + reach || y < b.y - reach || y > b.y + b.h + reach) continue;
+    const rx = Math.max(1.5 * MM, (size - b.w) / 2);
+    const ry = Math.max(1.5 * MM, (size - b.h) / 2);
+    if (x < b.x - rx || x > b.x + b.w + rx || y < b.y - ry || y > b.y + b.h + ry) continue;
     const d = Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
     if (d < near) { best = b; near = d; }
   }
@@ -803,18 +806,20 @@ function fieldAt(page, x, y, taken = []) {
 
 // Feld für eine Zeile, wo keine Linie ist: etwa 40 mm breit (R48: vorher 70 mm, die über
 // Nachbaroptionen und Felder reichten), 10 mm hoch, der Tipp links in der Mitte. Liegt schon ein
-// Feld im Weg, endet es davor: rechts oder links vom Tipp schmaler, darüber oder darunter
-// niedriger. Bleibt dabei weniger als 6 × 4 mm, gibt es kein Feld (null).
+// Feld oder ein erkanntes Ankreuzkästchen im Weg, endet es davor: rechts oder links vom Tipp
+// schmaler, darüber oder darunter niedriger. So reicht ein Feld auf der Beschriftung einer Option
+// nicht über das Kästchen der nächsten. Bleibt dabei weniger als 6 × 4 mm, gibt es kein Feld (null).
 const FREE = { w: 40 * MM, h: 10 * MM, gap: 0.5 * MM, minW: 6 * MM, minH: 4 * MM };
-function freeField(page, x, y, taken) {
+function freeField(page, x, y, taken = []) {
   const w = Math.min(FREE.w, page.width - 4 * MM);
   const box = { x: clamp(x - 2 * MM, 2 * MM, page.width - w - 2 * MM), y: clamp(y - FREE.h / 2, 0, page.height - FREE.h), w, h: FREE.h };
   let [x0, y0, x1, y1] = [box.x, box.y, box.x + box.w, box.y + box.h];
+  const all = [...taken, ...(page.boxes ?? [])];
   const inside = (f) => x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h;
-  if (taken.some(inside)) return null;
+  if (all.some(inside)) return null;
   // Erst seitlich kürzen (Felder neben dem Tipp), dann in der Höhe (Felder darüber, darunter)
   for (const side of [true, false]) {
-    for (const f of taken) {
+    for (const f of all) {
       if (f.x >= x1 || f.x + f.w <= x0 || f.y >= y1 || f.y + f.h <= y0) continue;
       const beside = f.y <= y && f.y + f.h >= y;
       if (side !== beside) continue;

@@ -65,15 +65,19 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
   das passt: bei Linien alle gleich langen, leeren Linien im gleichen Abstand darunter und darüber
   (mehrzeilige Antwort) samt Platz zum Schreiben darüber; bei einer Lücke nur die Lücke; in einer
   Tabelle genau die Zelle. Liegt keine Linie in der Nähe, ein Feld für eine Zeile, etwa 40 mm breit;
-  liegt dort schon ein Feld, endet das neue davor (R48, `freeField()`). Das geht auch,
+  liegt dort schon ein Feld oder ein erkanntes Ankreuzkästchen, endet das neue davor (R48,
+  `freeField()`). Das geht auch,
   während ein anderes Feld gewählt ist: Ein Tipp je Feld reicht. Gibt es für die Stelle schon ein Feld
   (Tipp knapp unter seine Linie), wird es gewählt statt verdoppelt; ein Tipp neben jede Linie wählt ab.
   Hat nur ein Teil eines Blocks schon ein Feld (etwa das erste, auf Linie 1 verkleinert, weil jede
   Linie eine eigene Antwort bekommt), legt ein Tipp auf eine andere Linie ein Feld nur für sie an.
 - **Ankreuzkästchen** (R48): Ein Tipp in ein kleines Kästchen („☐ ja ☐ nein“) setzt ein Kreuz in
   Kästchengröße (zwei Striche, wie von Hand, in der Farbe und Stiftbreite der Handschrift, im PDF
-  und in GoodNotes radierbar), ein weiterer Tipp nimmt es weg. Die Trefferfläche ist etwa 11 mm
-  breit, so trifft auch ein Tipp auf „ja“ daneben. Mit der Tastatur: Tab bis zum Kästchen, Leertaste.
+  und in GoodNotes radierbar), ein weiterer Tipp nimmt es weg. Die Trefferfläche misst mindestens
+  11 mm auf dem Blatt und mindestens 44 px auf dem Bildschirm (iPad hochkant etwa 22 mm, Handy etwa
+  26 mm), so trifft auch ein Tipp auf „ja“ daneben; liegen zwei Kästchen in Reichweite, gilt das
+  nähere. Über die 11 mm hinaus nur, wo keine Linie und keine Tabellenzelle ist (`boxAt()`, `tap()`
+  in `src/sheet.js`). Mit der Tastatur: Tab bis zum Kästchen, Leertaste.
   Ein Kreuz ist kein Feld: Es hat keine Nummer, steht nicht in der Liste und bekommt keine Antwort.
   Es liegt mit `check: true` bei den Feldern im localStorage. Blätter, die vor dieser Erkennung
   geöffnet wurden, haben keine erkannten Kästchen; einmal neu öffnen hilft.

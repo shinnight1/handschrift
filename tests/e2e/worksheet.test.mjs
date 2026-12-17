@@ -1222,6 +1222,15 @@ for (const device of ['desktop', 'ipad']) {
       assert.deepEqual((await states()).map((s) => s[1]), ['false', 'true']);
     }
 
+    // Knapp daneben: 4 mm links vom Kästchen „ja“ (auf dem iPad hochkant 8 px neben seinem Rand,
+    // außerhalb der 11 mm um das Kästchen). Die Trefferfläche misst auf dem Bildschirm mindestens
+    // 44 px, also gibt es ein Kreuz und kein Feld ohne Linie über beiden Optionen.
+    await tapSheet(page, 21, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'true');
+    assert.equal(await page.locator('#sheet-layer .sbox:not(.is-band)').count(), 0, 'kein Feld');
+    await tapSheet(page, 21, CHECKS.y + 2, touch);
+    await page.waitForFunction(() => document.querySelector('#sheet-layer .scheck')?.getAttribute('aria-checked') === 'false');
+
     // Ohne Linie: ein Feld von 40 mm, das nicht über das nächste reicht
     await tapSheet(page, 100, 120, touch);
     await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');

@@ -15,7 +15,7 @@ import { ProtoWriter } from '../src/goodnotes/proto.js';
 import { DEFAULT_SETTINGS, pickSettings, cleanSettings, lineSpacing, layoutOptions } from '../src/compose.js';
 import { loadFonts, presetProfile, presetById } from '../src/presets.js';
 import {
-  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, boxAt, fieldAt, crossStrokes, inkIn, orderFields, layoutSheet, splitAnswers, placeAnswers, fillPlan,
+  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, boxAt, fieldAt, freeField, crossStrokes, inkIn, orderFields, layoutSheet, splitAnswers, placeAnswers, fillPlan,
 } from '../src/worksheet.js';
 import { encodeJpeg } from '../agent/thumbnail.mjs';
 import { photoSheet, deskPhoto, shrink } from './desk-photo.mjs';
@@ -310,6 +310,30 @@ test('Feld ohne Linie (R48): etwa 40 mm breit und nicht über anderen Feldern', 
   // Am Rand der Seite bleibt es auf dem Blatt
   const edge = fieldAt(page, 205 * MM, 100 * MM);
   assert.ok(edge.x + edge.w <= page.width - 2 * MM + 1e-9 && edge.w > 39 * MM);
+  // Erkannte Ankreuzkästchen sind auch im Weg: Ein Tipp ans Ende der Beschriftung „Licht“ reicht
+  // nicht über das Kästchen „Wasser“ 18 mm weiter rechts
+  const boxes = [25, 60, 95].map((x) => ({ x: x * MM, y: 100 * MM, w: 4 * MM, h: 4 * MM }));
+  const options = { ...page, boxes };
+  assert.deepEqual(mm(fieldAt(options, 42 * MM, 102 * MM)), [40, 97, 19.5, 10]);
+  assert.deepEqual(mm(freeField(options, 42 * MM, 102 * MM)), [40, 97, 19.5, 10]);
+  // Darunter bleibt es unter der Reihe mit den Kästchen
+  assert.deepEqual(mm(fieldAt(options, 70 * MM, 106 * MM)), [68, 104.5, 40, 6.5]);
+});
+
+test('Ankreuzkästchen (R48): Trefferfläche wächst mit size, das nächste Kästchen gewinnt', () => {
+  const page = { width: 595.28, height: 841.89, boxes: [25, 45].map((x) => ({ x: x * MM, y: 100 * MM, w: 4 * MM, h: 4 * MM })) };
+  const [ja, nein] = page.boxes;
+  // 4 mm links neben „ja“: mit 11 mm daneben, mit 22 mm (44 px auf dem iPad hochkant) ein Treffer
+  assert.equal(boxAt(page, 21 * MM, 102 * MM), null);
+  assert.equal(boxAt(page, 21 * MM, 102 * MM, 22 * MM), ja);
+  // 7,5 mm darunter: erst ab 22 mm
+  assert.equal(boxAt(page, 27 * MM, 109.5 * MM, 11 * MM), null);
+  assert.equal(boxAt(page, 27 * MM, 109.5 * MM, 22 * MM), ja);
+  // Zwischen beiden entscheidet die Mitte, auch wenn sich die Flächen überlappen
+  assert.equal(boxAt(page, 36 * MM, 102 * MM, 26 * MM), ja);
+  assert.equal(boxAt(page, 38 * MM, 102 * MM, 26 * MM), nein);
+  // Weiter weg als die halbe Fläche: nichts
+  assert.equal(boxAt(page, 60 * MM, 102 * MM, 22 * MM), null);
 });
 
 test('Arbeitsblatt: gedruckter Text im Rechteck wird gezählt, leerer Platz nicht', () => {

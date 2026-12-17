@@ -4,7 +4,7 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=c6cd635e';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, freeField, boxAt, orderFields, fillPlan, findLines, inkIn } from './worksheet.js?v=b8af5aac';
 import {
   validId, readList, isStored, noteSheet, dropSheet, readFields, writeFields, dropOrphanFields, readOldFields, dropOldFields,
 } from './sheetlist.js?v=05edd9d8';
@@ -1273,7 +1273,11 @@ class SheetEditor {
   }
 
   // Tipp aufs Blatt außerhalb der Felder: Trifft er ein Ankreuzkästchen (oder knapp daneben), setzt
-  // oder nimmt er das Kreuz (R48). Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
+  // oder nimmt er das Kreuz (R48). In einem Quadrat von 11 mm um seine Mitte gilt das immer;
+  // weiter weg, bis die Trefferfläche auf dem Bildschirm 44 px misst (iPad hochkant 22 mm, Handy
+  // 26 mm), nur wo keine Linie und keine Zelle ist: Sonst entstünde ein Feld ohne Linie über dem
+  // Kästchen, und eine Antwortlinie dicht darunter bekäme keins mehr.
+  // Trifft er eine Linie, Lücke oder Tabellenzelle (fieldAt),
   // entsteht dort sofort ein neues Feld, auch wenn gerade eines gewählt ist (R36: vorher wählte
   // der erste Tipp nur ab). Gibt es für diese Stelle schon ein Feld (Tipp knapp unter seine letzte
   // Linie), wird es gewählt statt verdoppelt. Hat nur ein Teil eines Blocks mit mehreren Linien
@@ -1281,10 +1285,13 @@ class SheetEditor {
   // bekommt das neue Feld nur die angetippte Linie. Ein Tipp neben jede Linie wählt ab; ist nichts
   // gewählt, legt er ein Feld für eine Zeile an, aber nicht über andere Felder.
   tap(x, y) {
-    const hit = boxAt(this.pageSize, x, y);
+    const page = this.pageSize;
+    const hit = boxAt(page, x, y);
     if (hit) { this.toggleCross(hit); return; }
     const mine = this.fields.filter((f) => f.page === this.page);
-    const box = fieldAt(this.pageSize, x, y, mine);
+    const box = fieldAt(page, x, y, mine);
+    const near = !box?.snapped && boxAt(page, x, y, 44 * this.unit);
+    if (near) { this.toggleCross(near); return; }
     if (!box || (!box.snapped && this.selected)) { if (this.selected) this.select(null); return; }
     const { want, twin } = this.claim(box, mine.filter((f) => !f.check));
     if (twin) { this.select(twin.id, { focus: true }); return; }
