@@ -31,7 +31,7 @@ The JSON lists the saved `files`, the number of `pages`, the characters the hand
 | `--format` | `a4` (default), `a5`, `a3` or `standard` (GoodNotes' own page size) |
 | `--size <mm>` | x-height in mm, 2 to 6 (default 3.2, smaller on `narrow` paper) |
 | `--pen <mm>` | pen width in mm, 0.15 to 0.9 (default 0.35) |
-| `--spacing <mm>` | line spacing in mm, 6 to 14, only on `grid` and `blank` paper (ruled paper has its own) |
+| `--spacing <mm>` | line spacing in mm, 5 to 15, only on `grid` and `blank` paper (ruled paper has its own). On `grid` it snaps to 5, 10 or 15 like the app |
 | `--pdf` | a PDF instead of `.goodnotes` files |
 | `--seed <n>` | other letter variants, if the user wants it to look different. The `link` carries it as `&seed=<n>`, so the app shows the same variants |
 | `--lang en` | English file names and link (default `de`) |

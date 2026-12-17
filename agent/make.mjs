@@ -8,7 +8,7 @@ import { glyphTable, parseProfile, filledCount } from '../src/profile.js';
 import { pageToGoodNotes, addPdfPage, inkRgb, RULINGS } from '../src/render.js';
 import { PdfDoc } from '../src/pdf.js';
 import { PRESETS, presetById, loadFonts, presetProfile } from '../src/presets.js';
-import { DEFAULT_SETTINGS, RANGES, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
+import { DEFAULT_SETTINGS, RANGES, settleGrid, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions, ownTableOptions, fileBase } from '../src/compose.js';
 import { textLink, readSeed } from '../src/textlink.js';
 import { stripMarkdown } from '../src/plaintext.js';
 import { escapeMarkup } from '../src/markup.js';
@@ -69,7 +69,8 @@ function readNumber(o, name) {
  * @param {boolean} [o.keepMarkdown] # * usw. wörtlich schreiben statt Markdown aufzuräumen
  * @param {number|string} [o.size]     x-Höhe in mm (2 bis 6)
  * @param {number|string} [o.pen]      Stiftbreite in mm (0,15 bis 0,9)
- * @param {number|string} [o.spacing]  Zeilenabstand in mm auf kariertem und leerem Papier (6 bis 14)
+ * @param {number|string} [o.spacing]  Zeilenabstand in mm auf kariertem und leerem Papier (5 bis 15;
+ *                                     Karo rastet wie in der App auf 5, 10 oder 15 mm ein)
  * @param {AbortSignal} [o.signal]     bricht zwischen den Seiten ab (wirft Cancelled)
  * Grundlage sind die Einstellungen, die die App beim Sichern in die Profildatei schreibt
  * (außer der Handschrift); was hier genannt ist, gilt davor.
@@ -110,8 +111,9 @@ async function makeHandwriting(o) {
   if (hand === 'own' && !profile) {
     throw new UsageError(`hand "own" needs the user's handwriting file (Handschrift-Profil.json, or Handwriting-Profile.json from the English app, saved with "Sichern"/"Back up" in the Siebwrite app). Without it use a ready-made one: ${PRESETS.map((p) => p.id).join(', ')}.`);
   }
-  // Grundlage: was die App beim Sichern eingestellt hatte (Papier, Farbe, Größe, Stift, Mischung …)
-  const base = { ...DEFAULT_SETTINGS, ...cleanSettings(profile?.settings), hand };
+  // Grundlage: was die App beim Sichern eingestellt hatte (Papier, Farbe, Größe, Stift, Mischung …).
+  // Karo aus einer Datei von vor dem Einrasten (R24) passt sich an wie beim Laden der App.
+  const base = settleGrid({ ...DEFAULT_SETTINGS, ...cleanSettings(profile?.settings), hand });
   // Dieselbe Regel wie im Text-Link (readSeed): „1e3“ oder „0x10“ gelten nicht, sonst zeigten
   // Datei und Link verschiedene Mischungen.
   const seed = o.seed === undefined || o.seed === null || o.seed === '' ? base.seed : readSeed(o.seed);

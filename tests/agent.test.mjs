@@ -211,13 +211,15 @@ test('Agent: Einstellungen aus der Profildatei sind die Grundlage, Größe, Stif
   // So schreibt die App beim Sichern (src/app.js exportProfile)
   const saved = { ...JSON.parse(PROFILE), settings: { format: 'a5', paper: 'grid', ink: '#c62828', size: 4.1, lines: 11, letters: 0.2, words: 1.1, natural: 0.3, pen: 0.5, seed: 42, hand: 'cursive' } };
   const r = await makeHandwriting({ text: 'Hallo', profile: saved, output: 'pdf' });
-  assert.deepEqual(r.settings, { hand: 'own', paper: 'grid', ink: '#c62828', format: 'a5', seed: 42, size: 4.1, pen: 0.5, spacing: 11 }, 'die Profildatei bringt die eigene Handschrift, nicht die zuletzt gewählte');
+  // Karo rastet wie in der App ein (R24): 11 mm aus der Datei werden 10 mm
+  assert.deepEqual(r.settings, { hand: 'own', paper: 'grid', ink: '#c62828', format: 'a5', seed: 42, size: 4.1, pen: 0.5, spacing: 10 }, 'die Profildatei bringt die eigene Handschrift, nicht die zuletzt gewählte');
   assert.match(r.link, /&paper=grid&ink=%23c62828&format=a5&seed=42$/);
   // Genanntes gilt davor; anderes Papier nimmt die Größe mit wie in der App
   const narrow = await makeHandwriting({ text: 'Hallo', profile: saved, paper: 'narrow', seed: 3, output: 'pdf' });
-  assert.deepEqual([narrow.settings.paper, narrow.settings.seed, narrow.settings.size, narrow.settings.spacing], ['narrow', 3, 2.4, 6.35]);
+  assert.deepEqual([narrow.settings.paper, narrow.settings.seed, narrow.settings.size, narrow.settings.spacing], ['narrow', 3, 2.6, 6.35]);
   const set = await makeHandwriting({ text: 'Hallo', profile: saved, size: '3,5', pen: 0.2, spacing: '13', output: 'pdf' });
-  assert.deepEqual([set.settings.size, set.settings.pen, set.settings.spacing], [3.5, 0.2, 13]);
+  assert.deepEqual([set.settings.size, set.settings.pen, set.settings.spacing], [3.5, 0.2, 15], 'auf Karo rastet 13 mm auf 15 mm ein');
+  assert.equal((await makeHandwriting({ text: 'Hallo', profile: saved, paper: 'blank', spacing: '13', output: 'pdf' })).settings.spacing, 13, 'leeres Papier nimmt den Abstand genau');
   // Ältere Dateien ohne Einstellungen und Unsinn darin: Standardwerte
   assert.equal((await makeHandwriting({ text: 'Hallo', profile: PROFILE, output: 'pdf' })).settings.size, 3.2);
   const junk = await makeHandwriting({ text: 'Hallo', profile: { ...saved, settings: { size: 'riesig', paper: 'gold', pen: 99 } }, output: 'pdf' });
@@ -272,7 +274,7 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
     assert.equal(r.link, 'https://siebwrite.de/app/#text=Hallo%20Welt&hand=quill&paper=lined&ink=blau&format=a4&seed=1');
     // Größe, Stift, Abstand; ein langer Text bekommt im JSON keinen Link (der kostet nur Kontext)
     const long = JSON.parse(execFileSync(process.execPath, [CLI, '-t', 'Langer Text '.repeat(300), '--hand', 'print', '--paper', 'grid', '--size', '4', '--pen', '0.5', '--spacing', '12', '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
-    assert.deepEqual([long.settings.size, long.settings.pen, long.settings.spacing], [4, 0.5, 12]);
+    assert.deepEqual([long.settings.size, long.settings.pen, long.settings.spacing], [4, 0.5, 10], 'Karo rastet ein');
     assert.equal(long.link, null);
     // linkOmitted nennt die Schalter, mit denen --link genau diesen Link ausgibt
     const linkFor = (omitted, text) => {

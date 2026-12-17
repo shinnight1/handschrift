@@ -554,7 +554,8 @@ eigenen Server:
   mit `&markdown=keep`. Eine Profildatei aus „Sichern“ bringt die Einstellungen der App
   mit (Papier, Farbe, Format, Größe, Stift, Mischung): Sie sind die Grundlage, genannte Schalter
   gelten davor, dazu `--size`, `--pen` und `--spacing` (Zeilenabstand, nur kariert und leer) mit den
-  Grenzen der Regler (auch als `.3`, `3.` oder `3,5`). Ältere Dateien ohne Einstellungen nehmen
+  Grenzen der Regler (auch als `.3`, `3.` oder `3,5`; auf Karo rastet der Abstand wie in der App auf
+  5, 10 oder 15 mm ein). Ältere Dateien ohne Einstellungen nehmen
   die Standardwerte. `--json` gibt den Text-Link nur bis 2000 Zeichen aus, sonst `link: null` und
   `linkOmitted` mit den Schaltern, mit denen `--link` genau diesen Link ausgibt (`--link` allein
   liest die Profildatei nicht und setzt nur genannte Einstellungen in den Link).

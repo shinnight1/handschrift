@@ -50,8 +50,8 @@ Options:
   --format a4               a4 (default), a5, a3 or standard (GoodNotes' own page size)
   --size 3.2                x-height in mm, 2 to 6 (default 3.2; smaller on narrow paper)
   --pen 0.35                pen width in mm, 0.15 to 0.9
-  --spacing 9               line spacing in mm, 6 to 14, on grid and blank paper only
-                            (ruled paper has its own)
+  --spacing 9               line spacing in mm, 5 to 15, on grid and blank paper only
+                            (ruled paper has its own; grid snaps to 5, 10 or 15)
   --pdf                     write a PDF instead of .goodnotes files
   --out, -o folder          where to save (default: current folder)
   --name "…"                file name without extension
@@ -278,7 +278,7 @@ const TOOLS = [
         ...STYLE_PROPS,
         size: { type: 'number', minimum: 2, maximum: 6, description: 'x-height in mm. Default 3.2, smaller on narrow paper, or what the user set in the app (from the profile).' },
         pen: { type: 'number', minimum: 0.15, maximum: 0.9, description: 'Pen width in mm. Default 0.35, or what the user set in the app.' },
-        spacing: { type: 'number', minimum: 6, maximum: 14, description: 'Line spacing in mm, only on grid and blank paper (ruled paper has its own). Default 9, or what the user set in the app.' },
+        spacing: { type: 'number', minimum: 5, maximum: 15, description: 'Line spacing in mm, only on grid and blank paper (ruled paper has its own). On grid it snaps to 5, 10 or 15 like the app. Default 9, or what the user set in the app.' },
         output: { type: 'string', enum: ['goodnotes', 'pdf'], description: 'goodnotes (default) or pdf.' },
         out_dir: { type: 'string', description: 'Folder to save into. Default: the SIEBWRITE_OUT setting, else the Downloads folder.' },
         name: { type: 'string', description: 'File name without extension. Default: from the first words of the text.' },
