@@ -20,7 +20,7 @@ Write the text to a file first (keeps quotes and line breaks intact), then run, 
 node agent/siebwrite.mjs --text-file /tmp/text.txt --hand cursive --out <output-folder> --json
 ```
 
-The JSON lists the saved `files`, the number of `pages`, the characters the handwriting does not have (`missing`, each leaves a gap), whether Markdown was cleaned up (`markdownRemoved`), the `settings` used and a `link` (see below). For long texts the link would be thousands of characters; then `link` is `null` and `linkOmitted` says why (`--link` prints it anyway). Save into the folder your environment hands to the user (on claude.ai that is `/mnt/user-data/outputs/`) and give the user the files.
+The JSON lists the saved `files`, the number of `pages`, the characters the handwriting does not have (`missing`, each leaves a gap), whether Markdown was cleaned up (`markdownRemoved`), the `settings` used and a `link` (see below). For long texts the link would be thousands of characters; then `link` is `null`, and `linkOmitted` says why and lists the `--link` options that print exactly this link anyway (with the settings from the profile file; `--link` on its own does not read it). Save into the folder your environment hands to the user (on claude.ai that is `/mnt/user-data/outputs/`) and give the user the files.
 
 | Option | Values |
 | --- | --- |

@@ -40,13 +40,14 @@ class Cancelled extends Error {
 // Pause zwischen den Seiten: Node liest derweil stdin weiter und beantwortet ping und Abbruch.
 const pause = () => new Promise((resolve) => (globalThis.setImmediate ?? setTimeout)(resolve));
 
-// Zahl von außen ("3.5", "3,5" oder 3.5) im Bereich des Reglers, sonst ein verständlicher Fehler.
+// Zahl von außen ("3.5", "3,5", ".3", "3." oder 3.5) im Bereich des Reglers, sonst ein
+// verständlicher Fehler.
 function readNumber(o, name) {
   const raw = o[name];
   if (raw === undefined || raw === null || raw === '') return undefined;
   const [key, what] = NUMBERS[name];
   const [lo, hi] = RANGES[key];
-  const n = typeof raw === 'number' ? raw : /^\s*\d+(?:[.,]\d+)?\s*$/.test(String(raw)) ? Number(String(raw).trim().replace(',', '.')) : NaN;
+  const n = typeof raw === 'number' ? raw : /^\s*(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*$/.test(String(raw)) ? Number(String(raw).trim().replace(',', '.')) : NaN;
   if (!(n >= lo && n <= hi)) throw new UsageError(`${name} must be a number from ${lo} to ${hi} (${what}).`);
   return n;
 }

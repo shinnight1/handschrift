@@ -229,6 +229,13 @@ test('Agent: Einstellungen aus der Profildatei sind die Grundlage, Größe, Stif
   // Fehler verständlich
   await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', size: 9 }), /size must be a number from 2 to 6/);
   await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', pen: 'dick' }), /pen must be a number from 0\.15 to 0\.9/);
+  // Zahlen, wie Menschen sie tippen: ohne Null vorn, mit Punkt hinten, mit Komma
+  const typed = await makeHandwriting({ text: 'x', hand: 'print', pen: '.3', size: '3.', output: 'pdf' });
+  assert.deepEqual([typed.settings.pen, typed.settings.size], [0.3, 3]);
+  assert.equal((await makeHandwriting({ text: 'x', hand: 'print', pen: ',5', output: 'pdf' })).settings.pen, 0.5);
+  for (const pen of ['.', ',', '1e-1', '0x1', '-0.3']) {
+    await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', pen }), /pen must be a number from 0\.15 to 0\.9/, pen);
+  }
   await assert.rejects(makeHandwriting({ text: 'x', hand: 'print', spacing: 10 }), /spacing only works on grid and blank paper; lined paper/);
   assert.equal((await makeHandwriting({ text: 'x', hand: 'print', paper: 'blank', spacing: 10, output: 'pdf' })).settings.spacing, 10);
 });
@@ -256,7 +263,7 @@ test('Vorschaubild: JPEG mit den Standard-Tabellen der Norm', () => {
 
 // ---------- Kommandozeile und MCP ----------
 
-test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-Code 1', () => {
+test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-Code 1', async () => {
   const dir = tempDir();
   try {
     const r = JSON.parse(execFileSync(process.execPath, [CLI, '--text', 'Hallo Welt', '--hand', 'quill', '--out', dir, '--json'], { encoding: 'utf8' }));
@@ -267,8 +274,25 @@ test('Kommandozeile: speichert Dateien, gibt Links aus, meldet Fehler mit Exit-C
     const long = JSON.parse(execFileSync(process.execPath, [CLI, '-t', 'Langer Text '.repeat(300), '--hand', 'print', '--paper', 'grid', '--size', '4', '--pen', '0.5', '--spacing', '12', '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
     assert.deepEqual([long.settings.size, long.settings.pen, long.settings.spacing], [4, 0.5, 12]);
     assert.equal(long.link, null);
-    assert.match(long.linkOmitted, /^The link would have \d+ characters, too long to be useful\. Run with --link/);
-    assert.ok(execFileSync(process.execPath, [CLI, '--link', '-t', 'Langer Text '.repeat(300)], { encoding: 'utf8' }).length > 2000, '--link gibt ihn trotzdem');
+    // linkOmitted nennt die Schalter, mit denen --link genau diesen Link ausgibt
+    const linkFor = (omitted, text) => {
+      const [, length, options] = /^The link would have (\d+) characters, too long to be useful\. To get it anyway, run with the same text and only these options: (--link .+)$/.exec(omitted);
+      const link = execFileSync(process.execPath, [CLI, '-t', text, ...options.split(' ')], { encoding: 'utf8' }).trim();
+      assert.equal(link.length, Number(length));
+      return { link, options };
+    };
+    const longText = 'Langer Text '.repeat(300);
+    const again = linkFor(long.linkOmitted, longText);
+    assert.equal(again.options, '--link --hand=print --paper=grid --ink=blau --format=a4 --seed=1');
+    assert.equal(again.link, (await makeHandwriting({ text: longText, hand: 'print', paper: 'grid', output: 'pdf' })).link);
+    // Mit Profildatei: Papier, Farbe, Format und Mischung aus der Datei; englisch, Zeilenenden von Windows
+    const saved = { ...JSON.parse(PROFILE), settings: { format: 'a5', paper: 'grid', ink: '#1e3a9b', seed: -3 } };
+    writeFileSync(join(dir, 'saved.json'), JSON.stringify(saved));
+    const crlf = 'Zeile mit Windows-Ende\r\n'.repeat(120);
+    const fromFile = JSON.parse(execFileSync(process.execPath, [CLI, '-t', crlf, '-p', join(dir, 'saved.json'), '--lang', 'en', '--pdf', '-o', dir, '--json'], { encoding: 'utf8' }));
+    const same = linkFor(fromFile.linkOmitted, crlf);
+    assert.equal(same.options, '--link --hand=own --paper=grid --ink=#1e3a9b --format=a5 --seed=-3 --lang=en');
+    assert.equal(same.link, (await makeHandwriting({ text: crlf, profile: saved, lang: 'en', output: 'pdf' })).link);
     assert.throws(() => execFileSync(process.execPath, [CLI, '-t', 'Hallo', '--size', '1', '-o', dir], { encoding: 'utf8', stdio: 'pipe' }), (e) => {
       assert.equal(e.status, 1);
       assert.match(e.stderr, /size must be a number from 2 to 6 \(x-height in mm\)/);

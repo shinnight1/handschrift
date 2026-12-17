@@ -61,7 +61,8 @@ Options:
   --keep-markdown           write # * | literally instead of cleaning up Markdown
   --link                    only print a siebwrite.de link that opens the text in the app
   --json                    print the result as JSON (with the link only if it is shorter
-                            than 2000 characters; --link prints it anyway)
+                            than 2000 characters; otherwise linkOmitted names the --link
+                            options that print it anyway)
 
 GoodNotes gets one .goodnotes file per page. Existing files are never overwritten: a
 second run gets " (2)" etc. Markdown from a chat is cleaned up: headings become plain
@@ -157,10 +158,21 @@ function summary(r, output) {
 
 // ---------- Kommandozeile ----------
 
-// Im JSON nur kurze Links: Bei langen Texten wäre der Link fast die ganze Ausgabe.
-function withShortLink(r) {
+// Im JSON nur kurze Links: Bei langen Texten wäre der Link fast die ganze Ausgabe. Wer ihn doch
+// will, bekommt die Schalter, mit denen --link genau diesen Link ausgibt: --link allein nimmt nur
+// genannte Einstellungen, nicht die aus der Profildatei und keine Standardwerte. Immer mit „=“,
+// damit „--seed=-3“ und „--ink=#1e3a9b“ auch in der Shell heil bleiben.
+function linkOptions(r, { lang, keepMarkdown }) {
+  const { hand, paper, ink, format, seed } = r.settings;
+  const options = ['--link', `--hand=${hand}`, `--paper=${paper}`, `--ink=${ink}`, `--format=${format}`, `--seed=${seed}`];
+  if (lang === 'en') options.push('--lang=en');
+  if (keepMarkdown) options.push('--keep-markdown');
+  return options.join(' ');
+}
+
+function withShortLink(r, how) {
   if (r.link.length <= MAX_JSON_LINK) return r;
-  return { ...r, link: null, linkOmitted: `The link would have ${r.link.length} characters, too long to be useful. Run with --link to get it anyway.` };
+  return { ...r, link: null, linkOmitted: `The link would have ${r.link.length} characters, too long to be useful. To get it anyway, run with the same text and only these options: ${linkOptions(r, how)}` };
 }
 
 async function cli(argv) {
@@ -216,6 +228,8 @@ async function cli(argv) {
     if (invalid.length) throw new UsageError(invalid.map((k) => `Unknown ${k} "${v[k]}". Use ${CHOICES[k]}.`).join(' '));
     if (v.seed !== undefined && v.seed !== '' && readSeed(v.seed) === null) throw new UsageError('seed must be a number like 42.');
     const keepMarkdown = Boolean(v['keep-markdown']);
+    // Wie beim Erzeugen (make.mjs): Zeilenenden vereinheitlichen, dann derselbe Link
+    text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     const link = textLink({ text: keepMarkdown ? text : plainText(text), hand: v.hand, paper: v.paper, ink: v.ink, format: v.format, seed: v.seed, lang: v.lang, keepMarkdown });
     console.log(v.json ? JSON.stringify({ ok: true, link }) : link);
     return;
@@ -224,7 +238,7 @@ async function cli(argv) {
   const output = v.pdf ? 'pdf' : 'goodnotes';
   const profile = v.profile ? await readProfile(v.profile) : undefined;
   const r = await create({ ...v, text, profile, output, maxPages: v['max-pages'], keepMarkdown: v['keep-markdown'] }, v.out ?? '.');
-  if (v.json) console.log(JSON.stringify({ ok: true, ...withShortLink(r) }, null, 2));
+  if (v.json) console.log(JSON.stringify({ ok: true, ...withShortLink(r, { lang: v.lang, keepMarkdown: v['keep-markdown'] }) }, null, 2));
   else console.log(summary(r, output));
 }
 
