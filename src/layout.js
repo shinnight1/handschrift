@@ -6,7 +6,7 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=bf6f166e';
+import { measureXHeight } from './profile.js?v=fcf2bc1a';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
 import { isCustomChar } from './charset.js?v=8188ef8f';

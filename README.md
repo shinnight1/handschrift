@@ -84,13 +84,19 @@ Ein PDF, Foto oder Scan öffnen (oder aufs Setzen ziehen), dann:
 - **Aufziehen** mit Maus oder Stift (Apple Pencil zeichnet, der Finger scrollt weiter). Felder lassen
   sich verschieben, an den Ecken in der Größe ändern und löschen (Entf, oder der Papierkorb).
 - **Mit der Tastatur** (R52): „Feld hinzufügen“ im Bedienfeld legt ein Feld an der nächsten freien
-  erkannten Linie an (nach dem gewählten oder zuletzt fokussierten Feld, dann auf den nächsten
-  Seiten); ohne freie Linie ein Feld für eine Zeile unter dem letzten, wo nichts gedruckt ist. Der
-  Knopf hilft auch am Touch-Gerät. Jedes Feld ist ein Knopf (`tabindex=0`, `role=button`, „Feld n“),
-  Tab geht in Lesereihenfolge durchs Blatt. Am Feld: Enter schreibt, Esc und „Fertig“ bringen den
-  Fokus zurück ans Feld, Pfeiltasten verschieben um 1 mm (steht es genau an einer Linie, springen
-  hoch und runter zur vorigen oder nächsten freien Linie), Umschalt+Pfeil ändert die Größe, Entf
-  löscht. Ein Hinweis für Screenreader (`aria-describedby`) nennt die Tasten. Weil Felder jetzt
+  erkannten Linie oder leeren Tabellenzelle an (nach dem gewählten oder zuletzt fokussierten Feld,
+  dann auf den nächsten Seiten). In Tabellen geht es Zelle für Zelle durch alle Spalten; Zellen mit
+  Gedrucktem (Kopfzeile) und die Oberkante der Tabelle zählen nicht. Ohne freie Linie ein Feld für
+  eine Zeile unter dem letzten, wo nichts gedruckt ist, Zeile für Zeile über die ganze Breite. Ist
+  auf der Seite keine leere Stelle von 30 × 8 mm mehr, sagt eine Meldung, dass man dorthin tippen
+  oder ein Feld aufziehen kann. Der Knopf hilft auch am Touch-Gerät. Jedes Feld ist ein Knopf
+  (`tabindex=0`, `role=button`, „Feld n“), Tab geht in Lesereihenfolge durchs Blatt. Am Feld: Enter
+  schreibt; Esc, Enter und „Fertig“ per Taste bringen den Fokus zurück ans Feld (ein Klick oder Tipp
+  daneben nicht: Sonst bliebe der Fokusring stehen, und die Pfeiltasten verschöben das Feld, statt
+  die Seite zu rollen). Pfeiltasten verschieben um 1 mm (steht es genau an einer Linie, springen
+  hoch und runter zur vorigen oder nächsten freien Linie, und die Seite rollt mit), Umschalt+Pfeil
+  ändert die Größe, Entf löscht; danach steht der Fokus am nächsten Feld, beim letzten auf „Feld
+  hinzufügen“. Ein Hinweis für Screenreader (`aria-describedby`) nennt die Tasten. Weil Felder jetzt
   fokussierbar sind, lenkt Chrome einen Fingertipp gern auf ein Feld in der Nähe um; die App nimmt
   deshalb beim Finger, was wirklich unter ihm liegt (`elementFromPoint`).
 - **Text** tippt man direkt am Feld oder in der Liste im Bedienfeld. Die Eingabe am Feld ist eine

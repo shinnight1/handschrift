@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=17840e02';
+import { layoutBox } from './layout.js?v=77cb0e9f';
 import { plainText } from './plaintext.js?v=57467da8';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -763,13 +763,14 @@ function cellAt(page, x, y) {
  * Linie darüber (oder dem Platz über der ersten) bis knapp unter sie. Die Felder der Linien eines
  * Blocks stoßen so genau aneinander.
  * @param {{x: number, y: number, w: number, h: number}[]} [taken]  Felder, die schon auf der Seite
- *   liegen: Das Feld für eine Zeile (ohne Linie) legt sich nicht darüber (R48)
- * @returns {{x: number, y: number, w: number, h: number, snapped: boolean, row?: {x: number, y: number, w: number, h: number}}|null}
- *   null: Ohne Linie ist neben den anderen Feldern kein Platz für ein Feld.
+ *   liegen: Das Feld für eine Zeile (ohne Linie) legt sich nicht darüber und nicht über erkannte
+ *   Ankreuzkästchen (R48)
+ * @returns {{x: number, y: number, w: number, h: number, snapped: boolean, cell?: true, row?: {x: number, y: number, w: number, h: number}}|null}
+ *   cell: eine Tabellenzelle. null: Ohne Linie ist neben den anderen Feldern kein Platz für ein Feld.
  */
 function fieldAt(page, x, y, taken = []) {
   const cell = cellAt(page, x, y);
-  if (cell) return { ...cell, snapped: true };
+  if (cell) return { ...cell, snapped: true, cell: true };
   const rules = page.rules ?? [];
   const near = rules.filter((r) => x >= r.x0 - 3 * MM && x <= r.x1 + 3 * MM && r.y >= y - 3 * MM && r.y <= y + 10 * MM);
   if (!near.length) return freeField(page, x, y, taken);

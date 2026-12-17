@@ -1,30 +1,30 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=747f18f7';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=c960033d';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=bf6f166e';
-import { layoutText, missingChars, fillTable } from './layout.js?v=17840e02';
+import { DrawingGrid } from './draw.js?v=89ff8ed4';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=583cfe87';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=fcf2bc1a';
+import { layoutText, missingChars, fillTable } from './layout.js?v=77cb0e9f';
 import { drawPage, pagesToPdf, pageToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=5d67003c';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=fbebd1b8';
-import { handoffLink, readHandoff } from './handoff.js?v=0d87100d';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c0470a08';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=00b83e63';
+import { handoffLink, readHandoff } from './handoff.js?v=9efbb378';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=1f3a8c0b';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=443bba72';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=2d97e78c';
-import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=b8af5aac';
-import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=53b03d5f';
+import { fingerprint, changes, contains } from './sync.js?v=76bf1135';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=33b88e41';
+import { layoutSheet, placeAnswers, fillPlan, orderFields } from './worksheet.js?v=7c9bca6f';
+import { SheetEditor, openSheetFile, storeSheet, loadSheet, deleteSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=8ee3bed0';
 import { LIST_KEY, readList, isStored, setCurrent, dropSheet, restoreEntry, fieldStats } from './sheetlist.js?v=05edd9d8';
-import { createCloud } from './cloud.js?v=0138dd02';
+import { createCloud } from './cloud.js?v=7de3e136';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=fdf8d88c';
-import { lang, tr } from './i18n.js?v=eef85a30';
+import { lang, tr } from './i18n.js?v=6bfd611a';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=ab8d6ede';
+} from './backup.js?v=17967b99';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1664,6 +1664,7 @@ const editor = new SheetEditor({
   onPage: (page) => { sheetPage = page; renderSheet(); },
   onRemove: (field, index) => toast(tr('Feld gelöscht'), { label: tr('Rückgängig'), run: () => editor.restore(field, index) }),
   image: (page) => sheetImages[page] ?? null,
+  home: () => $('sheet-add'),
 });
 // Wer gleich nach dem Verschieben die Seite schließt oder die App wechselt,
 // soll das Feld nicht verlieren: den wartenden Speicherauftrag sofort ausführen.
@@ -2012,7 +2013,7 @@ function updatePasteNote() {
 
 // „Feld hinzufügen“ (R52): ohne Maus und Finger, auch für Screenreader
 $('sheet-add').addEventListener('click', () => {
-  if (!editor.addNext()) toast(tr('Auf dieser Seite ist kein Platz mehr für ein Feld.'));
+  if (!editor.addNext()) toast(tr('Auf dieser Seite ist keine leere Stelle mehr für ein Feld. Tippe dorthin, wo du schreiben willst, oder zieh dort ein Feld auf.'));
 });
 
 $('sheet-paste').addEventListener('click', () => {

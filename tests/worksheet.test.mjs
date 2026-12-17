@@ -198,6 +198,8 @@ test('Arbeitsblatt: Tipp auf Linie, Lücke oder Zelle ergibt das passende Feld',
   assert.deepEqual(cell.rules, []);
   assert.ok(cell.x > 80 && cell.x < 82 && cell.x + cell.w < 190 && cell.x + cell.w > 187, `Zelle waagerecht: ${cell.x}–${cell.x + cell.w}`);
   assert.ok(cell.y > 170 && cell.y + cell.h < 180, `Zelle senkrecht: ${cell.y}–${cell.y + cell.h}`);
+  assert.equal(fieldAt(page, 120 * MM, 176 * MM).cell, true, 'als Zelle erkennbar');
+  assert.equal(fieldAt(page, 60 * MM, 77 * MM).cell, undefined, 'Linien sind keine Zelle');
   assert.equal(cellAt(page, 60 * MM, 85 * MM), null, 'Antwortlinien sind keine Tabelle');
   // Nichts in der Nähe: Feld für eine Zeile, etwa 40 mm breit (R48)
   const free = tap(100, 300);
