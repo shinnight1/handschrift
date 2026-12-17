@@ -544,6 +544,13 @@ textarea {
   transition: box-shadow .4s var(--ease), background-color var(--t-2);
 }
 textarea::placeholder { color: var(--muted); }
+/* Eine Zeile (Passwort eines PDFs): dieselbe Mulde. 16 px, sonst zoomt Safari auf dem iPhone hinein */
+.input {
+  display: block; width: 100%; min-height: 48px; margin-top: 8px; padding: 12px 16px; border-radius: var(--r-md);
+  border: 0; background: rgba(0, 0, 0, 0.5); color: var(--bright); font-size: 16px; box-shadow: var(--well);
+  transition: box-shadow .4s var(--ease), background-color var(--t-2);
+}
+.input:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }
 /* Handy: etwas niedriger, damit die Vorschau früher kommt; es wächst beim Ziehen am Rand */
 @media (max-width: 699px) { #text { min-height: 150px; } }
 textarea:focus { outline: none; background-color: rgba(0, 0, 0, 0.62); box-shadow: var(--well), 0 0 0 2px var(--moon); }

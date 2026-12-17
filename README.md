@@ -98,6 +98,10 @@ Schräglage geschätzt (Projektionsprofil, ±5°, nur im Viereck: Tischkanten er
 schärfsten Spitzen) und gerade gedreht. Perspektivisch entzerrt wird noch nicht: Ein schräg von
 oben fotografiertes Blatt behält seine Trapezform, die Ecken werden weiß. PDFs liest PDF.js (Mozilla) aus `vendor/pdfjs-6.4.299/`; es lädt erst beim ersten
 PDF. Höchstens 20 Seiten, je Seite höchstens 6 Megapixel (220 dpi bei A4), ab fünf Seiten 4.
+Ein PDF mit Passwort fragt danach (`onPassword` von PDF.js, entschlüsselt im Browser). Für Dateien,
+die kein PDF und kein Bild sind, sagt `fileKind()` (`src/worksheet.js`), woher sie kommen: Word,
+Pages, Excel und Co. bekommen den Hinweis, das Blatt dort als PDF zu speichern; HEIC-Fotos und
+TIFF-Scans, die der Browser nicht öffnet, den Hinweis auf JPG.
 
 Das Blatt bleibt im Browser: Seiten als JPEG in IndexedDB (`siebwrite` → `sheet`), die Felder im
 localStorage (`handschrift.sheet.v1`), der Modus unter `handschrift.mode.v1`. Mitnehmen-Link und
@@ -256,7 +260,9 @@ unter dem Feld, am Handy als Leiste über der Tastatur, die Speichern-Leiste kom
 des Blatts wieder, mehrzeiliger Text bleibt ganz zu sehen; am Laptop 1366 × 768 das Blatt so breit wie die Spalte, „Seite einpassen“ bleibt nach dem
 Neuladen; mit zwei Seiten bleibt die Leiste über dem Blatt von 1133 bis 700 px eine Zeile, und
 „Speichern“ steht mit „Seite einpassen“ im Fenster; ein Handyfoto mit Tisch wird aufs Blatt
-zugeschnitten und gerade gedreht, alle Linien sind gefunden), Handschrift und
+zugeschnitten und gerade gedreht, alle Linien sind gefunden; Word-Datei und HEIC-Foto bekommen
+einen Hinweis, ein PDF mit Passwort aus `tests/locked-pdf.mjs` fragt danach, auch noch einmal nach
+einem falschen), Handschrift und
 Arbeitsblatt nach echtem Neuladen (`reloadApp()`; `openApp()` scheitert, wenn sich nur das `#`
 ändert und der Browser darum nichts neu lädt), die englische App, den Abgleich mit Google Drive
 gegen eine Attrappe (kein Netz, kein Konto; im Kopf nur „Geräte verbinden“, der Google-Knopf erst

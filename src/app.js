@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
 import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=df37f11e';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=0ae9de99';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=d085a21a';
-import { layoutText, missingChars, fillTable } from './layout.js?v=9d75a203';
+import { DrawingGrid } from './draw.js?v=b857a048';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=0801be58';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=34e9370f';
+import { layoutText, missingChars, fillTable } from './layout.js?v=cdadc671';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=f1e75788';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=30b313c5';
-import { handoffLink, readHandoff } from './handoff.js?v=de02f767';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=005f538f';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=0c4a4cc1';
+import { handoffLink, readHandoff } from './handoff.js?v=784549be';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=dfa12ba3';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=275fdc9a';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=3dfc58a9';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=1cccfaf6';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=adf78834';
-import { createCloud } from './cloud.js?v=32b9b8b5';
+import { fingerprint, changes, contains } from './sync.js?v=33955db6';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, fileBase as textFileBase } from './compose.js?v=4212556f';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=568189c5';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=4cb9f628';
+import { createCloud } from './cloud.js?v=5d1997fc';
 import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=5f85c8a5';
-import { lang, tr } from './i18n.js?v=aea9f325';
+import { lang, tr } from './i18n.js?v=34734238';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=1db0bcda';
+} from './backup.js?v=f52f7849';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -1638,13 +1638,37 @@ async function useSheet(next, fields) {
   scheduleCompose(); // Vorschaubilder für GoodNotes mit Blatt
 }
 
+// Passwort eines geschützten PDFs (R27): PDF.js fragt über onPassword, auch noch einmal, wenn es
+// falsch war. Abbrechen oder Esc liefert null.
+function askPdfPassword(name) {
+  return ({ again }) => new Promise((resolve) => {
+    const dialog = $('pdf-password');
+    const input = $('pdf-password-input');
+    $('pdf-password-text').textContent = tr('„{name}“ ist mit einem Passwort geschützt. Dein Browser öffnet es hier, das Passwort bleibt auf deinem Gerät.', { name });
+    $('pdf-password-note').textContent = again ? tr('Das Passwort stimmt nicht. Versuch es noch einmal.') : '';
+    input.value = '';
+    const done = (value) => {
+      $('pdf-password-form').onsubmit = null;
+      $('pdf-password-cancel').onclick = null;
+      dialog.oncancel = null;
+      if (dialog.open) dialog.close();
+      resolve(value);
+    };
+    $('pdf-password-form').onsubmit = (e) => { e.preventDefault(); done(input.value); };
+    $('pdf-password-cancel').onclick = () => done(null);
+    dialog.oncancel = (e) => { e.preventDefault(); done(null); };
+    dialog.showModal();
+    input.focus();
+  });
+}
+
 async function loadSheetFile(file) {
   if (sheetLoading) return;
   sheetLoading = true;
   if (mode !== 'sheet') setMode('sheet');
   setSheetStatus(tr('Öffne {name} …', { name: file.name }));
   try {
-    const { sheet: next, skipped } = await openSheetFile(file, (i, n) => setSheetStatus(tr('Seite {a} von {b} …', { a: i, b: n })));
+    const { sheet: next, skipped } = await openSheetFile(file, (i, n) => setSheetStatus(tr('Seite {a} von {b} …', { a: i, b: n })), askPdfPassword(file.name));
     const before = sheet ? { sheet, fields: editor.fields } : null;
     useSheet(next, []); // Seitenbilder kommen nach und nach
     storeFields(next, []);

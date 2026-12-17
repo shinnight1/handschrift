@@ -8,7 +8,7 @@
 // Ein Feld: {id, page, x, y, w, h (Punkte, oben links), text}.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { layoutBox } from './layout.js?v=9d75a203';
+import { layoutBox } from './layout.js?v=cdadc671';
 import { plainText } from './plaintext.js?v=57467da8';
 
 // Papierweiß eines Graustufenbilds: der Median, denn auf einem Blatt ist mehr als die Hälfte
@@ -695,6 +695,30 @@ function inkIn(ink, box) {
   return n;
 }
 
+// Dateien, die kein PDF und kein Bild sind, aber oft fürs Arbeitsblatt gewählt werden: aus welchem
+// Programm sie kommen (dort lässt sich das Blatt als PDF speichern). Dazu Bildarten, die nicht jeder
+// Browser öffnet (HEIC vom iPhone, TIFF vom Scanner).
+const OFFICE = {
+  doc: 'Word', docx: 'Word', docm: 'Word', dotx: 'Word', rtf: 'Word',
+  odt: 'LibreOffice', ods: 'LibreOffice', odp: 'LibreOffice',
+  pages: 'Pages', numbers: 'Numbers', key: 'Keynote',
+  ppt: 'PowerPoint', pptx: 'PowerPoint', xls: 'Excel', xlsx: 'Excel',
+  goodnotes: 'GoodNotes',
+};
+
+/**
+ * Welche Art Datei das ist, nach Endung und Typ.
+ * @returns {{kind: 'office', app: string} | {kind: 'heic'} | {kind: 'tiff'} | null}  null: PDF,
+ *   Bild oder unbekannt (dann entscheidet der Versuch, sie zu öffnen)
+ */
+function fileKind(name, type = '') {
+  const ext = /\.([a-z0-9]+)$/i.exec(String(name))?.[1]?.toLowerCase() ?? '';
+  if (OFFICE[ext]) return { kind: 'office', app: OFFICE[ext] };
+  if (/^(heic|heif)$/.test(ext) || /image\/hei[cf]/i.test(type)) return { kind: 'heic' };
+  if (/^tiff?$/.test(ext) || /image\/tiff/i.test(type)) return { kind: 'tiff' };
+  return null;
+}
+
 // Lesereihenfolge: Seite, dann von oben nach unten; was etwa auf einer Höhe liegt, von links.
 // Nach der Oberkante, nicht der Mitte: Stehen nebeneinander Felder mit verschieden vielen Linien,
 // käme sonst das kürzere rechte vor das linke.
@@ -792,4 +816,4 @@ function splitAnswers(text, count) {
   return parts.slice(0, count);
 }
 
-export { estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, splitAnswers };
+export { fileKind, estimateSkew, findSheet, insetQuad, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, fieldSeed, layoutSheet, splitAnswers };

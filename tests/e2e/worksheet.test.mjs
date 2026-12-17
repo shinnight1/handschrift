@@ -7,6 +7,7 @@ import { openSite, openApp, reloadApp, download, latin1, settle, fakeViewport } 
 import { PdfDoc, MM } from '../../src/pdf.js';
 import { readStoredZip } from '../../src/goodnotes/zip.js';
 import { photoSheet, deskJpeg } from '../desk-photo.mjs';
+import { lockedPdf } from '../locked-pdf.mjs';
 
 const site = await openSite();
 
@@ -563,6 +564,75 @@ for (const device of ['desktop', 'phone']) {
       return { left: (r.left - layer.left) / layer.width, right: (r.right - layer.left) / layer.width };
     });
     assert.ok(Math.abs(box.left * 210 - 20) < 3 && Math.abs(box.right * 210 - 190) < 3, `Feld auf der Linie: ${JSON.stringify(box)}`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
+// R27: Word-Datei, HEIC-Foto und PDF mit Passwort. Vorher hieß es bei allen „Das Bild ließ sich
+// nicht öffnen“, und das PDF ließ sich gar nicht öffnen.
+const LANG = {
+  de: {
+    path: 'app/', word: 'Word-Dateien kann Siebwrite nicht öffnen. Speichere das Blatt in Word als PDF und öffne das PDF.',
+    heic: 'Dieser Browser kann HEIC-Fotos nicht öffnen. Speichere oder teile das Foto als JPG und öffne das JPG.',
+    title: 'PDF mit Passwort', asks: /„Englisch\.pdf“ ist mit einem Passwort geschützt/, wrong: 'Das Passwort stimmt nicht. Versuch es noch einmal.',
+    opened: 'Tippe auf eine Linie', none: 'Ohne Passwort lässt sich das PDF nicht öffnen.',
+  },
+  en: {
+    path: 'en/app/', word: "Siebwrite can't open Word files. Save the worksheet as a PDF in Word and open the PDF.",
+    heic: "This browser can't open HEIC photos. Save or share the photo as a JPG and open the JPG.",
+    title: 'Password-protected PDF', asks: /“Englisch\.pdf” is password-protected/, wrong: "That password isn't right. Try again.",
+    opened: 'Tap a line', none: "The PDF can't be opened without its password.",
+  },
+};
+for (const [device, lang] of [['desktop', 'de'], ['phone', 'en']]) {
+  const L = LANG[lang];
+  test(`Falsche Datei fürs Arbeitsblatt und PDF mit Passwort (${device}, ${lang})`, { skip: site.skip }, async () => {
+    const { page, errors, context } = await site.newPage(device);
+    await openApp(page, `${site.url}${L.path}?hand=print#setzen`);
+    await page.click('label:has(#mode-sheet)');
+    const toastIs = async (text) => {
+      await page.waitForSelector('#toast:not([hidden])', { timeout: 20000 });
+      await page.waitForFunction((t) => document.getElementById('toast').textContent.includes(t), text, { timeout: 20000 })
+        .catch(async () => assert.fail(`Meldung „${text}“, da steht: ${await page.textContent('#toast')}`));
+    };
+
+    // Word: gleich ein Hinweis, ohne Versuch, die Datei als Bild zu lesen
+    await page.setInputFiles('#sheet-file', { name: 'Arbeitsblatt Englisch.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK\x03\x04 kein Bild') });
+    await toastIs(L.word);
+    // HEIC vom iPhone: Chromium öffnet es nicht
+    await page.setInputFiles('#sheet-file', { name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('\0\0\0\x18ftypheic kein Bild') });
+    await toastIs(L.heic);
+
+    // PDF mit Passwort: erst falsch, dann richtig
+    await page.setInputFiles('#sheet-file', { name: 'Englisch.pdf', mimeType: 'application/pdf', buffer: lockedPdf('geheim') });
+    await page.waitForSelector('#pdf-password[open]', { timeout: 20000 });
+    assert.equal(await page.textContent('#pdf-password-title'), L.title);
+    assert.match(await page.textContent('#pdf-password-text'), L.asks);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'pdf-password-input', 'Fokus im Passwortfeld');
+    assert.equal(await page.textContent('#pdf-password-note'), '');
+    await page.fill('#pdf-password-input', 'falsch');
+    await page.press('#pdf-password-input', 'Enter');
+    await page.waitForFunction(() => document.getElementById('pdf-password-note').textContent !== '', null, { timeout: 20000 });
+    assert.equal(await page.textContent('#pdf-password-note'), L.wrong);
+    assert.equal(await page.inputValue('#pdf-password-input'), '', 'das falsche Passwort ist weg');
+    await page.fill('#pdf-password-input', 'geheim');
+    await page.click('#pdf-password button[type=submit]');
+    await toastIs(L.opened);
+    assert.equal(await page.isVisible('#pdf-password'), false);
+    await tapSheet(page, 100, 57, device !== 'desktop');
+    await page.waitForSelector('#sheet-layer .sbox:not(.is-band)');
+
+    // Noch einmal öffnen und abbrechen (Knopf und Esc): das offene Blatt bleibt
+    for (const how of ['Knopf', 'Esc']) {
+      await page.setInputFiles('#sheet-file', { name: 'Englisch.pdf', mimeType: 'application/pdf', buffer: lockedPdf('geheim') });
+      await page.waitForSelector('#pdf-password[open]', { timeout: 20000 });
+      if (how === 'Knopf') await page.click('#pdf-password-cancel');
+      else await page.keyboard.press('Escape');
+      await toastIs(L.none);
+      assert.equal(await page.isVisible('#pdf-password'), false, how);
+      assert.equal(await page.locator('#sheet-layer .sbox:not(.is-band)').count(), 1, `${how}: das Blatt von vorher ist noch da`);
+    }
     assert.deepEqual(errors, []);
     await context.close();
   });

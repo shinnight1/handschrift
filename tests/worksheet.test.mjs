@@ -15,7 +15,7 @@ import { ProtoWriter } from '../src/goodnotes/proto.js';
 import { DEFAULT_SETTINGS, pickSettings, cleanSettings, lineSpacing, layoutOptions } from '../src/compose.js';
 import { loadFonts, presetProfile, presetById } from '../src/presets.js';
 import {
-  estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers,
+  fileKind, estimateSkew, findSheet, quadSpans, detectLines, findLines, rulesInBox, cellAt, fieldAt, inkIn, orderFields, layoutSheet, splitAnswers,
 } from '../src/worksheet.js';
 import { encodeJpeg } from '../agent/thumbnail.mjs';
 import { photoSheet, deskPhoto, shrink } from './desk-photo.mjs';
@@ -508,4 +508,19 @@ test('Handyfoto mit Tischrand: nach Drehen und Zuschneiden liegen alle Antwortli
   for (let x = 0; x < page.W; x++) edge.push(page.gray[x], page.gray[(page.H - 1) * page.W + x]);
   for (let y = 0; y < page.H; y++) edge.push(page.gray[y * page.W], page.gray[y * page.W + page.W - 1]);
   assert.ok(edge.filter((v) => v < 150).length < edge.length * 0.02, 'kein dunkler Tischrand');
+});
+
+// R27: Für Dateien, die kein PDF und kein Bild sind, sagt die App, aus welchem Programm sie kommen.
+test('fileKind: Word, Pages und Co., HEIC und TIFF, sonst nichts', () => {
+  assert.deepEqual(fileKind('Arbeitsblatt Englisch.docx'), { kind: 'office', app: 'Word' });
+  assert.deepEqual(fileKind('alt.DOC'), { kind: 'office', app: 'Word' });
+  assert.deepEqual(fileKind('Mathe.pages'), { kind: 'office', app: 'Pages' });
+  assert.deepEqual(fileKind('Tabelle.xlsx'), { kind: 'office', app: 'Excel' });
+  assert.deepEqual(fileKind('Folien.pptx'), { kind: 'office', app: 'PowerPoint' });
+  assert.deepEqual(fileKind('blatt.odt'), { kind: 'office', app: 'LibreOffice' });
+  assert.deepEqual(fileKind('Heft.goodnotes'), { kind: 'office', app: 'GoodNotes' });
+  assert.deepEqual(fileKind('IMG_0001.HEIC', 'image/heic'), { kind: 'heic' });
+  assert.deepEqual(fileKind('Foto', 'image/heif'), { kind: 'heic' }, 'nach dem Typ, auch ohne Endung');
+  assert.deepEqual(fileKind('scan.tif'), { kind: 'tiff' });
+  for (const name of ['blatt.pdf', 'foto.jpg', 'bild.PNG', 'ohne-endung', 'docx', '']) assert.equal(fileKind(name), null, name);
 });

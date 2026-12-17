@@ -4,8 +4,8 @@
 // Nichts davon verlässt das Gerät.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { estimateSkew, findSheet, insetQuad, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=1cccfaf6';
-import { tr } from './i18n.js?v=aea9f325';
+import { fileKind, estimateSkew, findSheet, insetQuad, fieldAt, orderFields, findLines, inkIn } from './worksheet.js?v=568189c5';
+import { tr } from './i18n.js?v=34734238';
 
 // PDF.js (Mozilla, Apache 2.0) liegt fest versioniert unter vendor/ und lädt erst, wenn
 // jemand ein PDF öffnet. Die Legacy-Fassung läuft auch auf älteren iPads.
@@ -134,7 +134,9 @@ async function canvasToPage(source, width, height, { photo = false, straight = f
   return { width, height, jpeg, rules, columns };
 }
 
-async function pdfToPages(bytes, onProgress) {
+// askPassword({again}): fragt nach dem Passwort eines geschützten PDFs (again: das letzte war
+// falsch) und liefert es, oder null für Abbrechen. Entschlüsselt wird im Browser (PDF.js).
+async function pdfToPages(bytes, onProgress, askPassword) {
   let lib;
   try {
     lib = await loadPdfjs();
@@ -142,11 +144,22 @@ async function pdfToPages(bytes, onProgress) {
     throw new Error(tr('Der PDF-Leser ließ sich nicht laden. Prüf die Internetverbindung und lade die Seite neu.'));
   }
   const task = lib.getDocument({ data: bytes, wasmUrl: `${PDFJS}wasm/`, isEvalSupported: false, enableXfa: false });
+  let cancelled = false;
+  if (askPassword) {
+    task.onPassword = (update, reason) => {
+      Promise.resolve(askPassword({ again: reason === lib.PasswordResponses.INCORRECT_PASSWORD })).then((password) => {
+        if (typeof password === 'string') { update(password); return; }
+        cancelled = true;
+        task.destroy();
+      });
+    };
+  }
   let doc;
   try {
     doc = await task.promise;
   } catch (e) {
     task.destroy();
+    if (cancelled) throw new Error(tr('Ohne Passwort lässt sich das PDF nicht öffnen.'));
     throw new Error(e?.name === 'PasswordException' ? tr('Das PDF ist mit einem Passwort geschützt.') : tr('Das PDF ließ sich nicht öffnen.'));
   }
   try {
@@ -241,6 +254,9 @@ async function imageToPages(file) {
     try {
       await img.decode();
     } catch {
+      const kind = fileKind(file.name, file.type)?.kind;
+      if (kind === 'heic') throw new Error(tr('Dieser Browser kann HEIC-Fotos nicht öffnen. Speichere oder teile das Foto als JPG und öffne das JPG.'));
+      if (kind === 'tiff') throw new Error(tr('Dieser Browser kann TIFF-Bilder nicht öffnen. Speichere den Scan als PDF oder JPG und öffne ihn dann.'));
       throw new Error(tr('Das Bild ließ sich nicht öffnen. PDF, JPG oder PNG gehen.'));
     }
     const w = img.naturalWidth;
@@ -279,14 +295,22 @@ async function imageToPages(file) {
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 /**
- * Arbeitsblatt aus einer Datei (PDF oder Bild).
+ * Arbeitsblatt aus einer Datei (PDF oder Bild). Word, Pages und Co. öffnet es nicht, sagt aber,
+ * wie es geht.
+ * @param {File} file
+ * @param {(page: number, count: number) => void} [onProgress]
+ * @param {({again}: {again: boolean}) => Promise<string|null>} [askPassword]  für geschützte PDFs
  * @returns {Promise<{sheet: {id: string, name: string, pages: Array}, skipped: number}>}
  */
-async function openSheetFile(file, onProgress) {
+async function openSheetFile(file, onProgress, askPassword) {
   const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
   const isPdf = String.fromCharCode(...head) === '%PDF-' || /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
+  const kind = fileKind(file.name, file.type);
+  if (!isPdf && kind?.kind === 'office') {
+    throw new Error(tr('{app}-Dateien kann Siebwrite nicht öffnen. Speichere das Blatt in {app} als PDF und öffne das PDF.', { app: kind.app }));
+  }
   const { pages, skipped } = isPdf
-    ? await pdfToPages(new Uint8Array(await file.arrayBuffer()), onProgress)
+    ? await pdfToPages(new Uint8Array(await file.arrayBuffer()), onProgress, askPassword)
     : await imageToPages(file);
   if (!pages.length) throw new Error(tr('Das PDF hat keine Seiten.'));
   const name = file.name.replace(/\.[^.]+$/, '') || tr('Arbeitsblatt');
