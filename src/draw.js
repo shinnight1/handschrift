@@ -86,6 +86,10 @@ class DrawingGrid {
     this.big = false; // „Ein Zeichen groß“: ein Kästchen je Seite
     this.flick = null; // Wischer neben der Schreibfläche (ein Kästchen groß)
     this.undoStack = [];
+    this.glideFrame = null;
+    // Gleitet die Seite noch nach (glide), hält sie jede neue Berührung an, noch bevor das Kästchen
+    // darunter den Strich beginnt (Capture am Fenster), ebenso Mausrad und Tasten
+    for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, () => this.stopGlide(), { capture: true, passive: true });
     this.colors = { guide: '#c9d6ee', base: '#9fb2d8', ink: '#1f2a44' };
     this.bindFlick();
   }
@@ -200,15 +204,42 @@ class DrawingGrid {
   }
 
   // Ein Wischer zum Scrollen ist zu Ende: Die Seite gleitet noch etwas weiter, so schnell, wie der
-  // Finger zuletzt war (die letzten 80 ms), höchstens 900 px.
+  // Finger zuletzt war (die letzten 80 ms), und wird dann langsamer, höchstens 900 px weit und
+  // gut eine Sekunde lang. Wie beim Scrollen des Browsers hält jede neue Berührung, das Mausrad oder
+  // eine Taste sie sofort an (stopGlide): Sonst rutschte das Kästchen unter dem nächsten Strich weg,
+  // er landete verzerrt oder im falschen Kästchen. Mit reduzierter Bewegung gleitet nichts; ein
+  // Sprung um den ganzen Weg auf einmal wäre unruhiger als gar keiner.
   glide(track) {
+    this.stopGlide();
+    if (reducedMotion()) return;
     const last = track[track.length - 1];
     let i = track.length - 1;
     while (i > 0 && last[2] - track[i - 1][2] <= 80) i--;
     const dt = last[2] - track[i][2];
     if (dt <= 0) return;
-    const top = Math.max(-900, Math.min(900, -((last[1] - track[i][1]) / dt) * 250));
-    if (Math.abs(top) >= 24) window.scrollBy({ top, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    let v = Math.max(-GLIDE.max, Math.min(GLIDE.max, -(last[1] - track[i][1]) / dt)); // px/ms
+    if (Math.abs(v) * GLIDE.reach < 24) return;
+    let then = performance.now();
+    let rest = 0;
+    const step = (now) => {
+      const ms = Math.max(0, Math.min(50, now - then));
+      then = now;
+      rest += v * ms;
+      const by = Math.trunc(rest);
+      rest -= by;
+      const y = window.scrollY;
+      if (by) window.scrollBy(0, by);
+      v *= Math.exp(-ms / GLIDE.reach);
+      // Langsam genug, oder die Seite ist am Ende
+      if (Math.abs(v) < 0.05 || (by && window.scrollY === y)) { this.glideFrame = null; return; }
+      this.glideFrame = requestAnimationFrame(step);
+    };
+    this.glideFrame = requestAnimationFrame(step);
+  }
+
+  stopGlide() {
+    if (this.glideFrame) cancelAnimationFrame(this.glideFrame);
+    this.glideFrame = null;
   }
 
   // Springt zur Seite mit dem ersten leeren Kästchen.

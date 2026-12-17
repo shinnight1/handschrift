@@ -237,7 +237,8 @@ der Kopf bleibt bis 352 px Breite eine Zeile; Farbfelder und Segmente sind groß
 Farbfelder stehen auch auf dem iPad quer in einer Zeile; am Handy
 zwei Spalten im ersten Bildschirm; ein schneller, gerader Fingerwisch über den Rand scrollt statt zu
 zeichnen, ein langsamer Strich im Kästchen bleibt ein Strich, ein schneller Abstrich knapp unter
-das Kästchen und ein Wisch, für den die Seite nicht scrollen kann, auch; „Ein Zeichen groß“ (ein Kästchen über
+das Kästchen und ein Wisch, für den die Seite nicht scrollen kann, auch; gleitet die Seite nach einem
+Wisch noch, hält der nächste Finger sie an (mit reduzierter Bewegung gleitet sie gar nicht); „Ein Zeichen groß“ (ein Kästchen über
 die Breite, nach der Pause das nächste, Wischen über den Rand blättert, ein schneller Strich in der
 Schreibfläche nicht, die Wahl bleibt nach dem Neuladen); mit
 dem Stift bleiben auch schnelle gerade Striche Striche, und die Hand zeichnet, scrollt und blättert

@@ -209,12 +209,18 @@ for (const [device, options, name = device] of SWATCH_DEVICES) test(`${name}: Fa
 // je Schritt `ms` Millisekunden. Die Zeit steht in den Ereignissen selbst (timestamp): So hängt
 // „schnell“ nicht davon ab, wie lange der Browser im Test zum Zeichnen braucht.
 async function swipe(page, [x0, y0], [x1, y1], { steps = 10, ms = 12 } = {}) {
+  const pts = Array.from({ length: steps + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps]);
+  await touchPath(page, pts, ms);
+}
+
+// Ein Fingerzug durch beliebige Punkte, je Schritt `ms` Millisekunden (Zeit wie bei swipe)
+async function touchPath(page, pts, ms) {
   const cdp = await page.context().newCDPSession(page);
   const start = Date.now() / 1000;
-  const touch = (type, x, y, i) => cdp.send('Input.dispatchTouchEvent', { type, timestamp: start + (i * ms) / 1000, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
-  await touch('touchStart', x0, y0, 0);
-  for (let i = 1; i <= steps; i++) await touch('touchMove', x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, i);
-  await touch('touchEnd', x1, y1, steps);
+  const touch = (type, [x, y], i) => cdp.send('Input.dispatchTouchEvent', { type, timestamp: start + (i * ms) / 1000, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await touch('touchStart', pts[0], 0);
+  for (let i = 1; i < pts.length; i++) await touch('touchMove', pts[i], i);
+  await touch('touchEnd', pts.at(-1), pts.length - 1);
   await cdp.detach();
 }
 
@@ -277,6 +283,62 @@ test('Handy: schneller Wisch über den Rand scrollt, zeichnet nicht; langsam im 
   const b3 = await canvasBox(page, 0);
   await swipe(page, [b3.x + b3.width / 2, b3.y + b3.height * 0.2], [b3.x + b3.width / 2, b3.y + b3.height * 0.85], { ms: 40 });
   assert.equal(await textOf(page, '#count', '1'), '1');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Handy: Gleitet die Seite nach einem Wisch noch, hält der nächste Finger sie an, und sein Strich landet unverzerrt', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}app/`);
+  await roomBelow(page);
+  // Lage der Seite bei jedem Aufsetzen und Abheben
+  await page.evaluate(() => {
+    window.__scrollAt = [];
+    for (const type of ['pointerdown', 'pointerup']) addEventListener(type, () => window.__scrollAt.push(scrollY), true);
+  });
+  const box = await canvasBox(page, 2);
+  const cx = box.x + box.width / 2;
+  await swipe(page, [cx, box.y + box.height * 0.8], [cx + 3, box.y - 60]);
+  await new Promise((r) => setTimeout(r, 80));
+  const y0 = await page.evaluate(() => scrollY);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.notEqual(await page.evaluate(() => scrollY), y0, 'die Seite gleitet noch');
+  // Ein ruhiger Bogen über 200 ms in die Mitte des Kästchens, das jetzt im Bild ist: 16 px hoch
+  const n = await page.$$eval('#grid .cell canvas', (els) => els.findIndex((el) => { const r = el.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 120; }));
+  const b = await canvasBox(page, n);
+  const arc = Array.from({ length: 9 }, (_, i) => [b.x + (0.2 + 0.5 * i / 8) * b.width, b.y + (0.5 - 0.12 * Math.sin(Math.PI * i / 8)) * b.height]);
+  await touchPath(page, arc, 25);
+  assert.equal(await textOf(page, '#count', '1'), '1');
+  const [down, up] = await page.evaluate(() => window.__scrollAt.slice(-2));
+  assert.equal(up, down, 'die Seite steht, solange der Finger schreibt');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(await page.evaluate(() => scrollY), up, 'und gleitet danach nicht weiter');
+  // Gespeichert in Höhen des Kästchens: so hoch wie gezogen (0,12), nicht gestreckt
+  const strokes = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('handschrift.profile.v1')).cells));
+  const ys = strokes[0].split(/[ |]/).map((p) => Number(p.split(',')[1]));
+  const span = Math.max(...ys) - Math.min(...ys);
+  assert.ok(Math.abs(span - 0.12) < 0.03, `Strich ${span.toFixed(2)} hoch`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Handy mit reduzierter Bewegung: nach einem Wisch gleitet und springt die Seite nicht', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone', { reducedMotion: 'reduce' });
+  await openApp(page, `${site.url}app/`);
+  await roomBelow(page);
+  await page.evaluate(() => {
+    window.__scrollAt = [];
+    addEventListener('pointerup', () => window.__scrollAt.push(scrollY), true);
+  });
+  const box = await canvasBox(page, 2);
+  const cx = box.x + box.width / 2;
+  await swipe(page, [cx, box.y + box.height * 0.8], [cx + 3, box.y - 60]);
+  await settle(page);
+  const [up] = await page.evaluate(() => window.__scrollAt);
+  assert.ok(up > 150, `gescrollt: ${up}`);
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(await page.evaluate(() => scrollY), up, 'die Seite bleibt, wo der Finger sie gelassen hat');
+  assert.equal(await page.textContent('#count'), '0');
   assert.deepEqual(errors, []);
   await context.close();
 });
