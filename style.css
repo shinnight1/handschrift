@@ -247,10 +247,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- Einleitung mit Fortschritt ---------- */
 .intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 48px; padding-top: 18px; }
-.intro-text { max-width: 40em; }
+/* Der Text darf schrumpfen und die Knöpfe darunter umbrechen, damit der Fortschritt auf dem iPad
+   hochkant daneben bleibt: In einer eigenen Zeile bräche „Stift erkannt“ ihn um, die Kästchen
+   sprängen unter dem Stift nach unten. */
+.intro-text { flex: 1 1 20em; max-width: 40em; }
 .title { margin: 0; font: 600 var(--fs-title)/1.1 var(--sans); color: var(--bright); letter-spacing: var(--track-display); text-wrap: balance; }
 .sub { margin: 12px 0 0; color: var(--muted); font-size: 16px; text-wrap: pretty; }
-.btn-more { margin: 6px 0 0 -12px; font-size: var(--fs-sm); }
+/* Freiwilliges nach der Basis (Zusatz-Durchgänge, Akzente) in einer Reihe, auf dem Handy umbrechend */
+.more-row { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 6px 0 0 -12px; }
+.btn-more { font-size: var(--fs-sm); }
 .progress { display: grid; gap: 12px; flex: 0 1 340px; min-width: min(260px, 100%); }
 /* Fortschritt als Satz in mittlerer Größe („Basis: 64 von 87“), darunter eine flache Leiste.
    Die Zahl steht nur hier; der Hinweis links nennt, was fehlt (M11). Kein Schimmer. */

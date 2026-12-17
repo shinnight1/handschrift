@@ -4,11 +4,11 @@
 // dem Blatt (sheet.js) und wandert beim Weg in die App als Kästchen mit, wenn dort
 // noch keins steht. Gleiche Hilfslinien wie die Schreibkästchen der App.
 
-import { GUIDES, CELL_CHARS } from '../src/charset.js?v=8188ef8f';
+import { GUIDES, CELL_CHARS } from '../src/charset.js?v=d1339147';
 import { simplify, smooth, round4 } from '../src/geometry.js?v=fb287a83';
-import { encodeStrokes } from '../src/store.js?v=888f9549';
+import { encodeStrokes } from '../src/store.js?v=6f7f1f01';
 import { GLYPHS } from './hand-font.js?v=1629fd0b';
-import { tr } from '../src/i18n.js?v=dacd48e3';
+import { tr } from '../src/i18n.js?v=1e17df0b';
 
 const PROFILE_KEY = 'handschrift.profile.v1';
 const FONT_XHEIGHT = 440; // x-Höhe der Vorlage in Font-Einheiten (1000 je em)

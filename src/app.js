@@ -1,29 +1,29 @@
 // Steuerung der Seite: Schritt 1 (Kästchen ausfüllen) und Schritt 2 (Text setzen, speichern).
 
-import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar } from './charset.js?v=8188ef8f';
-import { DrawingGrid } from './draw.js?v=1d367be4';
-import { ProfileStore, PROFILE_KEY } from './store.js?v=888f9549';
-import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=bca9fe87';
-import { layoutText, missingChars, fillTable } from './layout.js?v=a7d6552e';
+import { CELL_CHARS, CELL_GROUPS, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, isCustomChar, GROUPS, groupOf, accentsOf } from './charset.js?v=d1339147';
+import { DrawingGrid } from './draw.js?v=ad1b81cc';
+import { ProfileStore, PROFILE_KEY } from './store.js?v=6f7f1f01';
+import { parseProfile, glyphTable, filledCount, createProfile } from './profile.js?v=95a1bbe4';
+import { layoutText, missingChars, fillTable } from './layout.js?v=c5183405';
 import { drawPage, pagesToPdf, pagesToGoodNotes, INKS, RULINGS, inkRgb, inkHex, isCustomInk } from './render.js?v=60e40f24';
 import { PAGE_FORMATS } from './goodnotes/writer.js?v=fcb09758';
 import { fromBase64 } from './goodnotes/bytes.js?v=1d82511c';
-import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=28e31782';
-import { handoffLink, readHandoff } from './handoff.js?v=546a140f';
-import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=c373ddc9';
+import { isTouch, saveFile, saveFiles, readFileText } from './save.js?v=52628f89';
+import { handoffLink, readHandoff } from './handoff.js?v=e58a3734';
+import { readTextLink, MAX_LINK_TEXT } from './textlink.js?v=5e6be47d';
 import { stripMarkdown } from './plaintext.js?v=57467da8';
-import { fingerprint, changes, contains } from './sync.js?v=eff3fdcd';
-import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=ba8177d3';
-import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=6ca0f083';
-import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=d0590813';
-import { createCloud } from './cloud.js?v=40728a1f';
-import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=fdf8d88c';
-import { lang, tr } from './i18n.js?v=dacd48e3';
+import { fingerprint, changes, contains } from './sync.js?v=425c0f99';
+import { DEFAULT_SETTINGS, cleanSettings, pickSettings, lineSpacing, sizeForSpacing, layoutOptions as settingsLayout, ownTableOptions, fileBase as textFileBase } from './compose.js?v=9784238f';
+import { layoutSheet, splitAnswers, orderFields } from './worksheet.js?v=51d08178';
+import { SheetEditor, openSheetFile, storeSheet, restoreSheet, forgetSheets, storeFields, restoreFields, pageImage, dropImage, MAX_PAGES } from './sheet.js?v=aeb192e6';
+import { createCloud } from './cloud.js?v=e15d31aa';
+import { PRESETS, presetById, loadFonts, presetProfile } from './presets.js?v=ebefaa12';
+import { lang, tr } from './i18n.js?v=1e17df0b';
 import {
   loses, readPrevious, keepPrevious, forgetPrevious, hasLocalData, forgetLocal, PREV_KEY,
   BACKUP_KEY, readBackup, noteBackup, noteReminded, backupState, wantsReminder,
   WIPE_KEY, announceWipe,
-} from './backup.js?v=ace43e90';
+} from './backup.js?v=915f10ee';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'handschrift.settings.v1';
@@ -287,15 +287,27 @@ function removeHandwriting() {
   toast(tr('Abgemeldet. Deine Handschrift ist nicht mehr auf diesem Gerät.'));
 }
 
-// Kästchen in Schreibreihenfolge: die feste Liste, dann eigene Zeichen (über „Fehlt“
-// dazugekommen), dann, wenn eingeschaltet, die Zusatz-Durchgänge. Zwei Abschnitte: die Basis
+// Kästchen in Schreibreihenfolge: die feste Liste, dann freiwillige Gruppen (Akzente), eigene
+// Zeichen (über „Fehlt“ dazugekommen), dann, wenn eingeschaltet, die Zusatz-Durchgänge. Zwei Abschnitte: die Basis
 // (jedes Zeichen einmal) und alles Freiwillige danach. draw.js beginnt dort eine neue Seite.
 let extrasOn = false;
 let customChars = []; // eigene Zeichen mit Kästchen, auch gerade geleerte
 let shownOptional = new Set(); // freiwillige Kästchen (Umlaute auf Englisch), die trotzdem dastehen
+// Freiwillige Gruppen (Akzente): eingeschaltet bis zum Neuladen. Danach stehen sie da, sobald
+// etwas darin geschrieben ist; gespeichert wird nur das Geschriebene.
+const groupsOn = new Set();
+// Knopf zum Ein- und Ausblenden und der Hinweis beim Einschalten, je Gruppe
+const GROUP_TEXT = {
+  accents: [tr('+ Akzente für é, ñ, ç'), tr('Akzente ausblenden')],
+};
+const GROUP_HINT = {
+  accents: tr('Schreib jeden Akzent einmal. Beim Setzen kommt er auf jeden passenden Buchstaben, ´ etwa auf é, á und ó.'),
+};
 
 const hasExtraCells = () => Object.keys(store.profile.cells).some((k) => Number(k) >= BASE_CELLS);
 const showsCell = (i) => !OPTIONAL.has(CELL_CHARS[i]) || shownOptional.has(i) || Boolean(store.getCell(i));
+const groupFilled = (g) => g.chars.some((c) => store.getCell(c)?.length);
+const groupShown = (g) => groupsOn.has(g.id) || groupFilled(g);
 
 function buildSlots() {
   const fixed = (from, to) => CELL_CHARS.slice(from, to)
@@ -303,6 +315,7 @@ function buildSlots() {
     .filter(({ key }) => showsCell(key));
   return [
     ...fixed(0, BASE_CELLS),
+    ...GROUPS.filter(groupShown).flatMap((g) => g.chars.map((char) => ({ key: char, char, group: g.group, section: 'more' }))),
     ...customChars.map((char) => ({ key: char, char, group: 'Eigene Zeichen', section: 'more' })),
     ...(extrasOn ? fixed(BASE_CELLS, CELL_CHARS.length) : []),
   ];
@@ -310,7 +323,7 @@ function buildSlots() {
 
 // Nach Laden, Löschen oder Mitnehmen-Link: Kästchen neu aus dem Profil.
 function resetSlots() {
-  customChars = Object.keys(store.profile.custom);
+  customChars = Object.keys(store.profile.custom).filter((c) => !groupOf(c));
   extrasOn = readJson(EXTRA_KEY) === true || hasExtraCells();
   grid.setSlots(buildSlots());
 }
@@ -364,6 +377,11 @@ function updateProgress() {
   // Ausblenden nur, solange in den Zusatz-Durchgängen noch nichts steht.
   $('more-passes').hidden = !basisDone || (extrasOn && hasExtraCells());
   $('more-passes').textContent = extrasOn ? tr('Zusatz-Durchgänge ausblenden') : tr('+ {n} Durchgänge für mehr Abwechslung', { n: EXTRA_PASSES });
+  // Freiwillige Gruppen ebenso: einschalten nach der Basis, ausblenden, solange darin nichts steht
+  for (const g of GROUPS) {
+    $(`group-${g.id}`).hidden = !basisDone || groupFilled(g);
+    $(`group-${g.id}`).textContent = GROUP_TEXT[g.id][groupsOn.has(g.id) ? 1 : 0];
+  }
   $('undo').disabled = grid.undoStack.length === 0;
   updateTips(n);
 }
@@ -508,6 +526,20 @@ $('more-passes').addEventListener('click', () => {
   updateProgress();
   updatePageInfo();
 });
+for (const g of GROUPS) {
+  $(`group-${g.id}`).addEventListener('click', () => {
+    const on = !groupsOn.has(g.id);
+    if (on) groupsOn.add(g.id);
+    else groupsOn.delete(g.id);
+    grid.setSlots(buildSlots());
+    if (on) {
+      grid.goToKey(g.chars[0]);
+      toast(GROUP_HINT[g.id]);
+    }
+    updateProgress();
+    updatePageInfo();
+  });
+}
 // Wer gerade eben selbst geschrieben hat, will beim Setzen die eigene Schrift sehen.
 $('to-compose').addEventListener('click', () => {
   if (filledCount(store.profile) && settings.hand !== 'own') chooseHand('own');
@@ -1549,11 +1581,20 @@ $('missing').addEventListener('click', () => {
 });
 function writeMissing() {
   const targets = [];
-  for (const char of [...(currentLayout?.missing ?? []), ...(currentLayout?.approx ?? []), ...(currentLayout?.filled ?? [])]) {
-    if (CELL_CHARS.includes(char)) {
+  const approx = new Set(currentLayout?.approx ?? []);
+  for (const char of [...(currentLayout?.missing ?? []), ...approx, ...(currentLayout?.filled ?? [])]) {
+    // Ohne Akzent gesetzt (é als e): Es reicht, den Akzent einmal zu schreiben (R44)
+    const accents = approx.has(char) ? accentsOf(char)?.filter((a) => !store.getCell(a)?.length) : null;
+    if (accents?.length) {
+      groupsOn.add(groupOf(accents[0]).id);
+      targets.push(...accents);
+    } else if (CELL_CHARS.includes(char)) {
       const i = CELL_CHARS.indexOf(char);
       shownOptional.add(i); // auch ein freiwilliges Kästchen (Umlaut auf Englisch) bekommt Platz
       targets.push(i);
+    } else if (groupOf(char)) {
+      groupsOn.add(groupOf(char).id);
+      targets.push(char);
     } else if (isCustomChar(char)) {
       if (!customChars.includes(char)) customChars.push(char);
       targets.push(char);

@@ -1,10 +1,12 @@
 // Zeichen, die aus vorhandenen Strichen gebaut werden (R37): ² und ₂ aus Ziffern, • aus „.“,
 // ° aus „o“, → aus „-“ mit Spitze, ½ aus 1 / 2. Für die eigene und die fertigen Handschriften.
+// Akzente (R44): é aus e und dem Akzent-Kästchen ´.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { glyphTable } from '../src/profile.js';
-import { LOWER, UPPER } from '../src/charset.js';
+import { glyphTable, parseProfile } from '../src/profile.js';
+import { LOWER, UPPER, ACCENTS, groupOf, accentsOf } from '../src/charset.js';
+import { handoffLink, readHandoff } from '../src/handoff.js';
 import { layoutText, missingChars, FORMATS } from '../src/layout.js';
 import { presetProfile, loadFonts, PRESETS } from '../src/presets.js';
 import { MM } from '../src/pdf.js';
@@ -90,4 +92,86 @@ test('Agent: CO₂ und → auch mit fertiger Handschrift ohne Lücke', async () 
     const r = await makeHandwriting({ text: 'CO₂ → H₂O, 20 °C, • Punkt', hand, output: 'pdf' });
     assert.deepEqual(r.missing, [], hand);
   }
+});
+
+// ---- Akzente (R44): é aus e und ´ ----
+
+// Akzente, wie man sie in ihr Kästchen schreibt: zu groß und irgendwo, der Satz rückt sie zurecht
+const ACCENT_CELLS = {
+  '´': [[[0.33, -0.30], [0.50, -0.58]]],
+  '`': [[[0.33, -0.58], [0.50, -0.30]]],
+  '^': [[[0.26, -0.30], [0.38, -0.56], [0.50, -0.30]]],
+  '~': [[[0.22, -0.40], [0.30, -0.48], [0.40, -0.42], [0.48, -0.36], [0.56, -0.44]]],
+  '¨': [[[0.30, -0.45], [0.31, -0.46]], [[0.46, -0.45], [0.47, -0.46]]],
+  '¸': [[[0.38, -0.02], [0.40, 0.04], [0.46, 0.07], [0.42, 0.12], [0.35, 0.13]]],
+  'ˇ': [[[0.26, -0.56], [0.38, -0.30], [0.50, -0.56]]],
+};
+
+test('Akzente: é aus e und ´, ñ aus n und ~, ç mit Cedille; gemeldet wird nichts', () => {
+  const table = own(ACCENT_CELLS);
+  const r = set('José año garçon naïve Škoda Ǘ q\u0303', table);
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(r.approx, []);
+  // é: die Striche von e und dazu der Akzent
+  const strokes = (t) => set(t, table).pages[0].strokes.length;
+  assert.equal(strokes('é'), strokes('e') + 1);
+  assert.equal(strokes('ǘ'), strokes('u') + 3, 'zwei Akzente übereinander');
+  // Ohne die Akzent-Kästchen wie bisher: ohne Akzent gesetzt und gemeldet
+  assert.deepEqual(set('José año', own()).approx, ['é', 'ñ']);
+});
+
+test('Akzente: über der Mitte des Buchstabens mit Luft, Cedille unter der Grundlinie, i ohne Punkt', () => {
+  const table = own(ACCENT_CELLS);
+  const pageOf = (t) => set(t, table).pages[0].strokes;
+  const e = ink(pageOf('e'));
+  const all = pageOf('é');
+  const accent = ink(all.slice(-1));
+  assert.ok(accent.bottom > e.top + 0.08 && accent.top < e.top + 0.75, `über dem e: ${JSON.stringify({ e, accent })}`);
+  assert.ok(accent.top - accent.bottom <= 0.46, 'zu groß geschriebene Akzente werden kleiner');
+  const centre = (b) => (b.left + b.right) / 2;
+  assert.ok(Math.abs(centre(accent) - centre(e)) < 0.25 * XH, 'mittig');
+  // Großbuchstaben: Akzent flacher, aber über dem Buchstaben
+  const E = ink(pageOf('E'));
+  const acute = ink(pageOf('É').slice(-1));
+  assert.ok(acute.bottom > E.top && acute.top - acute.bottom <= 0.37, JSON.stringify(acute));
+  // Cedille unten am c
+  const cedilla = ink(pageOf('ç').slice(-1));
+  assert.ok(cedilla.top <= 0.05 && cedilla.bottom < -0.2, JSON.stringify(cedilla));
+  // í: der Punkt des i fällt weg, der Akzent kommt dazu
+  assert.equal(pageOf('í').length, pageOf('i').length);
+  // Eigenes Kästchen für é hat Vorrang vor e + ´
+  const mine = [[[0.1, -0.1], [0.2, -0.2]], [[0.1, -0.3], [0.2, -0.3]], [[0.15, -0.4], [0.16, -0.41]], [[0.1, 0], [0.2, 0]]];
+  assert.equal(set('é', own({ ...ACCENT_CELLS, é: mine })).pages[0].strokes.length, 4);
+});
+
+test('Akzente: fertige Handschriften setzen ć, ś, š aus ihren eigenen Akzenten (ˇ aus ^)', () => {
+  for (const p of PRESETS) {
+    const r = set('Ćwiczenie śnieg Škoda čeština ž ř ĉ ş', preset(p.id));
+    assert.deepEqual([r.missing, r.approx], [[], []], p.id);
+  }
+});
+
+test('Akzente: welche Kästchen ein Buchstabe braucht, und die Gruppe im Profil', () => {
+  assert.deepEqual(accentsOf('é'), ['´']);
+  assert.deepEqual(accentsOf('ǘ'), ['¨', '´']);
+  assert.deepEqual(accentsOf('Ç'), ['¸']);
+  assert.equal(accentsOf('ğ'), null, 'Breve gibt es nicht als Kästchen');
+  assert.equal(accentsOf('e'), null);
+  assert.deepEqual(ACCENTS, [...'´`^~¨¸ˇ']);
+  for (const a of ACCENTS) assert.equal(groupOf(a)?.id, 'accents');
+  // Gespeichert wie eigene Zeichen: Datei, Mitnehmen-Link und Abgleich kennen sie schon
+  const parsed = parseProfile({ app: 'handschrift', version: 1, cells: {}, custom: ACCENT_CELLS });
+  assert.deepEqual(Object.keys(parsed.custom).sort(), Object.keys(ACCENT_CELLS).sort());
+});
+
+test('Agent: Profil mit Akzenten setzt José ohne Meldung, Mitnehmen-Link behält sie', async () => {
+  const { cells } = presetProfile('print', fonts);
+  const profile = { app: 'handschrift', version: 1, cells, custom: { '´': ACCENT_CELLS['´'] } };
+  const r = await makeHandwriting({ text: 'José', profile, output: 'pdf' });
+  assert.deepEqual([r.missing, r.approx], [[], []]);
+  const without = await makeHandwriting({ text: 'José', profile: { ...profile, custom: {} }, output: 'pdf' });
+  assert.deepEqual(without.approx, ['é']);
+  const link = await handoffLink({ cells: {}, custom: { '´': ACCENT_CELLS['´'] }, text: 'José' }, 'https://siebwrite.de/app/');
+  const back = await readHandoff(link.slice(link.indexOf('#')));
+  assert.equal(back.custom['´'].length, 1);
 });

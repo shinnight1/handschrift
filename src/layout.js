@@ -6,10 +6,10 @@
 // (worksheet.js); beide nutzen denselben Setzer.
 
 import { MM } from './pdf.js?v=2fd5bb24';
-import { measureXHeight } from './profile.js?v=bca9fe87';
+import { measureXHeight } from './profile.js?v=95a1bbe4';
 import { densify } from './geometry.js?v=fb287a83';
 import { rng, hash } from './random.js?v=100ea841';
-import { isCustomChar } from './charset.js?v=8188ef8f';
+import { isCustomChar, MARKS } from './charset.js?v=d1339147';
 
 // Ränder in mm. A5 und A3 sind A4 mal 1/√2 bzw. √2; die Ränder wachsen nicht ganz mit,
 // so wie man auch auf A3 keine 3 cm Rand lässt.
@@ -85,6 +85,7 @@ function plan(unit, table) {
   const base = [...unit.replace(/[\p{M}\u200d]/gu, '')];
   if (!base.length) return { chars: [] }; // Akzent ohne Buchstaben: kein Platz, fehlt nicht
   if (base.length === 1 && base[0] === unit) return { chars: base };
+  if (built(unit, table)) return { chars: [unit] }; // „q̃“ aus q und ~ (R44)
   const all = base.every((c) => resolve(c, table));
   if (!all && EMOJI.test(unit)) return { missing: unit };
   return { chars: base, approx: all && /\p{M}/u.test(unit) && !EMOJI.test(unit) };
@@ -112,17 +113,20 @@ function resolve(char, table, depth = 0) {
   return null;
 }
 
-// ---- Gebaute Zeichen (R37) ----
+// ---- Gebaute Zeichen (R37, R44) ----
 // Zeichen, die eine Handschrift nicht als eigenes Kästchen hat, aus vorhandenen Strichen: ² und
 // ₂ aus Ziffern (kleiner, höher oder tiefer), • aus „.“, ° aus „o“, → aus „-“ mit Spitze, ½ aus
-// 1 / 2. Je Handschrift gemerkt, damit dieselben Varianten-Objekte wiederkommen (Varianten-Wechsel
-// im Wort, verdichtete Striche).
+// 1 / 2, Buchstaben mit Akzent aus Grundbuchstabe und Akzent. Je Handschrift gemerkt, damit
+// dieselben Varianten-Objekte wiederkommen (Varianten-Wechsel im Wort, verdichtete Striche).
 
 // Hoch- und tiefgestellt: 0,6-fach, höher oder tiefer, gemessen an der Höhe der Ziffern dieser
 // Handschrift. Auch für x^{2} und H_{2}O (R33).
 const SMALL = 0.6;
 const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 const SUBSCRIPTS = '₀₁₂₃₄₅₆₇₈₉';
+
+// Die Cedille hängt unten, alle anderen Akzente (charset.js, MARKS) stehen oben.
+const BELOW = new Set(['¸']);
 
 const BUILT = new WeakMap(); // Tabelle → {memo: Map(Zeichen → Folge oder null), Maße}
 function builtOf(table) {
@@ -165,7 +169,7 @@ function build(char, table) {
   if (char === '°') return all(one('o', 0.45, m.top - 0.45)); // klein, oben bündig mit den Ziffern
   if (char === '½') return all(one('1', SMALL, m.top - SMALL * m.digit), one('/', 0.8), one('2', SMALL));
   if (char === '→') return arrow(table);
-  return null;
+  return accented(char, table);
 }
 
 function inkBox(strokes) {
@@ -233,6 +237,67 @@ function bullet(table) {
       return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
     });
     return reshaped(v, '•', [spiral]);
+  });
+  return [{ variants, scale: 1 }];
+}
+
+// ˇ fehlt den fertigen Handschriften: dann ein ^ auf dem Kopf.
+function accentForms(table, accent) {
+  if (table.has(accent)) return table.get(accent);
+  if (accent !== 'ˇ' || !table.has('^')) return null;
+  return table.get('^').map((v) => {
+    const b = inkBox(v.strokes);
+    return { ...v, strokes: v.strokes.map((st) => st.map(([x, y]) => [x, b.minY + b.maxY - y])) };
+  });
+}
+
+// é aus e und ´ (R44): eigene Kästchen für é haben Vorrang (resolve). Der Akzent sitzt mittig
+// über dem oberen Teil des Buchstabens, mit etwas Luft, die Cedille unter dem unteren Teil. Wie
+// groß und wo er im Kästchen geschrieben wurde, zählt nicht; zu große werden kleiner. Unter
+// einem Akzent verliert i (und j) seinen Punkt. Mehrere Akzente stehen übereinander.
+function accented(char, table) {
+  const [base, ...marks] = char.normalize('NFD');
+  if (!marks.length || !table.has(base)) return null;
+  const accents = [];
+  for (const m of marks) {
+    const forms = MARKS[m] ? accentForms(table, MARKS[m]) : null;
+    if (!forms?.length) return null;
+    accents.push({ below: BELOW.has(MARKS[m]), forms });
+  }
+  const { xh } = metrics(table);
+  const variants = table.get(base).map((v, i) => {
+    const height = (y) => -(y + v.shift); // über der Grundlinie, in Glyphen-Einheiten
+    let strokes = v.strokes;
+    if ((base === 'i' || base === 'j') && accents.some((a) => !a.below)) {
+      const rest = strokes.filter((st) => Math.min(...st.map(([, y]) => height(y))) < 1.1 * xh);
+      if (rest.length) strokes = rest;
+    }
+    const pts = strokes.flat();
+    const top = Math.max(...pts.map(([, y]) => height(y)));
+    const bottom = Math.min(...pts.map(([, y]) => height(y)));
+    const centre = (lo, hi) => {
+      const xs = pts.filter(([, y]) => height(y) >= lo && height(y) <= hi).map(([x]) => x);
+      return xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : (v.minX + v.maxX) / 2;
+    };
+    const tall = top > 1.25 * xh; // Großbuchstabe oder Oberlänge: flacher, näher dran
+    const out = [...strokes];
+    let above = top;
+    for (const { below, forms } of accents) {
+      const form = forms[i % forms.length];
+      const b = inkBox(form.strokes);
+      const k = Math.min(1,
+        (0.8 * xh) / Math.max(b.maxX - b.minX, 1e-6),
+        ((below ? 0.5 : tall ? 0.36 : 0.45) * xh) / Math.max(b.maxY - b.minY, 1e-6));
+      const cx = below ? centre(bottom, bottom + 0.3 * xh) : centre(top - 0.3 * xh, top);
+      const mid = (b.minX + b.maxX) / 2;
+      // Höhe über der Grundlinie, auf der die Unterkante (oben) bzw. Oberkante (Cedille) liegt
+      const at = below ? bottom + 0.02 * xh : above + (tall ? 0.1 : 0.16) * xh;
+      const place = ([x, y]) => [cx + (x - mid) * k, -(below ? at - (y - b.minY) * k : at + (b.maxY - y) * k) - v.shift];
+      out.push(...form.strokes.map((st) => st.map(place)));
+      if (!below) above = at + (b.maxY - b.minY) * k;
+    }
+    const box = inkBox(out);
+    return { ...v, char, strokes: out, minY: box.minY, maxY: box.maxY };
   });
   return [{ variants, scale: 1 }];
 }

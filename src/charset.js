@@ -39,6 +39,27 @@ const CELL_GROUPS = [
 // ein einzelnes sichtbares Zeichen, das nicht schon ein eigenes Kästchen hat.
 const isCustomChar = (c) => typeof c === 'string' && /^[\p{L}\p{N}\p{P}\p{S}]$/u.test(c) && !CELL_CHARS.includes(c);
 
+// Freiwillige Kästchengruppen. Sie liegen wie eigene Zeichen unter custom, mit dem Zeichen als
+// Schlüssel: So bleiben die Nummern der Kästchen oben gleich, und Sichern, Mitnehmen-Link und
+// Abgleich kennen sie schon. Akzente (R44): jeden einmal schreiben, der Satz setzt ihn auf jeden
+// Buchstaben (é aus e und ´, layout.js). Die App zeigt eine Gruppe, wenn man sie einschaltet,
+// über „Fehlt“ hinkommt oder schon etwas darin steht.
+const ACCENTS = [...'´`^~¨¸ˇ'];
+const GROUPS = [
+  { id: 'accents', group: 'Akzente', chars: ACCENTS },
+];
+const groupOf = (c) => GROUPS.find((g) => g.chars.includes(c)) ?? null;
+
+// Kombinierende Akzente (nach NFD) und das Kästchen, aus dem sie kommen
+const MARKS = { '\u0301': '´', '\u0300': '`', '\u0302': '^', '\u0303': '~', '\u0308': '¨', '\u0327': '¸', '\u030c': 'ˇ' };
+// Welche Akzent-Kästchen ein Buchstabe braucht (é → ´, ǘ → ¨ ´), oder null, wenn er keinen
+// Akzent hat oder einen, den es nicht als Kästchen gibt (ğ, å).
+function accentsOf(char) {
+  const [, ...marks] = String(char).normalize('NFD');
+  const out = marks.map((m) => MARKS[m]);
+  return out.length && out.every(Boolean) ? out : null;
+}
+
 // Zeichen, deren Unterkante auf der Grundlinie liegt. Bei ihnen wird die
 // geschriebene Unterkante leicht auf die Grundlinie gezogen.
 const SITS_ON_BASELINE = new Set([
@@ -59,4 +80,4 @@ const GUIDES = { ascender: 0.18, xline: 0.46, baseline: 0.7 };
 const fromTop = (glyphY) => glyphY + GUIDES.baseline;
 const toGlyphY = (fractionFromTop) => fractionFromTop - GUIDES.baseline;
 
-export { LOWER, UPPER, DIGITS, PUNCT, FREQUENT, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, CELL_CHARS, CELL_GROUPS, isCustomChar, SITS_ON_BASELINE, X_HEIGHT_CHARS, BOX_ASPECT, GUIDES, fromTop, toGlyphY };
+export { LOWER, UPPER, DIGITS, PUNCT, FREQUENT, FIRST_PASS, BASE_CELLS, EXTRA_PASSES, CELL_CHARS, CELL_GROUPS, isCustomChar, ACCENTS, GROUPS, groupOf, MARKS, accentsOf, SITS_ON_BASELINE, X_HEIGHT_CHARS, BOX_ASPECT, GUIDES, fromTop, toGlyphY };
