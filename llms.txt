@@ -35,8 +35,8 @@ Siebwrite ist eine kostenlose Web-App, die getippten Text in die eigene Handschr
 - [Fill in a worksheet in your own handwriting](https://siebwrite.de/en/fill-in-worksheet-handwriting/): fill in a PDF, photo or scan, with a before/after picture and the limits (English)
 - [Getippten Text in deine eigene Handschrift umwandeln](https://siebwrite.de/text-in-handschrift-umwandeln/): Text zu Handschrift ohne GoodNotes-Bezug, PDF und Druck, Grenzen (German)
 - [Turn typed text into your own handwriting](https://siebwrite.de/en/text-to-handwriting/): text to handwriting in general, PDF and printing, limits (English)
-- [Lernzettel und Karteikarten in deiner eigenen Handschrift](https://siebwrite.de/lernzettel-karteikarten-handschrift/): Lernzettel aus Notizen; ein Karteikartenformat gibt es noch nicht, Formeln setzt Siebwrite nicht (German)
-- [Study notes and flashcards in your own handwriting](https://siebwrite.de/en/study-notes-flashcards-handwriting/): study sheets from notes; no flashcard format yet, no formulas (English)
+- [Lernzettel und Karteikarten in deiner eigenen Handschrift](https://siebwrite.de/lernzettel-karteikarten-handschrift/): Lernzettel aus Notizen, mit Hochzahlen und einfachen Brüchen; ein Karteikartenformat gibt es noch nicht (German)
+- [Study notes and flashcards in your own handwriting](https://siebwrite.de/en/study-notes-flashcards-handwriting/): study sheets from notes, with exponents and simple fractions; no flashcard format yet (English)
 - [Deine Handschrift, wenn dir das Schreiben schwerfällt](https://siebwrite.de/handschrift-ohne-schreiben/): Dysgrafie, Tremor, verletzte Hand; Alphabet in Etappen, Nachteilsausgleich klärt die Schule (German)
 - [Your handwriting when writing is hard for you](https://siebwrite.de/en/handwriting-when-writing-is-hard/): dysgraphia, tremor, an injured hand; alphabet in several sittings, accommodations are up to the school (English)
 

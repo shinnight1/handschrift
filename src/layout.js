@@ -77,6 +77,20 @@ const UNITS = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\p{M}*(?:\u200
 const units = (word) => word.match(UNITS) ?? [];
 const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
 
+// Formeln (R33): x^{2} hochgestellt, H_{2}O tiefgestellt, {a+b}/{2} als Bruch mit gezogenem
+// Strich. Nur mit geschweiften Klammern, damit Text bleibt, wie er ist: km/h, und/oder, 24/7,
+// 12/24/2026, max_muster@web.de, snake_case und x^2. Drinnen darf eine Ebene Klammern stehen
+// (e^{x_{1}}, {x^{2}}/{2}). Leerzeichen in einer Formel trennen keine Wörter, ein Bruch bricht
+// nicht um: Sie werden vor dem Teilen zu TIE (cleanText lässt kein solches Zeichen im Text).
+const INNER = String.raw`(?:[^{}\n]|\{[^{}\n]*\})+`;
+const FORMULA = new RegExp(String.raw`([\^_])\{(${INNER})\}|\{(${INNER})\}\/\{(${INNER})\}`, 'g');
+const TIE = '\u0000';
+const tieFormulas = (s) => s.replace(FORMULA, (m) => m.replaceAll(' ', TIE));
+// Was in den Formeln steht, ohne ihre Schreibweise (für missingChars)
+const formulaText = (s) => s.replace(FORMULA, (m, op, inner, num, den) => ` ${formulaText(op ? inner : `${num} ${den}`)} `);
+// Zähler und Nenner im Bruch, Anteil der Schriftgröße (hoch- und tiefgestellt: SMALL)
+const FRACTION = 0.7;
+
 // Wie ein Zeichen aus mehreren Codepunkten gesetzt wird. chars: einzeln zu setzen (fehlt eins
 // davon, wird nur das zur Lücke); missing: das Ganze fehlt (ein Emoji); approx: ohne Akzent
 // gesetzt, den es nicht als ein Zeichen gibt („q̃“ als q, wie é als e).
@@ -364,8 +378,8 @@ function typesetter(table, o) {
 
   // Ein Wort mit seinem Zufall r. Im selben Wort kommt dieselbe Variante nicht zweimal
   // hintereinander („Kaffee“), über Wörter hinweg darf sie: Sonst hinge jedes Wort am vorigen.
-  function wordGlyphs(w, r) {
-    const lastVariant = new Map();
+  // Formeln darin (FORMULA) werden je eine Glyphe aus Teilen, ihr Inhalt ist wieder ein Wort.
+  function wordGlyphs(w, r, lastVariant = new Map()) {
     // Ein Zeichen, wie man es liest (units): Emoji aus mehreren Teilen und Flaggen am Stück
     const unit = (u) => {
       const p = plan(u, table);
@@ -373,7 +387,105 @@ function typesetter(table, o) {
       if (p.approx) approx.add(u);
       return p.chars.flatMap((c) => instance(c, r, lastVariant));
     };
-    return units(w).flatMap(unit);
+    const plain = (t) => t.split(TIE).flatMap((part, i) => [...(i ? [spacer()] : []), ...units(part).flatMap(unit)]);
+    if (!w.includes('{')) return plain(w);
+    const out = [];
+    let at = 0;
+    for (const m of w.matchAll(FORMULA)) {
+      out.push(...plain(w.slice(at, m.index)), formula(m, r, lastVariant));
+      at = m.index + m[0].length;
+    }
+    return [...out, ...plain(w.slice(at))];
+  }
+
+  // ---- Formeln (R33) ----
+  // Eine Formel ist eine Glyphe aus Teilen {g, dx, dy} (Punkte, ab ihrer linken Kante und ihrer
+  // Grundlinie), mit ihrem Umriss top/bottom (über der Grundlinie positiv). So bricht sie nicht
+  // um, und placeLine() zeichnet die Teile mit Welle und Einzug der Zeile.
+  const letterGap = (r) => xhPt * Math.max(o.minGap, o.letterSpacing + n * 0.05 * r.gauss());
+  const spacer = () => ({ spacer: true, width: 0.5 * Math.max(0.3, o.wordSpacing) * xhPt, f: 1, rot: 0, dy: 0, gap: 0 });
+  const group = (parts, width, gap, top, bottom) => ({ parts, width, gap, top, bottom, f: 1, rot: 0, dy: 0 });
+
+  function formula([, op, inner, num, den], r, lastVariant) {
+    const m = metrics(table);
+    if (op) {
+      const b = row(wordGlyphs(inner, r, lastVariant), SMALL);
+      const rise = (op === '^' ? m.sup : m.sub) * xhPt;
+      return group(b.parts.map((p) => ({ ...p, dy: p.dy - rise })), b.width, letterGap(r), b.top + rise, b.bottom + rise);
+    }
+    // Bruch: Zähler und Nenner kleiner und mittig, dazwischen der Bruchstrich. Nenner aus Ziffern
+    // und aus kleinen Buchstaben stehen gleich tief.
+    const a = row(wordGlyphs(num, r, lastVariant), FRACTION);
+    const b = row(wordGlyphs(den, r, lastVariant), FRACTION);
+    const pad = 0.15 * xhPt;
+    const width = Math.max(a.width, b.width) + 2 * pad;
+    const bar = fractionBar(width - pad, r);
+    const clear = 0.2 * xhPt;
+    const up = bar.axis + clear - a.bottom;
+    const down = Math.max(b.top, FRACTION * m.digit * xhPt) + clear - bar.axis;
+    const centred = (p, w, dy) => ({ ...p, dx: p.dx + (width - w) / 2, dy: p.dy + dy });
+    return group([
+      ...a.parts.map((p) => centred(p, a.width, -up)),
+      { g: bar.g, dx: pad / 2, dy: 0 },
+      ...b.parts.map((p) => centred(p, b.width, down)),
+    ], width, letterGap(r), up + a.top, b.bottom - down);
+  }
+
+  // Glyphen nebeneinander, um k verkleinert: Teile und Umriss (Punkte)
+  function row(glyphs, k) {
+    const parts = [];
+    let x = 0;
+    let top = 0;
+    let bottom = 0;
+    glyphs.forEach((g, i) => {
+      if (i) x += glyphs[i - 1].gap * k;
+      const small = shrink(g, k);
+      parts.push({ g: small, dx: x, dy: 0 });
+      const e = extent(small);
+      top = Math.max(top, e.top);
+      bottom = Math.min(bottom, e.bottom);
+      x += small.width;
+    });
+    return { parts, width: x, top, bottom };
+  }
+
+  function shrink(g, k) {
+    const out = { ...g, f: g.f * k, width: g.width * k, gap: g.gap * k, dy: g.dy * k };
+    if (g.parts) {
+      out.parts = g.parts.map((p) => ({ g: shrink(p.g, k), dx: p.dx * k, dy: p.dy * k }));
+      out.top = g.top * k;
+      out.bottom = g.bottom * k;
+    }
+    return out;
+  }
+
+  // Umriss einer Glyphe über ihrer Grundlinie (Punkte, oben positiv), ohne Neigung
+  function extent(g) {
+    if (g.parts) return { top: g.top - g.dy, bottom: g.bottom - g.dy };
+    if (g.spacer) return { top: 0, bottom: 0 };
+    if (g.blank) return { top: 1.5 * xhPt * g.f - g.dy, bottom: -0.25 * xhPt * g.f - g.dy };
+    const v = g.variant;
+    return { top: -(g.dy + (v.minY + v.shift) * s * g.f), bottom: -(g.dy + (v.maxY + v.shift) * s * g.f) };
+  }
+
+  // Bruchstrich: der eigene Bindestrich, auf die Breite des Bruchs gezogen, auf der Höhe, auf der
+  // er als Minus steht (zwischen 0,3 und 0,8 x-Höhen). Ohne Bindestrich ein gerader Strich.
+  // axis: Höhe der Mitte über der Grundlinie (Punkte).
+  function fractionBar(length, r) {
+    const { xh } = metrics(table);
+    const len = length / s;
+    const dash = table.has('-') ? r.pick(table.get('-')) : null;
+    let strokes = [[[0, -0.5 * xh], [len / 2, -0.52 * xh], [len, -0.5 * xh]]];
+    if (dash) {
+      const ink = inkBox(dash.strokes);
+      const k = len / Math.max(ink.maxX - ink.minX, 1e-6);
+      const mid = -((ink.minY + ink.maxY) / 2 + dash.shift);
+      const lift = Math.min(0.8 * xh, Math.max(0.3 * xh, mid)) - mid;
+      strokes = dash.strokes.map((st) => st.map(([x, y]) => [(x - ink.minX) * k, y + dash.shift - lift]));
+    }
+    const b = inkBox(strokes);
+    const variant = { char: '-', strokes, minX: 0, maxX: len, minY: b.minY, maxY: b.maxY, shift: 0 };
+    return { g: { variant, f: 1, rot: 0, dy: 0, width: length, gap: 0 }, axis: -((b.minY + b.maxY) / 2) * s };
   }
 
   function instance(char, r, lastVariant) {
@@ -412,7 +524,7 @@ function typesetter(table, o) {
       // Je Wort ein eigener Zufall: Startwert, Wort und wievieltes Vorkommen im Absatz. Der
       // Wortabstand davor kommt aus demselben, auch am Zeilenanfang, wo er wegfällt.
       const seen = new Map();
-      const words = paragraph.split(/ +/).filter(Boolean).map((text) => {
+      const words = tieFormulas(paragraph).split(/ +/).filter(Boolean).map((text) => {
         const k = seen.get(text) ?? 0;
         seen.set(text, k + 1);
         const r = rng(hash(o.seed, text, k));
@@ -459,32 +571,41 @@ function typesetter(table, o) {
     const slope = n * 0.005 * r.gauss();
     const wander = (x) => amp * Math.sin((2 * Math.PI * x) / wavelength + phase) + slope * x;
 
+    // Eine Glyphe ab x auf die Grundlinie base; eine Formel Teil für Teil
+    const draw = (g, x, base) => {
+      const by = base + g.dy;
+      if (g.parts) {
+        for (const p of g.parts) draw(p.g, x + p.dx, by + p.dy);
+        return;
+      }
+      if (g.spacer) return;
+      if (g.blank) {
+        // Von gut der Höhe eines Großbuchstabens bis knapp unter die Grundlinie
+        blanks?.push({ x, y: by - 1.5 * xhPt * g.f, w: g.width, h: 1.75 * xhPt * g.f, char: g.blank });
+        return;
+      }
+      const { variant, f, rot } = g;
+      const cos = Math.cos(rot);
+      const sin = Math.sin(rot);
+      const cx = g.width / 2;
+      for (const st of denseStrokes(variant)) {
+        sink.push({
+          width: penPt,
+          points: st.map(([u, v]) => {
+            const lx = (u - variant.minX) * s * f - cx;
+            const ly = (v + variant.shift) * s * f;
+            return [x + cx + lx * cos - ly * sin, by + lx * sin + ly * cos];
+          }),
+        });
+      }
+    };
+
     let x = left;
     for (const word of line) {
       x += word.space;
       word.glyphs.forEach((g, gi) => {
         if (gi) x += word.glyphs[gi - 1].gap;
-        const { variant, f, rot } = g;
-        const cos = Math.cos(rot);
-        const sin = Math.sin(rot);
-        const cx = g.width / 2;
-        const by = baseline + wander(x - left) + g.dy;
-        if (g.blank) {
-          // Von gut der Höhe eines Großbuchstabens bis knapp unter die Grundlinie
-          blanks?.push({ x, y: by - 1.5 * xhPt, w: g.width, h: 1.75 * xhPt, char: g.blank });
-          x += g.width;
-          return;
-        }
-        for (const st of denseStrokes(variant)) {
-          sink.push({
-            width: penPt,
-            points: st.map(([u, v]) => {
-              const lx = (u - variant.minX) * s * f - cx;
-              const ly = (v + variant.shift) * s * f;
-              return [x + cx + lx * cos - ly * sin, by + lx * sin + ly * cos];
-            }),
-          });
-        }
+        draw(g, x, baseline + wander(x - left));
         x += g.width;
       });
     }
@@ -623,7 +744,7 @@ function layoutBox(text, table, box, options = {}) {
  */
 function missingChars(text, table) {
   const out = new Set();
-  for (const u of new Set(cleanText(text).split(/\s+/).flatMap(units))) {
+  for (const u of new Set(formulaText(cleanText(text)).split(/\s+/).flatMap(units))) {
     const p = plan(u, table);
     if (p.missing) out.add(p.missing);
     else for (const c of p.chars) if (!resolve(c, table)) out.add(c);

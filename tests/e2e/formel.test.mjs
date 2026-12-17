@@ -1,8 +1,9 @@
 // Browser-Test: Formeln (R33). Mathe-Zeichen als freiwillige Kästchengruppe: nach der Basis ein
 // Knopf, „Fehlt: ≤“ führt in die Gruppe, ein geschriebenes ≤ steht danach ohne Meldung im Satz.
+// Hoch, tief und Brüche: Hinweis unter dem Textfeld, Satz ohne Lücke, auch über den Text-Link.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSite, openApp, stroke, textOf } from './harness.mjs';
+import { openSite, openApp, stroke, textOf, download, latin1 } from './harness.mjs';
 import { FIRST_PASS } from '../../src/charset.js';
 
 const site = await openSite();
@@ -75,6 +76,38 @@ test('Mathe-Zeichen auf Englisch: Knopf und Gruppe heißen „Maths“', { skip:
   await page.click('#group-math');
   await toast(page, 'Write each symbol as high and as large');
   assert.match(await page.textContent('#page-group'), /Maths/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+const FORMULAS = 'x^{2} + y^{2} = r^{2}, H_{2}O, {1}/{2} + {a + b}/{c}, km/h und 24/7';
+
+test('Formeln im Setzen: Hinweis unter dem Textfeld, x^{2}, H_{2}O und {1}/{2} ohne Lücke, auch per Text-Link', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('desktop');
+  await openApp(page, `${site.url}app/#text=${encodeURIComponent(FORMULAS)}&hand=print`);
+  assert.equal(await page.inputValue('#text'), FORMULAS, 'der Text-Link lässt die Schreibweise stehen');
+  await page.waitForFunction(() => !document.getElementById('save-pdf').disabled);
+  assert.equal(await page.textContent('#text-help'), 'Hoch- und tiefgestellt schreibst du als x^{2} und H_{2}O, Brüche als {1}/{2}.');
+  assert.equal(await page.isHidden('#missing'), true, 'weder Klammern noch ^ und _ fehlen');
+
+  // Ein Zeichen, das fehlt, meldet die App; danach wieder die Formel: nichts fehlt
+  await page.fill('#text', 'a ≤ b');
+  assert.equal(await textOf(page, '#missing-chars', 'Fehlt: ≤'), 'Fehlt: ≤');
+  await page.fill('#text', FORMULAS);
+  await page.waitForSelector('#missing', { state: 'hidden' });
+  const pdf = await download(page, '#save-pdf');
+  assert.match(latin1(pdf.bytes.subarray(0, 5)), /^%PDF/);
+
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Formeln auf Englisch (Handy): Hinweis unter dem Textfeld', { skip: site.skip }, async () => {
+  const { page, errors, context } = await site.newPage('phone');
+  await openApp(page, `${site.url}en/app/#text=${encodeURIComponent(FORMULAS)}&hand=print`);
+  await page.waitForFunction(() => !document.getElementById('save-pdf').disabled);
+  assert.equal(await page.textContent('#text-help'), 'Write superscript and subscript as x^{2} and H_{2}O, fractions as {1}/{2}.');
+  assert.equal(await page.isHidden('#missing'), true);
   assert.deepEqual(errors, []);
   await context.close();
 });
