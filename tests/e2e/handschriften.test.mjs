@@ -22,6 +22,12 @@ const handCells = (page, name) => page.evaluate((n) => {
   const entry = JSON.parse(localStorage.getItem('handschrift.hands.v1')).list.find((h) => h.name === n);
   return entry ? Object.keys(JSON.parse(localStorage.getItem(`handschrift.hand.${entry.id}.v1`)).cells) : null;
 }, name);
+// Der Schritt wechselt die Ansicht erst mit hashchange. Auf langsamen Maschinen (CI) maß der Test
+// sonst Knöpfe, bevor „Setzen“ zu sehen war (boundingBox null).
+async function toSetzen(page) {
+  await page.click('a.step[data-view="setzen"]');
+  await page.waitForSelector('#view-setzen:not([hidden])');
+}
 const tiles = (page) => page.$$eval('#hands label.hand-own', (ls) => ls.map((l) => `${l.querySelector('.hand-name').textContent}${l.querySelector('input').checked ? '*' : ''}`));
 
 async function nameHand(page, name) {
@@ -38,7 +44,7 @@ for (const device of ['desktop', 'phone']) {
     await writeCells(page, 3, { pointer });
     const mainRaw = (await storage(page))['handschrift.profile.v1'];
     assert.equal(await page.isVisible('#hand-now'), false, 'mit einer Handschrift kein Wort davon');
-    await page.click('a.step[data-view="setzen"]');
+    await toSetzen(page);
     assert.equal(await page.isVisible('#hand-tools'), false);
     assert.equal(await page.isVisible('#hand-note'), false);
 
@@ -66,7 +72,7 @@ for (const device of ['desktop', 'phone']) {
     // Neu laden: „Oma“ ist noch gewählt
     await reloadApp(page);
     assert.equal(await textOf(page, '#count', '2'), '2');
-    await page.click('a.step[data-view="setzen"]');
+    await toSetzen(page);
     assert.deepEqual(await tiles(page), ['Meine', 'Oma*']);
     assert.equal(await page.textContent('#hand-note'), '„Oma“ liegt nur auf diesem Gerät.');
     for (const id of ['hand-new', 'hand-rename', 'hand-delete']) {
@@ -102,7 +108,7 @@ for (const device of ['desktop', 'phone']) {
     await page.click('a.step[data-view="schreiben"]');
     assert.equal(await textOf(page, '#count', '3'), '3');
     assert.equal(await page.textContent('#hand-now'), 'Du schreibst die Handschrift „Meine“.');
-    await page.click('a.step[data-view="setzen"]');
+    await toSetzen(page);
 
     // Umbenennen
     await page.click('label:has(input[value^="own:"])');
@@ -139,7 +145,7 @@ test('Mehrere Handschriften: eine neue, leere ist ehrlich leer, zurück geht es 
   const { page, errors, context } = await site.newPage('ipad');
   await openApp(page, `${site.url}app/`);
   await writeCells(page, 2, { pointer: 'touch' });
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.click('#hand-new');
   await nameHand(page, 'Emil');
   await page.waitForSelector('#view-schreiben:not([hidden])');
@@ -148,11 +154,11 @@ test('Mehrere Handschriften: eine neue, leere ist ehrlich leer, zurück geht es 
   assert.equal(await index(page).then((i) => i.list.length), 0);
   assert.equal(await textOf(page, '#count', '2'), '2');
 
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.click('#hand-new');
   await nameHand(page, 'Emil');
   await page.waitForSelector('#view-schreiben:not([hidden])');
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.waitForSelector('#compose-empty:not([hidden])');
   assert.equal(await page.textContent('#empty-title'), '„Emil“ ist noch leer');
   assert.equal(await page.textContent('#empty-other'), '„Meine“ nehmen');
@@ -167,7 +173,7 @@ test('Mehrere Handschriften: eine neue, leere ist ehrlich leer, zurück geht es 
   await Promise.all([page.waitForEvent('load'), page.click('#ask-actions button:has-text("Alle Daten löschen")')]);
   await page.waitForSelector('html[data-ready]', { state: 'attached' });
   assert.deepEqual(await storage(page), {});
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   assert.deepEqual(await tiles(page), ['Meine*']);
   assert.deepEqual(errors, []);
   await context.close();
@@ -178,12 +184,12 @@ async function fromLea(cells, text) {
   const a = await site.newPage('desktop');
   await openApp(a.page, `${site.url}app/`);
   await writeCells(a.page, cells);
-  await a.page.click('a.step[data-view="setzen"]');
+  await toSetzen(a.page);
   // Mit einer weiteren Handschrift lässt sich auch die Haupt-Handschrift umbenennen
   await a.page.click('#hand-new');
   await nameHand(a.page, 'Tmp');
   await a.page.waitForSelector('#view-schreiben:not([hidden])');
-  await a.page.click('a.step[data-view="setzen"]');
+  await toSetzen(a.page);
   await a.page.click('#empty-other');
   await a.page.click('#hand-rename');
   await nameHand(a.page, 'Lea');
@@ -203,7 +209,7 @@ for (const device of ['desktop', 'phone']) {
     const { page, errors, context } = await site.newPage(device);
     await openApp(page, `${site.url}app/`);
     await writeCells(page, 3, { pointer: pointerOf(device), shape: 1 });
-    await page.click('a.step[data-view="setzen"]');
+    await toSetzen(page);
     await page.fill('#text', 'Mein Brief');
     const mainRaw = (await storage(page))['handschrift.profile.v1'];
 
@@ -284,13 +290,13 @@ const buttons = (page, selector) => page.$$eval(`${selector} button`, (b) => b.m
 // Haupt-Handschrift (3 Kästchen, umbenannt in „Lena“) und „Oma“ (2 Kästchen), gewählt ist `pick`
 async function twoHands(page, pick) {
   await writeCells(page, 3);
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.click('#hand-new');
   await nameHand(page, 'Oma');
   await page.waitForSelector('#view-schreiben:not([hidden])');
   await page.waitForSelector('#toast', { state: 'hidden', timeout: 15_000 });
   await writeCells(page, 2, { shape: 1 });
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.click('label:has(input[name="hand"][value="own"])');
   await page.click('#hand-rename');
   await nameHand(page, 'Lena');
@@ -332,7 +338,7 @@ test('Handy: Ein Name mit 40 Zeichen macht die Seite nicht breiter als den Bilds
   const { page, errors, context } = await site.newPage('phone');
   await openApp(page, `${site.url}app/`);
   await writeCells(page, 2, { pointer: 'touch' });
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   const name = 'Hildegard-Wilhelmine Müller-Lüdenscheidt';
   assert.equal(name.length, 40);
   // Alles, was den Namen trägt, bleibt im Fenster
@@ -345,13 +351,13 @@ test('Handy: Ein Name mit 40 Zeichen macht die Seite nicht breiter als den Bilds
   await page.click('#hand-new');
   await nameHand(page, name);
   await page.waitForSelector('#view-schreiben:not([hidden])');
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.waitForSelector('#compose-empty:not([hidden])');
   assert.deepEqual(await fits('leer'), []);
   await page.click('a.step[data-view="schreiben"]');
   await page.waitForSelector('#toast', { state: 'hidden', timeout: 15_000 });
   await writeCells(page, 1, { pointer: 'touch', shape: 1 });
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.waitForSelector('#hand-tools:not([hidden])');
   assert.deepEqual(await fits('Auswahl'), []);
   assert.equal(await page.textContent('#hand-rename'), `„${name}“ umbenennen`);
@@ -402,7 +408,7 @@ test('Google Drive: Weitere Handschriften anlegen, beschreiben, wechseln und lö
   const writes = patches(drive);
 
   // Anlegen und beschreiben
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.click('#hand-new');
   assert.match(await page.textContent('#hand-dialog-text'), /mit Google abgeglichen wird nur „Meine“/);
   await nameHand(page, 'Oma');
@@ -415,7 +421,7 @@ test('Google Drive: Weitere Handschriften anlegen, beschreiben, wechseln und lö
   assert.equal(await page.getAttribute('#cloud-btn', 'data-state'), 'cloud', 'die Haupt-Handschrift bleibt abgeglichen');
 
   // Ehrlich: was abgeglichen wird
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   assert.equal(await page.textContent('#hand-note'), '„Oma“ liegt nur auf diesem Gerät. Mit Google abgeglichen wird nur „Meine“.');
   await page.click('#cloud-btn');
   assert.equal(await textOf(page, '#cloud-hands', /nur „Meine“/), 'Mit Google abgeglichen wird nur „Meine“. Deine anderen Handschriften liegen nur auf diesem Gerät.');
@@ -483,7 +489,7 @@ test('Google Drive: Die Frage zum Link folgt der Wahl; „„Oma“ ersetzen“ 
   await page.click('#hand-new');
   await nameHand(page, 'Emil');
   await page.waitForSelector('#view-schreiben:not([hidden])');
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   assert.match(await page.textContent('#goodnotes-result'), /Gewählt ist hier „Emil“, sie ist noch leer\./);
   await page.click('#empty-other');
   assert.match(await page.textContent('#goodnotes-result'), /Gewählt ist hier „Lena“ mit 3\./);
@@ -511,13 +517,13 @@ test('Google Drive: Mitten im Abgleich eine weitere gewählt und beschrieben: Dr
   await drive.install(context);
   await openApp(page, `${site.url}app/`);
   await writeCells(page, 3);
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.click('#hand-new');
   await nameHand(page, 'Oma');
   await page.waitForSelector('#view-schreiben:not([hidden])');
   await page.waitForSelector('#toast', { state: 'hidden', timeout: 15_000 });
   await writeCells(page, 2, { shape: 1 });
-  await page.click('a.step[data-view="setzen"]');
+  await toSetzen(page);
   await page.click('label:has(input[name="hand"][value="own"])');
   await signIn(page);
   await until(() => drive.cells().length === 3, 'Haupt-Handschrift hochgeladen');
@@ -533,11 +539,11 @@ test('Google Drive: Mitten im Abgleich eine weitere gewählt und beschrieben: Dr
   let failed = null;
   drive.afterRead = async () => { try { await during(); } catch (e) { failed = e; } };
   const during = async () => {
-    await page.click('a.step[data-view="setzen"]');
+    await toSetzen(page);
     await page.click('label:has(input[value^="own:"])');
     await page.click('a.step[data-view="schreiben"]');
     await writeCells(page, 3, { shape: 1 });
-    await page.click('a.step[data-view="setzen"]');
+    await toSetzen(page);
     await page.click('#hand-new');
     await nameHand(page, 'Emil');
     switched = true;
