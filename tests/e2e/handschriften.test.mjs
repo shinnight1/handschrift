@@ -71,6 +71,17 @@ for (const device of ['desktop', 'phone']) {
     assert.equal(await page.textContent('#hand-note'), '„Oma“ liegt nur auf diesem Gerät.');
     for (const id of ['hand-new', 'hand-rename', 'hand-delete']) {
       const box = await page.locator(`#${id}`).boundingBox();
+      // In CI war ein Knopf hier zweimal unsichtbar (lokal nie). Dann sagt die Meldung, was ihn verbirgt.
+      const why = box ? '' : await page.evaluate((id) => {
+        const hidden = [];
+        for (let el = document.getElementById(id); el; el = el.parentElement) {
+          if (el.hidden || getComputedStyle(el).display === 'none') hidden.push(el.id || el.className || el.nodeName);
+        }
+        const toast = document.getElementById('toast');
+        const open = [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join(', ') || '-';
+        return `${id} unsichtbar, verborgen durch: ${hidden.join(' < ') || '-'}; offene Fenster: ${open}; Meldung: ${toast.hidden ? '-' : toast.textContent}; Ansicht: ${location.hash}`;
+      }, id);
+      assert.ok(box, why);
       assert.ok(box.height >= 44, `${id}: ${box.height}px hoch`);
     }
 
