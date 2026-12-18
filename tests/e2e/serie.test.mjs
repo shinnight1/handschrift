@@ -66,6 +66,8 @@ for (const device of ['desktop', 'ipad', 'phone']) {
     assert.ok(row >= 44, `Häkchen-Zeile ${row} px`);
     await page.click('#series-row');
     assert.equal(await page.isVisible('#series-names'), true);
+    // Den Hinweis schreibt compose(), das nach dem Häkchen im nächsten Bild läuft
+    await page.waitForFunction(() => document.getElementById('series-note').textContent !== '');
     assert.equal(await page.textContent('#series-note'), 'Im Text steht noch kein {Name}.');
     assert.equal(await page.$eval('#series-note', (el) => el.classList.contains('hint-warn')), true);
 
