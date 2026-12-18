@@ -1673,6 +1673,9 @@ function syncCard() {
 
 let composeQueued = false;
 function scheduleCompose() {
+  // Text oder Einstellung hat sich geändert: Der vorbereitete Mitnehmen-Link gilt ab sofort nicht
+  // mehr. Sonst nahm ein Tipp auf „Mitnehmen“ vor dem nächsten Bild noch den alten Text mit.
+  shareLink = null;
   if (composeQueued) return;
   composeQueued = true;
   requestAnimationFrame(() => { composeQueued = false; compose(); });
